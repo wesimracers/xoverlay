@@ -133,11 +133,10 @@ internal sealed partial class SetupTalk
         return words.HasComplaint && Hear(words, race, canThink);
     }
 
-    /// <summary>The question was taken back some minutes ago, but he still means it. On the track only how much time he has, right after he was asked in the car: there minutes may soon be about something else.</summary>
+    /// <summary>The question was taken back some minutes ago, but he still means it.</summary>
     private bool AnswerLate(GarageWords words, RaceState race)
     {
-        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate) return false;
-        if (race.Frame.Player.Driving && _unanswered != Asks.Feels && (_unanswered != Asks.Time || race.Now - _askedAt > StaysOpen)) return false;
+        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate || (race.Frame.Player.Driving && _unanswered != Asks.Feels)) return false;
         var late = _unanswered;
         _asks = late;
         if (Answer(words, race)) return true;
@@ -192,8 +191,6 @@ internal sealed partial class SetupTalk
             words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
         // "Both."
         else if (_asks is Asks.Feels or Asks.Complaint && !words.HasComplaint && words.Any(Says.Both)) words = words with { Complaint = Feeling.NoGrip, Denies = false };
-        // He was only asked how long he has. "Let's test the setup, I have an hour and it pushes" is more than the answer: then he wants a proof.
-        if (_asks == Asks.Time && _plan.IsLed && words.HasComplaint && words.Any(Says.Test | Says.Compare)) _plan = new Plan { Setups = words.Any(Says.Compare) };
         var isMore = Fill(words, race);
         var no = words.Any(Says.No | (_asks == Asks.Instead ? Says.None : Says.Stay));
         switch (_asks)

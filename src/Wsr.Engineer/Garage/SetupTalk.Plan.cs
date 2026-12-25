@@ -79,7 +79,6 @@ internal sealed partial class SetupTalk
             if (!_plan.KnowsWhere && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));
             else WorkOnIt(race);
         }
-        else if (_plan is { IsLed: true, Minutes: > 0 }) TakeTime(race);
         else if (_plan.Minutes == 0)
         {
             // What he has just told is heard, before he asks for the time.

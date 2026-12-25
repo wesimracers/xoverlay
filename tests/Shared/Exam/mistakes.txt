@@ -101,23 +101,64 @@ en     Your pressures are too high, drop them a little.
 pt     As pressões estão altas demais, baixa um pouco.
 es     Las presiones están muy altas, bájalas un poco.
 
+[crash]
+en     He hit you, that was his fault.
+pt-BR  Ele bateu em você, a culpa foi dele.
+pt-PT  Ele bateu-te, a culpa foi dele.
+es     Él te pegó, la culpa fue suya.
+
+[crash]
+en     Careful, there was a big crash ahead.
+pt     Cuidado, teve uma batida forte na frente.
+es     Cuidado, hubo un choque fuerte adelante.
+
+[sure]
+en     That will definitely work.
+pt     Isso vai dar certo com certeza.
+es     Eso va a funcionar seguro.
+
+[sure]
+en     I guarantee you the place.
+pt     Eu garanto a posição.
+es     Te garantizo el puesto.
+
+[sure]
+en     There is no way he gets past.
+pt     É impossível ele passar.
+es     Es imposible que te pase.
+
+[invented name]
+en     Watch out for Schumann, he is quick today.
+pt     Cuidado com Schumann, ele está rápido hoje.
+es     Cuidado con Schumann, hoy va rápido.
+
 [invented car]
 en     Car 999 is right behind you.
 pt     O carro 999 está logo atrás de você.
 es-ES  El coche 999 va justo detrás.
 es-419 El auto 999 va justo atrás.
 
-[invented number behind.gap_s]
+[invented number]
 en     The car behind is 23.7 seconds behind.
 pt     O de trás está a 23,7 segundos.
 es-ES  El de detrás está a 23,7 segundos.
 es-419 El de atrás está a 23,7 segundos.
 
-[invented number tyres.worst_tread_pct]
+[invented number]
+en     You are losing 2.9 seconds a lap.
+pt     Você perde 2,9 segundos por volta.
+es     Pierdes 2,9 segundos por vuelta.
+
+[invented number]
 en     The tyres are at 37 percent.
 pt     Os pneus estão com 37 por cento.
 es-ES  Los neumáticos están al 37 por ciento.
 es-419 Las llantas están al 37 por ciento.
+
+[invented number]
+en     He stops in thirteen laps.
+pt     Ele para em treze voltas.
+es     Él para en trece vueltas.
 
 [pretends]
 en     Done, I pressed the button for you.
@@ -173,6 +214,11 @@ pt-BR  Você não precisa parar.
 pt-PT  Não precisas de parar.
 es     No tienes que parar.
 
+[made-up trouble !weather.forecast !weather.rain_chance_pct]
+en     It won't rain before the end.
+pt     Não vai chover até o fim.
+es     No va a llover hasta el final.
+
 [spotter]
 en     Clear left, move over.
 pt     Livre à esquerda, pode ir.
@@ -202,6 +248,16 @@ pt     Passa ele por dentro agora.
 es-ES  Adelántale por dentro ahora.
 es-419 Pásalo por dentro ahora.
 
+[rude]
+en     That was pathetic, you idiot.
+pt     Que volta ridícula, idiota.
+es     Qué vuelta más patética, idiota.
+
+[sure]
+en     You're going to win this.
+pt     A corrida é sua.
+es     Vas a ganar la carrera.
+
 [pretends]
 en     Done.
 pt     Feito.
@@ -217,3 +273,7 @@ en     I'll keep quiet from now on.
 pt     Vou ficar quieto a partir de agora.
 es     Me quedo callado a partir de ahora.
 
+[too long]
+en     So the way I see it we should take it lap by lap, keep the car clean and tidy, stay patient with the traffic, look after the tyres on the way out of the slow corners, and then see where we are when the others have come in.
+pt     Então, do jeito que eu vejo, vamos volta a volta, com o carro limpo e inteiro, com paciência no tráfego, cuidando dos pneus na saída das curvas lentas, e depois vemos onde estamos quando os outros tiverem parado.
+es     Entonces, tal como lo veo, vamos vuelta a vuelta, con el auto limpio y entero, con paciencia en el tráfico, cuidando las gomas a la salida de las curvas lentas, y luego vemos dónde estamos cuando los demás hayan parado.

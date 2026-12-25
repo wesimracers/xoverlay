@@ -21,10 +21,6 @@ public sealed record LiveQuestion(string Id, string Text) : LiveVoiceEvent
 {
     /// <summary>See <see cref="ISpeechToTextSession.Certainty"/>.</summary>
     public float Certainty { get; init; } = float.NaN;
-    /// <summary>See <see cref="ISpeechToTextSession.AsHeard"/>.</summary>
-    public string AsHeard { get; init; } = "";
-    /// <summary>See <see cref="ISpeechToTextSession.Other"/>.</summary>
-    public string Other { get; init; } = "";
 }
 
 /// <summary>A speech is over. All its sound and all its words came before this.</summary>

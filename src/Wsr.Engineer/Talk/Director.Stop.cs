@@ -17,6 +17,8 @@ public sealed partial class Director
     /// still say "make it thirty".
     /// </summary>
     private const double YesWithin = 10, UntilHeard = 25, StillOrders = 120, LongestSpeech = 30;
+    /// <summary>Seconds: he has begun to speak in time, and it takes so long until it is understood.</summary>
+    private const double Understands = 5;
     /// <summary>Words: a longer sentence that nobody understands is no yes that was misheard.</summary>
     private const int ShortAnswer = 5;
     /// <summary>He reads it back; he does so once more because he has not understood the answer; its time is over without a yes.</summary>
@@ -44,6 +46,9 @@ public sealed partial class Director
     public bool Hears { get; set; }
 
     private bool HasMyOrder => _pits is { State: PitDeskState.Waiting, Proposal.ByVoice: true };
+
+    /// <summary>He hears the question about the stop, or thinks about his answer: what it is about must not change behind his back.</summary>
+    private bool IsAskedAboutStop => AsksForPress(_call?.Name) || (_asked.Proposal is { } asked && ReferenceEquals(asked, _pits.Proposal) && _now - _asked.At < YesWithin + Understands);
 
     /// <summary>He waits for a yes or for the rest of an order. Nothing that has time is said now.</summary>
     private bool WaitsForOrder => HasMyOrder || (_isAskedBack && _now < _orderUntil);
@@ -110,7 +115,7 @@ public sealed partial class Director
             (_order, _isAskedBack, _orderUntil) = (order with { Tyres = null, Kind = '\0' }, true, _now + UntilHeard);
             Answer(race, "pit.not-those");
         }
-        else Answer(race, _pits.Result == PitOrderResult.NotNow ? "pit.too-late" : "pit.failed");
+        else Answer(race, _pits.Result != PitOrderResult.NotNow ? "pit.failed" : race.Frame.Player.Driving ? "pit.too-late" : "pit.not-in-car");
     }
 
     /// <summary>A yes, a no, an order or a change of it. False = he speaks of something else.</summary>
@@ -119,9 +124,12 @@ public sealed partial class Director
         var since = _now - _spokeSince < LongestSpeech ? _spokeSince : _now;
         _spokeSince = double.NaN;
         var isAsked = _pits.State == PitDeskState.Waiting && _asked.Proposal is { } asked && ReferenceEquals(asked, _pits.Proposal) && since - _asked.At <= YesWithin;
+        // "Right." Nobody has asked for a side.
+        if (heard.Wish is { MayBeYes: true } && !_isAskedBack) heard = heard with { Wish = new StopWish { Agrees = true }, IsSure = false };
         if (heard.Wish is not { } wish || (isAsked && !heard.IsSure && wish is { Names: true, IsOrder: false }))
         {
-            if (!isAsked || _isAskedTwice || heard.Kind != HeardKind.Unsure || heard.Said.Split(' ').Length > ShortAnswer || heard.Said.TrimEnd() is [.., '?']) return false;
+            // "Copy", "yes, and": he wants to answer, but that is no yes.
+            if (!isAsked || _isAskedTwice || heard.Kind is not (HeardKind.Unsure or HeardKind.Noted) || heard.Said.Split(' ').Length > ShortAnswer || heard.Said.TrimEnd() is [.., '?']) return false;
             _isAskedTwice = true;
             ReadBack(race, isAgain: true);
             return true;
@@ -174,6 +182,8 @@ public sealed partial class Director
             _order = late;
             ReadBack(race);
         }
+        // It is about what the strategist has put on the card, and nobody has said anything else since. But it took him long, or the plan is another one by now.
+        else if (_pits.State == PitDeskState.Waiting && AsksForPress(_last?.Call?.Name) && isYes) ReadBack(race);
         else return false;
         return true;
     }
@@ -227,6 +237,10 @@ public sealed partial class Director
         if (first.Length > 0) Answer(race, [(first, new CallSubject(-1) { Facts = proposal.Facts }), asks]);
         else Answer(race, [asks]);
     }
+
+    /// <summary>He hears of the strategist's proposal what stands on the card. The plan may have moved a little since.</summary>
+    private FactSheet AsOnTheCard(RaceState race, FactSheet sheet) =>
+        _pits is { State: PitDeskState.Waiting, Proposal: { ByVoice: false, Order: var order } } ? PitCardNotice.AsOrdered(sheet, order, race.Info.PlayerCar.TyreMarks) : sheet;
 
     /// <summary>What is on the card in one row for the sentence, "twenty litres, no tyres", and whether his yes is enough.</summary>
     private FactSheet WithRow(FactSheet sheet)

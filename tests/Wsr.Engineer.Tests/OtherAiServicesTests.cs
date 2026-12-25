@@ -15,23 +15,21 @@ public sealed class OtherAiServicesTests
 
     [Theory]
     [InlineData("", "en", "none", "none", "windows")]
-    [InlineData("anthropic", "en", "anthropic claude-sonnet-5-6", "none", "windows")]
-    [InlineData("google", "en", "google gemini-4-neon", "google", "google")]
-    [InlineData("google", "pt-PT", "google gemini-4-neon", "google", "windows")]
-    [InlineData("xai anthropic", "pt-PT", "anthropic claude-sonnet-5-6", "xai", "xai")]
-    [InlineData("openai", "es-419", "openai gpt-6.2-sol", "openai", "openai")]
-    [InlineData("openai-plan openai google xai", "en", "openai-plan gpt-6.2-sol", "xai", "xai")]
+    [InlineData("anthropic", "en", "anthropic claude-haiku-5-5", "none", "windows")]
+    [InlineData("google", "en", "google gemini-helium", "google", "google")]
+    [InlineData("google", "pt-PT", "google gemini-helium", "google", "windows")]
+    [InlineData("xai anthropic", "pt-PT", "anthropic claude-haiku-5-5", "xai", "xai")]
+    [InlineData("openai", "es-419", "openai gpt-6-luna", "openai", "openai")]
+    [InlineData("openai-plan openai google xai", "en", "openai-plan gpt-6-luna", "xai", "xai")]
     public void Automatic_takes_the_best_service_with_a_key(string keys, string language, string brain, string ears, string voice)
     {
         (_settings.Voice.Provider, _settings.Language) = ("", language);
         // A model without a service has no meaning.
-        _settings.DeepBrain.Model = _settings.Ears.Model = _settings.Voice.Model = "left over";
+        _settings.QuickBrain.Model = _settings.Ears.Model = _settings.Voice.Model = "left over";
 
         var parts = Make(keys);
 
-        Assert.Equal((brain, Manner.Usual), (parts.Deep.Part is { } deep ? $"{deep.Provider} {parts.Deep.Model}" : "none", parts.Deep.Manner));
-        // Another one while he drives is his own wish.
-        Assert.Null(parts.Quick.Part);
+        Assert.Equal(brain, parts.Quick.Part is { } quick ? $"{quick.Provider} {parts.Quick.Model}" : "none");
         Assert.Equal((ears, ""), (parts.Ears.Part?.Provider ?? "none", parts.Ears.Model));
         Assert.Equal((voice, voice), (parts.Voice.Part!.Provider, parts.Mouth.Part!.Provider));
         Assert.DoesNotContain("left over", parts.Voice.Model + parts.Mouth.Model, StringComparison.Ordinal);
@@ -65,7 +63,7 @@ public sealed class OtherAiServicesTests
     public void A_brain_the_driver_has_chosen_is_not_replaced_behind_his_back()
     {
         _settings.QuickBrain.Provider = "openai-plan";
-        _settings.DeepBrain = new BrainChoice { Provider = "anthropic", Model = "claude-fable-5-2" };
+        _settings.DeepBrain = new ProviderChoice { Provider = "anthropic", Model = "claude-fable-5-2" };
 
         var parts = Make("anthropic google");
 
@@ -165,7 +163,7 @@ public sealed class OtherAiServicesTests
         _settings.Language = "pt-PT";
         var windows = Make("google");
         // The Brazilian voice, not the first one of the list.
-        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. Install one below, under How he talks."), (windows.VoiceName, windows.Voice.Missing));
+        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. You can add one in the Windows settings under Speech."), (windows.VoiceName, windows.Voice.Missing));
         _settings.Voice.Provider = "google";
         var google = Make("google");
         Assert.Equal(("google", "Charon", "Google has no voice made for European Portuguese, so it may sound foreign."), (google.Voice.Part!.Provider, google.VoiceName, google.Voice.Missing));

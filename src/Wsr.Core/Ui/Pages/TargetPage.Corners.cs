@@ -147,7 +147,6 @@ public sealed partial class TargetPage
         return corner.Cause switch
         {
             TargetCause.BrakesLater => own ? $"On your best lap you braked {corner.BrakesLater:F0} m later." : $"The target brakes {corner.BrakesLater:F0} m later.",
-            TargetCause.LiftsLater => own ? $"On your best lap you kept your foot down {corner.LiftsLater:F0} m longer." : $"The target keeps its foot down {corner.LiftsLater:F0} m longer.",
             TargetCause.BrakesLess => own ? "On your best lap you took off less speed." : "The target takes off less speed.",
             TargetCause.CarriesSpeed => own ? $"On your best lap you were {faster} faster at the slowest point." : $"The target is {faster} faster at the slowest point.",
             TargetCause.ThrottleEarlier => own ? $"On your best lap your foot was down {corner.ThrottleEarlier:F0} m earlier." : $"The target has its foot down {corner.ThrottleEarlier:F0} m earlier.",
