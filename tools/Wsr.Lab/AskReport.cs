@@ -105,7 +105,9 @@ internal static class AskReport
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
             if (request.History is [.., RaceFacts why] && why.Json.StartsWith("{\"not_spoken\"", StringComparison.Ordinal)) print($"wrong: {why.Json}");
-            print($"{name} ({brain.Provider}, {request.Model}) is asked with {request.History.Count} parts of the story");
+            var data = request.History.OfType<RaceFacts>().Sum(facts => facts.Json.Length);
+            print($"{name} ({brain.Provider}, {request.Model}) is asked. Letters that come again: rules {request.Rules.Length}, look-ups {request.Tools.Sum(tool => tool.Name.Length + tool.Description.Length + tool.Schema.GetRawText().Length)}, "
+                + $"background {request.Background.Length}. New: data {data}, and {request.History.Count} parts of the talk");
             await foreach (var news in brain.RunAsync(request, stop))
             {
                 if (news is BrainDone done) foreach (var call in done.Turn.Calls) print($"looks up {call.Name} {call.ArgumentsJson}");

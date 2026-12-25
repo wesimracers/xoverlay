@@ -201,11 +201,15 @@ The driver says what is wrong or what he would like, an AI changes the source of
 
 ## The engineer
 
-- Code calculates and notices; the AI explains and chooses words.
-- Numbers reach the AI only through a `FactSheet`, which converts, rounds and remembers them. Every sentence is checked against it, with its subject, before it is spoken.
+- Code calculates and notices by itself; the AI thinks about whatever the driver asks. It may reckon, estimate, disagree, advise and use what it knows of racing.
+- Numbers reach the AI only through a `FactSheet`, which converts, rounds and remembers them. With every question goes the race of this moment (`RacePicture.Whole`), lists as tables; what hardly changes (`RacePicture.Seldom`: track, car, setup, earlier days here) goes before the conversation, where the services keep it with the rules. A new fact costs money with every question: look at `wsr-lab picture` and `wsr-lab ask`, which say how many letters it is.
+- Every sentence of an AI is checked before it is spoken (`Words/SentenceCheck.Brain.cs`), and only what the facts prove wrong is stopped: a number whose words say what it is, a direction, an order against the strategist that is not called his own opinion, who is where, a stranger's name, what he cannot see or has not done, blame, tyre pressures. That nobody can prove a sentence is no reason to stop it. A wrong number is put right when nothing follows from it; a wrong sentence is left out and the others are spoken; when the answer itself was wrong, the AI gets one more try and hears why. `tests/Shared/Exam/thinking.txt` has the sentences of a good engineer, which all have to pass, and those that must not: whoever makes the check stricter runs `ThinkingTests`.
+- For our own phrases (`isOurs`) the check is strict, in the tests: there every number needs its fact.
 - The path of a fact says what it is about, "behind.gap_s", and the check reads it (`Words/Meaning.cs`). A new word in a path gets its meaning there; without one the fact can only be said by its {path}.
 - The places and gaps he speaks of are those of the road (`Facts/RaceOrder.cs`): iRacing counts both only at the line, so after a stop its own are wrong for up to a lap.
-- Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
+- One brain, chosen by the driver with its model, effort, thinking and speed (`EngineerSettings.DeepBrain`), and only when he wants it another one while he drives (`QuickBrain`). The workshop takes the same until he chooses another. `Ai/ModelTraits` knows what each model can be told, so nothing is offered or sent that a service refuses; what it refuses all the same is asked once more without the wish (`WebBrain`). Any voice works with any brain.
+- One number that stands in the data ("gap?", "fuel?"), orders and short talk are answered by the PC at once (`Director.Handle`). Everything else goes to the AI when there is one.
+- He writes numbers as numbers and corners as "T5"; `SpeechText` makes words of them in every language, and `CornerNumbers` a number of a name.
 - Without a key or internet it still speaks: fixed sentences, local voice. And with the free ears it hears.
 - It speaks after corners, never over braking, short sentences, and prefers silence.
 - Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.

@@ -290,7 +290,7 @@ public sealed class TargetTalkTests
             Assert.Contains("\"where\":\"Karussell\"", facts, StringComparison.Ordinal);
         }
         // And with every question it learns what he calls so.
-        Assert.Contains("\"his_names_for_them\":\"Karussell = turn 7\"", RacePicture.Whole(evening.Race, Rules).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"his_names_for_them\":\"Karussell = turn 7\"", RacePicture.Seldom(evening.Race, Rules).ForTalk(), StringComparison.Ordinal);
     }
 
     // ---- what a brain gets ----
