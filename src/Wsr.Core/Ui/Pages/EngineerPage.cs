@@ -155,7 +155,7 @@ public sealed class EngineerPage : Page
         const string button = "Sign in with ChatGPT";
         var width = ui.ButtonWidth(button, -1);
         var beside = ui.Width - width - ui.Px(14);
-        var about = plan.Note.Length > 0 ? plan.Note : "Instead of a key: uses the ChatGPT plan you already pay, for thinking only.";
+        var about = plan.Note.Length > 0 ? plan.Note : "Instead of a key: uses the ChatGPT plan you already pay, for thinking only. The plans of Claude, Gemini and Grok are not open for apps like this one.";
         var lines = ui.CountLines(about, ui.Small, beside);
         var line = ui.Take(Math.Max(ui.Px(36), lines * ui.Px(18)));
         if (ui.ButtonAt(line with { Width = width, Height = ui.Px(34) }, button)) plan.Begin();
