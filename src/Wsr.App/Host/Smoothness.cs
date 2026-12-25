@@ -65,7 +65,7 @@ internal sealed class Smoothness
     {
         var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime);
         // After a break without a game the difference would be more than a second's work.
-        if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.MicrosecondsPerSecond) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
+        if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.Microseconds) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
         (_background, _cleanUp, _processor, _second) = (background, cleanUp, processor, now);
 
         static float Since(TimeSpan now, TimeSpan before) => (float)(now - before).TotalMilliseconds;
