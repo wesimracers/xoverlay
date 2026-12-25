@@ -62,6 +62,8 @@ public sealed record AppStatus
     public bool Arranging { get; init; }
     /// <summary>Whose places are moved then, "iRacing" or "the layout Night race". Empty as long as there is only one set of places.</summary>
     public string ArrangedFor { get; init; } = "";
+    /// <summary>Name of the layout that is on the screen, empty = the normal one.</summary>
+    public string Layout { get; init; } = "";
     /// <summary>The car drives: then no overlay may catch the mouse, so they cannot be moved.</summary>
     public bool Moving { get; init; }
     /// <summary>All overlays are off for the moment, by a button.</summary>
