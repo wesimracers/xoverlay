@@ -249,7 +249,7 @@ public sealed partial class TrackModel
         }
         _fromLastTime = Named([.. _fromLastTime]);
         Corners = RoadNow.Corners is { Count: > 0 } now ? now : _dryRoad.Corners is { Count: > 0 } dry ? dry : _wetRoad.Corners is { Count: > 0 } wet ? wet : _fromLastTime;
-        Turns = WithKinks();
+        _withKinks = WithKinks();
     }
 
     private IReadOnlyList<Corner> WithKinks()
@@ -373,7 +373,7 @@ public sealed partial class TrackModel
         _wetRoad.Clear();
         _laps.Clear();
         Trace.Reset();
-        (_bends, _found, _turns, _names, _fromLastTime, Corners, Turns, _kinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
+        (_bends, _found, _turns, _names, _fromLastTime, Corners, _withKinks, _kinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
         (_restsOn, _lineCount, _stretch, _raced, _read) = (0, 0, default, default, []);
         _counted.Clear();
         Ready = _wet = _drafting = _recalled = _areNamesKept = _isRead = false;
