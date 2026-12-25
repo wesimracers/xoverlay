@@ -427,6 +427,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var place = 1;
         for (var car = 0; car < race.Frame.CarCount; car++)
         {
+            // Who has taken the flag stays where he is, and does not make room for everybody who is still on his last lap.
+            if (race.Laps[car].Finished && race.SameClass(car, race.Me) && race.Standings.PlaceOf(car) is > 0 and var final && final < race.Standings.PlaceOf(race.Me)) place++;
             var gap = IsRacing(car) ? NetGap(car) : float.NaN;
             _order[car] = float.IsNaN(gap) ? (sbyte)0 : gap > -play * _order[car] ? (sbyte)1 : (sbyte)-1;
             if (_order[car] > 0) place++;
