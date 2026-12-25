@@ -20,9 +20,9 @@ internal sealed class LookBlock
 }
 
 /// <summary>
-/// What a game hands out to other programs, byte for byte but without the chat, as tools/look-at-game.ps1 writes it down too: "wsr-lab look" plays such a file into our
-/// readers as if the game ran here. A file is a line of text, the size of the memory, and then pieces: milliseconds, place in the memory, length, bytes. A place of -1 ends
-/// one look. On the race thread only what has changed is copied into a block. Packing and writing is for the worker.
+/// What a game hands out to other programs, byte for byte, as tools/look-at-game.ps1 writes it down too: "wsr-lab look" plays such a file into our readers as if
+/// the game ran here. A file is a line of text, the size of the memory, and then pieces: milliseconds, place in the memory, length, bytes. A place of -1 ends one look.
+/// On the race thread only what has changed is copied into a block. Packing and writing is for the worker.
 /// </summary>
 /// <param name="post">Gives a full block to the worker.</param>
 /// <param name="store">What the worker does with it.</param>
@@ -41,8 +41,6 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
     private LookBlock? _block;
     /// <summary>What stands in the file so far, one block of memory behind the other.</summary>
     private byte[] _before = [];
-    /// <summary>The memory as it is now, of a game whose texts have to be gone through first.</summary>
-    private byte[] _now = [];
     private double _began, _blockBegan, _next;
     private int _blocks, _at, _row, _text;
     /// <summary>This look holds everything, whether it has changed or not. / A piece of it is missing, because the disk is too slow.</summary>
@@ -68,7 +66,7 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         else
         {
             _next = now + PagesEvery;
-            for (var (i, place) = (0, 0); i < blocks.Count; place += blocks[i++].Memory.Bytes.Length) TakePages(blocks[i].Memory.Bytes, place);
+            for (var (i, place) = (0, 0); i < blocks.Count; place += blocks[i++].Memory.Bytes.Length) TakeChanged(blocks[i].Memory.Bytes, place, 0, blocks[i].Memory.Bytes.Length);
         }
         Put(End, []);
         // What is missing in the file comes with the next look, together with all the rest.
@@ -83,7 +81,6 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         if (Room(Page) is not { } block) return false;
         (_game, _began, _blockBegan, _isWhole, _row) = (game, now, now, true, None);
         if (_before.Length != size) _before = new byte[size];
-        if (game.Sim != Sim.IRacing && _now.Length != size) _now = new byte[size];
         // Of several blocks of memory the reader has to know where each one begins.
         var names = game.Sim == Sim.IRacing ? "iracing" : string.Join(' ', game.Blocks.Select(one => game.Blocks.Count == 1 ? one.Name : $"{one.Name}:{one.Memory.Bytes.Length}"));
         (block.Begins, block.Began) = (true, now);
@@ -121,32 +118,6 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         if (start >= Header.Size && length > 0 && start + (long)length <= memory.Length) Put(start, memory.Slice(start, length));
         Put(0, memory[..Header.Size]);
         return true;
-    }
-
-    private void TakePages(ReadOnlySpan<byte> memory, int place)
-    {
-        var copy = _now.AsSpan(place, memory.Length);
-        memory.CopyTo(copy);
-        LeaveOutChat(copy);
-        TakeChanged(copy, place, 0, copy.Length);
-    }
-
-    /// <summary>
-    /// LMU tells what people write to each other between its contacts and penalties, "&lt;ChatMessage et="376.8"&gt;Name: text&lt;/ChatMessage&gt;", and behind the end of a text
-    /// stands what is left of older ones. Every line with such a word goes, wherever it stands: a new version of the game may keep its texts at another place.
-    /// </summary>
-    internal static void LeaveOutChat(Span<byte> memory)
-    {
-        for (var at = 0; memory[at..].IndexOf("Chat"u8) is >= 0 and var found;)
-        {
-            at += found;
-            if (at > 0 && memory[at - 1] is (byte)'<' or (byte)'/')
-            {
-                var (from, rest) = (memory[..at].LastIndexOfAny((byte)'\n', (byte)0) + 1, memory[at..].IndexOfAny((byte)'\n', (byte)0));
-                memory[from..(rest < 0 ? memory.Length : at + rest)].Fill((byte)' ');
-            }
-            at += "Chat".Length;
-        }
     }
 
     /// <param name="place">Where this block of memory begins in the file.</param>
