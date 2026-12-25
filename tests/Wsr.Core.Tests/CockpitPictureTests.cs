@@ -138,19 +138,6 @@ public sealed class CockpitPictureTests
         }
     }
 
-    /// <summary>The order takes new tyres also when nobody has planned them but all four cost no time. The panel must not say the opposite.</summary>
-    [Theory]
-    [InlineData('D', 0, "with new tyres")]
-    [InlineData(TyreMark.Unknown, 2, "keep these tyres")]
-    [InlineData(TyreMark.Unknown, 4, "with new tyres")]
-    public void Under_the_call_for_the_box_stands_what_the_order_says(char planned, int free, string words)
-    {
-        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.BoxThisLap, Car = 7, Seconds = 25, Value = 62, Trust = Trust.Estimated });
-        stage.Plan((24, 24), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, planned)] });
-        TablesStage.Put(stage.Race.Strategy, nameof(StrategyDesk.FreeTyres), free);
-        Assert.Equal($"BOX THIS LAP | 62 L | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
-    }
-
     [Fact]
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {

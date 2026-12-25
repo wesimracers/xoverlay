@@ -47,7 +47,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
 | `!` beside a name | You marked this driver |
-| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` says why, `SAVE` how much |
+| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` and `SAVE` say why, too |
 | `NET ~P5` | Your place once everybody has made his stops |
 | `TAP` say again | What a short press of your talk button does now |
 
@@ -173,7 +173,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Before and after a race
 
-**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
+**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes two or three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 

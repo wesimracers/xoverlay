@@ -29,14 +29,14 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Processor | about 0.1 to 0.5 % of the whole PC |
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
-| Program | one file, 18 MB |
+| Program | one file, 26 MB |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 cars. *Home* shows what it costs on yours.
 
 ## Start
 
 1. Download `wesimracers.exe` from [Releases](https://github.com/wesimracers/xoverlay/releases) and open it.
-2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
+2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*.
 3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
 
 iRacing needs nothing. In Le Mans Ultimate switch on *Settings, Gameplay, Enable Plugins*. rFactor 2 needs its well-known shared memory plugin. Drive in a window without a border.
