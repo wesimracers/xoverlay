@@ -69,7 +69,7 @@ public static class SampleFacts
                 sheet.Add(bare, value, known.Kind, known.Kind is FactKind.LitresPerLap or FactKind.SecondsPerLap ? 2 : 1);
             }
             else if (key.EndsWith("where", StringComparison.Ordinal)) sheet.Where(key, Places[set % Sets]);
-            else if (key is "change" or "second") sheet.Change(key, Changes[(set + key.Length) % Sets].Setting, Changes[(set + key.Length) % Sets].Way);
+            else if (key is "change" or "second" or "at_stop") sheet.Change(key, Changes[(set + key.Length) % Sets].Setting, Changes[(set + key.Length) % Sets].Way);
             else if (key is "name") sheet.Name(key, Text());
             else if (key is "class" or "track" or "said" && text is null && name != "weather.track") sheet.Outside(key, Text(), 24);
             else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.shows" or "pit.fuel_ratio")) sheet.Setting(key, Text());

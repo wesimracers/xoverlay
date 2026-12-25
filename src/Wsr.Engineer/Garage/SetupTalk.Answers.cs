@@ -345,7 +345,7 @@ internal sealed partial class SetupTalk
 
     // ---- what he feels ----
 
-    /// <summary>A complaint outside of a test: noted with its corner. In a race he hears what can be turned from the seat, in the garage the engineer wants to do something about it.</summary>
+    /// <summary>A complaint outside of a test: noted with its corner. In a race he hears what can be turned from the seat or changed at the next stop, in the garage the engineer wants to do something about it.</summary>
     /// <returns>False: a brain can say more about it.</returns>
     private bool Hear(GarageWords words, RaceState race, bool canThink)
     {
@@ -361,6 +361,7 @@ internal sealed partial class SetupTalk
             var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);
             if (turns is [var first, ..]) facts.Block("feel").Change("change", first);
             if (turns is [_, var second, ..]) facts.Change("second", second);
+            if (isRacing && !_lab.IsFixed && lab.AtTheStop(words.Complaint, words.Where) is [var stop, ..]) facts.Block("feel").Change("at_stop", stop);
             if (isRacing) facts.Block("feel").Word("racing", "yes");
             Say(("feel.cockpit", facts));
         }
