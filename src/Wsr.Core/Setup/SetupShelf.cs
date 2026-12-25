@@ -171,6 +171,7 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
             [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting or LineKind.Reading, Area: not Area.Pressure }).Select(line => new SettingForAi(line.Meaning.Id, line.Text, line.Meaning.Kind == LineKind.Reading))]);
     }
 
+    /// <summary>What may be told about the way from one setup to another. Null when one of them is restricted: the difference to a known setup would give it away.</summary>
     public IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to)
     {
         if (Entry(from) is not var (setups, one) || Entry(to) is not var (_, two) || IsRestricted(OriginOf(setups, one)) || IsRestricted(OriginOf(setups, two))) return null;

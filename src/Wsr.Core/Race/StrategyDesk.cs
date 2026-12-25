@@ -191,7 +191,7 @@ public sealed partial class StrategyDesk : RaceModule
         {
             if (_input is null) return [];
             using var packed = new MemoryStream();
-            using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) JsonSerializer.Serialize(gzip, _input, StrategyJson.Default.StrategyInput);
+            using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) gzip.Write(JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput));
             return packed.ToArray();
         }
     }

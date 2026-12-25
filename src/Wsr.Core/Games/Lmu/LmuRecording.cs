@@ -26,8 +26,8 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         {
             if (await worker.RunAsync(() => HeadOf(path), stop).ConfigureAwait(false) is not { } head) continue;
             var i = sessions.FindIndex(one => one.Newest.IsSameSession(head));
-            if (i < 0) sessions.Add((new RecordedSession(head.At, head.Track, head.Car, head.Kind, [path]) { Setup = head.Setup }, head));
-            else sessions[i] = (sessions[i].Session with { Files = [.. sessions[i].Session.Files, path], Setup = head.Setup }, head);
+            if (i < 0) sessions.Add((new RecordedSession(head.At, head.Track, head.Car, head.Kind, [path]), head));
+            else sessions[i] = (sessions[i].Session with { Files = [.. sessions[i].Session.Files, path] }, head);
         }
         return [.. sessions.Select(one => one.Session).OrderByDescending(session => session.At)];
     }
@@ -91,7 +91,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
     }
 
-    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), EngineReader.NameOf(drive.Kind), SetupOf(drive)));
+    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), EngineReader.NameOf(drive.Kind)));
 
     /// <summary>The car when it was on track in this app once, else the name of the entry.</summary>
     private string CarOf(DriveFile drive) => cars.Of(drive.Entry) ?? drive.Entry;
@@ -119,7 +119,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
     /// <summary>The number by which the setup lab knows it too.</summary>
     internal static long PrintOf(SetupSheet? setup) => setup is null ? 0 : SetupReader.PrintOf(setup);
 
-    private sealed record Head(DateTimeOffset At, DateTimeOffset Began, string Track, string Car, string Kind, SetupSheet? Setup)
+    private sealed record Head(DateTimeOffset At, DateTimeOffset Began, string Track, string Car, string Kind)
     {
         public bool IsSameSession(Head later) => Track == later.Track && Car == later.Car && Kind == later.Kind && (later.Began - Began).Duration() < SameStart;
     }

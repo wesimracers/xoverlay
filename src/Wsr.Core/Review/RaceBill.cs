@@ -27,7 +27,6 @@ public enum BillPart : byte
     Penalties,
 }
 
-/// <summary>One line of the bill.</summary>
 /// <param name="Seconds">Mine minus theirs: positive = lost, negative = won. Whole tenths, so that the lines add up on paper too.</param>
 /// <param name="Mine">Seconds beside the car's own normal laps; for <see cref="BillPart.Pace"/> the mean normal lap itself.</param>
 /// <param name="MyCount">Laps or visits behind it.</param>

@@ -190,7 +190,7 @@ public sealed partial class TargetPage : Page
             }
         }
         if (changed) app.Save(ui.SameStep);
-        DrawLetMeHear(ui, app, settings);
+        DrawLetMeHear(ui, app);
     }
 
     private static void DrawGraphSwitch(Ui ui, IAppModel app)
@@ -212,7 +212,7 @@ public sealed partial class TargetPage : Page
     }
 
     /// <summary>One countdown to listen to, and a picture of it that runs along: ears and eyes together tell whether the headphones are late.</summary>
-    private void DrawLetMeHear(Ui ui, IAppModel app, TargetSettings settings)
+    private void DrawLetMeHear(Ui ui, IAppModel app)
     {
         var desk = app.Service<ICueDesk>();
         if (ui.Filter.Length > 0)
