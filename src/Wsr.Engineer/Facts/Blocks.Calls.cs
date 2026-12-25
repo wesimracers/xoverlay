@@ -68,7 +68,6 @@ internal sealed partial class Blocks
         ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
-        ["wind"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Wind),
         ["spot"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Spot),
         ["cheap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Cheap),
         ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
@@ -342,7 +341,7 @@ internal sealed partial class Blocks
 
     private void Door(string call)
     {
-        var kind = call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival };
+        var kind = call == "door.skip-stop" ? DoorKind.SkipAStop : DoorKind.OtherTyres;
         foreach (var door in race.Strategy.Doors)
         {
             if (door.Kind != kind) continue;
@@ -431,7 +430,7 @@ internal sealed partial class Blocks
         {
             case OrderWhen.EveryLaps:
                 Sheet.Add("every", order.Value, FactKind.Laps);
-                if (order.ForLaps is > 0 and < OrderBook.WholeRace) Sheet.Add("for", order.ForLaps, FactKind.Laps);
+                if (order.ForLaps > 0) Sheet.Add("for", order.ForLaps, FactKind.Laps);
                 break;
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
@@ -469,7 +468,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block("rules");
         if (race.Info.PitTimes is { } times) Sheet.Word("pit", times.TyresBesideFuel ? "together" : "fuel_first");
-        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", tag is "IMSA" or "NEC" or "DTM" ? "together" : "fuel_first");
+        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
     }
 
     private void LastRace()

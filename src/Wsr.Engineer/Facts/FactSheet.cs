@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Facts;
 
@@ -39,8 +39,6 @@ public readonly record struct Fact(string Path, FactKind Kind, float Value, stri
 /// </summary>
 public sealed class FactSheet(Units units, bool sendNames)
 {
-    /// <summary>Accents stay letters: written as numbers a name is three times as long, and the AI reads it worse.</summary>
-    private static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly List<Fact> _facts = [];
     private string _block = "";
 
@@ -78,8 +76,6 @@ public sealed class FactSheet(Units units, bool sendNames)
         };
         return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
-
-    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust, reading.AgeSeconds);
 
     /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
     public FactSheet Where(string key, Place place)
@@ -154,7 +150,7 @@ public sealed class FactSheet(Units units, bool sendNames)
         // Nobody should ask for it then. Whoever does learns nothing.
         if (StaysHere) return "{}";
         var bytes = new ArrayBufferWriter<byte>(4096);
-        using var json = new Utf8JsonWriter(bytes, Plain);
+        using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
         json.WriteStartObject();
         var open = "";
         foreach (var fact in _facts)

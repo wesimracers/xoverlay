@@ -43,7 +43,6 @@ public sealed class SizedFont
     /// <summary>Height of capitals and digits in whole pixels.</summary>
     public int CapHeight { get; }
     /// <summary>Bytes held by the letter pictures.</summary>
-    public int CacheBytes => _pixels.Length;
 
     /// <summary>Width of the text in pixels.</summary>
     public float Measure(ReadOnlySpan<char> text)
@@ -273,7 +272,6 @@ public sealed class FontSet(IReadOnlyList<IFontSource> sources, string defaultFa
 
     public SizedFont ById(int id) => _byId[id];
 
-    public int CacheBytes => _byId.Sum(font => font.CacheBytes);
 
     private IFontFace? Find(string family, int weight)
     {

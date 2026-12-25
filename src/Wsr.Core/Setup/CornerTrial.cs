@@ -84,7 +84,7 @@ public sealed class CornerTrial(TrialPlan plan)
 /// <summary>Did that click help? One change of an in-car control and up to eight clean laps before and after it.</summary>
 /// <param name="Lap">On which it was changed.</param>
 /// <param name="Gain">Seconds per lap, positive = better. What the others of his class gained or lost at the same time is taken off.</param>
-public sealed record ClickEffect(InCarControl Control, float From, float To, int Lap, float Gain, float Low, float High, Verdict Verdict, int Laps);
+public sealed record ClickEffect(InCarControl Control, float From, float To, int Lap, float Gain, Verdict Verdict);
 
 /// <summary>Every change in the cockpit during a drive and what came of it. Never announced; it answers when asked and is listed afterwards.</summary>
 public sealed class ClickBook
@@ -123,7 +123,7 @@ public sealed class ClickBook
         var (from, to) = (i == 0 ? int.MinValue : _clicks[i - 1].Lap, i + 1 == _clicks.Count ? int.MaxValue : _clicks[i + 1].Lap);
         var before = _laps.Where(lap => lap.Lap > from && lap.Lap < click.Lap).TakeLast(Around).ToList();
         var after = _laps.Where(lap => lap.Lap > click.Lap && lap.Lap < to).Take(Around).ToList();
-        var effect = new ClickEffect(click.Control, click.From, click.To, click.Lap, float.NaN, float.NaN, float.NaN, Verdict.TooEarly, before.Count + after.Count);
+        var effect = new ClickEffect(click.Control, click.From, click.To, click.Lap, float.NaN, Verdict.TooEarly);
         if (before.Count < Least || after.Count < Least) return effect;
         // Known for all of these laps or taken off none of them: anything else would be a gain of a whole lap.
         var known = before.Concat(after).All(lap => float.IsFinite(lap.Others));
@@ -131,7 +131,7 @@ public sealed class ClickBook
         var middle = Judge.MiddleOf(laps.Select(lap => lap.Time));
         var found = LineOfLaps.Solve([.. laps.Select(lap => lap with { Time = lap.Time - middle })], expected, usualNoise, out _);
         // There is no way back in a click, so it is never proven.
-        return effect with { Gain = (float)found.Mean, Low = (float)found.Low, High = (float)found.High, Verdict = Judge.VerdictOf(found, swaps: 1, evenings: 1, small) };
+        return effect with { Gain = (float)found.Mean, Verdict = Judge.VerdictOf(found, swaps: 1, evenings: 1, small) };
 
         double Alone((int Lap, double Time, float Others) lap) => known ? lap.Time - lap.Others : lap.Time;
     })];

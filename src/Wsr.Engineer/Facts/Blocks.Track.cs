@@ -138,22 +138,6 @@ internal sealed partial class Blocks
         }
     }
 
-    /// <summary>The fastest braking zone into which a strong wind blows from behind: there the wings lose most, and the car arrives faster over the ground.</summary>
-    public void Wind()
-    {
-        const float felt = 5, bit = 0.004f;     // m/s, and a share of the lap
-        Sheet.Block("wind");
-        if (!race.Weather.WindMatters || !HasMe) return;
-        var (worst, shortest) = ((Corner?)null, float.PositiveInfinity);
-        foreach (var corner in race.Track.Corners)
-        {
-            var behind = -Frame.Weather.WindSpeed * MathF.Cos(Frame.Weather.WindFrom - race.Track.DirectionAt(corner.BrakingStart));
-            var seconds = race.Curves.Seconds(race.Me, corner.BrakingStart - bit, corner.BrakingStart).Value;
-            if (corner.Slows && behind >= felt && seconds < shortest) (worst, shortest) = (corner, seconds);
-        }
-        if (worst is not null) At("where", worst.Apex);
-    }
-
     // ---- driving ----
 
     /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>

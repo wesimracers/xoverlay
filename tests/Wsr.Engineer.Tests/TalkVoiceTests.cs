@@ -599,7 +599,7 @@ public sealed class TalkVoiceTests
     public void His_own_voice_follows_the_sentence_and_both_are_one()
     {
         var stage = new TalkStage();
-        var note = new VoiceNote("", default, stage.SoundOf("Brake a little earlier into turn one."), StageSpeaker.Rate);
+        var note = new VoiceNote("", stage.SoundOf("Brake a little earlier into turn one."), StageSpeaker.Rate);
         var call = new Call("note.play", stage.Facts, Line: new Line("note.play", 3, "From you, in March.", [], 2), Note: note);
         stage.Radio.Say(call);
         stage.UntilSilent();

@@ -312,7 +312,7 @@ internal sealed class TestDrive
     private void Show()
     {
         var trial = OnTrial!;
-        _found = _driven.TryGetValue(_first, out var first) ? _bench.Compare(first, _driven[trial]) : Evidence.Nothing(Measure.LapTime);
+        _found = _driven.TryGetValue(_first, out var first) ? _bench.Compare(first, _driven[trial]) : Evidence.Nothing;
         _felt = first is null ? null : _bench.Compare(first, _driven[trial], _complaint, _where);
         _results.RemoveAll(result => result.Who == trial);
         _results.Add((trial, _found));

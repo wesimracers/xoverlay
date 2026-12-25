@@ -12,16 +12,14 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed partial class SetupPage : Page
 {
-    private enum Tab : byte { Test, Setups, Results, Laps, Car, Shops }
+    private enum Tab : byte { Test, Setups, Results, Car, Shops }
 
     private readonly CarPanel _car = new();
-    private readonly LapPanel _laps = new();
     private Tab _tab;
 
     public override string Title => "Setup";
     public override int Icon => Shapes.Wrench;
     public override double RefreshEvery => 0.5;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Laps and ride heights", "telemetry files ibt splitter bottoming review")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -33,10 +31,9 @@ public sealed partial class SetupPage : Page
         if (isSearch || view.Place is not { } place)
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
-            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Shops]);
-            if (!isSearch && _tab == Tab.Laps) _laps.Draw(ui, app);
+            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Shops]);
             if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
-            if (!isSearch && _tab is Tab.Laps or Tab.Shops) return;
+            if (!isSearch && _tab == Tab.Shops) return;
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
@@ -53,7 +50,6 @@ public sealed partial class SetupPage : Page
             case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, lab, view); break;
-            case Tab.Laps: _laps.Draw(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
                 if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
