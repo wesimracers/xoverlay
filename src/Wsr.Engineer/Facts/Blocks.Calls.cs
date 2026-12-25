@@ -341,7 +341,7 @@ internal sealed partial class Blocks
 
     private void Door(string call)
     {
-        var kind = call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival };
+        var kind = call == "door.skip-stop" ? DoorKind.SkipAStop : DoorKind.OtherTyres;
         foreach (var door in race.Strategy.Doors)
         {
             if (door.Kind != kind) continue;
@@ -468,7 +468,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block("rules");
         if (race.Info.PitTimes is { } times) Sheet.Word("pit", times.TyresBesideFuel ? "together" : "fuel_first");
-        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", tag is "IMSA" or "NEC" or "DTM" ? "together" : "fuel_first");
+        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
     }
 
     private void LastRace()

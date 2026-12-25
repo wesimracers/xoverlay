@@ -393,8 +393,19 @@ public sealed class SmallPagesTests : IDisposable
         var (stage, page) = OpenRules();
         To(stage, "Colour").Key(UiKey.Enter).Key(UiKey.Right).Key(UiKey.Down).Key(UiKey.Enter);
         Assert.Equal("#D08CFF", page.Color);     // right of the present one and one line below
-        stage.Key(UiKey.Enter).Key(UiKey.Escape);
+        stage.Key(UiKey.Enter);
+        foreach (ref readonly var command in stage.List.Commands) Assert.True(command.Box.Right <= stage.Width, $"{command.Kind} {command.Box}");
+        stage.Key(UiKey.Escape);
         Assert.Equal(("#D08CFF", "Colour"), (page.Color, Name(stage)));
+    }
+
+    [Fact]
+    public void A_colour_can_be_typed()
+    {
+        var (stage, page) = OpenRules();
+        var code = stage.ScrollTo("#22C55E", 600, 500).Find("#22C55E")!.Value;
+        stage.Click(code.X + 5, code.Y + 10).Key(UiKey.A, ctrl: true).Type("#00ff00").Key(UiKey.Enter);
+        Assert.Equal("#00FF00", page.Color);
     }
 
     [Fact]

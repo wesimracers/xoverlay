@@ -40,7 +40,6 @@ public sealed class TimingPaceTests
         Assert.Equal(60, Pace(stage).Now, 0.01);
         Assert.Equal(60, stage.Race.Pace.ClassNow(1), 0.01);
         Assert.InRange(Pace(stage).Noise, 0.18, 0.36);
-        Assert.True(float.IsNaN(Pace(stage).Slope));
     }
 
     [Fact]
@@ -97,16 +96,6 @@ public sealed class TimingPaceTests
         Assert.True(float.IsNaN(Pace(stage).Now));
         Drive(stage, 64, 64, 64);
         Assert.InRange(Pace(stage).Now, 63.9f, 64.3f);
-    }
-
-    [Fact]
-    public void A_car_that_gets_slower_through_the_stint_shows_a_slope()
-    {
-        var (steady, fading) = (Alone(), Alone());
-        Drive(steady, 60, 60, 60.1, 59.9, 60, 60.1, 60, 59.9, 60.1, 60, 60, 59.9, 60.1, 60);
-        Drive(fading, [.. Enumerable.Range(0, 14).Select(lap => 60 + (lap * 0.05))]);
-        Assert.Equal(0, Pace(steady).Slope, 0.01);
-        Assert.InRange(Pace(fading).Slope, 0.025, 0.051);
     }
 
     [Fact]

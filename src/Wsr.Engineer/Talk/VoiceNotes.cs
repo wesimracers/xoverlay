@@ -6,7 +6,7 @@ namespace Wsr.Engineer.Talk;
 
 /// <summary>What the driver has said to himself for the next time.</summary>
 /// <param name="Pcm">16 bit, mono.</param>
-public sealed record VoiceNote(string File, DateTime At, ReadOnlyMemory<byte> Pcm, int SampleRate);
+public sealed record VoiceNote(string File, ReadOnlyMemory<byte> Pcm, int SampleRate);
 
 /// <summary>
 /// The driver's own voice, from one evening to the next: the newest three per track and car, as sound files in a folder of this PC. They
@@ -28,7 +28,7 @@ public sealed class VoiceNotes(string folder, IWorker worker)
             try
             {
                 var (pcm, rate) = Wav.Read(File.ReadAllBytes(file));
-                return new VoiceNote(file, DateTime.ParseExact(Path.GetFileNameWithoutExtension(file), Day, null), pcm, rate);
+                return new VoiceNote(file, pcm, rate);
             }
             catch (Exception error)
             {

@@ -17,8 +17,6 @@ public sealed class CarPace
     public float Potential { get; internal set; } = float.NaN;
     /// <summary>Lap-to-lap spread in seconds, blended with what is normal for the class.</summary>
     public float Noise { get; internal set; } = float.NaN;
-    /// <summary>Seconds per lap the car gets slower (+) or faster (-) within the running stint, fuel and tyres together: burning fuel hides most of the wear. For the tyres alone see <see cref="TyreBook.Fade"/>.</summary>
-    public float Slope { get; internal set; } = float.NaN;
     /// <summary>Clean laps behind these numbers.</summary>
     public int CleanLaps { get; internal set; }
     /// <summary>Confirmed change of pace in seconds per lap against the level before; 0 when steady, and again after the next stop.</summary>
@@ -30,7 +28,7 @@ public sealed class CarPace
 
     internal void Clear()
     {
-        Now = Forecast = Typical = Potential = Noise = Slope = Early = float.NaN;
+        Now = Forecast = Typical = Potential = Noise = Early = float.NaN;
         CleanLaps = 0;
         Shift = 0;
         Tyre = TyreKind.Unknown;
@@ -51,11 +49,11 @@ internal sealed partial class PaceJson : JsonSerializerContext;
 public sealed class PaceBook : RaceModule
 {
     /// <summary>Laps: looked at, for the median, needed at all, and needed for the slope. With fewer laps noise looks like a slope.</summary>
-    private const int LookBack = 40, Middle = 9, Enough = 3, EnoughForSlope = 8;
+    private const int LookBack = 40, Middle = 9, Enough = 3, EnoughForSpread = 8;
     /// <summary>A lap that is slower than the median by more than this counts as no slower: one spin must not colour ten laps.</summary>
     private const float SlowestCounted = 1.02f;
-    /// <summary>Shares of a lap: normal spread before the class has shown its own, the smallest that is believed, and how much a stint usually changes per lap.</summary>
-    private const float UsualNoise = 0.006f, LeastNoise = 0.003f, UsualSlope = 0.0004f;
+    /// <summary>Shares of a lap: normal spread before the class has shown its own, and the smallest that is believed.</summary>
+    private const float UsualNoise = 0.006f, LeastNoise = 0.003f;
     /// <summary>Share of a lap that a car gains when it takes off its wet tyres in time: 10 to 11% in a recorded race, in all classes.</summary>
     internal const float DryGain = 0.1f;
     /// <summary>A lap in the race against one in qualifying.</summary>
@@ -164,13 +162,12 @@ public sealed class PaceBook : RaceModule
 
     private void Learn(int car, ReadOnlySpan<LapRecord> laps)
     {
-        Span<float> times = stackalloc float[LookBack], free = stackalloc float[LookBack], stint = stackalloc float[LookBack], age = stackalloc float[LookBack];
-        var (count, freeCount, stintCount) = (0, 0, 0);
+        Span<float> times = stackalloc float[LookBack], free = stackalloc float[LookBack];
+        var (count, freeCount) = (0, 0);
         var pace = _cars[car];
         // The first lap on other tyres shows the change, long before one of them counts.
         var (shift, tyre, old) = (pace.Shift, TyreMark.KindOf(laps[^1].Tyre), float.MinNumber(pace.Forecast, pace.Early));
         var guess = (pace.Tyre, tyre) switch { (TyreKind.Dry, TyreKind.Wet) => old * (1 + DryGain), (TyreKind.Wet, TyreKind.Dry) => old * (1 - DryGain), _ => pace.Early };
-        var newest = default(LapRecord);
         for (var i = laps.Length - 1; i >= 0 && count < LookBack; i--)
         {
             ref readonly var lap = ref laps[i];
@@ -181,10 +178,8 @@ public sealed class PaceBook : RaceModule
                 if (lap.CountsForPace) guess = lap.Time;
                 continue;
             }
-            if (count == 0) newest = lap;
             times[count++] = lap.Time;
             if ((lap.Marks & LapMarks.Traffic) == 0) free[freeCount++] = lap.Time;
-            if (lap.StintLap > 0 && lap.Number - lap.StintLap == newest.Number - newest.StintLap) (stint[stintCount], age[stintCount++]) = (lap.Time, lap.StintLap);
         }
         pace.Clear();
         (pace.CleanLaps, pace.Shift, pace.Tyre) = (count, shift, tyre);
@@ -205,7 +200,6 @@ public sealed class PaceBook : RaceModule
         spread = SpreadOf(times[..count]);
         const int doubt = 10;
         pace.Noise = Math.Max(LeastNoise * pace.Typical, ((UsualSpread(car) * pace.Typical * doubt) + (spread * count)) / (doubt + count));
-        pace.Slope = stintCount < EnoughForSlope ? float.NaN : SlopeOf(age[..stintCount], stint[..stintCount], pace.Noise, UsualSlope * pace.Typical);
     }
 
     /// <summary>Weighted mean, newest first. Dividing by the sum of the weights makes it right from the first lap on.</summary>
@@ -235,20 +229,8 @@ public sealed class PaceBook : RaceModule
         Span<float> all = stackalloc float[Frame.MaxCars];
         var (count, mine) = (0, Info.Driver(car)?.ClassId);
         for (var other = 0; other < _cars.Length; other++)
-            if (_cars[other].CleanLaps >= EnoughForSlope && Info.Driver(other)?.ClassId == mine) all[count++] = _watches[other].Spread / _cars[other].Typical;
+            if (_cars[other].CleanLaps >= EnoughForSpread && Info.Driver(other)?.ClassId == mine) all[count++] = _watches[other].Spread / _cars[other].Typical;
         return count < 3 ? UsualNoise : MedianOf(all[..count]);
-    }
-
-    /// <summary>The middle one of the slopes between all pairs of laps, drawn towards 0 as long as noise could have made it.</summary>
-    private static float SlopeOf(ReadOnlySpan<float> age, ReadOnlySpan<float> times, float noise, float usual)
-    {
-        Span<float> slopes = stackalloc float[LookBack * (LookBack - 1) / 2];
-        var count = 0;
-        for (var i = 0; i < times.Length; i++)
-            for (var j = i + 1; j < times.Length; j++) slopes[count++] = (times[i] - times[j]) / (age[i] - age[j]);
-        var n = (float)times.Length;
-        var doubt = 12 * noise * noise / (n * ((n * n) - 1));
-        return MedianOf(slopes[..count]) * usual * usual / ((usual * usual) + doubt);
     }
 
     // ---- change of pace ----

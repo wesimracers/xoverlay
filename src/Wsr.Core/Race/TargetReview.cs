@@ -154,7 +154,7 @@ internal static class TargetReview
                 Gear = lap.Gear[step], Forward = float.NaN, Side = float.NaN, Yaw = float.NaN, Heading = float.NaN, Pitch = float.NaN, Steering = float.NaN, Marks = marks?[step] ?? TraceMarks.None,
             };
         }
-        var passes = DrivingReview.PassesOf(new LapToReview(samples, half - 1, half + steps, default, lap.Length, corners, cuts, default, [float.NaN, float.NaN, float.NaN], [], 0, false, false, false, []));
+        var passes = DrivingReview.PassesOf(new LapToReview(samples, half - 1, half + steps, default, lap.Length, corners, cuts, default, [float.NaN, float.NaN, float.NaN], [], 0, []));
         TrackTrace.GiveBack(samples);
         return passes;
     }

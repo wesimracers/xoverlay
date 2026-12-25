@@ -81,13 +81,13 @@ public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car
 /// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
 public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust);
 
-public enum DoorKind : byte { SkipAStop, OtherTyres, Undercut, CoverRival, LongerStint }
+public enum DoorKind : byte { SkipAStop, OtherTyres, LongerStint }
 
 /// <summary>A choice that will soon be gone.</summary>
 /// <param name="LastLap">The last lap on which it can still be taken.</param>
 /// <param name="Worth">Seconds.</param>
 /// <param name="Need">What it asks for: saving per lap as a share (0.03 = 3%), else NaN.</param>
-public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, float Need, int Car);
+public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, float Need);
 
 public enum NextKind : byte { StopWindow, PlannedStop, RivalStop, LeaderLapsMe, LastLap, LowSun }
 
@@ -175,10 +175,6 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
-    /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race and while the track changes: nobody can know then.</summary>
-    public IReadOnlyList<float> PlaceChances { get; private set; } = [];
-    /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
-    public float LitreWorth { get; private set; } = float.NaN;
     /// <summary>What the newest plan was made from, as JSON of a few kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
     public byte[] Reasons => _input is null ? [] : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput);
 
@@ -377,8 +373,7 @@ public sealed partial class StrategyDesk : RaceModule
         var isRace = Race.Session is { IsRace: true };
         (Options, Plan, Window) = isRace ? (answer.Options, answer.Plan, answer.Window) : ([], null, (-1, -1));
         _wish = answer.Wish;
-        (Rejoin, FreeTyres, Goal, LitreWorth, PlaceChances) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.LitreWorth, answer.PlaceChances) : ([], 0, PaceGoal.None, float.NaN, []);
-        Doors = isRace ? answer.Doors : [];
+        (Rejoin, FreeTyres, Goal, Doors) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.Doors) : ([], 0, PaceGoal.None, []);
         if (answer.Letters.Count > 0 || !_begun) Letters = answer.Letters;
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
         _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;

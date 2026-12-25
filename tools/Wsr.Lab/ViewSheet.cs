@@ -98,7 +98,7 @@ internal static class ViewSheet
 
     private static IEnumerable<(string, DisplayList)> Maps(LookSettings look, FontSet fonts, float scale)
     {
-        var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6, false), new(0.88f, 5, 4, false) } };
+        var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6), new(0.88f, 5, 4) } };
         var pictures = new List<(string, DisplayList)>();
         var busy = DemoScript.Busy with { Player = 45 };
         Both("Three classes", Play(busy, 900), default);
@@ -161,7 +161,7 @@ internal static class ViewSheet
             Plan = a, Options = [a, b, c], Window = (17, 21), Letters = letters, Goal = hold, NetPosition = 7,
             Rejoin = [Back(14, 2.2f, 4), Back(14, 1.4f, 3), Back(13, 0.9f), Back(12, 0.2f), Back(11, 0.1f), Back(11, 0.1f), Back(10, 0.3f), Back(9, 0.1f)],
             Next = [new(NextKind.RivalStop, 18, 20, rival[1]), new(NextKind.RivalStop, 21, 23, rival[2]), new(NextKind.RivalStop, 14, 16, rival[0]), new(NextKind.LeaderLapsMe, 25, 25, 0)],
-            Doors = [new(DoorKind.SkipAStop, 21, 22, 0.03f, -1)],
+            Doors = [new(DoorKind.SkipAStop, 21, 22, 0.03f)],
         };
         var six = Plan(0, new PlannedStop(26, 58, float.NaN, 'M'));
         var window = before with
@@ -169,7 +169,7 @@ internal static class ViewSheet
             Lap = 24, Plan = six, Options = [], Window = (24, 29), Letters = [], NetPosition = 8, Goal = new(GoalKind.Push, GoalReason.CarAheadIsInReach, rival[1], 3, 8, float.NaN, 22),
             Rejoin = [Back(11, 1.8f, 4, Trust.Measured), Back(10, 1.1f, 2, Trust.Measured), Back(9, 0.2f, 0, Trust.Measured)],
             Next = [new(NextKind.RivalStop, 25, 27, rival[1]), new(NextKind.RivalStop, 26, 28, rival[2]), new(NextKind.RivalStop, 30, 32, rival[3]), new(NextKind.LowSun, 31, 38, -1)],
-            Doors = [new(DoorKind.CoverRival, 25, 9, float.NaN, rival[2]), new(DoorKind.OtherTyres, 28, 14, float.NaN, -1), new(DoorKind.Undercut, 27, 6, float.NaN, rival[1])],
+            Doors = [new(DoorKind.SkipAStop, 25, 9, 0.03f), new(DoorKind.OtherTyres, 28, 14, float.NaN), new(DoorKind.LongerStint, 27, 6, float.NaN)],
             Orders = [new(OrderWhen.OnLap, 34, "fuel")],
         };
         yield return Draw("Nothing known yet", new Outlook(3, 57));
@@ -180,7 +180,7 @@ internal static class ViewSheet
         yield return Draw("The stop is far away, plan B after one stop", before with
         {
             Lap = 16, Made = 1, Plan = b with { Stops = [new(29, 61, float.NaN, 'M'), new(43, 22, float.NaN, '\0')] }, Options = [b with { Stops = [new(29, 61, float.NaN, 'M'), new(43, 22, float.NaN, '\0')] }, a with { Stops = [new(36, 70, float.NaN, 'M')], Cost = 9 }],
-            Window = (27, 31), Doors = [new(DoorKind.SkipAStop, 16, 14, 0.07f, -1)], Goal = PaceGoal.None, Rejoin = [], Next = [new(NextKind.RivalStop, 17, 19, rival[1])],
+            Window = (27, 31), Doors = [new(DoorKind.SkipAStop, 16, 14, 0.07f)], Goal = PaceGoal.None, Rejoin = [], Next = [new(NextKind.RivalStop, 17, 19, rival[1])],
         });
         yield return Draw("Saving to the flag", window with
         {
@@ -190,7 +190,7 @@ internal static class ViewSheet
         yield return Draw("Lap 148 of a long race, gallons", window with
         {
             Lap = 148, MostLaps = 400, Plan = Plan(0, new PlannedStop(150, 88, float.NaN, 'H')), Window = (148, 153), Orders = [],
-            Next = [new(NextKind.RivalStop, 149, 151, rival[1]), new(NextKind.RivalStop, 152, 154, rival[2])], Doors = [new(DoorKind.LongerStint, 149, 11, float.NaN, -1)],
+            Next = [new(NextKind.RivalStop, 149, 151, rival[1]), new(NextKind.RivalStop, 152, 154, rival[2])], Doors = [new(DoorKind.LongerStint, 149, 11, float.NaN)],
         }, new LookSettings { Colors = look.Colors, MetricUnits = false });
         yield return Draw("Virtual energy, points nearly gone", before with
         {
