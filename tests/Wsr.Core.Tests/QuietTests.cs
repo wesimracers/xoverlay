@@ -33,14 +33,6 @@ public sealed class QuietTests
             Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { Program = program }, new ShieldSettings { BlockAll = all }, otherMonitor: true));
     }
 
-    /// <summary>Whenever another window comes in front of the game, Windows brings back what waits at the edges for a finger. That interrupts nobody.</summary>
-    [Theory]
-    [InlineData("Shell_TrayWnd")]
-    [InlineData("EdgeUiInputTopWndClass")]
-    [InlineData("EdgeUiInputWndClass")]
-    public void The_parts_of_the_desktop_belong_to_Windows(string type) =>
-        Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { Program = "explorer", Class = type }, new ShieldSettings { BlockAll = true }, otherMonitor: false));
-
     [Fact]
     public void What_the_user_just_did_himself_is_left_alone() =>
         Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { SinceUserActed = 1 }, new ShieldSettings(), otherMonitor: true));
@@ -72,7 +64,15 @@ public sealed class QuietTests
     [Fact]
     public void Other_overlays_the_task_switcher_and_unknown_programs_are_left_alone()
     {
-        foreach (var window in (StrangerWindow[])[Popup with { Overlay = true }, Popup with { Class = "XamlExplorerHostIslandWindow" }, Popup with { Program = "" }, Popup with { Program = "iRacingSim64DX11" }, Popup with { Program = "iracingui" }])
+        foreach (var window in (StrangerWindow[])[Popup with { Overlay = true }, Popup with { Class = "XamlExplorerHostIslandWindow" }, Popup with { Program = "explorer", Class = "EdgeUiInputTopWndClass" }, Popup with { Program = "" }, Popup with { Program = "iRacingSim64DX11" }, Popup with { Program = "iracingui" }])
             Assert.Equal(QuietDecision.Nothing, QuietRules.For(window, new ShieldSettings { BlockAll = true }, otherMonitor: true));
+    }
+
+    /// <summary>Whoever closes Explorer has no task bar any more.</summary>
+    [Fact]
+    public void Nobody_is_told_to_close_a_part_of_Windows()
+    {
+        Assert.Contains("Close it before the race", InterruptionAdvice.For("SomeUpdater", InterruptionResult.Hidden), StringComparison.Ordinal);
+        Assert.DoesNotContain("Close it", InterruptionAdvice.For("explorer", InterruptionResult.Hidden), StringComparison.Ordinal);
     }
 }

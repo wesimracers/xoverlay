@@ -25,7 +25,7 @@ internal sealed class SlowWorker : IWorker, IDisposable
         lock (_gate)
         {
             if (_thread is not null) return;
-            _thread = new Thread(Work) { Name = "old telemetry", IsBackground = true };
+            _thread = new Thread(Work) { Name = "old telemetry", IsBackground = true, Priority = ThreadPriority.Lowest };
             _thread.Start();
         }
     }
