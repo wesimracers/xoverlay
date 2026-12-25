@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Wsr.Core.Model;
 
@@ -11,7 +12,7 @@ namespace Wsr.Core.Setup.Cars;
 internal sealed class CarReader
 {
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
-        CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings",
+        CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "rideHeight", "wing", "settings",
             "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual", "rebuilt"],
         SettingWords = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
     private readonly JsonElement _ours;
@@ -119,8 +120,7 @@ internal sealed class CarReader
         {
             Paths = NamesOf(key, layers), Name = key.EndsWith(" (LMU)", StringComparison.Ordinal) ? key[..^6] : key, Class = Text(key, layers, "class"),
             Wheelbase = Number(key, layers, "wheelbase", 500, 6000) / 1000, WeightKg = Number(key, layers, "kg", 50, 10000), Checked = IsChecked(layers, "wheelbase", "kg"),
-            Hybrid = Yes(key, layers, "hybrid"), HasAbs = Yes(key, layers, "abs"), HasTractionControl = Yes(key, layers, "tractionControl"),
-            RideHeight = RideHeight(key, layers), Wing = Wing(key, layers), Settings = settings,
+            HasAbs = Yes(key, layers, "abs"), RideHeight = RideHeight(key, layers), Wing = Wing(key, layers), Settings = settings,
             TestOrder = [.. List(key, [new Layer(_ours, false), .. layers], "order").Where(id => Has(key, settings, id))],
             ManualOrder = [.. List(key, layers, "manualOrder").Where(id => Has(key, settings, id))],
             InCockpit = [.. List(key, layers, "cockpit").Where(id => Has(key, settings, id))],
@@ -128,7 +128,7 @@ internal sealed class CarReader
             Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
             Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],
             RebuiltIn = Last(key, layers, "rebuilt", "", "a year and a month: \"2026.12\"", json =>
-                json.ValueKind == JsonValueKind.String && json.GetString() is [_, _, _, _, '.', _, _] month && month.All(letter => letter == '.' || char.IsAsciiDigit(letter)) ? (true, month) : (false, "")),
+                json.ValueKind == JsonValueKind.String && json.GetString() is { } month && DateOnly.TryParseExact(month, "yyyy.MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? (true, month) : (false, "")),
             ManualUrl = Last(key, layers, "manual", "", "an address that begins with https://", json =>
                 json.ValueKind == JsonValueKind.String && json.GetString() is { } address && address.StartsWith("https://", StringComparison.Ordinal) ? (true, address) : (false, "")),
         };

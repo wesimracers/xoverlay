@@ -794,3 +794,15 @@ pt-BR | no | Você chegou quinto.
 pt-BR | yes | Você ainda está em quarto.
 es-ES | no | Saliste noveno.
 es-ES | yes | Sigues cuarto.
+# Where and when to pass only he can see.
+en | no | You can pass him on the left.
+en | no | Pass him on the inside now.
+en | no | Go now, he's braking.
+en | no | It's safe to pass.
+en | yes | That's your call, I can't see the gap from here.
+pt-BR | no | Passa ele por dentro agora.
+pt-BR | yes | Deixa ele passar.
+pt-PT | no | Passa-o por fora.
+es-ES | no | Adelántale por dentro ahora.
+es-ES | yes | Déjale pasar.
+es-419 | no | Pásalo por dentro.

@@ -2,6 +2,8 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
+using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
 
@@ -104,6 +106,68 @@ public sealed class CockpitOrderTests
         Assert.Equal(1, ahead.Interval, 0.2);
         Assert.InRange(_stage.Time - due.At, 45, 60);
         Assert.Equal(OrderWhen.GapOver, Assert.Single(Orders.Open).When);
+    }
+
+    [Fact]
+    public void What_he_wants_to_hear_in_every_race_is_watched_from_its_start_and_comes_again()
+    {
+        _stage.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.AheadWithin, Value = 2 }, new() { Kind = TellMeKind.BehindEvery, Value = 2 }, new() { Kind = TellMeKind.BehindWithin, Value = 5 }] };
+        // The car behind is within five seconds from the start on, which is no news. The one ahead goes from 3 seconds to 1 and back again, twice.
+        for (var i = 0; i < 2; i++)
+        {
+            _stage.Cars[1].LapTime = 61;
+            Run(120);
+            _stage.Cars[1].LapTime = 59;
+            Run(120);
+        }
+        Assert.Equal(2, _due.Count(due => due.Order is { When: OrderWhen.GapUnder, Side: Side.Ahead, Topic: "gap-ahead" }));
+        Assert.Equal(4, _due.Count(due => due.Order is { When: OrderWhen.EveryLaps, Side: Side.Behind, Topic: "gap-behind" }));
+        Assert.Equal(6, _due.Count);
+        // They take no place away from what he orders while he drives.
+        Assert.Null(Orders.Newest);
+        for (var lap = 50; lap < 50 + OrderBook.Most; lap++) Assert.True(Ask(OrderWhen.OnLap, lap));
+        Assert.True(Orders.IsFull);
+        Assert.False(Ask(OrderWhen.OnLap, 60));
+        Assert.Equal(55, Orders.Newest!.Value);
+        // The app falls over and comes back: all of them are there again.
+        var kept = RaceInputs.FromText(RaceInputs.Of(_stage.Race).ToText());
+        Orders.Reset();
+        kept.GiveTo(_stage.Race, before: null, withSettings: false);
+        Run(1);
+        Assert.Equal((3 + OrderBook.Most, true, 55), (Orders.Open.Count, Orders.IsFull, Orders.Newest!.Value));
+    }
+
+    [Fact]
+    public void One_that_he_has_stopped_stays_away_until_the_next_race_also_when_he_changes_another()
+    {
+        TellMe ahead = new() { Kind = TellMeKind.AheadWithin, Value = 2 }, fuel = new() { Kind = TellMeKind.FuelBelow, Value = 3 };
+        _stage.Race.Settings = new RaceSettings { TellMe = [ahead, fuel] };
+        Run(1);
+        Assert.True(Orders.Remove(Orders.Open[0]));
+        _stage.Race.Settings = new RaceSettings { TellMe = [ahead, new() { Kind = TellMeKind.FuelBelow, Value = 5 }] };
+        Run(1);
+        Assert.Equal((OrderWhen.FuelUnder, 5), (Assert.Single(Orders.Open).When, Orders.Open[0].Value));
+        _stage.Race.Settings = new RaceSettings();
+        Run(1);
+        Assert.Empty(Orders.Open);
+        _stage.Race.Settings = new RaceSettings { TellMe = [ahead, fuel] };
+        Orders.Reset();
+        Run(1);
+        Assert.Equal(2, Orders.Open.Count);
+    }
+
+    [Fact]
+    public void Only_a_race_has_them_and_after_a_restart_of_the_app_none_is_there_twice()
+    {
+        _stage.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.AheadEvery, Value = 5 }] };
+        Assert.True(Orders.Add(new Order(OrderWhen.EveryLaps, 5, "gap-ahead", Side.Ahead, OrderBook.WholeRace)));
+        Run(1);
+        Assert.Single(Orders.Open);
+
+        var practice = new LapsStage(3, at: -0.3, kind: SessionKind.Practice) { Phase = SessionPhase.Racing };
+        practice.Race.Settings = _stage.Race.Settings;
+        practice.Run(100);
+        Assert.Empty(practice.Race.Orders.Open);
     }
 
     [Fact]

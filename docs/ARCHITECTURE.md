@@ -66,7 +66,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 | Race | waits for the game, updates the race state, paints overlays, runs questions from others | never waits for anything else, allocates nothing on ordinary frames |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
@@ -92,7 +92,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 - Numbers format the same everywhere: the whole app runs without cultures.
 - Catch exceptions only where something sensible can be done: at the edge of a thread, a module, a file or a service. Then log once and carry on without that part.
 - Every rule that is easy to get wrong has a test with a name that reads like a sentence. Tests run without Windows, without a game, without internet and without private recordings.
-- What stands in for something else in tests is in `tests/Shared`, once: the games (`FakeIRacing`, and `FakeGame` beside the tests of its readers), the internet (`FakeWeb`, `SlowBody`), what was learned (`KeptKnowledge`), logins (`MemorySecrets`), a clock (`StandingClock`), the app behind a page (`Stage`), a folder that goes with the test (`WithFolder`). `Demo/RaceSimulator` plays the races, and a `Plant` lets something happen in them.
+- What stands in for something else in tests is in `tests/Shared`, once: the games (`FakeIRacing`, and `FakeGame` beside the tests of its readers), the internet (`FakeWeb`, `SlowBody`), what was learned (`KeptKnowledge`), logins (`MemorySecrets`), the clock (`StandingClock`, and `FakeTime` where timers have to ring), the app behind a page (`Stage`), a folder that goes with the test (`WithFolder`). `Demo/RaceSimulator` plays the races, and a `Plant` lets something happen in them.
 
 ## Folders of the user
 

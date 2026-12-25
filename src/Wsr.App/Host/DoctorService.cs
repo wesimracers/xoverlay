@@ -47,7 +47,7 @@ internal sealed class DoctorService : IAppService
         loop.Watch(NoticeSession);
         var data = app.Folders;
         Add(() => [Checks.Game(loop.Status.Problem)]);
-        Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never)]);
+        Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never), Checks.Setup(AppIni.WhyNoSetup(AppIni.UsualPlace))]);
         Add(() => Checks.SharedData(data.Problem, data.Ahead));
         Add(() => [Checks.Drive(Path.GetPathRoot(data.Data)!.TrimEnd('\\'), FreeBytes(data.Data))]);
         Add(() => [Checks.Power(PowerNow())]);
@@ -55,6 +55,7 @@ internal sealed class DoctorService : IAppService
         Add(() => Checks.Parts(_parts));
         Add(() => Checks.OtherPrograms(Programs.Running(Checks.OtherProgramNames), EngineerTalks));
         Add(() => [Checks.Microphone(MicrophoneIsBlocked(), EngineerTalks && app.Service<IEngineerDesk>().Crew.Ears.Length > 0)]);
+        Add(() => [Checks.GarageCover(_settings.Stream.GarageCover, Programs.Runs(["obs64"]), app.Service<IStreamPages>().CoverNow)]);
         Add(OnTheGrid);
     }
 

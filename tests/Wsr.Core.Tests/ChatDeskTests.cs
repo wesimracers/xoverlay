@@ -104,12 +104,21 @@ public sealed class ChatDeskTests : WithFolder
 
     private int Answers => _web.Calls.Count(call => call.Address == Write);
 
+    /// <summary>The page with the real desk behind it.</summary>
+    private Stage Page()
+    {
+        var app = new StandInApp();
+        app.Settings.Chat = _settings.Chat;
+        app.Extras.Insert(0, _desk);
+        return new Stage(app, [new ChatPage()], height: 3000);
+    }
+
     /// <summary>Lets the page look at the desk a few times, as it does every second.</summary>
-    private async Task LookAt(ChatWindow page)
+    private async Task LookAt(Stage page)
     {
         for (var i = 0; i < 4; i++)
         {
-            page.Happen(default);
+            page.Send(default);
             await _desk.DoneAsync();
             _time.Advance(0.6);
             await _desk.DoneAsync();
@@ -354,12 +363,12 @@ public sealed class ChatDeskTests : WithFolder
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        var page = new ChatWindow(_settings, _desk);
+        var page = Page();
         page.Click("Write an answer, or record it");
         await Dictate();
         await LookAt(page);
         Assert.Equal("thanks, box in two laps", _panel.Draft);
-        Assert.Contains("thanks, box in two laps", page.Shown);
+        Assert.Contains("thanks, box in two laps", page.Texts);
     }
 
     [Fact]
@@ -367,7 +376,7 @@ public sealed class ChatDeskTests : WithFolder
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        var page = new ChatWindow(_settings, _desk);
+        var page = Page();
         page.Click("Write an answer, or record it");
         page.Type("on my way");
         await LookAt(page);
@@ -377,7 +386,7 @@ public sealed class ChatDeskTests : WithFolder
         await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
         await LookAt(page);
         Assert.Equal("", _panel.Draft);
-        Assert.Contains("Write an answer, or record it", page.Shown);
+        Assert.Contains("Write an answer, or record it", page.Texts);
     }
 
     [Fact]
@@ -444,8 +453,8 @@ public sealed class ChatDeskTests : WithFolder
         await Dictate();
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);
-        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection."), step: 0);
-        Assert.Equal(("Probably not sent: no connection.", "thanks, box in two laps"), (_panel.Note, _panel.Draft));
+        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection.") && _panel.Note == "Probably not sent: no connection.", step: 0);
+        Assert.Equal("thanks, box in two laps", _panel.Draft);
         line.Arrive(Message("9", "Driver", "thanks, box in two laps", user: "100"));
         await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
     }
@@ -505,7 +514,7 @@ public sealed class ChatDeskTests : WithFolder
         _web.On(Write, 401, "{}").On("https://id.twitch.tv/oauth2/token", 400, """{"status":400,"message":"Invalid refresh token"}""");
         Press(CommandKind.SendReply);
         await _time.Until(() => _voice.Said.Contains(certain), step: 0);
-        Assert.Equal("Not sent: The Twitch login has ended. Please sign in again.", _panel.Note);
+        await _time.Until(() => _panel.Note == "Not sent: The Twitch login has ended. Please sign in again.", step: 0);
         _time.Advance(3);
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);
@@ -600,7 +609,7 @@ public sealed class ChatDeskTests : WithFolder
         await Drive(seconds: 8, listen: 2.9);
         Assert.Empty(_voice.Said);
         await Drive(seconds: 0.2, listen: 3.1);
-        await _time.Until(() => View.Reading, step: 0);
+        await _time.Until(() => View.Reading && !_voice.Said.IsEmpty, step: 0);
         await Drive(seconds: 0.2, listen: 0);
         await _time.Until(() => !View.Reading, step: 0);
         Assert.Equal(["Mark: how are the tyres?"], _voice.Said);
@@ -756,8 +765,7 @@ public sealed class ChatDeskTests : WithFolder
         Assert.DoesNotContain("write", FakeWeb.BodyOf(_web.Calls.First()));
         _web.On("https://id.twitch.tv/oauth2/token", 200, """{"access_token":"a5","refresh_token":"r5","scope":["user:read:chat"]}""");
         Prepare();
-        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
-        Assert.Null(View.SignIn);
+        await _time.Until(() => View is { SignIn: null } && View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
         // Answers are switched on later: now, and not before, the page asks for the further right.
         Assert.False(View.TwitchNeedsLogin);
         _settings.Chat.Replies = true;
@@ -854,7 +862,7 @@ public sealed class ChatDeskTests : WithFolder
         Press(CommandKind.Mark);
         await _time.Until(() => _notices.Count == 1);
         Assert.Equal("No mark in Twitch: please sign in on the chat page", _notices[0]);
-        Assert.Contains("Sign in with Twitch", new ChatWindow(_settings, _desk).Shown);
+        Assert.Contains("Sign in with Twitch", Page().Texts);
     }
 
     [Fact]
@@ -864,7 +872,7 @@ public sealed class ChatDeskTests : WithFolder
         _web.On(Validate, 200, """{"login":"driver","user_id":"100"}""").On("https://api.twitch.tv/helix/users?login=nobody", 200, """{"data":[]}""");
         _desk.Apply(_settings);
         await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Twitch)?.Health == Health.Attention);
-        Assert.DoesNotContain("Sign in again", new ChatWindow(_settings, _desk).Shown);
+        Assert.DoesNotContain("Sign in again", Page().Texts);
     }
 
     [Fact]
@@ -886,7 +894,7 @@ public sealed class ChatDeskTests : WithFolder
         _settings.Chat.YouTubeChannel = " https://youtu.be/abcdefghijk ";
         for (var i = 0; i < 50; i++)
         {
-            _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, 200, "[]");
+            _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, _ => new WebAnswer(200, [], new SlowBody()));
             _settings.Chat.YouTube = true;
             _desk.Apply(_settings);
             await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);

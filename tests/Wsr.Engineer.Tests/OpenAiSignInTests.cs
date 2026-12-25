@@ -15,7 +15,7 @@ public sealed class OpenAiSignInTests : IDisposable
     private static readonly RSA OpenAi = RSA.Create(1024);
     private readonly FakeWeb _web = new();
     private readonly MemorySecrets _secrets = new();
-    private readonly ManualClock _clock = new();
+    private readonly FakeTime _clock = new();
     private readonly DotNetWeb _browser = new();
     private readonly List<Dictionary<string, string>> _asked = [];
     private readonly List<ChatGptSignIn> _all = [];
@@ -169,7 +169,7 @@ public sealed class OpenAiSignInTests : IDisposable
     public async Task Other_pages_in_the_browser_cannot_answer_for_openai()
     {
         var statuses = new List<int>();
-        var app = App(asked => Accepts(asked));
+        App(asked => Accepts(asked));
         using var second = new ChatGptSignIn(_web, _secrets, address =>
         {
             var asked = address.Split('?')[1].Split('&').Select(field => field.Split('=')).ToDictionary(field => field[0], field => Uri.UnescapeDataString(field[1]));

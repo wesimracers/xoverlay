@@ -47,6 +47,9 @@ internal sealed class ChatService : IAppService
 
     public string Name => "Chat";
 
+    /// <summary>The driver speaks an answer. Any thread.</summary>
+    public bool Dictates => _desk.View.Recording;
+
     public ServiceState State
     {
         get
