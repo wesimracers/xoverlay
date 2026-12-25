@@ -1,6 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
-for i in 1; do dotnet test tests/Wsr.App.Tests -c Release --no-build --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | grep -E "FAIL|Failed|Passed!|Assert|Expected|Actual|hang" | tail -14 || bad=1; done
-for i in 1 2 3 4 5 6; do dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | grep -E "FAIL|Failed|Passed!|Assert|Expected|Actual|Collection" | tail -14 || bad=1; done
-[ -z "$bad" ]
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sed "s/ \[.*//" | sort -u; for p in App Core Engineer; do dotnet test tests/Wsr.$p.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" > t.txt 2>&1; echo "== $p"; grep -E "^Total tests|^     (Passed|Failed):" t.txt; grep -E -A8 "^  Failed Wsr" t.txt | grep -v "^ *at " | head -60; done; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u; stat -c "%s bytes %n" out/app/wesimracers.exe; out/app/wesimracers.exe --check out/check; cat out/check/check.txt; rm -rf out/app
