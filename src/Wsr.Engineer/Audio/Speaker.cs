@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 
@@ -39,7 +40,9 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     /// <summary>What the driver has set for single speakers, see <see cref="Core.Settings.EngineerSettings.SpeakerDelays"/>.</summary>
     public IReadOnlyDictionary<string, int> Delays { get; set; } = new Dictionary<string, int>();
 
+    /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
     public IReadOnlyList<AudioDevice> Devices => _devices.Get();
+    /// <summary>What is wrong and what to do, for the user. Empty when all is well.</summary>
     public string Problem => _problem;
     public TimeSpan Heard => _mixer.Heard(Now);
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
@@ -151,9 +154,9 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                         Write(open, _ahead);
                     }
                     else if (Refill(open)) (tookSound, failingSince, _hangs) = (Now, double.NaN, 0);
-                    else if (Now - tookSound > Patience / 2) throw new SoundException(SoundException.Stalled);
+                    else if (Now - tookSound > Patience / 2) throw new ExternalException("It takes no sound any more.", SoundFault.Stalled);
                 }
-                catch (SoundException fault)
+                catch (ExternalException fault)
                 {
                     Close(ref open);
                     if (!StillMine()) return;
@@ -218,12 +221,12 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
             var open = system.OpenSpeaker(asked);
             return (open, open.Muted ? "wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it." : "");
         }
-        catch (SoundException fault) when (asked.Length > 0)
+        catch (ExternalException fault) when (asked.Length > 0)
         {
-            return (system.OpenSpeaker(""), fault.Code switch
+            return (system.OpenSpeaker(""), fault.ErrorCode switch
             {
-                SoundException.NotFound or SoundException.PulledOut => "The chosen speaker is not connected, so the Windows default is used.",
-                SoundException.InUse => "Another program keeps the chosen speaker for itself, so the Windows default is used.",
+                SoundFault.NotFound or SoundFault.PulledOut => "The chosen speaker is not connected, so the Windows default is used.",
+                SoundFault.InUse => "Another program keeps the chosen speaker for itself, so the Windows default is used.",
                 _ => "The chosen speaker does not work, so the Windows default is used.",
             });
         }
@@ -263,11 +266,11 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
         open = null;
     }
 
-    private static string Explain(SoundException fault) => fault.Code switch
+    private static string Explain(ExternalException fault) => fault.ErrorCode switch
     {
-        SoundException.NotFound => "No speaker or headset found. Plug one in, or switch it on in the Windows sound settings.",
-        SoundException.InUse => "Another program keeps the speaker for itself. Close that program or choose another speaker.",
-        SoundException.NoService => "The sound service of Windows is not running. Restart the PC.",
-        _ => $"The speaker does not work. Plug it in again or choose another one. (Windows says {fault.Code:X8})",
+        SoundFault.NotFound => "No speaker or headset found. Plug one in, or switch it on in the Windows sound settings.",
+        SoundFault.InUse => "Another program keeps the speaker for itself. Close that program or choose another speaker.",
+        SoundFault.NoService => "The sound service of Windows is not running. Restart the PC.",
+        _ => $"The speaker does not work. Plug it in again or choose another one. (Windows says {fault.ErrorCode:X8})",
     };
 }

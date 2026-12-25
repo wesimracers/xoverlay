@@ -168,7 +168,7 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
         var origin = OriginOf(setups, setup);
         // Tyre pressures are left out everywhere: nobody shall give advice on them.
         return new SetupForAi(LabelOf(setups, setup), origin, IsRestricted(origin) ? null :
-            [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting or LineKind.Reading, Area: not Area.Pressure }).Select(line => new SettingForAi(line.Meaning.Id, line.Meaning.Name, line.Text, line.Meaning.Kind == LineKind.Reading))]);
+            [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting or LineKind.Reading, Area: not Area.Pressure }).Select(line => new SettingForAi(line.Meaning.Id, line.Text, line.Meaning.Kind == LineKind.Reading))]);
     }
 
     public IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to)

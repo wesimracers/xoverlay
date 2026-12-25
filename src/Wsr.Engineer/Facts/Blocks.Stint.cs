@@ -126,7 +126,7 @@ internal sealed partial class Blocks
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
         }
-        if (plan?.Stops.Count > 0 && desk.FreeTyres > 0) Sheet.Word("new_tyres_cost_no_time", "yes");
+        if (plan?.Stops.Count > 0 && desk.FreeTyres == 4) Sheet.Word("new_tyres_cost_no_time", "yes");
         Put("loss", desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
@@ -205,7 +205,7 @@ internal sealed partial class Blocks
         var word = goal.Kind switch { GoalKind.Push => "push", GoalKind.Save => "save", _ => "hold" };
         if (goal.Kind == GoalKind.None || (call.StartsWith("goal.", StringComparison.Ordinal) && call[5..] != word)) return;
         Sheet.Word("call", word);
-        Word("why", goal.Reason switch
+        Word("why", race.Strategy.MeetsAfterStops(goal) ? "after_stops" : goal.Reason switch
         {
             GoalReason.CarBehindIsAThreat => "car_behind", GoalReason.CarAheadIsInReach => "car_ahead", GoalReason.NobodyNear => "nobody_near", GoalReason.SavingSkipsAStop => "skips_stop",
             GoalReason.SavingReachesTheFlag => "reaches_flag", GoalReason.PointsNearlyGone => "points", _ => null,
@@ -254,14 +254,10 @@ internal sealed partial class Blocks
     public void DoorOf(in Door door, string block = "door")
     {
         Sheet.Block(block);
-        Sheet.Word("to", door.Kind switch
-        {
-            DoorKind.SkipAStop => "skip_a_stop", DoorKind.OtherTyres => "change_tyres", DoorKind.Undercut => "undercut", DoorKind.CoverRival => "stay_ahead_of_him", _ => "go_longer",
-        });
+        Sheet.Word("to", door.Kind switch { DoorKind.SkipAStop => "skip_a_stop", DoorKind.OtherTyres => "change_tyres", _ => "go_longer" });
         if (door.Kind == DoorKind.OtherTyres && HasMe) Word("tyre", race.Tyres.Kind(race.Me) switch { TyreKind.Wet => "dry", TyreKind.Dry => "wet", _ => null });
         if (door.LastLap > 0) Sheet.Add("last_lap", door.LastLap, FactKind.LapNumber, 0, Trust.Estimated);
         Put("save", door.Need, FactKind.Share, 0, Trust.Estimated);
         Put("worth", door.Worth, FactKind.Seconds, 0, Trust.Estimated);
-        if (door.Car >= 0 && race.Info.Driver(door.Car) is { CarNumber.Length: > 0 } driver) Sheet.Outside("car", driver.CarNumber.TrimStart('#'), 6);
     }
 }

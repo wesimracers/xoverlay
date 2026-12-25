@@ -33,11 +33,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Parts _parts;
     private readonly Shell _shell;
     private readonly bool _demo;
-    private int _savedMark;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
+    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
         _instance = this;
         _demo = demo;
@@ -70,11 +69,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
 
-    public void Save(bool sameStep = false)
-    {
-        _savedMark++;
-        _store.Commit(sameStep);
-    }
+    public void Save(bool sameStep = false) => _store.Commit(sameStep);
 
     public void Undo() => _store.Undo();
 
@@ -283,11 +278,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private static nint CreateWindow()
     {
-        fixed (char* name = WindowClass)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            User32.RegisterClassEx(type);
-        }
+        User32.RegisterWindow(WindowClass, &Handler);
         return User32.CreateWindowEx(0, WindowClass, "wesimracers host", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
     }
 
