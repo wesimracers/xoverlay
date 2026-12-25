@@ -48,6 +48,27 @@ public sealed class OwnWordsTests
         Assert.NotNull(words.Own);
     }
 
+    /// <summary>However he puts it, once explained the word is understood.</summary>
+    [Theory]
+    [InlineData("en", "It got sleepy after five laps.")]
+    [InlineData("en", "It's sleepier now.")]
+    [InlineData("en", "I've got a sleepy rear again.")]
+    [InlineData("en", "Our car is sleepy today.")]
+    [InlineData("en", "With the new wing the car feels sleepy compared to yesterday.")]
+    [InlineData("en", "Better, but still sleepy.")]
+    [InlineData("en", "The tyres feel sleepy.")]
+    [InlineData("pt-BR", "Eu acho que tá bobo.")]
+    [InlineData("pt-BR", "Na saída tá bobo.")]
+    [InlineData("pt-BR", "Na curva três tá bobo.")]
+    [InlineData("pt-BR", "Tô sentindo ele bobo.")]
+    [InlineData("pt-BR", "Por que tá tão bobo?")]
+    [InlineData("pt-PT", "O carro está bobo outra vez.")]
+    [InlineData("es-ES", "Creo que está nerviosa.")]
+    [InlineData("es-ES", "A la salida está nervioso.")]
+    [InlineData("es-ES", "Lo noto nervioso otra vez.")]
+    [InlineData("es-419", "El auto se puso nervioso.")]
+    public void His_word_is_understood_however_he_puts_it(string language, string said) => Assert.True(GarageWords.Read(said, Languages.Parse(language), His) is { HasComplaint: true, Own: not null });
+
     /// <summary>For each of them our own lists have a word that is read in the place of his.</summary>
     [Fact]
     public void His_word_can_stand_for_everything_that_we_know_of_a_car()

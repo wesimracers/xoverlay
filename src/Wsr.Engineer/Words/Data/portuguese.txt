@@ -564,7 +564,7 @@ garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na 
 # "Com boba quero dizer ...", and "não, quero dizer ...".
 garage.mean = quero dizer | eu quero dizer | quis dizer | eu quis dizer | queria dizer | eu queria dizer | quer dizer | significa | ou seja | ^ esta errado $ | ^ errado $ | isso esta errado | nao foi isso | nao é isso | nao era isso | entendeu mal | percebeste mal
 car.define = com | digo | falo | dizer | a palavra
-car.part = carro | ele | ela | frente | traseira | dianteira | traseiro | dianteiro | bico | rabo | eixo | direcao | volante | freio | freios | travao | travoes | suspensao | equilibrio | acerto | afinacao | setup | tudo | parte
+car.part = carro | ele | ela | frente | traseira | dianteira | traseiro | dianteiro | bico | rabo | eixo | direcao | volante | freio | freios | travao | travoes | suspensao | equilibrio | acerto | afinacao | setup | tudo | parte | bicho | maquina | carrinho
 # With "é" and "foi" these can be the race or a person too.
 car.it = ele | ela | tudo | acerto | afinacao | setup
 # Said of the tyres it may be one of his words, but more often they are only worn: no question about that.
@@ -576,9 +576,14 @@ car.him =
 car.is = é | sao | era | foi | ser | sido
 car.aux = tem | tinha | se | vai | vem | vinha | que
 car.so = um | uma | muito | muita | tao | bem | bastante | super | demais | pouco | bocado | bocadinho | pouquinho | mais | ainda | sempre | todo | toda | totalmente | completamente | extremamente | meio | meia | assim | tipo | como | de | do | da | novo | agora | so | tambem | vezes
-  | quase | feito | caramba | porra | puta | foda | mesmo | realmente | simplesmente | hoje | ontem | aqui | la | com
+  | quase | feito | caramba | porra | puta | foda | mesmo | realmente | simplesmente | hoje | ontem | aqui | la | com | por
 car.a = um | uma | o | a
 car.like = como | tipo | feito
+car.that = que
+car.we = eu
+# "Na saída tá ...": nobody says who, and it is the car.
+car.place = entrada | saida | meio | freada | travagem | reta | zebra | zebras | curva | curvas | apice
+car.noun = corrida
 # "O Porsche da frente".
 car.of = da | de | do | na | no
 car.vague = nervoso | nervosa | nervosos | nervosas | inquieto | inquieta | burro | burra | dormindo | pesado | pesada | leve | duro | dura | mole | macio | macia | preso | presa

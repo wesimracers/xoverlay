@@ -51,9 +51,9 @@ internal sealed partial class SetupTalk
         return IsPuzzling(words, canThink) && MayAsk(words.Puzzle, race) ? AskWord(race, new WordQuestion(words.Puzzle, words, _asks)) : null;
     }
 
-    /// <summary>He has said something about his car, and the deciding word means nothing to us. "It was brutal" is a question for a brain, when there is one.</summary>
+    /// <summary>He has said something about his car, and the deciding word means nothing to us. "It was brutal" and long stories are for a brain, when there is one.</summary>
     private bool IsPuzzling(GarageWords words, bool canThink) =>
-        words is { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } && !words.Any(OtherWishes)
+        words is { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } && !words.Any(OtherWishes) && !(canThink && words.Unknown > GarageWords.TooManyUnknown)
         && (Expects ? (words.Has & ~Beside) == 0 : words.About == GarageWords.Of.Car || (words.About == GarageWords.Of.It && !canThink));
 
     private bool MayAsk(string word, RaceState race) => Hears && !race.Frame.Player.Driving && _ignored < MostIgnored && !WasAsked(word) && !IsName(word, race);

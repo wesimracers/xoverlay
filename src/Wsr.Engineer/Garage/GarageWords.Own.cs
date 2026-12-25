@@ -12,7 +12,7 @@ public sealed partial record GarageWords
     /// <summary>More words that mean nothing to us than this, and a brain understands the sentence better.</summary>
     internal const int TooManyUnknown = 3;
 
-    /// <summary>What he says of his car and nobody understands, "sleepy" of "it feels sleepy". Empty when there is no such word, or too much in the sentence that is strange.</summary>
+    /// <summary>What he says of his car and nobody understands, "sleepy" of "it feels sleepy". Empty when there is no such word.</summary>
     internal string Puzzle { get; init; } = "";
     /// <summary>How sure it is that the word is about his car now. Nobody: "sleepy" alone, or "with sleepy I mean ...".</summary>
     internal Of About { get; init; }
@@ -122,12 +122,12 @@ public sealed partial record GarageWords
         return null;
     }
 
-    /// <summary>"Nervioso" is "nerviosa", and nobody hears an accent.</summary>
+    /// <summary>"Nervioso" is "nerviosa", "sleepier" is "sleepy", and nobody hears an accent.</summary>
     internal static bool IsSame(string one, string other)
     {
         return Stem(Token.Fold(one)) == Stem(Token.Fold(other));
 
-        static string Stem(string word) => word.Length < 4 ? word : word.TrimEnd('s') is [.. var stem, 'a' or 'o'] ? stem : word;
+        static string Stem(string word) => word.Length < 4 ? word : word.EndsWith("ier", StringComparison.Ordinal) ? word[..^3] + "y" : word.TrimEnd('s') is [.. var stem, 'a' or 'o'] ? stem : word;
     }
 
     /// <summary>"It feels a bit ...", "the rear is ..." and "it has a ... rear" are said of the car, "I feel ...", "he is ..." and "the red car is ..." are not.</summary>
@@ -150,8 +150,11 @@ public sealed partial record GarageWords
         // "Senti dor" is himself, "lo noto torpe" the car.
         if (Is("car.find", i) && !Is("car.him", i - 1)) return Of.Others;
         var isPlain = !isBeforePart;
-        for (; Is("car.feels", i) || Is("car.so", i) || Is("car.aux", i); i--) isPlain &= !Is("car.feels", i) || Is("car.is", i);
+        for (; !IsStart(i) && (Is("car.feels", i) || Is("car.so", i) || Is("car.aux", i)); i--) isPlain &= !Is("car.feels", i) || Is("car.is", i);
         if (IsStart(i)) return isPlain ? Of.It : Of.Car;
+        // "I've got a ... rear", and "na curva três tá ...": there nobody says who.
+        if (isBeforePart && Is("car.we", i)) return Of.Car;
+        if (!isPlain && Is("car.place", line[i].Word.Length == 0 ? i - 1 : i)) return Of.Car;
         if (Is("car.tyres", i)) return Of.Near;
         return !Is("car.part", i) || !IsHis(i) ? Of.Others : isPlain && Is("car.it", i) ? Of.It : Of.Car;
 
@@ -165,13 +168,14 @@ public sealed partial record GarageWords
             return line[before].Word.Length == 0 || IsAround(line[before], lexicon) || Longest(line, before, lexicon).Length > 0;
         }
 
-        bool IsStart(int here) => here < 0 || line[here] == Break;
+        // "Eu acho que tá ..." begins anew behind the "que".
+        bool IsStart(int here) => here < 0 || line[here] == Break || (Is("car.that", here) && Is("car.find", here - 1));
         bool Is(string list, int here) => here >= 0 && here < line.Count && lexicon[list].Contains(line[here].Word);
     }
 
     /// <summary>"It was a hard fight" and "light rain" are not about the car.</summary>
     private static bool IsOfAnother(List<Item> items, int at, int length, Lexicon lexicon) =>
-        at + length < items.Count && (lexicon["car.plain"].Contains(items[at + length].Word) || (IsNoun(items, at, lexicon) && IsStrange(items[at + length], lexicon)));
+        at + length < items.Count && (lexicon["car.noun"].Contains(items[at + length].Word) || (IsNoun(items, at, lexicon) && IsStrange(items[at + length], lexicon)));
 
     /// <summary>"A" stands before it, and something before that.</summary>
     private static bool IsNoun(List<Item> items, int at, Lexicon lexicon) => at > 1 && lexicon["car.a"].Contains(items[at - 1].Word);

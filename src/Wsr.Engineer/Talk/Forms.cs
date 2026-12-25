@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Wsr.Core.Race;
+using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
@@ -86,10 +87,9 @@ internal static class Forms
 
     /// <summary>What he has said about the car, in the words of our own hearing.</summary>
     /// <param name="said">His words as they were understood.</param>
-    /// <param name="heard">The same as we read it ourselves. A word that he has explained counts more than what a brain takes it for.</param>
-    /// <param name="strange">The one word in it that nobody knows, which makes the complaint of the brain a guess.</param>
+    /// <param name="own">What his own words for the car mean. That counts more than what a brain takes them for, and a word that nobody knows makes its complaint a guess.</param>
     /// <returns>Null when there is nothing in it.</returns>
-    public static GarageWords? SetupFrom(string form, string said, GarageWords? heard, string strange, out string why)
+    public static GarageWords? SetupFrom(string form, string said, Language language, IReadOnlyList<OwnWord> own, out string why)
     {
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
         why = "";
@@ -98,9 +98,16 @@ internal static class Forms
         var words = new GarageWords
         {
             Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? (float)minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
-            Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN, FromBrain = true, Puzzle = heard is { HasComplaint: true } ? "" : heard is { Puzzle.Length: > 0 } ? heard.Puzzle : strange,
+            Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN, FromBrain = true,
         };
-        if (heard is { Own: { } own, HasComplaint: true }) words = words with { Complaint = heard.Complaint, Where = heard.Where, Own = own };
+        var heard = GarageWords.Read(said, language, own);
+        if (heard is { Own: { } his, HasComplaint: true }) words = words with { Complaint = heard.Complaint, Where = heard.Where, Own = his };
+        else if (heard is not { HasComplaint: true })
+        {
+            var strange = heard is { Puzzle.Length: > 0 } ? heard.Puzzle : GarageWords.StrangeIn(said, language);
+            // "The Porsche is sleepy": that this is his car only the brain knows, and what it means only he.
+            words = words.HasComplaint && own.LastOrDefault(one => GarageWords.IsSame(one.Word, strange)) is { } known ? words.As(known.Means, known.Where) with { FromBrain = true, Own = known } : words with { Puzzle = strange };
+        }
         if (words.Has != Says.None || !float.IsNaN(words.Minutes) || words.HasComplaint) return words;
         why = "The form is empty. Answer him yourself.";
         return null;

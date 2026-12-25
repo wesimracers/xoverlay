@@ -113,9 +113,9 @@ public sealed partial record GarageWords
     public static GarageWords? Read(string said, Language language, IReadOnlyList<OwnWord>? own = null)
     {
         var words = Read(said, Lexicon.For(language), own ?? []);
-        if (words is not null || language == Language.English) return words;
-        // One English word in a sentence of another language proves nothing.
-        return Read(said, Lexicon.For(Language.English), own ?? []) is { } english && (english.Unknown == 0 || english is { Puzzle.Length: > 0, Strange.Length: > 0, About: Of.It or Of.Car }) ? english : null;
+        if (language == Language.English || words is { Puzzle: "" } or { About: Of.It or Of.Car }) return words;
+        // Many mix it in, but one English word in a sentence of another language proves nothing.
+        return Read(said, Lexicon.For(Language.English), own ?? []) is { } english && (english.Unknown == 0 || english is { Puzzle.Length: > 0, Strange.Length: > 0, About: Of.It or Of.Car }) ? english : words;
     }
 
     private static GarageWords? Read(string said, Lexicon lexicon, IReadOnlyList<OwnWord> own) => ReadAll(said, lexicon, own) is { IsEmpty: false } words ? words : null;
@@ -175,7 +175,7 @@ public sealed partial record GarageWords
         // "It's sleepy on exit" is the car, and so is "the car sleeps on exit" when that is the only strange word.
         var isPlaced = where != FeelingPhase.Everywhere;
         if (words.About switch { Of.It => isPlaced || (has & (Says.Front | Says.Rear)) != 0, Of.Near => isPlaced && words.Strange.Length > 0, _ => false }) words = words with { About = Of.Car };
-        if (unknown > TooManyUnknown) words = words with { Puzzle = "", Strange = "" };
+        if (unknown > TooManyUnknown) words = words with { Strange = "" };
         if (words.About == Of.Near) words = words with { Puzzle = "" };
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };
         // "Let me try third in turn five."

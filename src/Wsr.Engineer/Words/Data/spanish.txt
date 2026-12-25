@@ -553,21 +553,26 @@ garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | 
 # "Con nerviosa quiero decir ...", and "no, quiero decir ...".
 garage.mean = quiero decir | yo quiero decir | quise decir | queria decir | quiere decir | significa | o sea | me refiero a | me referia a | ^ esta mal $ | eso esta mal | ^ equivocado $ | no es eso | no era eso | entendiste mal | has entendido mal
 car.define = con | digo | decir | la palabra
-car.part = coche | auto | carro | él | morro | trompa | cola | trasera | trasero | delantera | delantero | culo | eje | direccion | volante | freno | frenos | suspension | equilibrio | reglaje | setup | todo | parte
+car.part = coche | auto | carro | él | morro | trompa | cola | trasera | trasero | delantera | delantero | culo | eje | direccion | volante | freno | frenos | suspension | equilibrio | reglaje | setup | todo | parte | bicho | maquina | cacharro
 # With "es" and "fue" these can be the race or a person too.
 car.it = él | reglaje | setup | todo
 # Said of the tyres it may be one of his words, but more often they are only worn: no question about that.
 car.tyres = rueda | ruedas | neumatico | neumaticos | caucho | gomas
-car.feels = esta | estaba | estan | estaban | estar | va | iba | es | son | era | fue | ser | sido | estado | siente | sentia | parece | parecia | parecio | parecido | pone | puso | queda | quedo | quedado | anda | andaba | viene | sigue | seguia | vuelve | volvio | noto | note | notado | siento | senti | sentido | encuentro
+car.feels = esta | estaba | estan | estaban | estar | va | iba | es | son | era | fue | ser | sido | estado | siente | sentia | parece | parecia | parecio | parecido | pone | puso | queda | quedo | quedado | anda | andaba | viene | sigue | seguia | vuelve | volvio | noto | note | notado | siento | senti | sentido | encuentro | creo
 # Somebody finds the car so: "noté el coche ...", "lo noto ...". Alone these verbs are about himself: "siento frío".
-car.find = noto | note | notado | siento | senti | sentido | encuentro
+car.find = noto | note | notado | siento | senti | sentido | encuentro | creo
 car.him = lo
 car.is = es | son | era | fue | ser | sido
 car.aux = se | ha | habia | vuelto | puesto | que | lo
 car.so = un | una | muy | mucho | mucha | bastante | tan | super | medio | media | algo | poco | poquito | demasiado | mas | aun | todavia | siempre | totalmente | completamente | extremadamente | como | tipo | de | nuevo | ahora | solo | tambien | veces | casi | re | harto
-  | puto | puta | realmente | simplemente | mismo | hoy | ayer | aqui | alli | todo
+  | puto | puta | realmente | simplemente | mismo | hoy | ayer | aqui | alli | todo | por
 car.a = un | una | el | la
 car.like = como | tipo
+car.that = que
+car.we = yo
+# "A la salida está ...": nobody says who, and it is the car.
+car.place = entrada | salida | mitad | medio | frenada | recta | piano | pianos | curva | curvas | vertice
+car.noun = carrera
 # "El Porsche de atrás".
 car.of = de | del | en
 car.vague = nervioso | nerviosa | nerviosos | nerviosas | inquieto | inquieta | tonto | tonta | burro | burra | dormido | dormida | pesado | pesada | ligero | ligera | duro | dura | blando | blanda

@@ -554,9 +554,14 @@ car.him =
 car.is = is | are | was | were | be | been | being | get | gets | got | getting | goes | went | going | sounds | seem | seems | seemed | look | looks | looked
 car.aux = has | had | have | will | would | can | could | may | might | does | did | to | keeps
 car.so = a | an | so | very | really | quite | pretty | rather | kinda | kind | sort | of | sorta | bit | little | lot | too | totally | completely | super | extremely | incredibly | absolutely | somehow | somewhat | slightly | just | like | still | again | always | suddenly | often
-  | sometimes | mostly | usually | even | more | most | only | also | now | way | all | whole | such | much | fucking | fuckin | bloody | damn | damned | goddamn | freaking | fricking | here | today | yesterday | tonight | then | new | old | entire
+  | sometimes | mostly | usually | even | more | most | only | also | now | way | all | whole | such | much | fucking | fuckin | bloody | damn | damned | goddamn | freaking | fricking | here | today | yesterday | tonight | then | new | old | entire | our
 car.a = a | an
 car.like = like
+car.that = that
+car.we = i | we
+car.place =
+# "A gruesome race" and "light rain" are not about the car.
+car.noun = race | races | qualifying | practice | lap | laps | time | day | evening | night | session | start | stint | corner | track | game | sim | weather | rain | traffic | fight | battle | hit | crash | contact | work | job | tyre | tyres | compound | spot
 # "The Porsche in front".
 car.of = in | of | at
 # We know them from elsewhere, but not what they mean of a car.

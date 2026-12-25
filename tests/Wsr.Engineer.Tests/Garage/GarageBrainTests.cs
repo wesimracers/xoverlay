@@ -142,6 +142,7 @@ public sealed class GarageBrainTests
     [Theory]
     [InlineData("The Porsche is sleepy", "sleepy")]
     [InlineData("My car sort of sleeps", "sleeps")]
+    [InlineData("Mate, whenever I touch the throttle out there the whole car gets sleepy and I can't do anything about it", "sleepy")]
     public async Task A_word_that_only_the_brain_ties_to_his_car_is_a_guess_too(string said, string word)
     {
         var stage = Garage(SessionKind.Practice);
@@ -149,6 +150,17 @@ public sealed class GarageBrainTests
         stage.Live(12);
         Assert.Equal((Outcome.Noted, $"By {word}, do you mean slow reactions, on the exit?"), (outcome, stage.Line.Heard[^1].Text));
         Assert.Empty(stage.Lab.Words);
+    }
+
+    /// <summary>He has explained it long ago. That the Porsche is his only the brain knows, and what "sleepy" means only he.</summary>
+    [Fact]
+    public async Task A_word_that_he_has_explained_is_never_a_guess()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.Lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere);
+        var (outcome, _, _) = await Ask(stage, "The Porsche is sleepy", TakesItForSlow);
+        stage.Live(12);
+        Assert.Equal((Outcome.Noted, "Sleepy, so no grip, front and rear, on the exit."), (outcome, stage.Line.Heard[^2].Text));
     }
 
     /// <summary>Worn wet tyres on a drying track: in a race "no grip" is a matter of tyres and road, and who sees the race knows which. "We look at that after the race" would help nobody.</summary>

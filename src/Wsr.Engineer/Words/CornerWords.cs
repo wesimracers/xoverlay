@@ -78,7 +78,8 @@ internal static class CornerWords
                 {
                     var end = pattern.Match(items, at, []);
                     if (end <= at || end >= items.Count) continue;
-                    if (at > 0 && lexicon["garage.denies"].Contains(items[at - 1].Word)) return null;
+                    // "Don't call it so", but "no, call it so".
+                    if (at > 0 && lexicon["garage.denies"].Contains(items[at - 1].Word) && !said[items[at - 1].End..items[at].Start].Contains(',', StringComparison.Ordinal)) return null;
                     var turn = items[at..end].Find(item => item.Number is not null).Number?.Meanings.FirstOrDefault(meaning => meaning.Kind == FactKind.Corner).Value ?? 0;
                     // "Call this corner turn five."
                     var number = items[end..^1].TrueForAll(item => lexicon["label.corner"].Contains(item.Word)) && items[^1].Number is { } last ? last.Digits : "";
