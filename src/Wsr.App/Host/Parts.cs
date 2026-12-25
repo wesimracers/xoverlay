@@ -58,14 +58,13 @@ internal sealed class Parts : IDisposable
         var isReal = !demo && played is null;
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
         var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
-        EngineerService? engineer = null;
         Debug = new DebugBook(Path.Combine(ownFolder, "debug"), Worker)
         {
             Recording = () => memory.Recorder.Status.File is { Length: > 0 } file ? Path.Combine(memory.Recordings, file) : "", Link = DebugService.Link,
-            Version = $"{Program.Version}+{Program.Commit}", Engineer = () => engineer?.InWords ?? "",
         };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         // What hears on this PC. What it asks others it asks only when all of them are there.
+        EngineerService? engineer = null;
         UpdateService? updates = null;
         Ears = new EarsService(new EarsSurroundings
         {
@@ -135,7 +134,7 @@ internal sealed class Parts : IDisposable
         };
         Loop.Watch(target.Follow);
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy) { Book = Debug }, () => oldApps.Widget);
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy), () => oldApps.Widget);
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);

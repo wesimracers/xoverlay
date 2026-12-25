@@ -175,11 +175,13 @@ public sealed class SizedFont
 
     /// <summary>
     /// Moves an outline from font units to pixels. The baseline, the top of small letters and the top of capitals land on
-    /// whole rows; the small overshoot of round letters is flattened. First pass measures, second pass draws.
+    /// whole rows. Round letters reach over them a little: in small text that would only be a grey row, so it is flattened,
+    /// and in large text they would look cut off without it. First pass measures, second pass draws.
     /// </summary>
     private sealed class Fitter(IFontFace face, float scale, float shift) : IOutlineSink
     {
-        private readonly float _xHeight = face.XHeight, _capHeight = face.CapHeight, _overshoot = face.UnitsPerEm * 0.022f;
+        private const float LargeText = 27.5f;
+        private readonly float _xHeight = face.XHeight, _capHeight = face.CapHeight, _overshoot = face.UnitsPerEm * scale < LargeText ? face.UnitsPerEm * 0.022f : 0;
         private readonly float _xRows = Math.Max(1, MathF.Round(face.XHeight * scale)), _capRows = Math.Max(1, MathF.Round(face.CapHeight * scale));
         private Rasterizer? _target;
         private int _left, _top;
@@ -274,6 +276,16 @@ public sealed class FontSet(IReadOnlyList<IFontSource> sources, string defaultFa
     }
 
     public SizedFont ById(int id) => _byId[id];
+
+    /// <summary>Each one needs about 70 KB.</summary>
+    public int Count => _byId.Count;
+
+    /// <summary>For whoever has gone through many sizes. Everything that was made with these fonts has to be made again, pictures too.</summary>
+    public void Clear()
+    {
+        _fonts.Clear();
+        _byId.Clear();
+    }
 
     private IFontFace? Find(string family, int weight)
     {
