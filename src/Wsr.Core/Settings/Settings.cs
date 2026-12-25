@@ -55,10 +55,11 @@ public sealed class AppSettings
     /// <param name="game">Whose places it shall have. None = those of the first one.</param>
     public OverlaySettings Overlay(OverlaySpec spec, LayoutSettings? layout = null, Sim game = Sim.None)
     {
-        if (layout?.Overlays.GetValueOrDefault(spec.Id) is { } own) return own;
-        var normal = Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
-        if (!HasOwnPlaces(game) || !Places[game].TryGetValue(spec.Id, out var place)) return normal;
-        var there = normal.Copy();
+        var own = layout?.Overlays.GetValueOrDefault(spec.Id);
+        var shared = own ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
+        var places = own is null ? Places : layout!.Places;
+        if (SamePlaces || places.GetValueOrDefault(game == Sim.None ? FirstGame : game)?.GetValueOrDefault(spec.Id) is not { } place) return shared;
+        var there = shared.Copy();
         place.PutInto(there);
         return there;
     }
@@ -88,8 +89,14 @@ public sealed class AppSettings
     }
 
     /// <summary>Changes an overlay, only on the master copy: where it is, its size and whether it is on for this game, everything else for all of them.</summary>
-    public void Change(OverlaySpec spec, Sim game, Action<OverlaySettings> change)
+    /// <param name="layout">There it gets a copy of its own with the first change. Null = the normal one.</param>
+    public void Change(OverlaySpec spec, Sim game, Action<OverlaySettings> change, LayoutSettings? layout = null)
     {
+        if (layout is not null)
+        {
+            ChangeIn(layout, spec, game == Sim.None ? FirstGame : game, change);
+            return;
+        }
         var normal = EditOverlay(spec);
         if (!HasOwnPlaces(game))
         {
@@ -104,12 +111,25 @@ public sealed class AppSettings
         Overlays[spec.Id] = here;
     }
 
-    /// <summary>The start size again, in all games.</summary>
-    public void ForgetSize(OverlaySpec spec)
+    /// <summary>A layout that comes in several games would carry the places of one into the others: before anything changes there, each one gets its own.</summary>
+    private void ChangeIn(LayoutSettings layout, OverlaySpec spec, Sim game, Action<OverlaySettings> change)
     {
-        var normal = EditOverlay(spec);
-        (normal.Width, normal.Height) = (0, 0);
-        foreach (var places in Places.Values)
+        var (here, isShared) = (Overlay(spec, layout, game).Copy(), SamePlaces || game == Sim.None);
+        if (!isShared)
+            foreach (var known in Places.Keys.Append(FirstGame)) PlacesIn(known).TryAdd(spec.Id, OverlayPlace.Of(Overlay(spec, layout, known)));
+        change(here);
+        layout.Overlays[spec.Id] = here;
+        if (!isShared) PlacesIn(game)[spec.Id] = OverlayPlace.Of(here);
+
+        Dictionary<string, OverlayPlace> PlacesIn(Sim one) => layout.Places.GetValueOrDefault(one) ?? (layout.Places[one] = []);
+    }
+
+    /// <summary>The start size again, in all games.</summary>
+    public void ForgetSize(OverlaySpec spec, LayoutSettings? layout = null)
+    {
+        var shared = layout is null ? EditOverlay(spec) : layout.Overlays[spec.Id];
+        (shared.Width, shared.Height) = (0, 0);
+        foreach (var places in (layout?.Places ?? Places).Values)
             if (places.TryGetValue(spec.Id, out var place)) (place.Width, place.Height) = (0, 0);
     }
 

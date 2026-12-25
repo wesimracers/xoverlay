@@ -75,6 +75,23 @@ public sealed class ViewsHostTests
         host.Edit(false, "");
         Assert.Equal(((40, 60), Sim.IRacing), (Where(), host.Game));
 
+        // He forgets "Done moving" there and starts iRacing: what he drags now belongs to the game he sees.
+        Assert.Equal((300, 200), In(Sim.LeMansUltimate));
+        host.Edit(true, AppCommand.PlacesOf(Sim.LeMansUltimate));
+        Assert.Equal(((40, 60), Sim.IRacing), (In(Sim.IRacing), host.Game));
+        host.Edit(false, "");
+
+        // A layout that comes in both games has the places of each one as well.
+        settings = settings.Copy();
+        settings.Layouts.Add(new LayoutSettings { Name = "Night" });
+        settings.FixedLayout = "Night";
+        settings.Change(overlay.Spec, Sim.LeMansUltimate, now => now.X = 500, settings.Layouts[0]);
+        host.Apply(settings);
+        Assert.Equal(((40, 60), (500, 200), (40, 60)), (In(Sim.IRacing), In(Sim.LeMansUltimate), In(Sim.IRacing)));
+        host.Edit(true, AppCommand.PlacesOf(Sim.LeMansUltimate, "Night"));
+        Assert.Equal(((500, 200), Sim.LeMansUltimate, "Night"), (Where(), host.Game, host.Layout?.Name));
+        host.Edit(false, "");
+
         (int, int) In(Sim game)
         {
             var (simulator, frame) = (new RaceSimulator(DemoScript.Dry with { Sim = game, Field = [(DemoScript.Gtp, 2)], Player = 0, Formation = 10 }), new Frame());

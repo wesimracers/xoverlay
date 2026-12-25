@@ -51,10 +51,8 @@ public sealed class OverlaysPage : Page
         /// <param name="isShape">Another shape: it begins with its own size, wherever it is seen.</param>
         public void Change(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
         {
-            if (layout is null) app.Settings.Change(spec, game, change);
-            else change(Own ? layout.Overlays[spec.Id] : layout.Overlays[spec.Id] = Now.Copy());
-            if (isShape && layout is null) app.Settings.ForgetSize(spec);
-            else if (isShape) (layout!.Overlays[spec.Id].Width, layout.Overlays[spec.Id].Height) = (0, 0);
+            app.Settings.Change(spec, game, change, layout);
+            if (isShape) app.Settings.ForgetSize(spec, layout);
             app.Save(sameStep);
         }
 
@@ -79,7 +77,7 @@ public sealed class OverlaysPage : Page
         /// <summary>Everything as designed, but where it is and whether it is on stay. In a layout: as in the normal one.</summary>
         public void Reset()
         {
-            if (Own) layout!.Overlays.Remove(spec.Id);
+            if (Own) layout!.Forget(spec.Id);
             else
             {
                 app.Settings.Change(spec, game, now => (now.Width, now.Height, now.TextSize) = (0, 0, 1));
@@ -105,13 +103,13 @@ public sealed class OverlaysPage : Page
         }
         var layout = app.Settings.Layouts.Find(known => known.Name == _layout);
         if (layout is null) (_layout, _editsRule) = ("", false);
-        var game = GameOf(app);
+        var game = layout?.When.Game is Sim.None or null ? GameOf(app) : layout.When.Game;
         var head = ui.Rest with { Height = ui.Px(40) };
         ui.PageTitle("Overlays");
         var text = MoveText(app.Status);
         var width = ui.ButtonWidth(text, -1);
         if (ui.ButtonAt(new Box(head.Right - width, head.Y + ui.Px(3), width, ui.Px(34)), text, ButtonLook.Primary))
-            Move(ui, app, layout?.Name ?? AppCommand.PlacesOf(game));
+            Move(ui, app, AppCommand.PlacesOf(game, layout?.Name ?? ""));
         if (app.Status.Arranging) ui.Notice(MoveHelp(app.Status, app.Overlays.Any(overlay => app.Settings.Overlay(overlay.Spec, layout, game).On)), UiTheme.Accent, Shapes.Info);
         if (app.Overlays.Count == 0) return;
 
@@ -161,7 +159,7 @@ public sealed class OverlaysPage : Page
     private void DrawList(Ui ui, IAppModel app, LayoutSettings? layout, Sim game)
     {
         var layouts = app.Settings.Layouts;
-        if (layout is null) DrawGames(ui, app, game);
+        if (layout?.When.Game is Sim.None or null) DrawGames(ui, app, game);
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
         using (ui.OneStop("overlays"))
             foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay.Spec), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));

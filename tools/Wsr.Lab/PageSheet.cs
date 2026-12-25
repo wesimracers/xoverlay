@@ -123,8 +123,10 @@ internal static class PageSheet
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {
-            (app.Status, app.Settings.FixedLayout) = (app.Status with { Arranging = true }, "Night race");
+            (app.Status, app.Settings.FixedLayout) = (app.Status with { Arranging = true, ArrangedFor = "the layout Night race in iRacing" }, "Night race");
             app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race" });
+            app.Settings.Meet(Sim.IRacing);
+            app.Settings.Meet(Sim.LeMansUltimate);
         }).Click("Normal layout").Click("Night race")),
         ("look", at => Open(at, "Look")),
         ("look-check", at => Open(at, "Look").Wait().ScrollTo("Not sure?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Not sure?")),

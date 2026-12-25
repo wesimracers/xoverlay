@@ -136,7 +136,9 @@ public sealed partial class SetupPage : Page
             font = fitting;
             break;
         }
-        ui.List.Text(ui.Take((int)(font.Size * 1.45f)), text, font, UiTheme.Strong);
+        var line = ui.Take((int)(font.Size * 1.45f));
+        ui.List.Text(line, text, font, UiTheme.Strong);
+        ui.Describe(ui.Id(text), UiRole.Text, text, line, focusable: false);
     }
 
     private static string WordsOf(Verdict verdict) => verdict switch
