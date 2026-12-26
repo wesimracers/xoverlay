@@ -135,7 +135,7 @@ public sealed class MapOverlay : Overlay
         list.Line(x - (dx * half), y - (dy * half), x + (dx * half), y + (dy * half), 2 * sizes.Unit, theme.Key);
 
         // Beside the road: there no car drives over them.
-        _road.PlaceNumbers(hasNumbers ? track.Corners : [], font, gap);
+        _road.PlaceNumbers(hasNumbers ? track.Corners : [], font, gap, (sizes.Mine / 2f) + (1.5f * sizes.Unit));
         Span<char> buffer = stackalloc char[8];
         foreach (ref readonly var number in _road.Numbers)
         {
@@ -431,10 +431,10 @@ public sealed class MapOverlay : Overlay
     private static void Turns(IReadOnlyList<Corner> corners, SizedFont font, Theme theme, DisplayList list, Box line, Box row)
     {
         Span<char> buffer = stackalloc char[8];
-        var free = 0f;
+        var (free, every) = (0f, MapRoad.Every(corners));
         for (var i = 0; i < corners.Count; i++)
         {
-            if (!MapRoad.IsMain(corners, i)) continue;
+            if (!MapRoad.HasNumber(corners, i, every)) continue;
             var text = Format.Whole(buffer, corners[i].Official);
             var width = font.Measure(text) + 3;
             var x = X(line, corners[i].Apex) - (width / 2);
