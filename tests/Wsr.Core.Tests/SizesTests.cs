@@ -4,6 +4,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -269,6 +270,47 @@ public sealed class SizesTests : WithFolder
                 // What friends write in the chat is as long as it is.
                 if (id != "chat") Assert.True(CockpitStage.CutOff(list) is [], $"{where}: {string.Join(", ", CockpitStage.CutOff(list))}");
             }
+    }
+
+    /// <summary>
+    /// "Space at the edges", from the least to the most: the line over a gap was so thick that it covered the number, the triangle of a hot tyre lay on its temperature, "min" was cut off, and the sign of a
+    /// driver whom he has marked ended in dots.
+    /// </summary>
+    [Fact]
+    public void However_much_space_he_wants_around_things_no_sign_covers_a_number_and_no_word_is_cut()
+    {
+        var race = SampleRace.Make(DemoScript.Busy with { Player = 45 }).Race;
+        race.Weather.Take([new RainPoint(race.Frame.SessionTime + 720, race.Frame.SessionTime + 2000, 0.8f, 0.3f, FromDriver: true)]);
+        var context = new OverlayContext(race) { Example = true, MarkedCars = Enumerable.Range(0, race.Frame.CarCount).ToHashSet() };
+        var seen = new HashSet<string>();
+        foreach (var padding in (float[])[0.5f, 1.3f, 2])
+            foreach (var pixels in (float[])[9, 14.11f, 23.42f, 40])
+                foreach (var id in (string[])["relative", "standings", "fuel", "info", "weather", "sectors", "tyres", "strategy", "alerts", "delta"])
+                {
+                    var overlay = AllOverlays.Create().Single(one => one.Spec.Id == id);
+                    var list = CockpitStage.Draw(context, overlay, CockpitStage.Dress(overlay, race.Info, pixels, Start(overlay), new LookSettings { Padding = padding }), new DisplayList());
+                    Assert.True(CockpitStage.CutOff(list).Where(text => !text.StartsWith('·')).ToList() is [], $"{id}, {padding} at {pixels}: {string.Join(", ", CockpitStage.CutOff(list))}");
+                    Assert.True(CockpitStage.Covered(list).Where(text => !text.StartsWith('·')).ToList() is [], $"{id}, {padding} at {pixels}: something lies on {string.Join(", ", CockpitStage.Covered(list))}");
+                    seen.UnionWith(ViewsStage.Texts(list).Where(text => text is "min" or "!"));
+                }
+        Assert.Equal(2, seen.Count);
+    }
+
+    /// <summary>The map as a strip: at 300 % its cars and numbers had hardly grown, and more than half of the window was empty.</summary>
+    [Fact]
+    public void A_strip_of_cars_fills_the_height_of_its_window_too()
+    {
+        var (map, context) = Take("map");
+        var settings = Start(map);
+        settings.Options["shape"] = "strip";
+        var start = Of(map, settings, 14.11f);
+        foreach (var (wide, high, held) in ((float, float, Edges)[])[(1, 1, Edges.Right), (2, 2, Edges.Right | Edges.Bottom), (3, 3, Edges.Right | Edges.Bottom), (2, 1, Edges.Right), (0.6f, 1, Edges.Left), (1, 2, Edges.Bottom), (1, 3, Edges.Top)])
+        {
+            var list = CockpitStage.Draw(context, map, CockpitStage.Dress(map, context.Race.Info, 14.11f, start.To((int)(start.Now.Width * wide), (int)(start.Now.Height * high), held, out _)), new DisplayList());
+            var inks = list.Commands.ToArray().Select(command => CockpitStage.InkOf(list, command)).ToList();
+            var (above, below) = (inks.Min(ink => ink.Y), list.Height - inks.Max(ink => ink.Bottom));
+            Assert.True(above >= 0 && below >= 0 && above + below < list.Height * 0.3f, $"{list.Width} x {list.Height}: {above} empty above and {below} below");
+        }
     }
 
     /// <summary>What a table has at its edges in every width: no empty place, neither at the right nor at the left.</summary>

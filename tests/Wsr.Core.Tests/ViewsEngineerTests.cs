@@ -1,5 +1,6 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
 
@@ -185,6 +186,29 @@ public sealed class ViewsEngineerTests
         if (count > 0) Assert.StartsWith("Setting 1|", rows[Array.IndexOf(rows, $"TO DO|0 of {count} done") + 1]);
         if (count > 10) Assert.Matches("^and 1[0-9] more$", rows[^1]);
         Assert.DoesNotContain(_stage.Faults(list), fault => fault.Contains("sticks out"));
+    }
+
+    /// <summary>Since he thinks for himself he says two sentences where he used to say one: at the start size the second one ended in dots. In a higher card the letters are larger again.</summary>
+    [Fact]
+    public void An_answer_that_is_too_long_for_the_card_is_written_smaller()
+    {
+        const string answer = "The rear is loose in fast corners because the wing is low for this track. Two clicks more wing cost about 3 km/h on the straight and give you the confidence back in turns three and ten.";
+        var (usual, longer, higher) = (Letters(_said.Text, 1), Letters(answer, 1), Letters(answer, 1.6f));
+        Assert.Equal(_stage.Style(_overlay).Value.Size, usual);
+        Assert.InRange(longer, _stage.Style(_overlay).Label.Size, usual - 1);
+        Assert.Equal(usual, higher);
+        _stage.AssertNoGarbage(_overlay);
+        _stage.AssertNoGarbage(new NowOverlay());
+
+        int Letters(string text, float high)
+        {
+            _stage.Context.Card = _said with { Text = text };
+            var list = _stage.Draw(_overlay, _stage.Style(_overlay, settings: new OverlaySettings { Height = (int)(86 * high) }));
+            Assert.Empty(_stage.Faults(list));
+            var rows = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && text.Contains(list.TextOf(command).ToString())).ToArray();
+            Assert.Equal(text, string.Join(' ', rows.Select(row => list.TextOf(row).ToString())));
+            return _stage.Fonts.ById(rows[0].Resource).Size;
+        }
     }
 
     [Theory]

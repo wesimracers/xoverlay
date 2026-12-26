@@ -75,19 +75,22 @@ public sealed class EngineerOverlay : Overlay
 
     private static int LineHeight(SizedFont font) => (int)MathF.Round(font.Size * 1.3f);
 
-    /// <summary>The sentence. Returns where it ends.</summary>
+    /// <summary>What he has said. An answer that is too long for the card is written smaller, down to the size of the headings. Returns where it ends.</summary>
     private static int Said(EngineerCard card, double age, bool stays, OverlayStyle style, DisplayList list, Box room)
     {
         var theme = style.Theme;
         if (card.Text.Length == 0) return Rows("Nothing said yet", style.Value, theme.Off, list, room);
-        var busy = card.Listening || card.Thinking;
-        return Rows(card.Text, style.Value, !busy && age < News ? theme.Key : stays || (!busy && age < TooOld) ? theme.Text : theme.Off, list, room);
+        var (busy, font) = (card.Listening || card.Thinking, style.Value);
+        while (font.Size > Math.Max(11, style.Label.Size) && font.RowsFor(card.Text, room.Width, MostRows(font, room)) == 0) font = style.Sized(font.Size - 1);
+        return Rows(card.Text, font, !busy && age < News ? theme.Key : stays || (!busy && age < TooOld) ? theme.Text : theme.Off, list, room);
     }
+
+    private static int MostRows(SizedFont font, Box room) => Math.Clamp(room.Height / LineHeight(font), 1, 24);
 
     private static int Rows(ReadOnlySpan<char> text, SizedFont font, Rgba color, DisplayList list, Box room)
     {
         var height = LineHeight(font);
-        Span<int> ends = stackalloc int[Math.Clamp(room.Height / height, 1, 24)];
+        Span<int> ends = stackalloc int[MostRows(font, room)];
         var rows = font.Rows(text, room.Width, ends);
         var from = 0;
         for (var i = 0; i < rows; i++)

@@ -77,12 +77,19 @@ public sealed class MapOverlay : Overlay
     };
 
     /// <summary>
-    /// How large things are in a window of this size. They grow with it, but less than it does: a large map does not need giant cars, and on a small one they must still be seen.
+    /// How large things are in a window of this size. On a map they grow with it, but less than it does: a large map does not need giant cars, and on a small one they must still be seen. A strip is nothing but
+    /// them, so there they grow as it does, or half of it would be empty.
     /// </summary>
-    private readonly struct Sizes(OverlayStyle style, DisplayList list, (int Width, int Height) usual)
+    private readonly struct Sizes(OverlayStyle style, DisplayList list, bool isStrip = false)
     {
         /// <summary>1 on an ordinary monitor at the start size.</summary>
-        public readonly float Unit = style.Density * Math.Clamp(MathF.Pow(Math.Min(list.Width / (usual.Width * style.Density), list.Height / (usual.Height * style.Density)), 0.55f), 0.6f, 2.5f);
+        public readonly float Unit = style.Density * TimesOf(list.Width / style.Density, list.Height / style.Density, isStrip);
+
+        private static float TimesOf(float width, float height, bool isStrip)
+        {
+            var times = isStrip ? Math.Min(1.5f * width / UsualStrip.Width, height / UsualStrip.Height) : Math.Min(width / Usual.Width, height / Usual.Height);
+            return isStrip && times > 1 ? Math.Min(times, 4) : Math.Clamp(MathF.Pow(times, 0.55f), 0.6f, 2.5f);
+        }
 
         public float Bed => 7.5f * Unit;
         public float Road => 2.8f * Unit;
@@ -118,7 +125,7 @@ public sealed class MapOverlay : Overlay
             Strip(track, context, style, list);
             return;
         }
-        var sizes = new Sizes(style, list, Usual);
+        var sizes = new Sizes(style, list);
         Road(track, style, list, sizes);
         list.StandStill();
         Span<(float X, float Y)> places = stackalloc (float, float)[race.Frame.CarCount];
@@ -373,7 +380,7 @@ public sealed class MapOverlay : Overlay
         var (race, theme, whole) = (context.Race, style.Theme, new Box(0, 0, list.Width, list.Height));
         // Where it only waits for the map it has the size of that.
         var isMap = style.Choice("shape") == "map";
-        var sizes = new Sizes(style, list, isMap ? Usual : UsualStrip);
+        var sizes = new Sizes(style, list, isStrip: !isMap);
         var (font, unit) = (sizes.Number, Math.Max(2, (int)MathF.Round(3 * sizes.Unit)));
         if (style.SeeThrough) list.Fill(whole, theme.Glass);
         // Of more classes than that the slowest share the last lane.
@@ -385,6 +392,12 @@ public sealed class MapOverlay : Overlay
         if (Height() > whole.Height) numbers = 0;
         while (Height() > whole.Height && low > 2) low--;
         while (Height() > whole.Height && tall > low) tall--;
+        // A window that he has pulled high gives its room to the lanes.
+        if (!isMap && whole.Height - Height() - (int)(21 * sizes.Unit) is > 0 and var more)
+        {
+            var times = 1 + (more / (float)(Height() - numbers - signs));
+            (tall, low) = ((int)(tall * times), (int)(low * times));
+        }
         var y = Math.Max(0, (whole.Height - Height()) / 2);
         if (isMap && whole.Height > Height() + (5 * font.LineHeight))
             list.Text(new Box(0, y + Height() + unit, whole.Width, 2 * font.LineHeight), "The map comes after one lap", font, theme.Label, TextAlign.Center);

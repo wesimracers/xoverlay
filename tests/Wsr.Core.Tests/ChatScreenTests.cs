@@ -62,6 +62,25 @@ public sealed class ChatScreenTests
         Assert.Equal(["No messages yet"], ViewsStage.Texts(Draw(overlay, _context)));
     }
 
+    /// <summary>In a window half as wide two rows held half of the question that he was just answering, and "see the page Chat" ended in dots. A very long message still leaves room for those before it.</summary>
+    [Fact]
+    public void However_narrow_he_pulls_the_window_a_question_can_be_read_to_its_end()
+    {
+        const string question = "how much fuel do you need to the end, and will you change the tyres when you stop?";
+        var overlay = new ChatOverlay();
+        foreach (var width in new[] { 230, 260, 300, 360, 700 })
+        {
+            _context.Chat = ChatPanel.Empty;
+            Assert.Equal([], CockpitStage.CutOff(Draw(overlay, _context, width, 210)));
+            _context.Chat = new ChatPanel([new("Twitch", "", "Jo", "good luck", false, false), new("Twitch", "", "Anna", question, false, false, Target: true)], "", false, "Anna on Twitch", "");
+            var list = Draw(overlay, _context, width, 210);
+            Assert.Equal([], CockpitStage.CutOff(list));
+            Assert.Contains(question, string.Join(' ', ViewsStage.Texts(list).Select(text => text.Trim())));
+            _context.Chat = _context.Chat with { Lines = [_context.Chat.Lines[0], new("Twitch", "", "Anna", string.Join(' ', Enumerable.Repeat(question, 6)), false, false)] };
+            Assert.Contains("good luck", ViewsStage.Texts(Draw(overlay, _context, width, 210)));
+        }
+    }
+
     [Fact]
     public void A_pulse_is_shown_only_while_it_is_fresh()
     {

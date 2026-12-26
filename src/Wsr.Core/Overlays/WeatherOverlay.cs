@@ -123,7 +123,7 @@ public sealed class WeatherOverlay : Overlay
     {
         Span<char> number = stackalloc char[8];
         var minutes = TableParts.Value(list, style, cell, Format.Whole(number, (int)MathF.Round(seconds / 60, MidpointRounding.AwayFromZero)), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
-        list.Text(Box.FromEdges(minutes.Right + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
+        list.Text(Box.FromEdges(minutes.Right + (style.SignUnit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
     }
 
     /// <summary>"DRY −1.2": so many seconds a lap on the other tyres would be shorter. The heading says on how many cars that rests.</summary>

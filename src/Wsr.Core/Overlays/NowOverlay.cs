@@ -94,17 +94,23 @@ public sealed class NowOverlay : Overlay
     {
         var (line, tap, needs) = (middle.Inset(2 * style.Unit, 0), TapWidth(style), voice == Voice.Proof ? ProofWidth(style) : Wide(font, words));
         var (isLong, isTwo) = (needs > line.Width - tap, needs > line.Width);
-        if (!FitsInTwo(style.Label, words, line.Width, line.Width - tap)) tap = 0;
+        var (goesOn, room) = (isTwo && voice != Voice.Proof, line with { Height = 2 * middle.Height });
         var bottom = middle.Offset(0, middle.Height);
         // Between two lines with something on them there is no gap.
         if (needs > 0 || tap > 0 || (hasTop && HasQuietLine)) Ground(style, list, middle);
         if (isTwo || (isLong && !HasQuietLine)) Ground(style, list, bottom);
         else if (HasQuietLine) Quiet(race, style, list, isLong ? bottom with { Width = bottom.Width - tap } : bottom, isLong ? default : _next);
 
+        if (goesOn)
+        {
+            var left = Words(style, list, room, words, font, ink, style.Label.RowsFor(words, room.Width, MostRows(style.Label, room), tap) > 0 ? tap : 0);
+            if (tap > 0 && left.Width >= tap) Tap(style, list, left);
+            return;
+        }
         var last = isLong ? line.Offset(0, middle.Height) : line;
         if (isTwo)
         {
-            // However high the lines are, the two halves of a sentence stay together.
+            // However high the lines are, the two halves stay together.
             var apart = middle.Height - style.ValueHeight;
             (line, last) = (line.Offset(0, apart / 2), last.Offset(0, (apart / 2) - apart));
         }
@@ -118,7 +124,7 @@ public sealed class NowOverlay : Overlay
             line = Box.FromEdges(line.X + size + style.Unit, line.Y, line.Right, line.Bottom);
         }
         if (voice == Voice.Proof) Proof(style, list, line, last);
-        else Words(style, list, line, last, words, font, ink);
+        else list.Text(line, words, font, ink);
     }
 
     /// <summary>Only behind lines with something on them.</summary>
@@ -324,7 +330,8 @@ public sealed class NowOverlay : Overlay
         var left = TextLeft(style, line);
         left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
         var font = Wide(style.Value, small) <= right - left ? style.Value : style.Label;
-        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), font), small, font, tint ?? theme.Label);
+        // The sign has said it already.
+        if (Wide(font, small) <= right - left) list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), font), small, font, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
@@ -398,32 +405,35 @@ public sealed class NowOverlay : Overlay
         }
     }
 
-    /// <summary>In one row or two. What is too long even for that is written smaller, as small as it can just be read: in a narrow and high panel the letters are large, and the end of the sentence would be missing.</summary>
-    private static void Words(OverlayStyle style, DisplayList list, Box first, Box second, ReadOnlySpan<char> words, SizedFont font, Rgba ink)
+    /// <summary>
+    /// What is too long for one row, in as many as the room has: whoever pulls the panel higher reads more of it. The rows stay together. What is too long even for that is written smaller, as small as it can
+    /// just be read. Gives back what is left of the last row.
+    /// </summary>
+    /// <param name="less">So much of the last row must be left.</param>
+    private static Box Words(OverlayStyle style, DisplayList list, Box room, ReadOnlySpan<char> words, SizedFont font, Rgba ink, int less)
     {
         const int smallest = 11;
-        if (!FitsInTwo(font, words, first.Width, second.Width))
+        var rows = font.RowsFor(words, room.Width, MostRows(font, room), less);
+        for (var size = style.Label.Size; rows == 0 && size >= smallest; size--)
         {
-            font = style.Label;
-            for (var size = font.Size; size >= smallest; size--)
-            {
-                var smaller = style.Sized(size);
-                if (!FitsInTwo(smaller, words, first.Width, second.Width)) continue;
-                font = smaller;
-                break;
-            }
+            font = style.Sized(size);
+            rows = font.RowsFor(words, room.Width, MostRows(font, room), less);
         }
-        Span<int> ends = stackalloc int[2];
-        font.Rows(words, first.Width, ends);
-        list.Text(first, words[..ends[0]].TrimEnd(), font, ink);
-        list.Text(second, words[ends[0]..], font, ink);
+        if (rows == 0) font = style.Label;
+        Span<int> ends = stackalloc int[MostRows(font, room)];
+        rows = font.Rows(words, room.Width, ends);
+        var height = Math.Min(style.ValueHeight, room.Height / rows);
+        var row = room with { Y = room.Y + ((room.Height - (rows * height)) / 2), Height = height };
+        var from = 0;
+        for (var i = 0; i < rows; i++)
+        {
+            if (i > 0) (row, from) = (row.Offset(0, height), ends[i - 1]);
+            list.Text(row, words[from..ends[i]].TrimEnd(), font, ink);
+        }
+        return Box.FromEdges(row.X + Wide(font, words[from..]), row.Y, row.Right, row.Bottom);
     }
 
-    private static bool FitsInTwo(SizedFont font, ReadOnlySpan<char> words, int first, int second)
-    {
-        Span<int> ends = stackalloc int[2];
-        return font.Rows(words, first, ends) < 2 || font.Measure(words[ends[0]..]) <= second;
-    }
+    private static int MostRows(SizedFont font, Box room) => Math.Clamp(room.Height / font.LineHeight, 2, 6);
 
     private int ProofWidth(OverlayStyle style)
     {
