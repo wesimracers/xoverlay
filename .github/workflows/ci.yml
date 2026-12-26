@@ -2,7 +2,7 @@ name: build and test
 
 on:
   push:
-    branches: [wesimracers-v1, lab2]
+    branches: [main, wesimracers-v1]
   workflow_dispatch:
   workflow_call:
 
