@@ -336,8 +336,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 if (_editor is null || _editor == before) return 0;
                 // From here on the mouse belongs to the text field, so the page would never hear of the release.
                 Draw(new UiEvent(UiEventKind.Up, x, y));
-                // In a number the click has chosen all of it. A second one puts the cursor between its digits.
-                if (_wanted is not { IsNumber: true }) _editor?.Click(x);
+                _editor?.Click(x);
                 return 0;
             case User32.WM_SETFOCUS when _editor is { Handle: not 0 } editor:
                 User32.SetFocus(editor.Handle);

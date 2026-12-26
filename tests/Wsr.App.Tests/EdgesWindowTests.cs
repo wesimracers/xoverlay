@@ -139,6 +139,22 @@ public sealed unsafe partial class EdgesWindowTests
         void Mouse(uint message, nuint buttons, int x) => User32.SendMessage(page.Window, message, buttons, ((place.Y + (place.Height / 2)) << 16) | (place.X + x));
     });
 
+    /// <summary>A click chooses all of a number. A quick second one took that back, and what he typed stood behind the old digits: 512 became 51273, and that the largest number there is.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void After_one_click_or_two_what_he_types_takes_the_place_of_the_number(bool twice) => OnWindowThread(page =>
+    {
+        page.Number = 51;
+        var place = page.PlaceOf("Number, exact");
+        User32.SendMessage(page.Window, User32.WM_LBUTTONDOWN, 1, ((place.Y + (place.Height / 2)) << 16) | (place.X + 14));
+        Assert.NotEqual(0, page.Field);
+        if (twice) User32.SendMessage(page.Field, User32.WM_LBUTTONDOWN, 1, (8 << 16) | 4);
+        page.Type("73");
+        page.Press(Enter);
+        Assert.Equal(73, page.Number);
+    });
+
     [Fact]
     public void Shift_and_Tab_go_back_even_when_Shift_was_let_go_before_the_window_got_to_it() => OnWindowThread(page =>
     {

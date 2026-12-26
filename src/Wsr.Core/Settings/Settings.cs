@@ -179,6 +179,16 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>
+    /// The builds before 0.1.0 kept these tables as wide as even earlier ones had drawn them, and wrote that down as a width of his as soon as he touched their size. Their columns stood far apart then, and he did not
+    /// like it. More than this it never was, so one that he has pulled wider himself keeps its width.
+    /// </summary>
+    internal void TakeEarlierWidths()
+    {
+        foreach (var (id, size) in Sizes())
+            if (size.Wide > 1 && size.Wide < id switch { "info" => 1.4f, "weather" or "fuel" => 1.2f, "relative" or "standings" => 1.15f, _ => 1 }) size.Wide = 1;
+    }
+
     /// <summary>On or off everywhere at once: in all games, and in every layout that has its own version of it.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {

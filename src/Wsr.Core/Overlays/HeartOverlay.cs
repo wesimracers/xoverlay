@@ -8,11 +8,13 @@ public sealed class HeartOverlay : Overlay
 {
     public const string Id = "heart";
     private const double TooOld = 30;
-    private const float High = 0.8f, VeryHigh = 0.9f;
+    private const float High = 0.8f, VeryHigh = 0.9f, Line = 1.2f;
+    /// <summary>100 % of the box is as large as 100 % of the box of the wind: they may stand side by side.</summary>
+    private const float Box100 = OverlaySpec.Ordinary / Line;
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = Id, Title = "Heart rate", Purpose = "Your pulse, from a watch or a chest strap.", Rate = 2, HundredPercent = 1.2f, SeeThrough = true,
+        Id = Id, Title = "Heart rate", Purpose = "Your pulse, from a watch or a chest strap.", Rate = 2, HundredPercent = Line, SeeThrough = true,
         Options =
         [
             new ChoiceOption("look", "Look", "The box looks like the one of the widget Wind.", "line", [("line", "In a line"), ("box", "In a box")]),
@@ -26,6 +28,7 @@ public sealed class HeartOverlay : Overlay
     {
         if (IsBox(style))
         {
+            style = style.Scaled(Box100);
             var (width, height, _) = WindOverlay.TwinOf(style);
             return (Math.Max(width, (int)MathF.Ceiling(style.Hero.Measure("000")) + (4 * style.Unit)), height);
         }
@@ -39,6 +42,7 @@ public sealed class HeartOverlay : Overlay
     {
         var theme = style.Theme;
         var isBox = IsBox(style);
+        if (isBox) style = style.Scaled(Box100);
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), theme.Glass, isBox ? 3 * style.Unit : list.Height / 2f);
         var heart = context.Heart;
         // When the game stands still its clock does too. The sender takes an old value away by itself; this is the second lock.

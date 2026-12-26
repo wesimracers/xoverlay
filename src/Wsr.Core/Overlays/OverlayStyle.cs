@@ -19,6 +19,10 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
     private readonly FontSet _fonts;
+    private readonly OverlaySpec _spec;
+    private readonly OverlaySettings _settings;
+    private readonly float _valuePixels;
+    private (float Times, OverlayStyle Style) _scaled;
     /// <summary>Space between two columns, in heights of a value.</summary>
     private const float Designed = 0.38f;
 
@@ -32,6 +36,7 @@ public sealed class OverlayStyle
     public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
     {
         (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
+        (_spec, _settings, _valuePixels) = (spec, settings, valuePixels);
         Units = new Units(look.MetricUnits, look.Celsius);
         Info = info;
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
@@ -62,7 +67,7 @@ public sealed class OverlayStyle
 
     /// <summary>Pixels between two columns. As designed it is never less than two; whoever wants it closer gets one, or two numbers would grow together.</summary>
     /// <param name="wish">See <see cref="OverlaySettings.ColumnSpace"/>.</param>
-    private static int SpaceOf(int size, float wish) => wish is >= 0 and < 20 and not 1 ? Math.Max(1, (int)MathF.Round(size * Designed * wish)) : Math.Max(2, (int)MathF.Round(size * Designed));
+    private static int SpaceOf(int size, float wish) => wish is >= 0 and < 60 and not 1 ? Math.Max(1, (int)MathF.Round(size * Designed * wish)) : Math.Max(2, (int)MathF.Round(size * Designed));
 
     /// <summary>The wish that leads to so many pixels between two columns.</summary>
     public static float SpaceFor(int pixels, int size) => pixels / (size * Designed);
@@ -75,6 +80,16 @@ public sealed class OverlayStyle
 
     /// <summary>However close he wants the rows, two pixels of air stay above and below the largest letters in them.</summary>
     private static int HeightOfRow(float wanted, SizedFont largest) => Math.Max((largest.CapHeight + 5) / 2, (int)MathF.Round(wanted / 2)) * 2;
+
+    /// <summary>The same with everything in it so many times as large, for a look that has the size of another overlay.</summary>
+    public OverlayStyle Scaled(float times)
+    {
+        if (_scaled.Times == times) return _scaled.Style;
+        var settings = _settings.Copy();
+        settings.TextSize *= times;
+        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels));
+        return _scaled.Style;
+    }
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>
     public LookSettings Look { get; }

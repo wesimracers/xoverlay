@@ -150,7 +150,11 @@ public sealed partial class Ui
         var inner = box.Inset(Px(10), 0);
         if (!touch.Focused)
         {
-            if (_editId == id) (_editId, _leftBehind) = (0, (id, _edit));
+            if (_editId == id)
+            {
+                Leave();
+                _editId = 0;
+            }
             if (_leftBehind.Id == id)
             {
                 var typed = _leftBehind.Text;
@@ -173,7 +177,7 @@ public sealed partial class Ui
         var isNew = _editId != id;
         if (isNew)
         {
-            if (_editId != 0) (_leftBehind, Again) = ((_editId, _edit), true);
+            if (_editId != 0) Leave();
             (_editId, _edit, _editBefore, _caret, _mark, _editShift, _editReported) = (id, value, value, value.Length, 0, 0, false);
             if (touch.Started && unit is null) _mark = _caret;
         }
@@ -191,10 +195,16 @@ public sealed partial class Ui
             _focus = 0;
             Again = true;
         }
-        if ((!done && !live) || _edit == value) return false;
+        if ((!done && !live) || _edit == value || (!live && _edit == _editBefore)) return false;
         value = _edit;
         (SameStep, _editReported) = (_editReported, true);
         return Changed();
+    }
+
+    /// <summary>What was typed into the open box reaches its page with the next drawing. Whoever has only looked into it has said nothing, and the value may be another one by now.</summary>
+    private void Leave()
+    {
+        if (_edit != _editBefore) (_leftBehind, Again) = ((_editId, _edit), true);
     }
 
     /// <summary>The editor of the toolkit itself, for systems without a Windows text field. Returns the text as it is now.</summary>

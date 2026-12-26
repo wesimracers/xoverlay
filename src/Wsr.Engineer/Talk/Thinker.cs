@@ -102,6 +102,9 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     private static bool IsDriving(RaceState race) => race is { Live: true, Frame.Player.Driving: true };
 
+    /// <summary>He goes on in another language. The language stands behind the rules, so what the service reads or has read for the one before counts for this one too.</summary>
+    public void GoesOnFrom(Thinker before) => (_used, _warming) = (before._used, before._warming);
+
     /// <summary>The driver has begun to talk: the line is opened, and the service reads what comes again with every question.</summary>
     public async Task WarmUpAsync(Story story, CancellationToken stop)
     {

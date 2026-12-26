@@ -129,7 +129,7 @@ internal static class Program
     {
         var place = Installation.Usual;
         if (StaysInItsFolder || place.Is(Environment.ProcessPath!) || place.Version is not { } installed) return false;
-        if (installed < Version || (installed == Version && Shortened(FileVersionInfo.GetVersionInfo(place.Program).ProductVersion ?? "") != FullVersion)) return false;
+        if (installed.IsOlderThan(Version) || (installed == Version && Shortened(FileVersionInfo.GetVersionInfo(place.Program).ProductVersion ?? "") != FullVersion)) return false;
         return Run(place.Program, args);
     }
 
@@ -139,7 +139,7 @@ internal static class Program
         var only = new Mutex(true, Only, out var first);
         if (first) return only;
         User32.GetWindowThreadProcessId(User32.FindWindow(AppHost.WindowClass, null), out var process);
-        if (VersionOf(Programs.PathOf(process)) is { } other && other < Version && !AnyGameRuns && Close(only)) return only;
+        if (VersionOf(Programs.PathOf(process)) is { } other && other.IsOlderThan(Version) && !AnyGameRuns && Close(only)) return only;
         User32.AllowSetForegroundWindow(process);
         // One that is just ending does not listen any more. Then this one takes its place, or he would sit there without any.
         for (var began = Environment.TickCount64; Environment.TickCount64 - began < LongestEnd;)

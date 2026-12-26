@@ -551,10 +551,12 @@ public sealed partial class SentenceCheck
                 : IsSupposed(read, at, from) || ((word & WouldBeKnown) == 0 && Find(clause, "past") is not null)) continue;
             if (word is Claim.Closing or Claim.Growing or Claim.Steady or Claim.Gaining or Claim.Losing && IsAdvice(clause, from)) continue;
             if (word is Claim.Closing or Claim.Growing or Claim.Steady && view.Names == 0 && IsOfHisTimes(read, at, view.Own, from, to)) continue;
-            // "Two km/h quicker in the middle": how fast somebody goes through a corner is not whose laps are quicker.
-            if (word is Claim.FasterNow or Claim.SlowerNow && view.Names == 0 && clause.Exists(item => IsKind(item, FactKind.Speed))) continue;
-            // "The target brakes where you do and is only a bit quicker": in the second half nobody new has come in.
-            if (word is Claim.FasterNow or Claim.SlowerNow && (Find(clause, "the-target") is not null || (FirstActor(clause) == Actor.Nobody && at > 0 && !read.Clauses[at].Starts && Find(read.Clauses[at - 1].Items, "the-target") is not null)))
+            // "Two km/h quicker in the middle": how fast somebody goes through a corner is not whose laps are quicker. A speed further away is something else, that of the wind or of the pit lane.
+            if (word is Claim.FasterNow or Claim.SlowerNow && view.Names == 0 && clause[Math.Max(0, from - 1)..Math.Min(clause.Count, to + 1)].Exists(item => IsKind(item, FactKind.Speed))) continue;
+            // "The target brakes where you do and is only a bit quicker", "you brake like the target, only a bit slower": the second half does not say which of the two it means.
+            var isAfterTarget = FirstActor(clause) == Actor.Nobody && at > 0 && !read.Clauses[at].Starts && Find(read.Clauses[at - 1].Items, "the-target") is not null;
+            if (word is Claim.FasterNow or Claim.SlowerNow && isAfterTarget && Find(clause, "the-target") is null) continue;
+            if (word is Claim.FasterNow or Claim.SlowerNow && Find(clause, "the-target") is not null)
             {
                 // The target lap is no car. Where he loses time to it, it is the quicker one.
                 var needed = ActorOf(clause, from, to) == Actor.Me == (word == Claim.FasterNow) == !IsNegated(clause, from) ? Claim.MeFaster : Claim.HimFaster;
