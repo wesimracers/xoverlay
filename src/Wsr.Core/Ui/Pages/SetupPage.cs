@@ -91,27 +91,8 @@ public sealed partial class SetupPage : Page
 
     private void DrawTabs(Ui ui, ShopDesk shops, IReadOnlyList<Tab> tabs)
     {
-        var line = ui.Take(ui.Px(42));
-        var (menu, x) = (ui.Id("parts"), line.X);
-        ui.List.Fill(new Box(line.X, line.Bottom - ui.Px(1), line.Width, ui.Px(1)), UiTheme.Border);
-        ui.Describe(menu, UiRole.Menu, "Parts of this page", line, focusable: false);
-        using (ui.OneStop("parts", follows: true))
-            foreach (var tab in tabs)
-            {
-                var asks = tab == Tab.Shops ? shops.View.Waiting.Count(question => question.Missing.Length == 0) : 0;
-                var (name, isOn) = (asks > 0 ? $"{tab} ({asks})" : tab.ToString(), tab == _tab || (tab == tabs[0] && !tabs.Contains(_tab)));
-                var box = new Box(x, line.Y, ui.ButtonWidth(name, -1) + ui.Px(8), ui.Px(34));
-                var touch = ui.Interact(ui.Id(name), box, chosen: isOn);
-                ui.Describe(ui.Id(name), UiRole.Entry, name, box, on: isOn, parent: menu);
-                if (touch.Hover) ui.Cursor = UiCursor.Hand;
-                if (touch.Hover) ui.List.Fill(box, UiTheme.Hover, ui.Px(6));
-                if (touch.Focused) ui.FocusRing(box, ui.Px(6));
-                ui.List.Text(box, name, ui.BodyBold, UiTheme.Strong, TextAlign.Center);
-                if (isOn) ui.List.Fill(new Box(box.X + ui.Px(8), line.Bottom - ui.Px(3), box.Width - ui.Px(16), ui.Px(3)), UiTheme.Accent, ui.Px(1.5f));
-                if (touch.Clicked) (_tab, _) = (tab, ui.Changed());
-                x = box.Right + ui.Px(4);
-            }
-        ui.Space(14);
+        var names = tabs.Select(tab => tab == Tab.Shops && shops.View.Waiting.Count(question => question.Missing.Length == 0) is > 0 and var asks ? $"{tab} ({asks})" : tab.ToString()).ToList();
+        if (ui.Tabs("Parts of this page", names, Math.Max(0, tabs.ToList().IndexOf(_tab))) is >= 0 and var clicked) (_tab, _) = (tabs[clicked], ui.Changed());
     }
 
     private static string NewsOf(IReadOnlyList<string> more, IReadOnlyList<string> gone)

@@ -234,7 +234,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
             new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
         ];
     }

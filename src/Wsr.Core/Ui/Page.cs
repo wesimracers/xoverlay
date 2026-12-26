@@ -86,6 +86,11 @@ public abstract class Page
     /// <summary>Picture in the menu, -1 = not in the menu.</summary>
     public abstract int Icon { get; }
 
+    /// <summary>Pages with the same one are one entry in the menu, called like this, and tabs beside each other when it is open. Empty = an entry of its own.</summary>
+    public virtual string Family => "";
+    /// <summary>What it is called among those tabs.</summary>
+    public virtual string TabName => Title;
+
     /// <summary>A little room above it in the menu: something else begins here.</summary>
     public virtual bool StartsGroup => false;
 

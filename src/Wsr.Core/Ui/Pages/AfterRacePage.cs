@@ -27,6 +27,8 @@ public sealed class AfterRacePage : Page
     }
 
     public override string Title => Name;
+    public override string Family => "Race";
+    public override string TabName => "After";
     public override int Icon => Shapes.Flag;
     public override double RefreshEvery => _waiting || _words.Waits || _saving == Saving.Running ? 0.2 : 2;
 

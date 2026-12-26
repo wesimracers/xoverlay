@@ -9,12 +9,14 @@ namespace Wsr.Core.Ui.Pages;
 public sealed class RacePage : Page
 {
     public override string Title => "Race";
+    public override string Family => "Race";
+    public override string TabName => "Settings";
     public override int Icon => Shapes.Fuel;
 
     public override void Draw(Ui ui, IAppModel app)
     {
         var race = app.Settings.Race;
-        ui.PageTitle("Race");
+        ui.PageTitle("Settings for the race");
         var changed = DrawFuel(ui, race, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
         changed |= DrawShiftPoint(ui, app, race);
         changed |= DrawClosing(ui, race);

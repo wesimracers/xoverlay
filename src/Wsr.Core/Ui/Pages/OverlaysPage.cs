@@ -23,6 +23,7 @@ public sealed class OverlaysPage : Page
 
     public const string Name = "Overlays";
     public override string Title => Name;
+    public override string Family => Name;
     public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners, in Inputs", "corner turn curve bend call rename")];
     public override int Icon => Shapes.Eye;
     public override bool StartsGroup => true;

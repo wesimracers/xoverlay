@@ -44,27 +44,23 @@ function Show-Toast([string]$text) {
 }
 
 New-Item -ItemType Directory -Force out | Out-Null
-$sub = 'Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.donotdisturb.quiethourssettings\windows.data.donotdisturb.quiethourssettings'
-function Read-Now { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($sub); if (-not $k) { 'no key'; return }; $d = $k.GetValue('Data'); $k.Close(); $t = [Text.Encoding]::Unicode.GetString($d, 27, $d.Length - 27 - 7); "$($d.Length) bytes, $($t.Substring(0, [Math]::Min(44, $t.Length)))" }
-function Write-Profile([string]$name) {
-  $text = [Text.Encoding]::Unicode.GetBytes("Microsoft.QuietHoursProfile.$name")
-  $inner = New-Object Collections.Generic.List[byte]; $inner.AddRange([byte[]](0x43,0x42,0x01,0x00,0xC2,0x0A,0x01,0xD2,0x14,($text.Length / 2))); $inner.AddRange([byte[]]$text); $inner.AddRange([byte[]](0xCA,0x28,0,0))
-  $all = New-Object Collections.Generic.List[byte]; $all.AddRange([byte[]](0x43,0x42,0x01,0x00,0x0A,0x00,0x2A,0x06))
-  $time = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); while ($time -ge 128) { $all.Add([byte](($time -band 127) -bor 128)); $time = $time -shr 7 }; $all.Add([byte]$time)
-  $all.AddRange([byte[]](0x2A,0x2B,0x0E,$inner.Count)); $all.AddRange($inner); $all.AddRange([byte[]](0,0,0))
-  $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($sub); $k.SetValue('Data', $all.ToArray(), 'Binary'); $k.Close(); "wrote $name, $($all.Count) bytes; reads $(Read-Now)"
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("6bff4732-81ec-4ffb-ae67-b6c1bc29631f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IQuiet { [PreserveSig] int Get([MarshalAs(UnmanagedType.LPWStr)] out string profile); [PreserveSig] int Put([MarshalAs(UnmanagedType.LPWStr)] string profile); }
+public static class Quiet {
+  static IQuiet Make() { return (IQuiet)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("f53321fa-34f8-4b7f-b9a3-361877cb94cf"))); }
+  public static string Now() { string p; int r = Make().Get(out p); return r.ToString("X") + " " + p; }
+  public static string Set(string p) { int r = Make().Put(p); return "set " + p + ": " + r.ToString("X") + ", now " + Now(); }
 }
-function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); Show-Toast $text | Out-Null; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/$name.png"); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; [Probe]::Run(6000) }
-"at the start: $(Read-Now)"
-Write-Profile 'Unrestricted'; [Probe]::Run(1500); Try-It '2-free' 'Two'
-Write-Profile 'AlarmsOnly'; [Probe]::Run(1500); Try-It '3-alarms' 'Three'
-Write-Profile 'Unrestricted'; [Probe]::Run(1500); Try-It '4-free' 'Four'
-Write-Profile 'PriorityOnly'; [Probe]::Run(1500); Try-It '5-priority' 'Five'
-Write-Profile 'Unrestricted'; [Probe]::Run(1500); Try-It '6-free' 'Six'
-$p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
-if (-not (Test-Path $p)) { New-Item $p -Force | Out-Null }
-Set-ItemProperty $p -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED -Value 0 -Type DWord; [Probe]::Run(1000); Try-It '7-noc-off' 'Seven'
-Remove-ItemProperty $p -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED
+'@
+Get-Item 'Registry::HKEY_CLASSES_ROOT\CLSID\{f53321fa-34f8-4b7f-b9a3-361877cb94cf}' -ErrorAction SilentlyContinue | Out-String
+function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); Show-Toast $text | Out-Null; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/$name.png"); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; [Probe]::Run(6000) }
+try { "at the start: $([Quiet]::Now())" } catch { "$_" }
+foreach ($one in 'Unrestricted', 'AlarmsOnly', 'Unrestricted', 'PriorityOnly', 'Unrestricted') {
+  try { [Quiet]::Set("Microsoft.QuietHoursProfile.$one") } catch { "$_" }
+  [Probe]::Run(700); Try-It "$one-$((Get-Date).Second)" $one
+}
 $q = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
-Set-ItemProperty $q -Name ToastEnabled -Value 0 -Type DWord; [Probe]::Run(1000); Try-It '8-toast-off' 'Eight'
-Set-ItemProperty $q -Name ToastEnabled -Value 1 -Type DWord; [Probe]::Run(1000); Try-It '9-toast-on' 'Nine'
+Set-ItemProperty $q -Name ToastEnabled -Value 0 -Type DWord; [Probe]::Run(700); Try-It '8-toast-off' 'Eight'
+Set-ItemProperty $q -Name ToastEnabled -Value 1 -Type DWord; [Probe]::Run(700); Try-It '9-toast-on' 'Nine'

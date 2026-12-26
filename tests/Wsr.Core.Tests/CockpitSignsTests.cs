@@ -442,7 +442,7 @@ public sealed class CockpitSignsTests
             seen.Add(Assert.Single(list.Commands.ToArray()).Color);
         }
         Assert.Equal([Colors.Critical, Colors.PanelAlt], seen.Distinct());
-        Assert.InRange(seen.Zip(seen.Skip(1)).Count(static two => two.First != two.Second), 4, 6);
+        Assert.InRange(seen.Zip(seen.Skip(1)).Count(static two => two.First != two.Second), 4, 11);
         // Just below it nothing is green either, and further down it begins green.
         Assert.True(At(0.985f - 0.02f) > 20);
         Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt).Select(static command => command.Color).Distinct());

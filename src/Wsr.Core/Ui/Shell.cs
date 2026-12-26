@@ -8,6 +8,10 @@ public sealed class Shell(IReadOnlyList<Page> pages)
 {
     private static readonly int Arrow = Shapes.Add("M20 12 L4.5 12 M11 5.5 L4.5 12 L11 18.5", stroked: true);
     private readonly Page[] _menu = [.. pages.Where(page => page.Icon >= 0)];
+    /// <summary>What stands in the menu, each with the first of its pages.</summary>
+    private readonly Page[] _entries = [.. pages.Where(page => page.Icon >= 0).DistinctBy(EntryOf)];
+    /// <summary>The page of a family that was open the last time.</summary>
+    private readonly Dictionary<string, int> _last = [];
     /// <summary>The pages he came from, the last one at the end.</summary>
     private readonly List<int> _before = [];
     private int _page;
@@ -27,12 +31,15 @@ public sealed class Shell(IReadOnlyList<Page> pages)
             if (_menu[i].Title == title) Turn(i);
     }
 
+    private static string EntryOf(Page page) => page.Family.Length > 0 ? page.Family : page.Title;
+
     private void Turn(int page)
     {
         const int most = 50;
         if (page != _page) _before.Add(_page);
         if (_before.Count > most) _before.RemoveAt(0);
         (_page, _search) = (page, "");
+        _last[EntryOf(Current)] = page;
     }
 
     private bool HasWayBack => _search.Length > 0 || _before.Count > 0;
@@ -81,13 +88,27 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16)), widest: ui.Px(1120)))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
-            else DrawPage(ui, app, Current);
+            else
+            {
+                DrawFamily(ui);
+                DrawPage(ui, app, Current);
+            }
         }
         ui.End();
         if (goesBack && !ui.KeyTaken) GoBack(ui);
         if (ui.GoTo.Length == 0) return;
         Open(ui.GoTo);
         ui.GoTo = "";
+        ui.StartOver();
+        ui.Changed();
+    }
+
+    /// <summary>The pages that belong together, above the one that is open.</summary>
+    private void DrawFamily(Ui ui)
+    {
+        var all = Current.Family.Length == 0 ? [] : _menu.Where(page => page.Family == Current.Family).ToList();
+        if (all.Count < 2 || ui.Tabs(Current.Family, [.. all.Select(static page => page.TabName)], all.IndexOf(Current)) is not (>= 0 and var clicked)) return;
+        Turn(Array.IndexOf(_menu, all[clicked]));
         ui.StartOver();
         ui.Changed();
     }
@@ -118,10 +139,11 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
         ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
         ui.Space(10);
-        var clicked = ui.SideMenu([.. _menu.Select(page => (page.Title, page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));
+        var clicked = ui.SideMenu([.. _entries.Select(page => (EntryOf(page), page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : Array.FindIndex(_entries, page => EntryOf(page) == EntryOf(Current)), ui.Rest.Height - ui.Px(44));
         if (clicked >= 0)
         {
-            Turn(clicked);
+            var entry = EntryOf(_entries[clicked]);
+            Turn(_last.TryGetValue(entry, out var last) ? last : Array.IndexOf(_menu, _entries[clicked]));
             ui.Changed();
         }
         var status = app.Status;

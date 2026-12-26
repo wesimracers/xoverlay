@@ -26,8 +26,9 @@ public sealed class BeforeRacePage : Page
     private bool _waiting;
 
     public override string Title => "Before the race";
+    public override string Family => "Race";
+    public override string TabName => "Before";
     public override int Icon => Shapes.Check;
-    public override bool StartsGroup => true;
     public override double RefreshEvery => _waiting ? 0.05 : 1;
 
     public override void Draw(Ui ui, IAppModel app)
