@@ -6,7 +6,7 @@
 
 ## Why this one
 
-- **Light and smooth.** Everything on costs about 0.8 % of a processor with four cores and 30 to 40 MB of memory, and it does not draw with the graphics card. It is one small program with no web page in the background, built so that your game does not stutter, and you set how much of your PC it may use.
+- **Light and smooth.** Everything on costs about 0.8 % of a processor with four cores and 30 to 45 MB of memory, and it does not draw with the graphics card. It is one small program with no web page in the background, built so that your game does not stutter, and you set how much of your PC it may use.
 - **One app for all your sims.** iRacing, Le Mans Ultimate and rFactor 2, each with its own places on your screen. No second overlay program.
 - **Several people, one PC.** Every Windows user has his own settings, or you share settings, laps and keys.
 - **Any wheel does what an expensive one does.** Every button can press keys, start programs or control the app, with a second layer of functions while you hold one, and profiles by game and car.
@@ -48,7 +48,7 @@
 | With all overlays on | |
 |---|---|
 | Processor | 0.7 to 1 % of the whole PC |
-| Memory | 30 to 40 MB, about 50 while its own window is open |
+| Memory | 30 to 45 MB, about 50 while its own window is open |
 | Graphics card | not used for drawing: the processor draws, and only what has changed |
 | Program | one file, 35 MB |
 | Clip of the last 30 seconds, only if you switch it on | about 200 MB more on a screen of 3440 x 1440, 0.1 % of the processor, and the part of the graphics card that makes films |

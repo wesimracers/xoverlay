@@ -53,8 +53,7 @@ public sealed partial class ButtonsPage : Page
     public override void Draw(Ui ui, IAppModel app)
     {
         (_ui, _app, _desk) = (ui, app, app.Service<IButtonDesk>());
-        // (_now, _jobs) = (_desk.Now, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name)));  // 261226-110601 CLA
-        (_now, _jobs) = (_desk.Now, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name), app.Service<IScriptDesk>().Rows.Select(static row => (row.Entry.Id, row.Entry.Name))));  // 261226-110601 CLA
+        (_now, _jobs) = (_desk.Now, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name), app.Service<IScriptDesk>().Rows.Select(static row => (row.Entry.Id, row.Entry.Name))));
         if (Settings.Profiles.Count == 0) Settings.Profiles.Add(new ButtonProfile());
         // The page follows the profile in use, but never away from a line or profile that is being worked on.
         if (_now.Profile != _usedProfile && Line is null && !_profileOpen) (_usedProfile, _shownProfile) = (_now.Profile, "");
@@ -75,8 +74,7 @@ public sealed partial class ButtonsPage : Page
         if (ui.Filter.Length == 0)
         {
             var waits = ButtonCheck.Waits(Settings);
-            // foreach (var problem in _now.Problems) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);  // 261226-140050 CLA
-            foreach (var problem in _now.Problems)  // 261226-140050 CLA
+            foreach (var problem in _now.Problems)
                 if (problem != waits) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
             DrawWaiting();
             DrawStrip();

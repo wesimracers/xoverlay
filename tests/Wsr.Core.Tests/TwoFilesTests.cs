@@ -305,7 +305,8 @@ public sealed class TwoFilesTests : BackupRig
     {
         var app = Start();
         var folder = Directory.CreateDirectory(Path.Combine(_folder, "gift")).FullName;
-        var disk = Directory.CreateDirectory(Shelf).FullName;
+        // As it stands in a file: every backslash twice.
+        var disk = Directory.CreateDirectory(Shelf).FullName.Replace(@"\", @"\\", StringComparison.Ordinal);
         File.WriteAllText(Path.Combine(folder, "settings.json"), $$"""{ "general": { }, "overlays": { }, "own": { "backup": { "to": 1, "folder": "{{place.Replace("DISK", disk, StringComparison.Ordinal)}}", "without": ["obs"] } } }""");
         app.Desk.BringTwo(folder);
         Assert.Equal("", (await Done(app.Desk)).Trouble);
