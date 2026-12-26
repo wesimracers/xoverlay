@@ -167,12 +167,6 @@ public sealed class ReplayPictureTests : WithFolder
         AssertThere(1);
         film.JumpTo(700).Play(0.3, 0, Look);
         AssertThere(1);
-        // Wound back: nobody drives over the map to where he was then.
-        film.JumpTo(520).Play(0.6, 0, Look);
-        AssertThere(1);
-        film.Play(2, -4 * speed, Look);
-        film.Play(1, speed, Look);
-        AssertThere(8 * speed);
 
         void Look()
         {

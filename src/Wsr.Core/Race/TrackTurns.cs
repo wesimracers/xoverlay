@@ -23,8 +23,8 @@ internal static class TrackTurns
     /// <summary>Turns that one corner can stand for, and the other way round; and metres between the parts of one turn.</summary>
     private const int MostInOne = 4;
     private const float FarthestParts = 450;
-    /// <summary>Degrees. A bend that turns less is hardly two turns. / Banking is so long and even that it falls apart into many pieces, none of which turns more than this.</summary>
-    private const float Long = 120, Mild = 40;
+    /// <summary>Degrees. A bend that turns less is hardly two turns.</summary>
+    private const float Long = 120;
     private static (string Tracks, string Names, KnownTurn[] Turns)[]? _known;
 
     /// <summary>The turns of this track, empty when we have no list.</summary>
@@ -91,15 +91,8 @@ internal static class TrackTurns
                     joined += turns[i - 1 - more].Easy ? 0.08f : MathF.Abs(bends[j - 1].Degrees) < Long ? 0.25f : 0.15f;
                     Try(more + 1, 1, more > 0 ? joined - 0.08f : Alike(turns[i - 1], bends[j - 1]));
                 }
-                var isMild = MathF.Abs(bends[j - 1].Degrees) < Mild;
-                for (var more = 1; j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left; more++)
-                {
-                    var (part, next) = (bends[j - 1 - more], bends[j - more]);
-                    isMild &= MathF.Abs(part.Degrees) < Mild;
-                    var isNear = more < MostInOne && (bends[j - 1].Tightest - part.Tightest) * metres < FarthestParts;
-                    if (!isNear && !(isMild && (next.Tightest - part.Tightest) * metres < FarthestParts)) break;
-                    Try(1, more + 1, 0.1f * Math.Min(more, MostInOne - 1));
-                }
+                for (var more = 1; more < MostInOne && j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left; more++)
+                    if ((bends[j - 1].Tightest - bends[j - 1 - more].Tightest) * metres < FarthestParts) Try(1, more + 1, 0.1f * more);
 
                 void Try(int ofTurns, int ofBends, float price)
                 {
@@ -108,20 +101,13 @@ internal static class TrackTurns
                 }
             }
         if (cost[turns.Length, bends.Count] > Fits * turns.Count(turn => !turn.Easy)) return [];
-        var (found, missed) = (new KnownTurn?[bends.Count], new List<KnownTurn>());
+        var found = new KnownTurn?[bends.Count];
         for (var (i, j) = (turns.Length, bends.Count); i + j > 0;)
         {
             var (ofTurns, ofBends) = step[i, j];
             if (ofBends == 0 && !turns[i - 1].Easy) return [];
-            if (ofBends == 0) missed.Add(turns[i - 1]);
-            else if (ofTurns > 0) Array.Fill(found, turns[(i - ofTurns)..i].FirstOrDefault(turn => !turn.Easy, turns[i - 1]), j - ofBends, ofBends);
+            if (ofTurns > 0) Array.Fill(found, turns[(i - ofTurns)..i].FirstOrDefault(turn => !turn.Easy, turns[i - 1]), j - ofBends, ofBends);
             (i, j) = (i - ofTurns, j - ofBends);
-        }
-        // Two bends have the number of one turn, and the next one to the same side has none: then the second of them is that one.
-        foreach (var turn in missed)
-        {
-            var last = Array.FindLastIndex(found, known => known?.Order == turn.Order - 1);
-            if (turn.Number > 0 && last > 0 && found[last - 1]?.Order == turn.Order - 1 && bends[last].Left == turn.Left) found[last] = turn;
         }
         return found;
     }
