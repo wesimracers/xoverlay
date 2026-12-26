@@ -103,6 +103,8 @@ public sealed partial class SentenceCheck
     private readonly bool _asksWhatIf;
     /// <summary>"And if I stop now?": only of a stop on this lap somebody has worked out where it leads.</summary>
     private readonly bool _asksAboutNow;
+    /// <summary>"Five more laps like that, and then?": the whole answer is about later.</summary>
+    private readonly bool _asksLater;
     /// <summary>"What's the limit in the pits?": then "sixty" is a speed there.</summary>
     private readonly bool _asksPitSpeed;
     /// <summary>"How many laps of fuel do I have?": then "six" are laps of that.</summary>
@@ -144,6 +146,7 @@ public sealed partial class SentenceCheck
             if (!isOurs && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.ShortNow) && (_question & (Subject.Fuel | Subject.Energy)) == 0) (_question, _before) = (_question | Subject.Fuel, _before | Subject.Fuel);
             _isOther |= !isOurs && SomebodyElse(clause, false).IsOther;
             _asksWhatIf |= (IsCondition(clause.Items) && Find(clause.Items, "asks.when") is null) || _question.HasFlag(Subject.AfterStop);
+            _asksLater |= Find(clause.Items, "asks.later") is not null;
             _asksPitSpeed |= Find(clause.Items, "asks.pit-speed") is not null;
             _asksLaps |= Find(clause.Items, "asks.laps") is not null;
             _asksMay |= Find(clause.Items, "asks.may") is not null;

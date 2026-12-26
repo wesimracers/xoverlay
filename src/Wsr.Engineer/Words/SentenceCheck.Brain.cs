@@ -248,9 +248,21 @@ public sealed partial class SentenceCheck
         if (WrongFor(read, at, index, view, near) is var (fact, isSure) && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
         {
             problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {(fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : fact.Value.ToString("0.###"))}."));
-            if (isSure && OtherEnd(read, at, index) is null) right.Add((item, fact));
+            if (isSure && OtherEnd(read, at, index) is null && SaysOfWhat(read, at)) right.Add((item, fact));
         }
         else if (support is not null) used.Add(new Use(support, item.Start, item.End, number.Limit));
+    }
+
+    /// <summary>
+    /// The clause says itself whom or what it means, or the one before it is "car ahead". "P3, eighteen seconds up the road" does not: whom that is about is only our
+    /// guess, and a sentence that is not said is better than one with a wrong number in it.
+    /// </summary>
+    private bool SaysOfWhat(Sentence read, int at)
+    {
+        var clause = read.Clauses[at].Items;
+        return FirstActor(clause) != Actor.Nobody || (_answers && _askedActor == Actor.Me) || Find(clause, "me") is not null || (SubjectsOf(clause) & ~Meaning.Who) != 0
+            || clause.Exists(item => _lexicon["gaps"].Contains(item.Word) || IsKind(item, FactKind.LapNumber))
+            || (at > 0 && !read.Clauses[at].Starts && (IsOnlyCar(read.Clauses[at - 1].Items) || Find(read.Clauses[at - 1].Items, "side-car") is not null));
     }
 
     /// <summary>The fact this number states wrongly, or null when it states none or is close enough.</summary>
@@ -262,7 +274,7 @@ public sealed partial class SentenceCheck
         // "Three to four seconds" stands where "four seconds" would.
         if (clause.FindIndex(item => item.Number is { } first && first == end) is >= 0 and var start && start < index) (clause, index) = ([.. clause[..start], .. clause[index..]], start);
         // "One slow lap from now and you're P9."
-        var isSupposed = IsSupposed(read, at, index) || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
+        var isSupposed = IsSupposed(read, at, index) || _asksLater && Find(clause, "by-now") is null || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
         // A lap time is no gap and no share of an hour.
         var isLap = number.Meanings is [{ Kind: FactKind.LapTime }, ..];
         // "Last lap, one forty-three two", "car behind, two point four" and "one stop, on lap 32" are one thing.
@@ -295,6 +307,8 @@ public sealed partial class SentenceCheck
             if (_asksWhatIf && (state.Words == "says.place" || (state.Words == "says.gap" && !(whose.IsHis && Find(clause, "states") is not null))) && Find(clause, "by-now") is null) continue;
             // "So you drop to the back, P14."
             if (state.Words == "says.place" && !whose.IsHis && Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Any(part => SubjectsOf(part.Items).HasFlag(Subject.AfterStop))) continue;
+            // "So P10 in two laps, and twenty seconds behind Keller."
+            if (state.Words is "says.place" or "says.gap" && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "in-laps") is not null)) continue;
             // "You fell from sixth to eleventh", and "third" when he has asked for the gear.
             // And "on pace you're a P7" is what he could be.
             if (state.Words == "says.place" && (Find(clause, "on-pace") is not null || (_asksGear && clause.Count <= 2) || (Stands(clause, index, "came-from") && clause.Skip(index + 1).Any(item => item.Number?.Can(FactKind.Place) == true)))) continue;
