@@ -10,7 +10,9 @@ small = cero=0 | un uno una=1 | dos=2 | tres=3 | cuatro=4 | cinco=5 | seis=6 | s
 tens = treinta=30 | cuarenta=40 | cincuenta=50 | sesenta=60 | setenta=70 | ochenta=80 | noventa=90
 hundreds = cien ciento=100 | doscientos doscientas=200 | trescientos trescientas=300 | cuatrocientos cuatrocientas=400 | quinientos quinientas=500 | seiscientos seiscientas=600 | setecientos setecientas=700
   | ochocientos ochocientas=800 | novecientos novecientas=900
-ordinals = primero primera primer=1 | segundo segunda=2 | tercero tercera tercer=3 | cuarto cuarta=4 | quinto quinta=5 | sexto sexta=6 | septimo septima=7 | octavo octava=8 | noveno novena=9 | decimo decima=10
+ordinals = primero primera primer=1 | segundo segunda=2 | tercero tercera tercer=3 | cuarto cuarta=4 | quinto quinta=5 | sexto sexta=6 | septimo septima=7 | octavo octava=8 | noveno novena=9 | decimo decima=10 | undecimo undecima decimoprimero decimoprimera=11
+  | duodecimo duodecima decimosegundo decimosegunda=12 | decimotercero decimotercera decimotercer=13 | decimocuarto decimocuarta=14 | decimoquinto decimoquinta=15 | decimosexto decimosexta=16
+  | decimoseptimo decimoseptima=17 | decimoctavo decimoctava=18 | decimonoveno decimonovena=19 | vigesimo vigesima=20
 hundred =
 thousand = mil
 and = y
@@ -56,14 +58,14 @@ label.gear = marcha
 label.sector = sector
 label.setting = modo | mapa | abs | tc | traccion | ala
 nth.lap = vuelta
-nth.car = coche | auto
+nth.car =
 nth.corner = curva
 nth.place = lugar | puesto | posicion | plaza
 place-after = general | en la general | de la general | en tu clase | en la clase | de tu clase | de la clase
 nth.gear = marcha | velocidad
 nth.sector = sector
 nth.setting = modo
-nth.other = combustible | reglaje | setup | parada | detencion | stint | vez | mitad | juego | relevo | opcion | neumatico | sancion
+nth.other = coche | auto | combustible | reglaje | setup | parada | detencion | stint | vez | mitad | juego | relevo | opcion | neumatico | sancion
 often-no-place = primero | primera | primer | segundo | segunda | cuarto | cuarta
 in-place = en | vas | quedas | deja | es | eres | al | sigues | sales | saldrias | vuelves | volverias | saliste | arrancaste | largaste | partiste | terminaste | acabaste | llegaste
 before-place = en | el | al | del | de | p | vas | eres | salias | quedaste | ibas | estabas | eras | fuiste
@@ -88,7 +90,8 @@ no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | p
 split = y | e | pero | mientras | porque | pues | asi | entonces | aunque
 together = stop and go | lift and coast | los cuatro | las cuatro
 if = si no | asi | con eso | de esa forma | de esa manera | de ese modo | ^ parando ahora | ^ entrando ahora | si | cuando | hasta que | en cuanto | siempre que | en caso | siempre y cuando | ^ parando | ^ entrando | ^ quedandote
-not = no | nunca | nadie | ni | sin | nada | ningun | ninguna | tampoco
+nobody = ninguno | ninguna | ningun | nadie
+not = no | nunca | nadie | ni | sin | nada | ningun | ninguno | ninguna | tampoco
 hedge = unos | unas | cerca de | creo | creo que | pienso | probablemente | quizas | quiza | tal vez | mas o menos | aproximadamente | alrededor de | sobre | deberia | deberias | deberian | debe | estimado | estimada | estimacion | parece | podria | calculo | calculamos | seguramente | casi
   | en torno | segun mis cuentas | prevision | previsto | diria | posiblemente | probabilidad~ | opcion~ | en teoria
 aged = hace | ultima lectura | ultima medicion | medido | medida | medidos | ultima parada | en la parada | dato antiguo | lectura antigua
@@ -105,6 +108,7 @@ his-verb = esta | viene | va | pierde | gana | recorta | quita | saca | abre | s
 the-target = referencia | objetivo
 whole-lap = en todas partes | en toda la vuelta | en la vuelta entera | en la vuelta | por toda la vuelta | a lo largo de la vuelta | en todas las curvas | en todos lados | en todos los lados | en todos los sitios | repartid~ | en general
 than = que | contra | comparado
+than-him = rapido que @ | rapidos que @ | rapida que @ | rapidas que @ | lento que @ | lentos que @ | lenta que @ | lentas que @ | contra @ | comparado con @
 on-brake = =frenar | freno | frenos | frenada
 on-throttle = =acelerar | acelerador | gas
 him = él | el de delante | el de adelante | de delante | de adelante | el de detras | el de atras | de detras | de atras | coche de delante | coche de detras | auto de adelante | auto de atras | coche delante | coche detras | auto adelante | auto atras | rival~ | lider | ese coche | ese auto | este coche | este auto
@@ -118,6 +122,10 @@ ahead = delante | en cabeza | en la punta | adelante | de delante | de adelante 
   | te saca * #sec | delante de ti | adelante tuyo | a #sec del de | proximo puesto | #sec de desventaja | estas a #sec de | vas a #sec de | #sec * sobre ti | del siguiente | al siguiente
 behind = delante <of-the> @ | adelante <of-the> @ | detras | atras | de detras | de atras | por detras | a tu espalda | retrovisor~ | espejo~ | vas * #sec por delante | vas #sec delante | estas * #sec por delante | estas #sec delante | estas * #sec adelante | vas * #sec adelante | #sec delante <of-the> @ | #sec por delante <of-the> @ | #sec adelante <of-the> @ | por delante <of-the> @ | le llevas * #sec | le sacas * #sec | detras de ti
   | detras tuyo | atras tuyo | te sigue | te persigue | pegado | #sec de ventaja | en tu rebufo | #sec de colchon | #sec * sobre @
+# A car that is described and not named: nobody knows from the facts who that is.
+somebody-else = segundo coche | tercer coche | cuarto coche | quinto coche | segundo auto | tercer auto | cuarto auto | quinto auto | segundo por delante | tercero por delante | segundo por detras | tercero por detras
+  | coche detras @ | coche por detras @ | coches detras @ | auto detras @ | auto atras @ | autos atras @ | coche delante @ | coche por delante @ | coches delante @ | auto delante @ | auto adelante @ | autos adelante @
+  | que * detras @ | que * atras @ | que * delante @ | que * adelante @ | quien * detras @ | quien * atras @ | quien * delante @ | quien * adelante @ | el de detras @ | el de atras @ | el de delante @ | el de adelante @
 side-car = el de delante | el de adelante | al de delante | al de adelante | coche de delante | auto de adelante | el de detras | el de atras | al de detras | al de atras | coche de detras | auto de atras | siguiente | rival~ | el lider
 leader = el primero | primer clasificado | la cabeza | puntero | lider | lideres | @ lidera | # del lider | # detras del lider | # con el lider | # de la pole | pole
 road = trafico | doblado~ | rezagado~ | =doblar | clase mas lenta | clase mas rapida | coche mas lento | coche mas rapido | coches mas lentos | coches mas rapidos | autos mas lentos | autos mas rapidos | auto mas lento | auto mas rapido | prototipo~ | coche lento | auto lento | clase lenta | clase rapida
@@ -172,7 +180,7 @@ until = hasta
 rate = =meter # | # mas rapid~ | # mas lent~ | =recortar # | =quitar # | =ganar # | =perder # | =pierder # | =sacar #rate | =descontar # | =descuentar # | # mejor | # peor | mas rapid~ * por # | mas lent~ * por # | encontr~ # | =recuperar # | =aumentar * en # | reduc~ * en # | crec~ * en # | =bajar * en # | =bajar #rate
   | disminuy~ * en # | =acercar * en # | mas rapid~ # | mas lent~ #
 overall = general | en la general | de la general | absoluta | todas las clases | todas las categorias | en total de todas
-net = contando todas las para~ | contando las para~ | con todas las para~ | virtual | proyeccion | en la practica | neta | real | cuando paren todos | cuando todos paren | despues de las paradas | tras las paradas | contando las paradas | descontando las paradas | de verdad | efectivamente | en terminos reales | cuando todos hayan parado | con las paradas
+net = sobre el papel | contando todas las para~ | contando las para~ | con todas las para~ | virtual | proyeccion | en la practica | neta | real | cuando paren todos | cuando todos paren | despues de las paradas | tras las paradas | contando las paradas | descontando las paradas | de verdad | efectivamente | en terminos reales | cuando todos hayan parado | con las paradas
 
 after-stop = sales | parar ahora | #stops ahora | te deja en | te deja # | te deja | entrando ahora | caerias a | caerias al | caes a | caerias | te dejaria | sale | salir | saliendo | salimos | saldria~ | saldras | vuelves | =volver | volveria~ | si * paras | si * paro | si * entro | si * entras | si * paramos | parando ahora | despues de la parada | tras la parada | tras parar | si parases | si pararas
   | =reincorporar | si entras ahora | saldriamos | quedaria~ | salgo | caes al
@@ -233,7 +241,7 @@ stays-dry = no hay prevision de lluvia | sin prevision de lluvia | no viene lluv
   | sin lluvia en el pronostico | sin lluvia hasta | se mantendra seco | seguira seco | seguira seca
 track-dry = pista seca | pista esta seca | pista * seca | todo seco | asfalto seco | esta seco | seco $
 track-wet = pista mojada | pista esta mojada | pista * mojada | humeda | mojado | encharcada | empapada | pista * humeda | agua en pista | agua en la pista | charco~ | resbaladiza
-short-now = no llega al | no llegamos al | no llegas al | no llegas a la meta | no te llega para | no te alcanza para | no te alcanza el | no nos alcanza el | no alcanza para | no alcanza el | falta combustible | falta~ * combustible | corto de combustible | cortos de combustible | insuficiente | te quedas sin
+short-now = te faltan #laps de gasolina | te faltan #laps de combustible | te faltan #laps de energia | no llega al | no llegamos al | no llegas al | no llegas a la meta | no te llega para | no te alcanza para | no te alcanza el | no nos alcanza el | no alcanza para | no alcanza el | falta combustible | falta~ * combustible | corto de combustible | cortos de combustible | insuficiente | te quedas sin
   | nos quedamos sin | no da para | combustible corto | se acaba antes | justo de combustible | combustible no alcanza | combustible no llega | combustible no da | no alcanza $ | no llega $
 enough = gasolina hasta el final | combustible hasta el final | nafta hasta el final | tienes para terminar | tienes para acabar | llegas al final | llegamos al final | llega hasta el final | llega al final | te llega para llegar | te llega hasta el final | te alcanza para llegar | te alcanza para terminar | te alcanza hasta | alcanza hasta | alcanza para llegar | alcanza para terminar | de sobra | suficiente
   | combustible bien | bien de combustible | combustible ok | combustible va bien | sobra combustible | combustible suficiente | vas bien de combustible | sobra~ * de combustible | nos da para llegar | te da hasta el final | da para llegar | llegas con | llegas bien
@@ -349,6 +357,7 @@ place-bare = hasta | tras | para | entre | desde | sobre | hacia | curva es
 little = unos | unas | un | una | cerca | de | casi | mas | menos | solo | aun | todavia | ahora | ya | en | el | la | los | las | a | al | del | bien | justo | aproximadamente | sobre | apenas | tambien | por | encima | debajo | tu | su | tus | sus | entre | poco | algo | buena | buenos | buenas
   | otra | otras | hasta | para | ahi | que | vuelta | curva | t | numero | con
 passing = ya | todavia | aun | ahora | solo | tambien | realmente | incluso | probablemente | claramente
+would = ~aria | ~eria | ~iria | ~dria | ~arias | ~erias | ~irias | ~drias
 maybe = ~aria | ~eria | ~iria | ~dria | ~arias | ~erias | ~irias | ~drias | ~arian | ~erian | ~irian | ~drian | ~ariamos | ~eriamos | ~iriamos | ~driamos | creo | pienso | quiza | quizas | tal vez | probablemente | apuesto | digamos | normalmente | en teoria | parece | deja | ^ igual
 # An order all the same: "debes parar ahora".
 can = puede | puedes | pueden | debe | deben | debes
@@ -363,6 +372,7 @@ explains = explica~ | que hace | que es | para que sirve | como funciona | como 
 asks.pit-speed = limite en boxes | limite de boxes | limite en pits | limite de pits | limite en los pits | limite en el pit~ | velocidad en boxes | velocidad en pits | velocidad en el pit~ | limitador | limite de velocidad
 asks.now = ahora | ya | esta vuelta
 asks.laps = cuantas vueltas | cuantas vuelta | cuantas bueltas | cuantas buelta | vueltas de gasolina | vueltas de combustible | vueltas de energia | cuanta gasolina me queda | cuanta gasolina tengo | cuanto combustible me queda | cuanto combustible tengo | cuanta energia me queda | cuanta energia tengo | cuanta gasolina queda | cuanta energia queda
+asks.may = puedo | podria | tengo que | debo | que pasa
 asks.when = ^ cuando ~amos | ^ cuando ~o | ^ cuando toca | ^ cuando hay | ^ cuando es | ^ y cuando ~amos | ^ y cuando ~o | cuando tengo que | cuando debo | cuando tenemos que | hasta cuando
 they = ellos | esos | estos | estas
 # As the first word of a clause these say what to do: "pegate a él", and not how it is.
@@ -385,14 +395,15 @@ stranger-before = #place es | detras de | atras de | delante de | adelante de | 
 stranger-after = esta .. detras | esta .. atras | esta .. delante | esta .. adelante | esta .. #sec | va .. #sec | va .. #place | esta .. #place | se acerca | se escapa | se aleja | te alcanza | te recorta | es .. mas rapido | va .. mas rapido | es .. mas lento | esta en boxes | esta en pits | esta parando | para ahora
   | ha parado | paro | ha entrado | entro | lidera | hizo un # | viene | se queda atras | va doblado | ha chocado | choco | ha abandonado | abandono | va .. delante | va .. adelante | va .. detras | va .. atras
 
-says.place = vas .. #place | estas .. #place | eres .. #place | sigues .. #place | vamos .. #place | ^ #place .. $ | ^ todavia #place | ^ aun #place | @ va .. #place | @ esta .. #place | @ es .. #place | él va .. #place | él es .. #place | ^ #place en la general | ^ #place general | ^ #place en la clase | ^ #place en tu clase | has caido .. #place | has subido .. #place | has salido .. #place | has vuelto .. #place | caiste .. #place | bajaste .. #place | #place es @
-says.gap = @ esta .. #sec .. $ | @ va a .. #sec | @ viene a .. #sec | @ sigue a .. #sec | @ va .. #sec .. $ | @ esta .. #sec detras | @ esta .. #sec atras | @ esta .. #sec delante | @ esta .. #sec adelante | @ .. #sec detras | @ .. #sec atras | @ .. #sec delante | @ .. #sec adelante | <gaps> es .. #sec | <gaps> esta .. #sec | <gaps> * es .. #sec | la <gaps> de .. #sec | tu <gaps> de .. #sec | tienes .. <gaps> de .. #sec | son .. #sec de <gaps> | tienes .. #sec de <gaps> | hay .. #sec de <gaps> | con .. #sec de <gaps> | @ esta .. #sec de ti | @ va .. #sec de ti | @ .. #sec de ti
+says.place = ^ va .. #place | ^ esta .. #place | vas .. #place | estas .. #place | eres .. #place | sigues .. #place | vamos .. #place | ^ #place .. $ | ^ todavia #place | ^ aun #place | @ va .. #place | @ esta .. #place | @ es .. #place | él va .. #place | él es .. #place | ^ #place en la general | ^ #place general | ^ #place en la clase | ^ #place en tu clase | has caido .. #place | has subido .. #place | has salido .. #place | has vuelto .. #place | caiste .. #place | bajaste .. #place | #place es @
+says.gap = ^ a .. #sec de ti | @ te lleva .. #sec | @ te saca .. #sec | @ tiene .. #sec sobre ti | tienes .. #sec sobre @ | le sacas .. #sec a @ | le llevas .. #sec a @ | @ esta .. #sec .. $ | @ va a .. #sec | @ viene a .. #sec | @ sigue a .. #sec | @ va .. #sec .. $ | @ esta .. #sec detras | @ esta .. #sec atras | @ esta .. #sec delante | @ esta .. #sec adelante | @ .. #sec detras | @ .. #sec atras | @ .. #sec delante | @ .. #sec adelante | <gaps> es .. #sec | <gaps> esta .. #sec | <gaps> * es .. #sec | la <gaps> de .. #sec | tu <gaps> de .. #sec | tienes .. <gaps> de .. #sec | son .. #sec de <gaps> | tienes .. #sec de <gaps> | hay .. #sec de <gaps> | con .. #sec de <gaps> | @ esta .. #sec de ti | @ va .. #sec de ti | @ .. #sec de ti
   | estas .. #sec de @ | estas .. #sec detras | estas .. #sec delante | estas .. #sec atras | estas .. #sec adelante | vas .. #sec detras | vas .. #sec delante | #sec detras de @ | #sec atras de @ | #sec delante de @ | #sec adelante de @ | ^ .. #sec detras | ^ .. #sec atras | ^ .. #sec delante | ^ .. #sec adelante | ^ esta .. #sec .. $
   | @ a .. #sec $ | #sec .. #place | @ va .. #sec .. detras | @ va .. #sec .. delante | @ va .. #sec .. atras | @ va .. #sec .. adelante | @ .. #sec .. detras | @ .. #sec .. delante | @ .. #sec .. atras | @ .. #sec .. adelante | @ esta .. #sec .. delante | @ esta .. #sec .. detras | puntero esta .. #sec | puntero va .. #sec
   | ^ .. #sec con @ | ^ .. #sec de @ | #sec del lider | #sec del puntero | <gaps> ** en .. #sec | <gaps> ** de .. #sec | ^ a .. #sec $ | #place esta .. #sec | #place va .. #sec
-says.apart = #sec delante de @ | #sec adelante de @ | #sec detras de @ | #sec atras de @ | #sec por delante de @ | #sec por detras de @ | #sec de @
+came-from = de #place | del #place | desde #place
+says.apart = #sec sobre @ | #sec a @ | #sec de ventaja * @ | #sec delante de @ | #sec adelante de @ | #sec detras de @ | #sec atras de @ | #sec por delante de @ | #sec por detras de @ | #sec de @
 says.apart-him = #sec detras de él | #sec detras de ellos | #sec atras de él | #sec atras de ellos | #sec delante de él | #sec delante de ellos | #sec adelante de él | #sec adelante de ellos | #sec de él | #sec de ellos
-relative = otros # | otras # | # mas | mas # | # entre ellos | # entre los dos | # cada
+relative = da .. #sec | das .. #sec | dando .. #sec | cuesta * #sec | ahorras * #sec | otros # | otras # | # mas | mas # | # entre ellos | # entre los dos | # cada
 says.net = posicion real es .. #place | puesto real es .. #place | posicion neta es .. #place
 says.comes-out = sales .. #place | saldrias .. #place | vuelves .. #place | volverias .. #place | caes .. #place | caerias .. #place | quedas .. #place | quedarias .. #place | te deja .. #place | te quedas .. #place | estas .. #place | ^ .. #place $
 says.short = faltan .. #laps de gasolina | faltan .. #laps de combustible | faltan .. #laps de energia
@@ -401,6 +412,8 @@ says.it = ^ .. #sec .. $ | es de .. #sec | son .. #sec | esta .. #sec
 says.alone = ^ .. # .. $
 says.rate = #rate | #sec mas rapido | #sec mas lento | #sec mas rapida
 says.use = gastas .. #use | consumes .. #use | consumo es .. #use | gastando .. #use
+says.use-energy = gastas .. #pct por vuelta | usas .. #pct por vuelta | gastando .. #pct por vuelta | consumes .. #pct por vuelta
+says.so-many-laps = ^ .. #laps $
 says.fuel = gasolina para .. #laps | combustible para .. #laps | #laps de gasolina | #laps de combustible | #laps en el deposito | #laps en el tanque | gasolina dura .. #laps | combustible dura .. #laps | sin gasolina en .. #laps | sin combustible en .. #laps | seco en .. #laps | deposito da para .. #laps
   | energia para .. #laps | #laps de energia | energia dura .. #laps | sin energia en .. #laps | energia da para .. #laps
 says.laps = ^ .. #laps .. $
@@ -429,7 +442,7 @@ says.degrees = ^ .. # $ | ^ .. #deg $ | ^ .. # en pista | ^ .. # en la pista | ^
 says.air = aire esta .. #deg | temperatura del aire es .. #deg | #deg en el aire | aire a .. #deg | #deg de aire | ^ aire .. #deg
 says.rain-in = lluvia en .. #min | lluvia * en .. #min | llueve en .. #min | #min para la lluvia | #min hasta la lluvia | #min hasta que llueva | lluvia dentro de .. #min
 says.rain-ends = lluvia para en .. #min | lluvia termina en .. #min | lluvia * parar en .. #min | lluvia * terminar en .. #min | lluvia dura .. #min | deja de llover en .. #min | lluvia acaba en .. #min | lluvia por .. #min
-says.it-ends = ^ .. para en .. #min | ^ .. acaba en .. #min | ^ .. termina en .. #min | ^ .. dura .. #min
+says.it-ends = ^ .. #min $ | ^ .. #min mas | ^ .. para en .. #min | ^ .. acaba en .. #min | ^ .. termina en .. #min | ^ .. dura .. #min
 says.rain-chance = #pct de probabilidad~ | #pct de posibilidad~ | probabilidad de lluvia es .. #pct | probabilidad es .. #pct
 says.points = vas .. #points | tienes .. #points | llevas .. #points | estas .. #points | # de #points | # de los #points
 says.points-of = vas .. # de # | tienes .. # de # | llevas .. # de # | estas .. # de # | ^ .. # de # $ | son .. # de #
@@ -441,7 +454,7 @@ says.closes = ventana se cierra .. #lap | ventana * cierra .. #lap | se cierra e
 says.box-on = paras .. #lap | paramos .. #lap | ^ box en la .. #lap | ^ para en la .. #lap | ventana es .. #lap | ventana va .. #lap | #stops en la .. #lap | #stops .. #lap
 says.tread = neumaticos estan .. #pct | llantas estan .. #pct | ruedas estan .. #pct | delanteros estan .. #pct | traseros estan .. #pct | ^ estan .. #pct | izquierdo esta .. #pct | derecho esta .. #pct | #pct de goma
   | izquierdo .. #pct | derecho .. #pct | izquierda esta .. #pct | derecha esta .. #pct | derecha va .. #pct | izquierda va .. #pct | estan .. #pct | tuyo .. esta .. #pct
-says.tyre-age = neumaticos tienen .. #laps | neumaticos * llevan .. #laps | llantas tienen .. #laps | ruedas tienen .. #laps | neumaticos llevan .. #laps | #laps en estos neumaticos | #laps con estos neumaticos | #laps con este juego | #laps de uso | #laps en sus neumaticos | tienen .. #laps | #laps de stint
+says.tyre-age = neumatico tiene .. #laps | neumaticos tienen .. #laps | neumaticos * llevan .. #laps | llantas tienen .. #laps | ruedas tienen .. #laps | neumaticos llevan .. #laps | #laps en estos neumaticos | #laps con estos neumaticos | #laps con este juego | #laps de uso | #laps en sus neumaticos | tienen .. #laps | #laps de stint
 says.stop-costs = parada cuesta .. #sec | parada te cuesta .. #sec | parada nos cuesta .. #sec
 says.pit-speed = #speed en boxes | #speed en pits | limite es .. #speed | limite es de .. #speed
 says.speed = ^ .. #speed .. $ | ^ es .. #speed | son .. #speed | ^ .. # $ | ^ es .. # $
@@ -456,9 +469,12 @@ says.neutral = coche de seguridad esta en pista | coche de seguridad en pista | 
 says.open = ventana esta abierta | ventana ya esta abierta | ventana ya se ha abierto | estas en la ventana | estamos en la ventana | ventana ya abrio
 says.ahead = @ esta .. delante | @ esta .. adelante | @ va .. delante | @ va .. adelante | estas .. detras de @ | vas .. detras de @ | estas .. atras de @
 says.behind = @ esta .. detras | @ esta justo detras | lider esta .. detras de ti | lider esta justo detras | @ esta .. atras | @ va .. detras | @ viene .. detras | @ viene .. atras | estas .. delante de @ | vas .. delante de @
+says.so-far-ahead = @ esta .. #sec por delante $ | @ va .. #sec por delante $ | @ .. #sec por delante $ | @ esta .. #sec delante $ | @ .. #sec delante $ | @ esta .. #sec adelante $ | @ .. #sec adelante $ | @ .. #sec delante de ti | @ esta .. #sec delante de ti
+says.so-far-behind = @ esta .. #sec por detras $ | @ va .. #sec por detras $ | @ .. #sec por detras $ | @ esta .. #sec detras $ | @ .. #sec detras $ | @ esta .. #sec atras $ | @ .. #sec atras $ | @ .. #sec detras de ti | @ esta .. #sec detras de ti
 says.still-out = @ sigue en pista | @ sigue en la pista
-says.no-stop-yet = @ no ha parado | @ aun no ha parado | @ todavia no ha parado | @ no paro | @ aun no paro | @ no ha entrado | @ aun no ha entrado
+says.no-stop-yet = ^ no ha parado | ^ aun no ha parado | ^ todavia no ha parado | @ no ha parado | @ aun no ha parado | @ todavia no ha parado | @ no paro | @ aun no paro | @ no ha entrado | @ aun no ha entrado
 says.has-stopped = ha parado | ya paro | ya ha entrado | ya ha hecho su parada | han parado | ya pararon
+says.no-penalty = no tienes sancion | no tienes ninguna sancion | no tienes penalizacion | no tienes ninguna penalizacion | no hay sancion | no hay penalizacion | sin sancion | sin penalizacion
 says.stopped-once = ha parado una vez | paro una vez | ha parado una sola vez | paro una sola vez
 says.my-best = ha sido tu mejor vuelta | fue tu mejor vuelta | es tu mejor vuelta | esa es tu mejor vuelta $ | tu nuevo record
 says.podium = estas en el podio | vas en el podio | estamos en el podio
@@ -513,8 +529,12 @@ way = raise=subir _ | lower=bajar _ | stiffen=endurecer _ | soften=ablandar _ | 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
 spell = / vuelta=por vuelta | lf=delantero izquierdo | rf=delantero derecho | lr=trasero izquierdo | rr=trasero derecho | fl=delantero izquierdo | fr=delantero derecho | rl=trasero izquierdo | vs=contra | aprox=cerca de | max=máximo | etc=y así sucesivamente
+  | x el=veces el | x la=veces la | x mas=veces más
 ordinal-ending = º | ª | o | a
-ordinals-spoken = primero=1 | segundo=2 | tercero=3 | cuarto=4 | quinto=5 | sexto=6 | séptimo=7 | octavo=8 | noveno=9 | décimo=10
+# "7.000 vueltas" in Spain, "7,000" in Mexico.
+thousands = . | ,
+ordinals-spoken = primero=1 | segundo=2 | tercero=3 | cuarto=4 | quinto=5 | sexto=6 | séptimo=7 | octavo=8 | noveno=9 | décimo=10 | undécimo=11 | duodécimo=12 | decimotercero=13
+  | decimocuarto=14 | decimoquinto=15 | decimosexto=16 | decimoséptimo=17 | decimoctavo=18 | decimonoveno=19 | vigésimo=20
 to = a
 plus = más
 masculine-noun = clic | clics | punto | puntos | coche | coches | auto | autos | piloto | pilotos | neumatico | neumaticos | puesto | puestos | lugar | lugares | juego | juegos | giro | giros | paso | pasos | rival | rivales | toque | toques | intento | intentos

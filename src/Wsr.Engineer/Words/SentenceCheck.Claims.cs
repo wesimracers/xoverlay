@@ -189,7 +189,7 @@ public sealed partial class SentenceCheck
     private bool IsNegated(List<Item> clause, int from)
     {
         for (var at = Math.Max(0, from - 3); at < from; at++) if (_lexicon["not"].Contains(clause[at].Word)) return true;
-        return false;
+        return from > 3 && _lexicon["nobody"].Contains(clause[0].Word); // "None of the three is quicker"
     }
 
     /// <summary>"Moreau is behind" and "Moreau, two tenths behind" when he is ahead, and "two tenths behind. That's Moreau." too.</summary>

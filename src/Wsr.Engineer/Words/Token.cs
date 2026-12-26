@@ -18,7 +18,7 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
         var tokens = new List<Token>(32);
         for (var at = 0; at < text.Length;)
         {
-            if (char.IsAsciiDigit(text[at]) || (text[at] is '-' or '\u2212' && Digit(text, at + 1) && (at == 0 || text[at - 1] is ' ' or '('))) tokens.Add(Number(text, ref at));
+            if (char.IsAsciiDigit(text[at]) || (text[at] is '-' or '\u2212' && Digit(text, at + 1) && (at == 0 || text[at - 1] is ' ' or '('))) tokens.Add(Number(text, ref at, lexicon));
             else if (char.IsLetter(text[at])) Word(text, ref at, lexicon, tokens);
             else
             {
@@ -43,9 +43,9 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
         foreach (var letter in word)
             plain.Append(char.ToLowerInvariant(letter) switch
             {
-                'á' or 'à' or 'â' or 'ã' or 'ä' or 'å' => 'a', 'é' or 'ê' or 'è' or 'ë' or 'ě' => 'e', 'í' or 'ì' or 'î' or 'ï' => 'i', 'ó' or 'ô' or 'õ' or 'ò' or 'ö' or 'ø' or 'ő' => 'o',
-                'ú' or 'ü' or 'ù' or 'û' or 'ů' or 'ű' => 'u', 'ç' or 'č' or 'ć' => 'c', 'ñ' or 'ń' or 'ň' => 'n', 'š' or 'ś' => 's',
-                'ž' or 'ź' or 'ż' => 'z', 'ř' => 'r', 'ł' => 'l', 'ý' => 'y', '\u2019' => '\'',
+                'á' or 'à' or 'â' or 'ã' or 'ä' or 'å' or 'ā' or 'ă' or 'ą' => 'a', 'é' or 'ê' or 'è' or 'ë' or 'ě' or 'ē' or 'ė' or 'ę' => 'e', 'í' or 'ì' or 'î' or 'ï' or 'ī' or 'į' or 'ı' or 'İ' => 'i',
+                'ó' or 'ô' or 'õ' or 'ò' or 'ö' or 'ø' or 'ő' or 'ō' => 'o', 'ú' or 'ü' or 'ù' or 'û' or 'ů' or 'ű' or 'ū' or 'ų' => 'u', 'ç' or 'č' or 'ć' => 'c', 'ñ' or 'ń' or 'ň' or 'ņ' => 'n',
+                'š' or 'ś' or 'ş' or 'ș' => 's', 'ž' or 'ź' or 'ż' => 'z', 'ř' => 'r', 'ł' or 'ľ' or 'ļ' => 'l', 'ý' or 'ÿ' => 'y', 'ğ' or 'ģ' => 'g', 'ť' or 'ţ' or 'ț' => 't', 'ď' or 'đ' => 'd', 'ķ' => 'k', '\u2019' => '\'',
                 var other => other,
             });
         return plain.ToString();
@@ -53,14 +53,19 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
 
     private static bool Digit(string text, int at) => at < text.Length && char.IsAsciiDigit(text[at]);
 
-    /// <summary>"12", "007", "2.3", "2,3", "1:32.4", "-3".</summary>
-    private static Token Number(string text, ref int at)
+    /// <summary>"12", "007", "2.3", "2,3", "1:32.4", "-3", "7,000" and "7.000".</summary>
+    private static Token Number(string text, ref int at, Lexicon lexicon)
     {
         var start = at;
         if (!char.IsAsciiDigit(text[at])) at++;
         var sign = at > start ? -1 : 1;
-        double value = Digits(text, ref at, out _), step = 1;
+        double value = Digits(text, ref at, out var digits), step = 1;
         var kind = TokenKind.Whole;
+        while (value > 0 && digits <= 3 && at < text.Length && lexicon["thousands"].Contains(text[at].ToString()) && Digit(text, at + 1) && Digit(text, at + 2) && Digit(text, at + 3) && !Digit(text, at + 4))
+        {
+            at++;
+            value = (value * 1000) + Digits(text, ref at, out digits);
+        }
         if (at < text.Length && text[at] == ':' && Digit(text, at + 1) && Digit(text, at + 2))
         {
             at++;

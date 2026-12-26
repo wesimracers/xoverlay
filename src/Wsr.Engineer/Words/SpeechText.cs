@@ -36,7 +36,7 @@ public static class SpeechText
             var end = plain.ToString().IndexOf(')', start);
             plain.Remove(start, (end < 0 ? plain.Length : end + 1) - start);
         }
-        return plain.Replace("&", $" {lexicon.Numbers.And.First()} ").Replace("~", $" {lexicon["about"][0]} ").Replace("\u2248", $" {lexicon["about"][0]} ").ToString();
+        return plain.Replace("->", "\u2192").Replace("&", $" {lexicon.Numbers.And.First()} ").Replace("~", $" {lexicon["about"][0]} ").Replace("\u2248", $" {lexicon["about"][0]} ").ToString();
     }
 
     /// <summary>Digits, signs and short forms in words, with the right gender: "2 voltas" is "duas voltas".</summary>
@@ -51,7 +51,15 @@ public static class SpeechText
             var next = at + 1 < tokens.Count ? tokens[at + 1] : Token.None;
             string? words = null;
             var last = at;
-            if (token.Kind == TokenKind.Clock)
+            // "He does 1:51s", "low 51s"
+            var areLaps = next.Text == "s" && next.Start == token.End && speaker.Language == Language.English
+                && (token.Kind == TokenKind.Clock || (token is { Kind: TokenKind.Whole, Value: > 9 and < 60 } && at > 0 && (lexicon.Numbers.Low.Contains(tokens[at - 1].Text) || lexicon.Numbers.High.Contains(tokens[at - 1].Text))));
+            if (areLaps)
+            {
+                words = token.Kind == TokenKind.Clock ? speaker.Clock(token.Value) : speaker.Number((long)token.Value);
+                (words, last) = (words.EndsWith('y') ? words[..^1] + "ies" : words + "s", at + 1);
+            }
+            else if (token.Kind == TokenKind.Clock)
             {
                 words = text.AsSpan(token.Start, token.End - token.Start).ContainsAny('.', ',') ? speaker.LapTime(token.Value) : speaker.Clock(token.Value);
                 // "Um 1:49,6" is no "um um quarenta e nove seis".
@@ -63,12 +71,19 @@ public static class SpeechText
                 var isRate = at + 3 < tokens.Count && tokens[at + 2].Text == "/";
                 (words, last) = (speaker.Say(new Fact("", isRate ? FactKind.SecondsPerLap : FactKind.Seconds, (float)token.Value, "", Trust.Measured)), isRate ? at + 3 : at + 1);
             }
+            // "0.3-0.4 s" is three to four tenths.
+            else if (token is { Kind: TokenKind.Decimal, Value: > 0 and < 1 } && lexicon.Numbers.Range.Contains(next.Text) && at + 3 < tokens.Count && tokens[at + 2] is { Kind: TokenKind.Decimal, Value: > 0 and < 1 } most
+                && lexicon.Numbers.Units.TryGetValue(tokens[at + 3].Text, out var both) && both is { Kind: FactKind.Seconds, Scale: 1 })
+            {
+                var (least, noun) = (speaker.Seconds(token.Value), speaker.Seconds(most.Value).Split(' ')[^1]);
+                words = least.EndsWith(" " + noun, StringComparison.Ordinal) ? least[..^(noun.Length + 1)] : least;
+            }
             else if (token.Kind == TokenKind.Decimal) words = speaker.Decimal(token.Value, 4);
             else if (token.Kind == TokenKind.Whole)
             {
-                var ordinal = next.Start == token.End && lexicon["ordinal-ending"].Contains(text[next.Start..next.End]) ? Ordinal(token.Value, text[next.Start..next.End], lexicon) : null;
+                var ordinal = next.Start == token.End && lexicon["ordinal-ending"].Contains(text[next.Start..next.End]) ? Ordinal((int)token.Value, text[next.Start..next.End], lexicon, speaker) : null;
                 var isCar = at > 0 && (lexicon["label.car"].Contains(tokens[at - 1].Text));
-                (words, last) = ordinal is not null ? (ordinal, at + 1) : (isCar ? speaker.CarDigits(token.Text) : speaker.CountOf((long)token.Value, next.Text), at);
+                (words, last) = ordinal is not null ? (ordinal, at + 1) : (isCar ? speaker.CarDigits(token.Text) : speaker.CountOf((long)token.Value, NounAfter(at)), at);
             }
             else if (next.Kind == TokenKind.Whole && next.Start == token.End)
             {
@@ -104,6 +119,9 @@ public static class SpeechText
         Copy(text.Length);
         return spoken.ToString();
 
+        // "1 ou 2 voltas" is "uma ou duas voltas".
+        string NounAfter(int at) => at + 3 < tokens.Count && lexicon.Numbers.Range.Contains(tokens[at + 1].Text) && tokens[at + 2].Kind == TokenKind.Whole ? tokens[at + 3].Text : at + 1 < tokens.Count ? tokens[at + 1].Text : "";
+
         void Copy(int to) => spoken.Append(text, copied, Math.Max(0, to - copied));
     }
 
@@ -124,8 +142,8 @@ public static class SpeechText
         if (token.Text == "/" && before.Kind == TokenKind.Whole && next.Kind == TokenKind.Whole && next.Value != before.Value && !(at > 1 && (tokens[at - 2].Text == "t" || lexicon["label.corner"].Contains(tokens[at - 2].Text)))) return (lexicon["of"][0], at);
         // "T1/T2", "T8/9"
         if (token.Text == "/" && (next.Kind == TokenKind.Word || (IsNumber(before) && next.Kind == TokenKind.Whole && next.Value != before.Value))) return (",", at);
-        // "54.5% → 54%"
-        if (token.Text == "\u2192" && IsNumber(next)) return (lexicon["to"][0], at);
+        // "54.5% → 54%", "P10 → P8"
+        if (token.Text == "\u2192" && (IsNumber(next) || (at + 2 < tokens.Count && tokens[at + 2] is { Kind: TokenKind.Whole } named && named.Start == next.End))) return (lexicon["to"][0], at);
         if (token.Text == "+") return (lexicon["plus"][0], at);
         var raw = text[token.Start..token.End];
         var shouted = token.Kind == TokenKind.Word && raw.Length > 1 && raw.All(char.IsUpper) && !lexicon["acronym"].Contains(token.Text) && (raw.Length > 4 || lexicon.Knows(token.Text));
@@ -134,15 +152,13 @@ public static class SpeechText
 
     private static bool IsNumber(in Token token) => token.Kind is TokenKind.Whole or TokenKind.Decimal or TokenKind.Clock;
 
-    /// <summary>"4th", "4º", "4ª".</summary>
-    private static string? Ordinal(double value, string ending, Lexicon lexicon)
+    /// <summary>"4th", "4º", "4ª", "23rd". Where nobody counts on like that, it is the number: "vinte e três".</summary>
+    private static string Ordinal(int value, string ending, Lexicon lexicon, Speaker speaker)
     {
-        foreach (var item in lexicon["ordinals-spoken"])
-        {
-            var pair = item.Split('=');
-            if (int.Parse(pair[1]) == (int)value) return ending == "\u00AA" && pair[0].EndsWith('o') ? pair[0][..^1] + "a" : pair[0];
-        }
-        return null;
+        if (lexicon["ordinals-spoken"].Select(item => item.Split('=')).FirstOrDefault(pair => int.Parse(pair[1]) == value)?[0] is { } known)
+            return ending == "\u00AA" ? string.Join(' ', known.Split(' ').Select(word => word.EndsWith('o') ? word[..^1] + "a" : word)) : known;
+        if (speaker.Language != Language.English || value is < 20 or > 99) return speaker.Number(value);
+        return value % 10 == 0 ? speaker.Number(value)[..^1] + "ieth" : $"{speaker.Number(value - (value % 10))}-{Ordinal(value % 10, ending, lexicon, speaker)}";
     }
 
     /// <summary>Only letters, spaces and the marks every voice understands, each once.</summary>
