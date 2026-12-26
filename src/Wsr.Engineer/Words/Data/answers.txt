@@ -164,10 +164,10 @@ es-ES any  {ahead.gap_s} delante, nadie detrás.
 es-419 any  {ahead.gap_s} adelante, nadie atrás.
 ? ahead.pits=lane behind.gap_s
 en    any  Car ahead is in the pits, {behind.gap_s} behind.
-pt-BR any  O da frente está nos boxes, {behind.gap_s} atrás.
-pt-PT any  O da frente está nas boxes, {behind.gap_s} atrás.
-es-ES any  El de delante está en boxes, {behind.gap_s} detrás.
-es-419 any  El de adelante está en boxes, {behind.gap_s} atrás.
+pt-BR any  O da frente está nos boxes, {behind.gap_s} pro de trás.
+pt-PT any  O da frente está nas boxes, {behind.gap_s} para o de trás.
+es-ES any  El de delante está en boxes, {behind.gap_s} con el de detrás.
+es-419 any  El de adelante está en boxes, {behind.gap_s} con el de atrás.
 ? behind.pits=lane ahead.gap_s
 en    any  {ahead.gap_s} ahead, car behind is in the pits.
 pt-BR any  {ahead.gap_s} na frente, o de trás está nos boxes.
@@ -297,13 +297,15 @@ es    any  Aún no sé la vuelta.
 = rival.tyres
 ? switched.nobody=yes
 en    any  Nobody. They all have the same kind as you.
-pt-BR any  Ninguém. Todos estão com o mesmo tipo que você.
-pt-PT any  Ninguém. Todos estão com o mesmo tipo que tu.
-es    any  Nadie. Todos van con el mismo tipo que tú.
+pt-BR any  Ninguém. Todos estão com o mesmo tipo de pneu que você.
+pt-PT any  Ninguém. Todos estão com o mesmo tipo de pneu que tu.
+es-ES any  Nadie. Todos van con el mismo tipo de neumático que tú.
+es-419 any  Nadie. Todos van con el mismo tipo de llanta que tú.
 ?
 en    any  The game doesn't show me what they have on.
-pt    any  O jogo não mostra o que eles estão usando.
-es    any  El juego no muestra lo que llevan puesto.
+pt    any  O jogo não mostra com que pneus eles estão.
+es-ES any  El juego no muestra qué neumáticos llevan.
+es-419 any  El juego no muestra qué llantas llevan.
 
 [answer.who-leads] 1
 ? leader.is_me=yes
@@ -333,19 +335,20 @@ es    any  Aún no sé quién lidera.
 [answer.fast-repair] 1
 ? damage.fast_repair=yes
 en    any  Yes, you still have a fast repair.
-pt    any  Sim, ainda tem fast repair.
-es-ES any  Sí, aún tienes un fast repair.
-es-419 any  Sí, todavía tienes un fast repair.
+pt-BR any  Sim, você ainda tem um reparo rápido.
+pt-PT any  Sim, ainda tens uma reparação rápida.
+es-ES any  Sí, aún tienes una reparación rápida.
+es-419 any  Sí, todavía tienes una reparación rápida.
 ? damage.fast_repair=no
 en    any  No fast repair left.
-pt-BR any  Não tem mais fast repair.
-pt-PT any  Já não há fast repair.
-es    any  Ya no queda fast repair.
+pt-BR any  Não sobrou nenhum reparo rápido.
+pt-PT any  Já não há nenhuma reparação rápida.
+es    any  Ya no queda ninguna reparación rápida.
 ?
 en    any  This game doesn't tell me about fast repairs.
-pt-BR any  Esse jogo não me informa os fast repairs.
-pt-PT any  Este jogo não me diz nada sobre fast repairs.
-es    any  Este juego no me informa de los fast repairs.
+pt-BR any  Esse jogo não me informa os reparos rápidos.
+pt-PT any  Este jogo não me diz nada sobre reparações rápidas.
+es    any  Este juego no me informa de las reparaciones rápidas.
 
 [answer.last-lap] 1
 ? me.last_lap_time me.last_lap_counts=no
@@ -385,7 +388,7 @@ es    any  Aún no tengo una vuelta completa.
 ? stop.call=box fuel.left_laps
 en    any  Fuel for {fuel.left_laps}. Box this lap.
 pt    any  Combustível para {fuel.left_laps}. Box nesta volta.
-es    any  Combustible para {fuel.left_laps}. Box esta vuelta.
+es    any  Combustible para {fuel.left_laps}. Box en esta vuelta.
 ? fuel.to_the_end fuel.left_laps
 en    any  Fuel for {fuel.left_laps}, too close to call. | Too close to call. Fuel for {fuel.left_laps}, and about as much to go.
 pt    any  Combustível para {fuel.left_laps}, no limite. | Está no limite. Combustível para {fuel.left_laps}, e falta mais ou menos isso.
@@ -439,7 +442,7 @@ es    any  Aún no tengo los números de combustible.
 ? stop.call=box energy.left_laps
 en    any  Energy for {energy.left_laps}. Box this lap.
 pt    any  Energia para {energy.left_laps}. Box nesta volta.
-es    any  Energía para {energy.left_laps}. Box esta vuelta.
+es    any  Energía para {energy.left_laps}. Box en esta vuelta.
 ? stop.on_lap energy.left_laps
 en    any  Energy for {energy.left_laps}. We stop on {stop.on_lap}.
 pt    any  Energia para {energy.left_laps}. Paramos na {stop.on_lap}.
@@ -468,7 +471,7 @@ es-419 any  No tengo datos de energía de este auto.
 ? stop.call=box energy.left_laps energy.short_laps
 en    any  Energy for {energy.left_laps}. Box this lap.
 pt    any  Energia para {energy.left_laps}. Box nesta volta.
-es    any  Energía para {energy.left_laps}. Box esta vuelta.
+es    any  Energía para {energy.left_laps}. Box en esta vuelta.
 ? stop.on_lap energy.left_laps energy.short_laps
 en    any  Energy for {energy.left_laps}. We stop on {stop.on_lap}.
 pt    any  Energia para {energy.left_laps}. Paramos na {stop.on_lap}.
@@ -516,49 +519,49 @@ es    any  Aún no sé cuántas vueltas quedan.
 [answer.tyres] 1
 ? tyres.new=yes
 en    any  Fresh tyres, just fitted.
-pt-BR any  Pneus novos, acabaram de ser trocados.
+pt-BR any  Pneus novos, acabamos de trocar.
 pt-PT any  Pneus novos, acabados de montar.
 es-ES any  Neumáticos nuevos, recién puestos.
 es-419 any  Llantas nuevas, recién puestas.
 ? tyres.good_for_laps tyres.worst_tread_pct tyres.worst
 en    any  {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
-pt-BR any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
-pt-PT any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
-es-ES any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
-es-419 any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas. La más gastada es la {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+pt-BR any  {tyres.worst} ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+pt-PT any  {tyres.worst} ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+es-ES any  {tyres.worst}, queda el {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, le queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es-419 any  {tyres.worst}, queda el {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas. La más gastada es la {tyres.worst}, le queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
 ? tyres.good_for_laps tyres.worst_tread_pct
 en    any  {tyres.worst_tread_pct} on all four, good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres, {tyres.worst_tread_pct} left on all four. Good for {tyres.good_for_laps} more.
-pt-BR any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
-pt-PT any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
-es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos, {tyres.worst_tread_pct} en los cuatro. Aún duran {tyres.good_for_laps}.
-es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas, {tyres.worst_tread_pct} en las cuatro. Aún duran {tyres.good_for_laps}.
+pt-BR any  Os quatro pneus ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus, os quatro ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+pt-PT any  Os quatro pneus ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus, os quatro ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+es-ES any  Queda el {tyres.worst_tread_pct} en los cuatro. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos, a los cuatro les queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es-419 any  Queda el {tyres.worst_tread_pct} en las cuatro. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas, a las cuatro les queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
 ? tyres.worst_tread_pct !tyres.worst
 en    any  {tyres.worst_tread_pct} left on all four. | {tyres.used_laps} on them, {tyres.worst_tread_pct} left on all four.
-pt    any  {tyres.worst_tread_pct} nos quatro pneus. | {tyres.used_laps} com os pneus, {tyres.worst_tread_pct} nos quatro.
-es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. | {tyres.used_laps} con los neumáticos, {tyres.worst_tread_pct} en los cuatro.
-es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. | {tyres.used_laps} con las llantas, {tyres.worst_tread_pct} en las cuatro.
+pt    any  Os quatro pneus ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com os pneus, os quatro ainda com {tyres.worst_tread_pct}.
+es-ES any  Queda el {tyres.worst_tread_pct} en los cuatro. | {tyres.used_laps} con los neumáticos, a los cuatro les queda el {tyres.worst_tread_pct}.
+es-419 any  Queda el {tyres.worst_tread_pct} en las cuatro. | {tyres.used_laps} con las llantas, a las cuatro les queda el {tyres.worst_tread_pct}.
 ? tyres.worst_tread_pct tyres.worst
 en    calm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on them. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left.
 en    warm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
 en    tough {tyres.worst}, {tyres.worst_tread_pct} left. | {tyres.used_laps} on them. {tyres.worst} is the worst, {tyres.worst_tread_pct} left.
-pt-BR calm  O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}.
-pt-BR warm  O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
-pt-BR tough {tyres.worst} com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O pior é o {tyres.worst}, com {tyres.worst_tread_pct}.
-pt-PT calm  O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}.
-pt-PT warm  O {tyres.worst} é o mais gasto, com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
-pt-PT tough {tyres.worst} com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O pior é o {tyres.worst}, com {tyres.worst_tread_pct}.
-es-ES calm  El {tyres.worst} es el más gastado, al {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El {tyres.worst} es el más gastado, al {tyres.worst_tread_pct}.
-es-419 calm  La {tyres.worst} es la más gastada, al {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La {tyres.worst} es la más gastada, al {tyres.worst_tread_pct}.
-es-ES warm  El {tyres.worst} es el más gastado, al {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
-es-419 warm  La {tyres.worst} es la más gastada, al {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La más gastada es la {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
-es-ES tough {tyres.worst} al {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El peor es el {tyres.worst}, al {tyres.worst_tread_pct}.
-es-419 tough {tyres.worst} al {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La peor es la {tyres.worst}, al {tyres.worst_tread_pct}.
+pt-BR calm  O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}.
+pt-BR warm  O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+pt-BR tough {tyres.worst} ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com esses pneus. O pior é o {tyres.worst}, ainda com {tyres.worst_tread_pct}.
+pt-PT calm  O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}.
+pt-PT warm  O {tyres.worst} é o mais gasto, ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, ainda com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}.
+pt-PT tough {tyres.worst} ainda com {tyres.worst_tread_pct}. | {tyres.used_laps} com estes pneus. O pior é o {tyres.worst}, ainda com {tyres.worst_tread_pct}.
+es-ES calm  El {tyres.worst} es el más gastado, le queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El {tyres.worst} es el más gastado, le queda el {tyres.worst_tread_pct}.
+es-419 calm  La {tyres.worst} es la más gastada, le queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La {tyres.worst} es la más gastada, le queda el {tyres.worst_tread_pct}.
+es-ES warm  El {tyres.worst} es el más gastado, le queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, le queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es-419 warm  La {tyres.worst} es la más gastada, le queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La más gastada es la {tyres.worst}, le queda el {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es-ES tough {tyres.worst}, queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estos neumáticos. El peor es el {tyres.worst}, le queda el {tyres.worst_tread_pct}.
+es-419 tough {tyres.worst}, queda el {tyres.worst_tread_pct}. | {tyres.used_laps} con estas llantas. La peor es la {tyres.worst}, le queda el {tyres.worst_tread_pct}.
 ? tyres.used_laps
 en    any  {tyres.used_laps} on these tyres. The game doesn't tell me more.
-pt-BR any  {tyres.used_laps} com esses pneus. O jogo não me diz mais.
-pt-PT any  {tyres.used_laps} com estes pneus. O jogo não me diz mais.
-es-ES any  {tyres.used_laps} con estos neumáticos. El juego no me dice más.
-es-419 any  {tyres.used_laps} con estas llantas. El juego no me dice más.
+pt-BR any  {tyres.used_laps} com esses pneus. O jogo não me diz mais que isso.
+pt-PT any  {tyres.used_laps} com estes pneus. O jogo não me diz mais do que isso.
+es-ES any  {tyres.used_laps} con estos neumáticos. El juego no me dice nada más.
+es-419 any  {tyres.used_laps} con estas llantas. El juego no me dice nada más.
 ?
 en    any  I don't have tyre numbers yet.
 pt    any  Ainda não tenho os números dos pneus.
@@ -598,7 +601,7 @@ pt-PT calm  Sem mais paragens. | Sem mais paragens. Vamos até ao fim com este c
 pt-PT warm  Sem mais paragens. Direto até ao fim. | Sem mais paragens. Vamos até ao fim com este combustível, é só conduzir.
 pt-PT tough Sem mais paragens. Concentra-te na pista.
 es    calm  Sin más paradas. | Sin más paradas. Vamos hasta el final con este combustible.
-es    warm  Sin más paradas. Directo hasta el final. | Sin más paradas. Vamos hasta el final con este combustible, solo pilota.
+es    warm  Sin más paradas. Directo hasta el final. | Sin más paradas. Vamos hasta el final con este combustible, tú dedícate a pilotar.
 es    tough Sin más paradas. Concéntrate en la pista.
 ? stop.on_lap
 en    calm  Plan is {stop.on_lap}. | Plan is {stop.on_lap}. The window is {stop.from_lap} to {stop.to_lap}.
@@ -684,7 +687,8 @@ es    any  Creo que lloverá en {weather.rain_in_min}. | Creo que lloverá en {w
 ? weather.forecast=dry
 en    any  No rain in the forecast.
 pt    any  Sem chuva na previsão.
-es    any  Sin lluvia en la previsión.
+es-ES any  Sin lluvia en la previsión.
+es-419 any  Sin lluvia en el pronóstico.
 ? weather.rain=yes weather.rain_for_at_least_min
 en    any  I think it rains for at least {weather.rain_for_at_least_min}.
 pt-BR any  Acho que ainda chove por pelo menos {weather.rain_for_at_least_min}.
@@ -694,7 +698,8 @@ es    any  Creo que seguirá lloviendo al menos {weather.rain_for_at_least_min}.
 en    any  It's raining. The forecast doesn't say how long.
 pt-BR any  Está chovendo. A previsão não diz até quando.
 pt-PT any  Está a chover. A previsão não diz até quando.
-es    any  Está lloviendo. La previsión no dice hasta cuándo.
+es-ES any  Está lloviendo. La previsión no dice hasta cuándo.
+es-419 any  Está lloviendo. El pronóstico no dice hasta cuándo.
 ? weather.rain_chance_pct
 en    any  The chance of rain is {weather.rain_chance_pct} at most.
 pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo.
@@ -704,11 +709,13 @@ es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máxi
 en    any  I have no forecast. You can switch it on in the app.
 pt-BR any  Não tenho previsão. Você pode ligar no aplicativo.
 pt-PT any  Não tenho previsão. Podes ligá-la na aplicação.
-es    any  No tengo previsión. Puedes activarla en la aplicación.
+es-ES any  No tengo previsión. Puedes activarla en la aplicación.
+es-419 any  No tengo pronóstico. Puedes activarlo en la aplicación.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
-es    any  No tengo previsión del tiempo.
+es-ES any  No tengo previsión del tiempo.
+es-419 any  No tengo pronóstico del tiempo.
 
 [answer.battery] 1
 ? hybrid.battery_pct
@@ -725,13 +732,13 @@ es-419 any  No veo ninguna batería en este auto.
 [answer.damage] 1
 ? damage.flat_tyre
 en    any  Your {damage.flat_tyre} is flat. Come in.
-pt-BR any  Pneu {damage.flat_tyre} furado. Vem para o box.
+pt-BR any  Pneu {damage.flat_tyre} furado. Vem pro box.
 pt-PT any  Pneu {damage.flat_tyre} furado. Vem às boxes.
 es-ES any  Neumático {damage.flat_tyre} pinchado. Entra en boxes.
-es-419 any  Llanta {damage.flat_tyre} ponchada. Entra a los pits.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Entra a boxes.
 ? damage.repair=yes
 en    any  The car has to be repaired. The game asks for a stop.
-pt-BR any  O carro precisa de conserto. O jogo pede uma parada.
+pt-BR any  O carro precisa de reparo. O jogo pede uma parada.
 pt-PT any  O carro precisa de reparação. O jogo pede uma paragem.
 es-ES any  El coche necesita reparación. El juego pide una parada.
 es-419 any  El auto necesita reparación. El juego pide una parada.
@@ -827,12 +834,12 @@ es-419 any  Aún no sé quién va atrás.
 [answer.incidents] 1
 ? limits.track_limit_left_points limits.where
 en    any  {limits.track_limit_left_points} left on track limits. Most of them {limits.where}. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left. Most of them {limits.where}.
-pt    any  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}.
-es    any  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}.
+pt    any  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}. | Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}.
+es    any  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}. | Límites de pista: {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}.
 ? limits.track_limit_left_points
 en    any  Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left.
-pt    any  Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}.
-es    any  Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}.
+pt    any  Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}.
+es    any  Límites de pista: {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}.
 ? limits.track_limit_points !limits.points
 en    any  {limits.track_limit_points} for track limits.
 pt    any  {limits.track_limit_points} por limites de pista.
@@ -840,19 +847,19 @@ es    any  {limits.track_limit_points} por límites de pista.
 ? limits.left_points limits.where
 en    any  Incidents at {limits.points}, {limits.left_points} left. Most of them {limits.where}.
 pt    any  {limits.points} de incidente, [falta/faltam] {limits.left_points}. A maioria {limits.where}.
-es    any  {limits.points} de incidentes, [queda/quedan] {limits.left_points}. La mayoría {limits.where}.
+es    any  {limits.points} de incidente, [queda/quedan] {limits.left_points}. La mayoría {limits.where}.
 ? limits.left_points
 en    any  Incidents at {limits.points}, {limits.left_points} left.
 pt    any  {limits.points} de incidente, [falta/faltam] {limits.left_points}.
-es    any  {limits.points} de incidentes, [queda/quedan] {limits.left_points}.
+es    any  {limits.points} de incidente, [queda/quedan] {limits.left_points}.
 ? limits.points
 en    any  Incidents at {limits.points}.
 pt    any  {limits.points} de incidente.
-es    any  Llevas {limits.points} de incidentes.
+es    any  Llevas {limits.points} de incidente.
 ?
 en    any  I don't have incident points here.
 pt    any  Não tenho pontos de incidente aqui.
-es    any  Aquí no tengo puntos de incidentes.
+es    any  Aquí no tengo puntos de incidente.
 
 [answer.what-was-that] 1
 ? penalty.kind penalty.reason penalty.sure=no
@@ -876,12 +883,12 @@ es    any  Una sanción. El juego no dice por qué.
 ? event.points event.where
 en    any  {event.points}, {event.where}.
 pt    any  {event.points} de incidente, {event.where}.
-es    any  {event.points} de incidentes, {event.where}.
+es    any  {event.points} de incidente, {event.where}.
 ? event.points
 en    any  {event.points}. The game gives no reason.
 pt-BR any  {event.points} de incidente. O jogo não diz por quê.
 pt-PT any  {event.points} de incidente. O jogo não diz porquê.
-es    any  {event.points} de incidentes. El juego no dice por qué.
+es    any  {event.points} de incidente. El juego no dice por qué.
 ? session.flag=blue
 en    any  A blue flag, for a faster car.
 pt    any  Bandeira azul, por causa de um carro mais rápido.
@@ -921,9 +928,9 @@ es-419 any  No te perdiste nada.
 = coach.leaders
 ? against_target.most=everywhere against_target.lost_everywhere_s target_corner.lost_s target_corner.where
 en    any   {against_target.lost_everywhere_s} everywhere, {target_corner.lost_s} more {target_corner.where}. | You lose {against_target.lost_everywhere_s} a little everywhere, and {target_corner.lost_s} more {target_corner.where}.
-pt-BR any   {against_target.lost_everywhere_s} na volta toda, mais {target_corner.lost_s} {target_corner.where}. | Você perde {against_target.lost_everywhere_s} um pouco em cada lugar, e mais {target_corner.lost_s} {target_corner.where}.
-pt-PT any   {against_target.lost_everywhere_s} em toda a volta, mais {target_corner.lost_s} {target_corner.where}. | Perdes {against_target.lost_everywhere_s} um pouco em todo o lado, e mais {target_corner.lost_s} {target_corner.where}.
-es    any   {against_target.lost_everywhere_s} en toda la vuelta, {target_corner.lost_s} más {target_corner.where}. | Pierdes {against_target.lost_everywhere_s} un poco en todas partes, y {target_corner.lost_s} más {target_corner.where}.
+pt-BR any   {against_target.lost_everywhere_s} na volta toda, mais {target_corner.lost_s} {target_corner.where}. | Você perde {against_target.lost_everywhere_s}, um pouco em toda parte, e mais {target_corner.lost_s} {target_corner.where}.
+pt-PT any   {against_target.lost_everywhere_s} em toda a volta, mais {target_corner.lost_s} {target_corner.where}. | Perdes {against_target.lost_everywhere_s}, um pouco em todo o lado, e mais {target_corner.lost_s} {target_corner.where}.
+es    any   {against_target.lost_everywhere_s} en toda la vuelta, {target_corner.lost_s} más {target_corner.where}. | Pierdes {against_target.lost_everywhere_s}, un poco en todas partes, y {target_corner.lost_s} más {target_corner.where}.
 ? target_corner.lost_s target_corner.where target_corner_2.lost_s target_corner_2.where
 en    any   {target_corner.lost_s} {target_corner.where}, {target_corner_2.lost_s} {target_corner_2.where}. | You lose most {target_corner.where}, {target_corner.lost_s}. Then {target_corner_2.lost_s} {target_corner_2.where}.
 pt-BR any   {target_corner.lost_s} {target_corner.where}, {target_corner_2.lost_s} {target_corner_2.where}. | Você perde mais {target_corner.where}, {target_corner.lost_s}. Depois {target_corner_2.lost_s} {target_corner_2.where}.
@@ -932,7 +939,7 @@ es    any   {target_corner.lost_s} {target_corner.where}, {target_corner_2.lost_
 = target.corner
 ? against_target.lost_s
 en    any   No corner stands out. {against_target.lost_s} in all. | No corner stands out. You lose {against_target.lost_s} over the lap, a little everywhere.
-pt-BR any   Nenhuma curva se destaca. {against_target.lost_s} ao todo. | Nenhuma curva se destaca. Você perde {against_target.lost_s} na volta, um pouco em cada lugar.
+pt-BR any   Nenhuma curva se destaca. {against_target.lost_s} ao todo. | Nenhuma curva se destaca. Você perde {against_target.lost_s} na volta, um pouco em toda parte.
 pt-PT any   Nenhuma curva se destaca. {against_target.lost_s} ao todo. | Nenhuma curva se destaca. Perdes {against_target.lost_s} na volta, um pouco em todo o lado.
 es    any   Ninguna curva destaca. {against_target.lost_s} en total. | Ninguna curva destaca. Pierdes {against_target.lost_s} en la vuelta, un poco en todas partes.
 ? against_target.won_s
@@ -948,7 +955,7 @@ es    any   En ninguna parte. Vas igual que la referencia.
 = coach
 ? leaders.most=everywhere leaders.lost_s_per_lap
 en    any   No corner stands out. {leaders.lost_s_per_lap} to the leaders in all. | No corner stands out. You lose {leaders.lost_s_per_lap} to the leaders, a little everywhere.
-pt-BR any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Você perde {leaders.lost_s_per_lap} para os líderes, um pouco em cada lugar.
+pt-BR any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Você perde {leaders.lost_s_per_lap} para os líderes, um pouco em toda parte.
 pt-PT any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Perdes {leaders.lost_s_per_lap} para os líderes, um pouco em todo o lado.
 es    any   Ninguna curva destaca. {leaders.lost_s_per_lap} con los líderes en total. | Ninguna curva destaca. Pierdes {leaders.lost_s_per_lap} con los líderes, un poco en todas partes.
 ? leaders.level=yes
@@ -975,34 +982,34 @@ es    any   Necesito algunas vueltas limpias para decirlo.
 [answer.target] 1
 ? against_target.is=own_best against_target.most=everywhere against_target.lost_s against_target.lost_everywhere_s
 en    any   You lose {against_target.lost_s}, {against_target.lost_everywhere_s} of it a little everywhere. | You lose {against_target.lost_s} to your best lap, {against_target.lost_everywhere_s} of it a little everywhere.
-pt-BR any   Você perde {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em cada lugar. | Você perde {against_target.lost_s} para a sua melhor volta, {against_target.lost_everywhere_s} disso um pouco em cada lugar.
+pt-BR any   Você perde {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em toda parte. | Você perde {against_target.lost_s} para a sua melhor volta, {against_target.lost_everywhere_s} disso um pouco em toda parte.
 pt-PT any   Perdes {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em todo o lado. | Perdes {against_target.lost_s} para a tua melhor volta, {against_target.lost_everywhere_s} disso um pouco em todo o lado.
-es    any   Pierdes {against_target.lost_s}, {against_target.lost_everywhere_s} de eso un poco en todas partes. | Pierdes {against_target.lost_s} con tu mejor vuelta, {against_target.lost_everywhere_s} de eso un poco en todas partes.
+es    any   Pierdes {against_target.lost_s}, {against_target.lost_everywhere_s} de eso un poco en todas partes. | Pierdes {against_target.lost_s} frente a tu mejor vuelta, {against_target.lost_everywhere_s} de eso un poco en todas partes.
 ? against_target.is=own_best against_target.lost_s against_target.lap_time target_corner.where
 en    any   You lose {against_target.lost_s}, most of all {target_corner.where}. | Your best lap is {against_target.lap_time}. You lose {against_target.lost_s} to it, most of all {target_corner.where}.
-pt-BR any   Você está a {against_target.lost_s} da sua melhor volta, sobretudo {target_corner.where}. | Sua melhor volta é {against_target.lap_time}. Você está a {against_target.lost_s} dela, sobretudo {target_corner.where}.
+pt-BR any   Você está a {against_target.lost_s} da sua melhor volta, principalmente {target_corner.where}. | Sua melhor volta é {against_target.lap_time}. Você está a {against_target.lost_s} dela, principalmente {target_corner.where}.
 pt-PT any   Estás a {against_target.lost_s} da tua melhor volta, sobretudo {target_corner.where}. | A tua melhor volta é {against_target.lap_time}. Estás a {against_target.lost_s} dela, sobretudo {target_corner.where}.
-es    any   Pierdes {against_target.lost_s} con tu mejor vuelta, sobre todo {target_corner.where}. | Tu mejor vuelta es {against_target.lap_time}. Pierdes {against_target.lost_s}, sobre todo {target_corner.where}.
+es    any   Pierdes {against_target.lost_s} frente a tu mejor vuelta, sobre todo {target_corner.where}. | Tu mejor vuelta es {against_target.lap_time}. Pierdes {against_target.lost_s}, sobre todo {target_corner.where}.
 ? against_target.is=own_best against_target.lost_s against_target.lap_time
 en    any   You lose {against_target.lost_s}, a little everywhere. | Your best lap is {against_target.lap_time}. You lose {against_target.lost_s} to it, a little everywhere.
-pt-BR any   Você está a {against_target.lost_s} da sua melhor volta, um pouco em cada lugar. | Sua melhor volta é {against_target.lap_time}. Você está a {against_target.lost_s} dela, um pouco em cada lugar.
+pt-BR any   Você está a {against_target.lost_s} da sua melhor volta, um pouco em toda parte. | Sua melhor volta é {against_target.lap_time}. Você está a {against_target.lost_s} dela, um pouco em toda parte.
 pt-PT any   Estás a {against_target.lost_s} da tua melhor volta, um pouco em todo o lado. | A tua melhor volta é {against_target.lap_time}. Estás a {against_target.lost_s} dela, um pouco em todo o lado.
-es    any   Pierdes {against_target.lost_s} con tu mejor vuelta, un poco en todas partes. | Tu mejor vuelta es {against_target.lap_time}. Pierdes {against_target.lost_s}, un poco en todas partes.
+es    any   Pierdes {against_target.lost_s} frente a tu mejor vuelta, un poco en todas partes. | Tu mejor vuelta es {against_target.lap_time}. Pierdes {against_target.lost_s}, un poco en todas partes.
 ? against_target.most=everywhere against_target.lost_s against_target.lost_everywhere_s
 en    any   You lose {against_target.lost_s}, {against_target.lost_everywhere_s} of it a little everywhere. | You lose {against_target.lost_s} to the target, {against_target.lost_everywhere_s} of it a little everywhere.
-pt-BR any   Você perde {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em cada lugar. | Você perde {against_target.lost_s} para a referência, {against_target.lost_everywhere_s} disso um pouco em cada lugar.
+pt-BR any   Você perde {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em toda parte. | Você perde {against_target.lost_s} para a referência, {against_target.lost_everywhere_s} disso um pouco em toda parte.
 pt-PT any   Perdes {against_target.lost_s}, {against_target.lost_everywhere_s} disso um pouco em todo o lado. | Perdes {against_target.lost_s} para a referência, {against_target.lost_everywhere_s} disso um pouco em todo o lado.
-es    any   Pierdes {against_target.lost_s}, {against_target.lost_everywhere_s} de eso un poco en todas partes. | Pierdes {against_target.lost_s} con la referencia, {against_target.lost_everywhere_s} de eso un poco en todas partes.
+es    any   Pierdes {against_target.lost_s}, {against_target.lost_everywhere_s} de eso un poco en todas partes. | Pierdes {against_target.lost_s} frente a la referencia, {against_target.lost_everywhere_s} de eso un poco en todas partes.
 ? against_target.lost_s against_target.lap_time target_corner.where
 en    any   You lose {against_target.lost_s}, most of all {target_corner.where}. | The target is {against_target.lap_time}. You lose {against_target.lost_s} to it, most of all {target_corner.where}.
-pt-BR any   Você está a {against_target.lost_s} da referência, sobretudo {target_corner.where}. | A referência é {against_target.lap_time}. Você está a {against_target.lost_s} dela, sobretudo {target_corner.where}.
+pt-BR any   Você está a {against_target.lost_s} da referência, principalmente {target_corner.where}. | A referência é {against_target.lap_time}. Você está a {against_target.lost_s} dela, principalmente {target_corner.where}.
 pt-PT any   Estás a {against_target.lost_s} da referência, sobretudo {target_corner.where}. | A referência é {against_target.lap_time}. Estás a {against_target.lost_s} dela, sobretudo {target_corner.where}.
-es    any   Pierdes {against_target.lost_s} con la referencia, sobre todo {target_corner.where}. | La referencia es {against_target.lap_time}. Pierdes {against_target.lost_s}, sobre todo {target_corner.where}.
+es    any   Pierdes {against_target.lost_s} frente a la referencia, sobre todo {target_corner.where}. | La referencia es {against_target.lap_time}. Pierdes {against_target.lost_s}, sobre todo {target_corner.where}.
 ? against_target.lost_s against_target.lap_time
 en    any   You lose {against_target.lost_s}, a little everywhere. | The target is {against_target.lap_time}. You lose {against_target.lost_s} to it, a little everywhere.
-pt-BR any   Você está a {against_target.lost_s} da referência, um pouco em cada lugar. | A referência é {against_target.lap_time}. Você está a {against_target.lost_s} dela, um pouco em cada lugar.
+pt-BR any   Você está a {against_target.lost_s} da referência, um pouco em toda parte. | A referência é {against_target.lap_time}. Você está a {against_target.lost_s} dela, um pouco em toda parte.
 pt-PT any   Estás a {against_target.lost_s} da referência, um pouco em todo o lado. | A referência é {against_target.lap_time}. Estás a {against_target.lost_s} dela, um pouco em todo o lado.
-es    any   Pierdes {against_target.lost_s} con la referencia, un poco en todas partes. | La referencia es {against_target.lap_time}. Pierdes {against_target.lost_s}, un poco en todas partes.
+es    any   Pierdes {against_target.lost_s} frente a la referencia, un poco en todas partes. | La referencia es {against_target.lap_time}. Pierdes {against_target.lost_s}, un poco en todas partes.
 ? against_target.won_s
 en    any   You're {against_target.won_s} quicker than the target.
 pt-BR any   Você está {against_target.won_s} mais rápido que a referência.
@@ -1167,7 +1174,8 @@ es-419 any  El de adelante ya lleva {ahead.stops}.
 ?
 en     any  I can't tell who has stopped yet.
 pt     any  Ainda não sei quem já parou.
-es     any  Aún no sé quién ha parado.
+es-ES  any  Aún no sé quién ha parado.
+es-419 any  Todavía no sé quién paró.
 
 [answer.stops-behind] 1
 ? behind.pits=lane
@@ -1189,7 +1197,8 @@ es-419 any  El de atrás ya lleva {behind.stops}.
 ?
 en     any  I can't tell who has stopped yet.
 pt     any  Ainda não sei quem já parou.
-es     any  Aún no sé quién ha parado.
+es-ES  any  Aún no sé quién ha parado.
+es-419 any  Todavía no sé quién paró.
 
 [answer.stops-leader] 1
 ? leader.is_me=yes
@@ -1214,7 +1223,8 @@ es     any  El líder ya lleva {leader.stops}.
 ?
 en     any  I can't tell who has stopped yet.
 pt     any  Ainda não sei quem já parou.
-es     any  Aún no sé quién ha parado.
+es-ES  any  Aún no sé quién ha parado.
+es-419 any  Todavía no sé quién paró.
 
 [answer.no-traffic] 1
 en     any  No faster class near you.
