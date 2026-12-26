@@ -31,7 +31,7 @@ canvas { position: absolute; }
 // Two uses: one overlay that fills its window (OBS), or all overlays of the pit wall (phone, tablet).
 // The language is that of 2015 on purpose: old tablets make good pit walls.
 const version = '{version}', path = location.pathname.replace(/\/+$/, ''), wall = path.startsWith('/wall/');
-const Fill = 0, Stroke = 1, Text = 2, Shape = 3, Line = 4, Trace = 5, Path = 6;
+const Fill = 0, Stroke = 1, Text = 2, Shape = 3, Line = 4, Trace = 5;
 const body = document.body, note = document.getElementById('note');
 const pictures = new Map(), paths = new Map(), fonts = new Map();
 let socket, heard = 0, tried = 0;
@@ -85,28 +85,24 @@ function take(letter) {
     }
   }
   let moved = !!letter.all;
+  const dirty = [];
   for (const news of letter.now || []) {
-    const p = pictures.get(news.id), dirty = p.dirty = [];
+    const p = pictures.get(news.id);
     if ('w' in news) {
       [p.width, p.height, p.ground, p.commands] = [news.w, news.h, news.ground, []];
       moved = true;
     }
-    for (const gone of p.commands.slice(news.n)) dirty.push(area(p, gone));
+    for (const gone of p.commands.slice(news.n)) dirty.push([p, area(p, gone)]);
     p.commands.length = news.n;
     for (const command of news.c) {
       const before = p.commands[command[0]];
-      if (before) dirty.push(area(p, before));
-      dirty.push(area(p, command));
+      if (before) dirty.push([p, area(p, before)]);
+      dirty.push([p, area(p, command)]);
       p.commands[command[0]] = command;
     }
   }
-  // A field of cars that moves is quicker painted once as a whole than car by car.
   if (moved) arrange();
-  else for (const news of letter.now || []) {
-    const p = pictures.get(news.id);
-    if (p.dirty.length > 24) p.dirty = [p.dirty.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])])];
-    for (const box of p.dirty) paint(p, box);
-  }
+  else for (const [p, box] of dirty) paint(p, box);
   tell(false);
 }
 
@@ -232,21 +228,12 @@ function draw(g, scale, c, box) {
       round(g, Math.max(1, c[8] * scale)).stroke();
       break;
     case Trace: {
-      // One value per column of the box: 0 at the bottom, 255 at the top. Without a pen everything below is filled.
+      // One value per column of the box: 0 at the bottom, 255 at the top.
       const values = atob(c[9]), usable = c[5] - c[8];
       for (let i = 0; i < values.length; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - values.charCodeAt(i) / 255 * usable) * scale);
-      if (c[8]) round(g, Math.max(1, c[8] * scale)).stroke();
-      else {
-        g.lineTo((c[2] + values.length - .5) * scale, bottom);
-        g.lineTo((c[2] + .5) * scale, bottom);
-        g.fill();
-      }
-      break;
-    }
-    case Path:
-      for (let i = 0; i < c[9].length; i += 2) g.lineTo(c[9][i] * scale, c[9][i + 1] * scale);
       round(g, Math.max(1, c[8] * scale)).stroke();
       break;
+    }
   }
 }
 

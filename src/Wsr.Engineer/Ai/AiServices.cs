@@ -1,4 +1,3 @@
-using Wsr.Core.Doctor;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai.Anthropic;
@@ -19,14 +18,8 @@ public sealed record AiService(string Id, string Name, AiAccess Access, bool Thi
 /// <param name="Part">Null when the driver wants none or something is missing.</param>
 /// <param name="Model">Empty = the usual one of the service.</param>
 /// <param name="Missing">One sentence for the driver. Empty = nothing is missing.</param>
-public sealed record Chosen<T>(T? Part, string Model, string Missing) where T : class
-{
-    /// <summary>Of an AI that thinks: how it shall work.</summary>
-    public Manner Manner { get; init; } = Manner.Usual;
-}
+public sealed record Chosen<T>(T? Part, string Model, string Missing) where T : class;
 
-/// <param name="Quick">Another AI that answers while he drives. Nobody when he has not chosen one.</param>
-/// <param name="Deep">His brain, for everything else, and while he drives too when there is no other.</param>
 /// <param name="Mouth">The same voice as <paramref name="Voice"/>, for calls that are prepared.</param>
 /// <param name="Ears">Listens for a voice that cannot hear itself.</param>
 /// <param name="VoiceName">For <paramref name="Voice"/> and <paramref name="Mouth"/>.</param>
@@ -42,7 +35,7 @@ public sealed record EngineerParts(Chosen<IBrain> Quick, Chosen<IBrain> Deep, Ch
     public string? Listener => Voice.Part is null or CascadeVoice or OtherEars ? Ears.Part?.Provider : Voice.Part.Provider;
 
     /// <summary>The one thing to tell the driver first.</summary>
-    public string Missing => new[] { Deep.Missing, Ears.Missing, Voice.Missing, Quick.Missing }.FirstOrDefault(sentence => sentence.Length > 0) ?? "";
+    public string Missing => new[] { Quick.Missing, Ears.Missing, Voice.Missing, Deep.Missing }.FirstOrDefault(sentence => sentence.Length > 0) ?? "";
 }
 
 /// <summary>Who can do what, and the parts of the engineer for the settings of the driver. Making a part opens no connection.</summary>
@@ -63,27 +56,20 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         new(LocalEars.Id, "This PC", AiAccess.Free, Thinks: false, Hears: true, Speaks: false),
     ];
 
-    /// <summary>What the brains are asked and answer goes in there, as long as somebody keeps it.</summary>
-    public DebugBook Book { get; init; } = DebugBook.None;
-
     /// <summary>There is a key or a sign-in for it, or it needs none.</summary>
     public bool IsReady(string id) => id == LocalEars.Id ? here is { IsThere: true } : All.Any(service => service.Id == id && (service.Access == AiAccess.Free || credentials.Has(id)));
 
     private const string NoEars = "To hear you he needs his free ears (page Engineer) or a key for ChatGPT, Gemini or Grok.";
 
     /// <summary>Also for the list of models in the settings. Null when the service cannot think.</summary>
-    public IBrain? Brain(string id)
+    public IBrain? Brain(string id) => id switch
     {
-        IBrain? brain = id switch
-        {
-            "openai" or "openai-plan" => new OpenAiBrain(web, credentials, spending, plan: id == "openai-plan"),
-            "anthropic" => new AnthropicBrain(web, credentials, spending),
-            "google" => new GeminiBrain(web, credentials, spending),
-            "xai" => new GrokBrain(web, credentials, spending),
-            _ => null,
-        };
-        return brain is null ? null : new BookedBrain(brain, Book);
-    }
+        "openai" or "openai-plan" => new OpenAiBrain(web, credentials, spending, plan: id == "openai-plan"),
+        "anthropic" => new AnthropicBrain(web, credentials, spending),
+        "google" => new GeminiBrain(web, credentials, spending),
+        "xai" => new GrokBrain(web, credentials, spending),
+        _ => null,
+    };
 
     /// <summary>Also for the list of voices in the settings. Null when the service cannot speak.</summary>
     public ITextToSpeech? Mouth(string id) => id switch
@@ -99,8 +85,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     {
         var (mouth, silent) = ChooseMouth(settings);
         var ears = ChooseEars(settings.Ears, mouth?.Provider);
+        var quick = ChooseBrain(settings.QuickBrain, quick: true);
         var deep = ChooseBrain(settings.DeepBrain, quick: false);
-        var quick = settings.QuickBrain.Provider is "" or "none" ? new(null, "", "") : ChooseBrain(settings.QuickBrain, quick: true);
         if (mouth is null) return new(quick, deep, new(null, "", silent), new(null, "", silent), ears, "");
 
         var model = mouth.Provider == settings.Voice.Provider ? settings.Voice.Model : "";
@@ -123,9 +109,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The voice the driver has chosen, otherwise one for his language. The first three of every list are meant for the three characters.</summary>
     public static string VoiceNameFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
     {
+        if (voices.Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         var fitting = Fitting(voices, settings.Language);
-        // He has chosen George, and then he speaks Portuguese: George is for English.
-        if ((fitting.Count == 0 ? voices : fitting).Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         return fitting.Count == 0 ? "" : fitting[Math.Min((int)settings.Character, fitting.Count - 1)].Name;
     }
 
@@ -143,15 +128,12 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         return exact.Count > 0 ? exact : [.. voices.Where(voice => voice.Languages.Any(spoken => spoken.StartsWith(family, StringComparison.Ordinal)))];
     }
 
-    /// <summary>Who mends the program: the AI he has chosen for that, or his brain.</summary>
-    public Chosen<IBrain> ForTheWorkshop(EngineerSettings settings) => ChooseBrain(settings.WorkshopBrain.Provider.Length > 0 ? settings.WorkshopBrain : settings.DeepBrain, quick: false);
-
-    private Chosen<IBrain> ChooseBrain(BrainChoice choice, bool quick)
+    private Chosen<IBrain> ChooseBrain(ProviderChoice choice, bool quick)
     {
         var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
-        var model = choice is { Provider.Length: > 0, Model.Length: > 0 } ? choice.Model : brain.Recommended(quick) is [var best, ..] ? best : "";
-        return new(brain, model, "") { Manner = new Manner(choice.Effort, choice.Still, choice.Fast) };
+        if (choice is { Provider.Length: > 0, Model.Length: > 0 }) return new(brain, choice.Model, "");
+        return new(brain, brain.Recommended(quick) is [var best, ..] ? best : "", "");
     }
 
     /// <summary>Automatic = the service that also speaks: one key and one bill. Then this PC, because it is free and keeps the voice of the driver to itself.</summary>
@@ -183,7 +165,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var mouth = Mouth(id);
         if (mouth is null || Fits(mouth)) return (mouth, "");
         var language = settings.Language switch { "pt-BR" => "Brazilian Portuguese", "pt-PT" => "European Portuguese", "es-ES" => "Spanish from Spain", "es-419" => "Latin American Spanish", _ => "English" };
-        return (mouth, id == "windows" ? $"Windows has no voice for {language}. Install one below, under How he talks." : $"{AiFaults.NameOf(id)} has no voice made for {language}, so it may sound foreign.");
+        return (mouth, id == "windows" ? $"Windows has no voice for {language}. You can add one in the Windows settings under Speech." : $"{AiFaults.NameOf(id)} has no voice made for {language}, so it may sound foreign.");
     }
 
     /// <summary>The service for a job: the one the driver has chosen, or the first one that is ready.</summary>

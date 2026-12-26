@@ -13,7 +13,6 @@ namespace Wsr.Engineer.Tests;
 public sealed class TalkRadioTests
 {
     private const string Hard = "Can we make it to the end without another stop?", Fuel = "Fuel for eleven and a half laps.";
-    private static readonly string[] Moments = ["One moment.", "Let me look.", "Good question, let me see.", "Hang on, checking.", "Bear with me."];
 
     [Fact]
     public void A_question_is_heard_and_answered_and_then_the_line_is_closed()
@@ -39,7 +38,7 @@ public sealed class TalkRadioTests
         var stage = new TalkStage();
         stage.Ask(Hard).Until(() => stage.Speaker.Words.Count == 4, "four words");
 
-        stage.Brain.Answers = _ => ["You are {me.place}."];
+        stage.Quick.Answers = _ => ["You are {me.place}."];
         stage.Down("And where are we?");
         var pressed = stage.Now;
         Assert.False(stage.Speaker.IsPlaying);
@@ -50,7 +49,7 @@ public sealed class TalkRadioTests
         Assert.Equal(["Fuel for eleven and ...", "You are P four."], stage.Speaker.Said);
         Assert.All(stage.Speaker.Words, word => Assert.True(stage.Texts[word.Text] == Fuel ? word.At <= pressed : word.At > pressed + 1));
         // The brain knows how far he came. The fourth word had only just begun.
-        Assert.Contains(stage.Brain.Requests[^1].History, item => item is RaceFacts { Json: """{"you_were_interrupted_he_heard_only":"Fuel for eleven"}""" });
+        Assert.Contains(stage.Quick.Requests[^1].History, item => item is RaceFacts { Json: """{"you_were_interrupted_he_heard_only":"Fuel for eleven"}""" });
     }
 
     [Fact]
@@ -69,25 +68,14 @@ public sealed class TalkRadioTests
     public void Pressing_again_while_he_thinks_answers_only_the_second_question()
     {
         var stage = new TalkStage();
-        stage.Ask(Hard).Until(() => stage.Brain.Started == 1, "thinking");
-        stage.Brain.Answers = _ => ["You are {me.place}."];
+        stage.Ask(Hard).Until(() => stage.Quick.Started == 1, "thinking");
+        stage.Quick.Answers = _ => ["You are {me.place}."];
 
         stage.Ask("And where are we?").UntilSilent();
 
         Assert.Equal(["You are P four."], stage.Speaker.Said);
-        Assert.Equal((2, 2), (stage.Brain.Started, stage.Brain.Paid));
-        Assert.Equal([Hard, "And where are we?"], stage.Brain.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
-    }
-
-    /// <summary>"How are my gunners": the PC cannot know that he meant his tyres, and a brain can when it sees both.</summary>
-    [Fact]
-    public void What_the_ears_were_not_sure_of_only_the_brain_gets_to_know()
-    {
-        var stage = new TalkStage();
-        (stage.Voice.Certainty, stage.Voice.Other) = (0.72f, "How are my tyres?");
-        stage.Ask("How are my gunners?").UntilSilent();
-        Assert.Contains("\"words_heard_sure_pct\":72,\"or_he_said\":\"How are my tyres?\"", stage.Brain.Requests[^1].History.OfType<RaceFacts>().Last().Json, StringComparison.Ordinal);
-        Assert.Equal("How are my gunners?", stage.Radio.Talk.Heard);
+        Assert.Equal((2, 2), (stage.Quick.Started, stage.Quick.Paid));
+        Assert.Equal([Hard, "And where are we?"], stage.Quick.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
     }
 
     [Fact]
@@ -114,23 +102,7 @@ public sealed class TalkRadioTests
         stage.UntilSilent();
 
         Assert.Equal([Fuel], stage.Speaker.Said);
-        Assert.Equal((1, 1), (stage.Brain.Started, stage.Microphone.Opened));
-    }
-
-    /// <summary>A touch can be a yes to what he has asked. The contact of a worn button that breaks at the beginning is none, and nothing of the words is lost.</summary>
-    [Fact]
-    public void A_press_that_breaks_off_at_its_beginning_is_no_touch()
-    {
-        var stage = new TalkStage();
-        stage.Down(Hard);
-        stage.Run(0.1).Up();
-        stage.Run(0.15).Down(Hard);
-        stage.Run(1).Up();
-        stage.UntilSilent();
-
-        Assert.Equal(0, stage.Taps);
-        Assert.Equal([Fuel], stage.Speaker.Said);
-        Assert.Equal((1, 1), (stage.Brain.Started, stage.Microphone.Opened));
+        Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
     }
 
     [Fact]
@@ -198,7 +170,7 @@ public sealed class TalkRadioTests
         Assert.Equal("I can't hear you. Check your microphone.", stage.Speaker.Said[^1]);
         Assert.Equal("The microphone is silent.", stage.Radio.Card.Text);
         Assert.Equal(("", "The microphone is silent."), (stage.Radio.Talk.Heard, stage.Radio.Talk.Trouble));
-        Assert.Equal(0, stage.Brain.Started);
+        Assert.Equal(0, stage.Quick.Started);
 
         // The next press is a new one, and nothing of the old trouble stands there any more.
         stage.Down(Hard);
@@ -226,7 +198,7 @@ public sealed class TalkRadioTests
     [Fact]
     public void Without_a_game_he_says_that_he_hears_the_driver_also_when_he_does_not_know_an_answer()
     {
-        var stage = new TalkStage(prepare: stage => (stage.HasBrain, stage.HasOther, stage.Race.Runs) = (false, false, false));
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep, stage.Race.Runs) = (false, false, false));
         stage.Ask("One, two, three.").UntilSilent();
         Assert.StartsWith("I hear you, but I don't know that.", Assert.Single(stage.Speaker.Said), StringComparison.Ordinal);
         Assert.Equal("One, two, three.", stage.Radio.Talk.Heard);
@@ -245,19 +217,19 @@ public sealed class TalkRadioTests
 
         Assert.Equal([new Heard(HeardKind.Question, "gap-ahead") { Said = "What's the gap ahead?" }], stage.Handled);
         Assert.StartsWith("Gap ahead three point eight.", stage.Speaker.Said.Single(), StringComparison.Ordinal);
-        Assert.Equal(0, stage.Brain.Started);
+        Assert.Equal(0, stage.Quick.Started);
         // Later the brain knows that this was asked and answered.
         stage.Direct = (_, _) => false;
         stage.Ask(Hard).UntilSilent();
-        Assert.Equal("What's the gap ahead?", stage.Brain.Requests[0].History.OfType<DriverSaid>().First().Text);
-        Assert.StartsWith("Gap ahead three point eight.", stage.Brain.Requests[0].History.OfType<EngineerSaid>().Single().Text, StringComparison.Ordinal);
+        Assert.Equal("What's the gap ahead?", stage.Quick.Requests[0].History.OfType<DriverSaid>().First().Text);
+        Assert.StartsWith("Gap ahead three point eight.", stage.Quick.Requests[0].History.OfType<EngineerSaid>().Single().Text, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_service_that_fails_gets_one_honest_sentence_and_the_answer_comes_from_this_PC()
     {
-        var stage = new TalkStage(prepare: stage => stage.HasOther = false);
-        stage.Brain.OnRun = () => Trouble.Fails;
+        var stage = new TalkStage(prepare: stage => stage.HasDeep = false);
+        stage.Quick.OnRun = () => Trouble.Fails;
         stage.Direct = (heard, _) =>
         {
             if (heard.Topic != "fuel") return false;
@@ -268,7 +240,7 @@ public sealed class TalkRadioTests
 
         Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[0]);
         Assert.StartsWith("Fuel for eleven", stage.Speaker.Said[1], StringComparison.Ordinal);
-        Assert.Contains(stage.Cards, card => card.Text == stage.Brain.Error.Message);
+        Assert.Contains(stage.Cards, card => card.Text == stage.Quick.Error.Message);
     }
 
     [Theory]
@@ -276,167 +248,131 @@ public sealed class TalkRadioTests
     [InlineData("test", "The AI isn't answering. I keep going with the basics.")]
     public void The_reason_is_told_in_his_words(string code, string said)
     {
-        var stage = new TalkStage(prepare: stage => stage.HasOther = false);
-        stage.Brain.OnRun = () => Trouble.Fails;
-        stage.Brain.Error = new AiError(AiErrorKind.LimitReached, code, "The reason.", null, false);
+        var stage = new TalkStage(prepare: stage => stage.HasDeep = false);
+        stage.Quick.OnRun = () => Trouble.Fails;
+        stage.Quick.Error = new AiError(AiErrorKind.LimitReached, code, "The reason.", null, false);
         stage.Ask(Hard).UntilSilent();
         Assert.Equal([said], stage.Speaker.Said);
     }
 
     [Fact]
-    public void An_AI_that_hangs_is_given_up_in_the_end()
+    public void A_brain_that_hangs_is_given_up_after_twelve_seconds()
     {
         var stage = new TalkStage();
-        stage.Brain.OnRun = () => Trouble.Hangs;
+        stage.Quick.OnRun = () => Trouble.Hangs;
         stage.Ask(Hard);
         var asked = stage.Now;
-        stage.UntilSilent(most: 120);
+        stage.UntilSilent();
 
-        Assert.All(stage.Speaker.Said[..^1], said => Assert.Contains(said, Moments));
-        Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[^1]);
-        // He stands: whoever drives waits only a third of that.
-        Assert.InRange(stage.Now - asked, 90, 97);
-        Assert.Equal(1, stage.Brain.Paid);
+        Assert.Equal(["One moment.", "The AI isn't answering. I keep going with the basics."], stage.Speaker.Said.Select(said => said.Replace("Checking", "One moment", StringComparison.Ordinal)));
+        Assert.InRange(stage.Now - asked, 12, 18);
+        Assert.Equal(1, stage.Quick.Paid);
     }
 
     [Fact]
     public void A_question_the_service_does_not_want_is_forgotten_or_it_would_refuse_all_later_ones()
     {
         var stage = new TalkStage();
-        stage.Brain.Ends = StopReason.Refused;
-        stage.Brain.Answers = _ => [];
+        stage.Quick.Ends = StopReason.Refused;
+        stage.Quick.Answers = _ => [];
         stage.Ask("Something strange?").UntilSilent();
         Assert.Equal(["I don't know that."], stage.Speaker.Said);
 
-        (stage.Brain.Ends, stage.Brain.Answers) = (StopReason.Finished, _ => ["Fuel for {fuel.left_laps}."]);
+        (stage.Quick.Ends, stage.Quick.Answers) = (StopReason.Finished, _ => ["Fuel for {fuel.left_laps}."]);
         stage.Ask(Hard).UntilSilent();
-        Assert.Equal([Hard], stage.Brain.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
+        Assert.Equal([Hard], stage.Quick.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
     }
 
     [Fact]
-    public void A_wrong_sentence_is_left_out_and_the_rest_is_spoken()
+    public void A_wrong_sentence_is_never_spoken_and_he_gets_one_chance_to_say_it_right()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["You are P4 at the moment. Ruiz is closing in on you now. Keep your rhythm and look after the tyres."]);
+        stage.Quick.Script.Enqueue(["You are {me.place} at the moment. The gap to the car behind is two seconds. He is closing."]);
+        stage.Quick.Script.Enqueue(["The car behind is {behind.gap_s} away."]);
         stage.Ask(Hard).UntilSilent();
-        Assert.Equal(["You are P four at the moment.", "Keep your rhythm and look after the tyres."], stage.Speaker.Said);
-        Assert.Equal(1, stage.Brain.Started);
-        // What he has not heard does not stay in the story.
-        stage.Ask("And now?").UntilSilent();
-        Assert.Equal("You are P4 at the moment. Keep your rhythm and look after the tyres.", stage.Brain.Requests[1].History.OfType<EngineerSaid>().Single().Text);
-    }
 
-    [Fact]
-    public void When_the_answer_itself_was_wrong_he_says_it_once_more_and_right()
-    {
-        var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["Ruiz is closing in on you now, so defend. Keep your rhythm and look after the tyres."]);
-        stage.Brain.Script.Enqueue(["Ruiz is dropping back, nothing to defend."]);
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal(["Keep your rhythm and look after the tyres.", "Ruiz is dropping back, nothing to defend."], stage.Speaker.Said);
-        var second = stage.Brain.Requests[1];
+        Assert.Equal(["You are P four at the moment.", "The car behind is six point one away."], stage.Speaker.Said);
+        var second = stage.Quick.Requests[1];
         Assert.False(second.MayLookUp);
-        Assert.Contains("closing in on you", Assert.IsType<RaceFacts>(second.History[^1]).Json, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_wrong_number_is_put_right_without_asking_again()
-    {
-        var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["The gap to the car behind is 2 seconds."]);
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal(["The gap to the car behind is six point one."], stage.Speaker.Said);
-        Assert.Equal(1, stage.Brain.Started);
+        Assert.Contains("two seconds", second.History.OfType<RaceFacts>().Last().Json, StringComparison.Ordinal);
+        Assert.IsType<OperatorNote>(second.History[^1]);
+        // The wrong answer does not stay in the story.
+        stage.Ask("And now?").UntilSilent();
+        Assert.DoesNotContain(stage.Quick.Requests[2].History, item => item is BrainTurn { Text: var text } && text.Contains("two seconds", StringComparison.Ordinal));
+        Assert.Equal("You are {me.place} at the moment. The car behind is {behind.gap_s} away.", stage.Quick.Requests[2].History.OfType<EngineerSaid>().Single().Text);
     }
 
     /// <summary>Who has no AI was often only misheard. Then he sees that, and does not think that he needs a key.</summary>
     [Fact]
     public void Without_a_brain_the_card_shows_what_was_heard_when_nothing_of_it_was_understood()
     {
-        var stage = new TalkStage(prepare: stage => (stage.HasBrain, stage.HasOther) = (false, false));
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep) = (false, false));
         stage.Ask("The flat gun is a hint.").UntilSilent();
         Assert.Equal(["I didn't get that."], stage.Speaker.Said);
         Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
     }
 
-    /// <summary>He never says that he does not know when there was an answer.</summary>
     [Fact]
-    public void Who_is_wrong_twice_says_that_he_got_it_mixed_up()
+    public void Who_is_wrong_twice_says_that_he_does_not_know()
     {
         var stage = new TalkStage();
-        stage.Brain.Answers = _ => ["Ruiz is closing in on you."];
-        stage.Ask("What about Ruiz, honestly?").UntilSilent();
-        Assert.Equal(["I got my numbers mixed up there. Ask me again."], stage.Speaker.Said);
-        Assert.Equal(2, stage.Brain.Started);
+        stage.Quick.Answers = _ => ["The gap is two seconds."];
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["I don't know that."], stage.Speaker.Said);
+        Assert.Equal(2, stage.Quick.Started);
     }
 
     [Fact]
     public void A_look_up_gives_its_facts_to_the_answer_and_to_the_check()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:get_car {\"car\":\"63\"}"]);
-        stage.Brain.Script.Enqueue(["Car sixty-three is {car_63.gap_s} away."]);
+        stage.Quick.Script.Enqueue(["tool:get_car {\"car\":\"63\"}"]);
+        stage.Quick.Script.Enqueue(["Car sixty-three is {car_63.gap_s} away."]);
         stage.Ask("How far is car sixty-three?").UntilSilent();
 
         Assert.Equal(["Car sixty-three is nine point four away."], stage.Speaker.Said);
-        Assert.IsType<ToolAnswered>(stage.Brain.Requests[1].History[^1]);
+        Assert.IsType<ToolAnswered>(stage.Quick.Requests[1].History[^1]);
     }
 
     [Fact]
-    public void An_AI_that_thinks_long_gets_its_time_and_the_driver_hears_that_it_does()
+    public void Where_only_the_deep_brain_works_it_gets_its_time_too()
     {
-        var stage = new TalkStage(prepare: stage => stage.Brain.FirstWord = 20);
-        stage.Brain.Answers = _ => ["Stay out. You keep P4."];
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.Deep.FirstWord) = (false, 20));
+        stage.Deep.Answers = _ => ["Stay out. You keep {me.place}."];
         stage.Ask(Hard).UntilSilent();
-        // Once soon, and once more in other words when it takes very long.
-        Assert.All(stage.Speaker.Said[..2], said => Assert.Contains(said, Moments));
-        Assert.NotEqual(stage.Speaker.Said[0], stage.Speaker.Said[1]);
-        // What he has to say comes as soon as its first sentence is complete, however short it is.
-        Assert.Equal(["Stay out.", "You keep P four."], stage.Speaker.Said[2..]);
-        // From letting go of the button to the first word.
-        Assert.InRange(stage.Meter.Mean.Seconds, 20, 23);
+        Assert.Equal(["Checking.", "Stay out. You keep P four."], stage.Speaker.Said);
     }
 
     [Fact]
-    public void While_he_drives_another_AI_can_answer_and_his_brain_when_that_one_fails()
-    {
-        var stage = new TalkStage(prepare: stage => stage.HasOther = true);
-        stage.Other.Answers = _ => ["You keep P4 if you stay out."];
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal((1, 0), (stage.Brain.Started, stage.Other.Started));
-        stage.Race.State.Update(new Frame { SessionId = 1, Player = { Driving = true } }, RaceInfo.Empty);
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal((1, 1, "You keep P four if you stay out."), (stage.Brain.Started, stage.Other.Started, stage.Speaker.Said[^1]));
-        stage.Other.OnRun = () => Trouble.Fails;
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal((2, Fuel), (stage.Brain.Started, stage.Speaker.Said[^1]));
-    }
-
-    /// <summary>He gets the words as they were heard, how sure the ears were, and what the app makes of them. The race stands before them as it is now, and only once.</summary>
-    [Fact]
-    public void The_AI_learns_how_well_the_driver_was_understood()
+    public void A_question_that_needs_thought_goes_to_the_deep_brain_and_he_says_that_it_takes_a_moment()
     {
         var stage = new TalkStage();
-        (stage.Voice.AsHeard, stage.Voice.Certainty) = ("how many labs are in the tank", 0.62f);
-        stage.Ask("how many laps are in the tank").UntilSilent();
-        stage.Voice.AsHeard = "";
-        stage.Ask(Hard).UntilSilent();
-        var (first, second) = (stage.Brain.Requests[0], stage.Brain.Requests[1]);
-        Assert.Equal("how many labs are in the tank", Assert.IsType<DriverSaid>(first.History[^1]).Text);
-        var data = Assert.IsType<RaceFacts>(first.History[^2]).Json;
-        Assert.Contains("\"driver\":{\"is\":\"standing\",\"words_heard_sure_pct\":62,\"app_reads_it_as\":\"how many laps are in the tank\"}", data, StringComparison.Ordinal);
-        Assert.Equal(["DriverSaid", "EngineerSaid", "RaceFacts", "DriverSaid"], second.History.Select(item => item.GetType().Name));
-        Assert.Equal(2, second.Lasting);
+        stage.Quick.Script.Enqueue(["tool:think_longer {\"about\":\"undercut\"}"]);
+        (stage.Deep.FirstWord, stage.Deep.Answers) = (5, _ => ["Stay out. You keep {me.place}."]);
+        stage.Ask("What if we try the undercut?").UntilSilent();
+
+        Assert.Equal(["Checking.", "Stay out. You keep P four."], stage.Speaker.Said);
+        // The question is his as it was asked, without the detour.
+        Assert.IsType<DriverSaid>(stage.Deep.Requests[0].History[^1]);
+        Assert.NotEqual(stage.Quick.Requests[0].CacheKey, stage.Deep.Requests[0].CacheKey);
     }
 
-
+    [Fact]
+    public void When_the_deep_brain_fails_the_quick_one_answers()
+    {
+        var stage = new TalkStage();
+        stage.Quick.Script.Enqueue(["tool:think_longer {\"about\":\"undercut\"}"]);
+        stage.Deep.OnRun = () => Trouble.Fails;
+        stage.Ask("What if we try the undercut?").UntilSilent();
+        Assert.Equal(Fuel, stage.Speaker.Said[^1]);
+    }
 
     [Fact]
     public void A_reminder_goes_the_same_way_as_one_that_was_understood_without_a_brain()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:remind_me {\"when\":\"gap_under\",\"number\":2,\"car\":\"behind\",\"tell\":\"nothing\",\"for_laps\":0,\"words\":\"\"}"]);
+        stage.Quick.Script.Enqueue(["tool:remind_me {\"when\":\"gap_under\",\"number\":2,\"car\":\"behind\",\"tell\":\"nothing\",\"for_laps\":0,\"words\":\"\"}"]);
         stage.Direct = (heard, _) =>
         {
             if (heard.Kind != HeardKind.Order) return false;
@@ -447,42 +383,10 @@ public sealed class TalkRadioTests
 
         Assert.Equal(new Order(OrderWhen.GapUnder, 2, "gap-behind", Side.Behind), stage.Handled.Single(heard => heard.Kind == HeardKind.Order).Order);
         Assert.Equal(["Copy. I'll tell you when he is within two seconds behind."], stage.Speaker.Said);
-        Assert.Equal(1, stage.Brain.Started);
+        Assert.Equal(1, stage.Quick.Started);
         // The next question works: the look-up has its answer in the story.
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
-    }
-
-    /// <summary>The app reads it back and asks, so the brain has nothing more to say. And a yes can never come from a brain.</summary>
-    [Fact]
-    public void An_order_for_the_stop_that_only_a_brain_understands_is_read_back_like_every_other()
-    {
-        var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:order_for_the_stop {\"fuel\":\"litres\",\"number\":20,\"how\":\"exactly\",\"tyres\":\"none\",\"kind\":\"not_said\",\"windscreen\":\"not_said\",\"fast_repair\":\"not_said\"}"]);
-        stage.Direct = (heard, _) =>
-        {
-            if (heard.Kind != HeardKind.PitOrder) return false;
-            stage.Radio.Say(new Call("pit.order", new FactSheet(new(true, true), true).Block("pit").Outside("row", "twenty litres, no tyres", 60)));
-            return true;
-        };
-        stage.Ask("Splash twenty in her and let the boots be, will you?").UntilSilent();
-        var wish = stage.Handled.Single(heard => heard.Kind == HeardKind.PitOrder).Wish!;
-        Assert.Equal((StopFuel.Amount, 20, StopUnit.Litres, PitService.None, null), (wish.Fuel, wish.Amount, wish.Unit, wish.Tyres, wish.Agrees));
-        Assert.Equal(["Twenty litres, no tyres. Yes?"], stage.Speaker.Said);
-        Assert.Equal(1, stage.Brain.Started);
-    }
-
-    /// <summary>A "yes" sets something in the game, so whoever takes it has to know how clearly it was heard.</summary>
-    [Theory]
-    [InlineData(float.NaN, true)]
-    [InlineData(0.9f, true)]
-    [InlineData(0.6f, false)]
-    public void What_was_not_clearly_heard_is_marked(float certainty, bool isSure)
-    {
-        var stage = new TalkStage { Direct = (_, _) => true };
-        stage.Voice.Certainty = certainty;
-        stage.Ask("Yes").UntilSilent();
-        Assert.Equal(isSure, stage.Handled.Single().IsSure);
     }
 
     /// <summary>"Copy, no more tyre talk", and three laps later he talks about tyres: a brain cannot promise that, but it can have it done.</summary>
@@ -490,7 +394,7 @@ public sealed class TalkRadioTests
     public void What_he_does_not_want_to_hear_any_more_really_stops()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:remind_me {\"when\":\"no_more\",\"number\":0,\"car\":\"not_said\",\"tell\":\"tyres\",\"for_laps\":0,\"words\":\"\"}"]);
+        stage.Quick.Script.Enqueue(["tool:remind_me {\"when\":\"no_more\",\"number\":0,\"car\":\"not_said\",\"tell\":\"tyres\",\"for_laps\":0,\"words\":\"\"}"]);
         stage.Direct = (heard, _) =>
         {
             if (heard.Kind != HeardKind.StopOrder) return false;
@@ -501,8 +405,8 @@ public sealed class TalkRadioTests
 
         Assert.Equal("tyres", stage.Handled.Single(heard => heard.Kind == HeardKind.StopOrder).Topic);
         Assert.Equal(["Copy. I'll stop that."], stage.Speaker.Said);
-        stage.Brain.Script.Enqueue(["Copy, no more tyre updates."]);
-        stage.Brain.Script.Enqueue(["That one is yours."]);
+        stage.Quick.Script.Enqueue(["Copy, no more tyre updates."]);
+        stage.Quick.Script.Enqueue(["That one is yours."]);
         stage.Ask("Mate, give it a rest with those tyres, will you?").UntilSilent();
         Assert.Equal(["Copy. I'll stop that.", "That one is yours."], stage.Speaker.Said);
     }
@@ -513,7 +417,7 @@ public sealed class TalkRadioTests
         var stage = new TalkStage();
         var weather = stage.Race.State.Weather;
         stage.Race.State.Frame.SessionTime = 1000;
-        stage.Brain.Script.Enqueue(["tool:note_forecast {\"periods\":[{\"from_min\":0,\"to_min\":20,\"chance_pct\":0,\"rain\":\"none\"},{\"from_min\":20,\"to_min\":0,\"chance_pct\":60,\"rain\":\"light\"}]}"]);
+        stage.Quick.Script.Enqueue(["tool:note_forecast {\"periods\":[{\"from_min\":0,\"to_min\":20,\"chance_pct\":0,\"rain\":\"none\"},{\"from_min\":20,\"to_min\":0,\"chance_pct\":60,\"rain\":\"light\"}]}"]);
         stage.Ask("The box says dry for twenty minutes, then sixty percent light rain").UntilSilent();
 
         Assert.Equal(["Noted. Rain in twenty minutes. Chance is sixty percent."], stage.Speaker.Said);
@@ -531,7 +435,7 @@ public sealed class TalkRadioTests
     public void Later_than_a_few_seconds_no_means_something_else()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:note_forecast {\"periods\":[{\"from_min\":5,\"to_min\":0,\"chance_pct\":100,\"rain\":\"heavy\"}]}"]);
+        stage.Quick.Script.Enqueue(["tool:note_forecast {\"periods\":[{\"from_min\":5,\"to_min\":0,\"chance_pct\":100,\"rain\":\"heavy\"}]}"]);
         stage.Ask("It says heavy rain in five minutes").UntilSilent();
         stage.Run(16);
         Assert.False(stage.Radio.TakeBack(stage.Race.State));
@@ -555,7 +459,7 @@ public sealed class TalkRadioTests
         var stage = new TalkStage();
         var sentences = 0;
         stage.Voice.OnSentence = () => ++sentences switch { 1 => Trouble.Lies, 2 => Trouble.Breaks, _ => Trouble.None };
-        stage.Brain.Answers = _ => ["We have fuel for {fuel.left_laps}. So that is fine for the whole of this race."];
+        stage.Quick.Answers = _ => ["We have fuel for {fuel.left_laps}. So that is fine for the whole of this race."];
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(["We have fuel for twelve and a half laps.", "So that is fine for ...", "Correction. I got that wrong.", "We have fuel for eleven and a half laps.", "So that is fine for the whole of this race."],
             stage.Speaker.Said.Take(5));
@@ -568,7 +472,7 @@ public sealed class TalkRadioTests
         var stage = new TalkStage();
         var sentences = 0;
         stage.Voice.OnSentence = () => ++sentences == 2 ? Trouble.Breaks : Trouble.None;
-        stage.Brain.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
+        stage.Quick.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
         stage.Ask(Hard).UntilSilent();
 
         Assert.Equal("You are P four at the moment.", stage.Speaker.Said[0]);
@@ -628,8 +532,7 @@ public sealed class TalkRadioTests
     {
         var stage = new TalkStage(prepare: stage => (stage.Voice.Provider, stage.Voice.Understands) = (ears, 40));
         stage.Ask(Hard).UntilSilent();
-        Assert.All(stage.Speaker.Said[..^1], moment => Assert.Contains(moment, Moments));
-        Assert.Equal(said, stage.Speaker.Said[^1]);
+        Assert.Equal(["Checking.", said], stage.Speaker.Said);
     }
 
     [Fact]
@@ -637,8 +540,8 @@ public sealed class TalkRadioTests
     {
         var stage = new TalkStage(prepare: stage => stage.Voice.Exact = true);
         (stage.Radio.InCar, stage.Radio.Busy) = (true, true);
-        stage.Brain.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
-        stage.Ask(Hard).Until(() => stage.Brain.Paid == 1, "an answer").Run(1.2);
+        stage.Quick.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
+        stage.Ask(Hard).Until(() => stage.Quick.Paid == 1, "an answer").Run(1.2);
         stage.Voice.Sessions[0].Break();
         stage.Run(0.5).Radio.Busy = false;
         stage.UntilSilent();
@@ -652,10 +555,10 @@ public sealed class TalkRadioTests
     public void A_fault_of_our_own_is_no_reason_to_stay_silent()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["tool:get_car {\"car\":\"63\"}"]);
+        stage.Quick.Script.Enqueue(["tool:get_car {\"car\":\"63\"}"]);
         stage.LookUp = _ => throw new InvalidOperationException("planted");
         stage.Ask("How far is car sixty-three?").UntilSilent();
-        Assert.Equal(["I got my numbers mixed up there. Ask me again."], stage.Speaker.Said);
+        Assert.Equal(["I don't know that."], stage.Speaker.Said);
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
     }
@@ -665,14 +568,14 @@ public sealed class TalkRadioTests
     {
         var stage = new TalkStage();
         (stage.Radio.InCar, stage.Radio.Busy) = (true, true);
-        stage.Ask(Hard).Until(() => stage.Brain.Paid == 1, "an answer");
+        stage.Ask(Hard).Until(() => stage.Quick.Paid == 1, "an answer");
         stage.Run(2);
         Assert.Empty(stage.Speaker.Words);
         stage.Radio.Busy = false;
         stage.Until(() => stage.Speaker.Words.Count > 0, "his voice", 0.2);
 
         stage.UntilSilent().Radio.Busy = true;
-        stage.Ask(Hard).Until(() => stage.Brain.Paid == 2, "an answer");
+        stage.Ask(Hard).Until(() => stage.Quick.Paid == 2, "an answer");
         var ready = stage.Now;
         stage.UntilSilent();
         Assert.InRange(stage.Speaker.Words[^7].At - ready, 2.8, 3.5);
@@ -688,8 +591,8 @@ public sealed class TalkRadioTests
         Rest(stage, 1);
         Assert.Equal(0, stage.Voice.Open);
         stage.Ask("And now?").UntilSilent();
-        Assert.Equal(["And now?"], stage.Brain.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
-        Assert.NotEqual(stage.Brain.Requests[0].CacheKey, stage.Brain.Requests[^1].CacheKey);
+        Assert.Equal(["And now?"], stage.Quick.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
+        Assert.NotEqual(stage.Quick.Requests[0].CacheKey, stage.Quick.Requests[^1].CacheKey);
     }
 
     /// <summary>The whole story goes along with every question. What was allowed a minute ago must not go out again when it is forbidden now.</summary>
@@ -717,28 +620,25 @@ public sealed class TalkRadioTests
         Assert.DoesNotContain("Moreau", Sent(), StringComparison.Ordinal);
         Assert.Contains("left_laps", Sent(), StringComparison.Ordinal);
 
-        string Sent() => string.Join('\n', stage.Brain.Requests[^1].History.Select(item => item.ToString()));
+        string Sent() => string.Join('\n', stage.Quick.Requests[^1].History.Select(item => item.ToString()));
     }
 
-    /// <summary>An evening of talk goes along whole, and the race only as it is now. Only what is hours old is left out some day.</summary>
     [Fact]
-    public void What_was_said_long_ago_is_still_known_and_old_pictures_of_the_race_are_not_sent()
+    public void A_long_conversation_goes_on_from_a_summary()
     {
         var stage = new TalkStage();
-        stage.Facts.Block("notes").Word("long", new string('x', 900));
-        for (var i = 0; i < 40; i++)
+        stage.Facts.Block("notes").Word("long", new string('x', 9000));
+        stage.Quick.Answers = request => request.Rules == Rules.Summary ? ["He wants to save tyres."] : ["Fuel for {fuel.left_laps}."];
+        for (var i = 0; i < 10; i++)
         {
-            stage.Ask($"Question number {i} about the tyres and what we do with them later?").UntilSilent();
+            stage.Ask($"Question number {(char)('a' + i)}?").UntilSilent();
             Rest(stage, 3);
         }
-        var history = stage.Brain.Requests[^1].History;
-        Assert.Equal("Question number 0 about the tyres and what we do with them later?", history.OfType<DriverSaid>().First().Text);
-        Assert.Equal(40, history.OfType<DriverSaid>().Count());
-        Assert.Single(history.OfType<RaceFacts>());
-        var story = new Story();
-        for (var i = 0; i < 1000; i++) story.Asked($"Question number {i}, and it is a rather long one about nothing at all.");
-        Assert.InRange(story.Items.Count, 200, 400);
-        Assert.StartsWith("Question number 999", story.Items.OfType<DriverSaid>().Last().Text, StringComparison.Ordinal);
+        var history = stage.Quick.Requests[^1].History;
+        Assert.Contains(history, item => item is RaceFacts { Json: var json } && json.Contains("He wants to save tyres.", StringComparison.Ordinal));
+        Assert.InRange(history.OfType<DriverSaid>().Count(), 5, 9);
+        Assert.InRange(history.OfType<RaceFacts>().Sum(facts => facts.Json.Length), 9000, 50_000);
+        Assert.Contains("Driver: Question number a?", stage.Quick.Requests.Single(request => request.Rules == Rules.Summary).History.OfType<RaceFacts>().Single().Json, StringComparison.Ordinal);
     }
 
     /// <summary>A call every four minutes, a question every ten. WSR_HOURS=24 plays the whole race.</summary>
@@ -748,6 +648,7 @@ public sealed class TalkRadioTests
         var hours = int.TryParse(Environment.GetEnvironmentVariable("WSR_HOURS"), out var chosen) ? chosen : 1;
         var stage = new TalkStage(new() { Voice = new() { Provider = "openai" } });
         stage.Facts.Block("notes").Word("long", new string('x', 3000));
+        stage.Quick.Answers = request => request.Rules == Rules.Summary ? ["He wants to save tyres."] : ["Fuel for {fuel.left_laps}."];
         stage.Radio.InCar = true;
         var questions = 0;
         for (var minute = 1; minute <= hours * 60; minute++)
@@ -761,7 +662,9 @@ public sealed class TalkRadioTests
             Rest(stage, 60);
             Assert.Equal((0, LineState.Silent), (stage.Voice.Open, stage.Radio.State));
         }
-        Assert.InRange(stage.Brain.Requests.Max(request => request.History.OfType<RaceFacts>().Sum(facts => facts.Json.Length)), 3000, 9000);
+        Assert.InRange(stage.Quick.Requests.Max(request => request.History.OfType<RaceFacts>().Sum(facts => facts.Json.Length)), 3000, 90_000);
+        // Nobody writes a summary of the same thing twice.
+        Assert.InRange(stage.Quick.Requests.Count(request => request.Rules == Rules.Summary), questions / 30, (questions / 15) + 1);
     }
 
     [Fact]
@@ -848,10 +751,10 @@ public sealed class TalkRadioTests
         Assert.Equal(["Fuel for ..."], stage.Speaker.Said);
 
         stage.Voice.Exact = true;
-        stage.Brain.Answers = _ => ["Combust\u00EDvel para {fuel.left_laps}."];
+        stage.Quick.Answers = _ => ["Combust\u00EDvel para {fuel.left_laps}."];
         stage.Ask("E agora, como ficamos com a estrat\u00E9gia?").UntilSilent();
         Assert.Equal("Combust\u00EDvel para onze voltas e meia.", stage.Speaker.Said[^1]);
-        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.Contains("portugu\u00EAs do Brasil", stage.Quick.Requests[^1].Rules, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -869,7 +772,7 @@ public sealed class TalkRadioTests
             await ending;
             Assert.False(stage.Speaker.IsPlaying);
             Assert.Equal((0, 0), (stage.Microphone.Open, stage.Voice.Open));
-            Assert.Equal(stage.Brain.Started, stage.Brain.Paid);
+            Assert.Equal(stage.Quick.Started, stage.Quick.Paid);
             // Whatever is posted now is of no interest any more.
             stage.Radio.Down();
             stage.Radio.Say(new Call("radio.copy", stage.Facts));
@@ -880,13 +783,13 @@ public sealed class TalkRadioTests
     }
 
     [Fact]
-    public void An_AI_that_never_ends_is_ended()
+    public void While_he_drives_even_a_talkative_brain_is_kept_short()
     {
         var stage = new TalkStage();
         stage.Race.State.Update(new Frame { SessionId = 1, Player = { Driving = true } }, RaceInfo.Empty);
-        stage.Brain.Answers = _ => [string.Join(' ', Enumerable.Repeat("This is a long story about nothing at all today.", 40))];
+        stage.Quick.Answers = _ => [string.Join(' ', Enumerable.Repeat("This is a long story about nothing at all today.", 12))];
         stage.Ask(Hard).UntilSilent();
-        Assert.InRange(stage.Speaker.Words.Count, 90, 170);
+        Assert.InRange(stage.Speaker.Words.Count, 18, 36);
     }
 
     private static void Rest(TalkStage stage, int seconds)

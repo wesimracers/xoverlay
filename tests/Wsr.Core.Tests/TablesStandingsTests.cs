@@ -89,27 +89,6 @@ public sealed class TablesStandingsTests
         Assert.All(picture.Texts.Where(text => text.Box.Height == full.Style.RowHeight), text => Assert.True(text.Box.Y == 0 || text.Box.Y >= full.Style.RowHeight + full.Style.HeaderHeight, text.Text));
     }
 
-    /// <summary>He keeps only a few columns and pulls the table to every width: the strength of a field stood against the edge there, and at other widths only its word, without the number.</summary>
-    [Fact]
-    public void The_line_of_a_class_keeps_the_edge_of_the_table_and_says_nothing_by_halves()
-    {
-        var context = Race(19);
-        TablesStage.Put(context.Race.Strategy, "NetPosition", 4);
-        var (overlay, seen) = (new StandingsOverlay(), new HashSet<string>());
-        for (var wide = 1f; wide < 4.5f; wide += 0.02f)
-        {
-            var settings = new OverlaySettings { Wide = wide, Columns = [.. overlay.Spec.Columns.Select(column => new ColumnSettings { Id = column.Id, On = column.Id is "pos" or "number" })] };
-            var picture = TablesStage.Draw(overlay, context, settings);
-            var words = picture.Texts.Select(text => text.Text.Trim()).ToList();
-            Assert.Equal(words.Count(text => text == "SOF"), words.Count(text => text.EndsWith('k')));
-            Assert.Equal(words.Count(text => text == "NET"), words.Count(text => text == "P4"));
-            seen.UnionWith(words.Where(text => text is "SOF" or "NET"));
-            foreach (var text in picture.Texts.Where(text => !text.Text.StartsWith('·')))
-                Assert.True(text.Left + text.Font.Measure(text.Text) <= picture.Width - (2 * picture.Style.Unit) + 1, $"{text.Text} at {text.Box} of {picture.Width}");
-        }
-        Assert.Equal(2, seen.Count);
-    }
-
     /// <summary>His word: the classes must stand apart in the car as they do outside of it, and out of the car there are not more cars than he has set.</summary>
     [Theory]
     [InlineData("0", 0)]

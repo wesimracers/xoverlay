@@ -92,20 +92,6 @@ public static class GameLook
         }
     }
 
-    // Le Mans Ultimate writes what people say to each other between its contacts and penalties. The whole line goes, wherever it stands, and what is left of older ones too.
-    static void LeaveOutChat(byte[] memory)
-    {
-        for (int at = 1; at < memory.Length - 4; at++)
-        {
-            if (memory[at] != 'C' || memory[at + 1] != 'h' || memory[at + 2] != 'a' || memory[at + 3] != 't' || (memory[at - 1] != '<' && memory[at - 1] != '/')) continue;
-            int from = at, to = at;
-            while (from > 0 && memory[from - 1] != '\n' && memory[from - 1] != 0) from--;
-            while (to < memory.Length && memory[to] != '\n' && memory[to] != 0) to++;
-            for (int i = from; i < to; i++) memory[i] = (byte)' ';
-            at = to;
-        }
-    }
-
     public static string Pages(string name, string file, int seconds)
     {
         const int page = 1024;
@@ -121,7 +107,6 @@ public static class GameLook
             while (clock.ElapsedMilliseconds < seconds * 1000L)
             {
                 view.ReadArray(0, now, 0, size);
-                LeaveOutChat(now);
                 for (int at = 0; at < size; at += page)
                 {
                     int length = Math.Min(page, size - at), i = 0;

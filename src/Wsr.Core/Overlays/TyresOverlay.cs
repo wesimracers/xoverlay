@@ -25,7 +25,7 @@ public sealed class TyresOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "tyres", Title = "Tyres", Purpose = "Are your tyres hot, cold or worn?", Rate = 1, HundredPercent = 1.2f, InGarageByDefault = true, Audience = Audience.NotRivals,
+        Id = "tyres", Title = "Tyres", Purpose = "Are your tyres hot, cold or worn?", Rate = 1, InGarageByDefault = true, Audience = Audience.NotRivals,
         Options = [new SwitchOption("pressure", "Pressures", "LMU and rFactor 2 only. iRacing does not tell them while you drive.", false)],
     };
 
@@ -33,15 +33,14 @@ public sealed class TyresOverlay : Overlay
 
     // ---- sizes ----
 
-    /// <summary>Everything between the six temperatures of an axle, and beside them.</summary>
-    private static int Between(OverlayStyle style) => (7 * style.Unit) + (4 * style.Hair);
-    private static int CellWidth(OverlayStyle style, DisplayList list) => (list.Width - Between(style)) / 6;
-    private static int TyreWidth(OverlayStyle style, DisplayList list) => (3 * CellWidth(style, list)) + (2 * style.Hair);
+    private static int CellWidth(OverlayStyle style) => style.DigitsToPixels(3.6f);
+    private static int Gap(OverlayStyle style) => Math.Max(1, style.Unit / 3);
+    private static int TyreWidth(OverlayStyle style) => (3 * CellWidth(style)) + (2 * Gap(style));
     private static int BarHeight(OverlayStyle style) => Math.Max(2, style.Unit * 3 / 4);
     private static int TyreHeight(OverlayStyle style) => style.RowHeight + style.HeaderHeight + BarHeight(style);
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened((6 * style.DigitsToPixels(3.6f)) + Between(style)), style.HeightOf(2, 3) + (2 * BarHeight(style)) + (6 * style.Unit));
+        ((2 * TyreWidth(style)) + (7 * style.Unit), (2 * TyreHeight(style)) + style.HeaderHeight + (6 * style.Unit));
 
     // ---- picture ----
 
@@ -50,7 +49,7 @@ public sealed class TyresOverlay : Overlay
         var race = context.Race;
         var isExample = context.Example && race.Tyres.LapsSinceReading < 0;
         var since = isExample ? ExampleAge : race.Tyres.LapsSinceReading;
-        var right = list.Width - (2 * style.Unit) - TyreWidth(style, list);
+        var right = list.Width - (2 * style.Unit) - TyreWidth(style);
         for (var wheel = Wheel.LeftFront; wheel <= Wheel.RightRear; wheel++)
         {
             var isLeft = wheel is Wheel.LeftFront or Wheel.LeftRear;
@@ -62,17 +61,17 @@ public sealed class TyresOverlay : Overlay
 
     private void Tyre(OverlayStyle style, DisplayList list, int x, int y, RaceState race, Wheel wheel, bool isLeft, bool isOld, bool isExample)
     {
-        var (theme, wide, all) = (style.Theme, CellWidth(style, list), TyreWidth(style, list));
+        var theme = style.Theme;
         var player = race.Frame.Player;
         for (var zone = TyreZone.Left; zone <= TyreZone.Right; zone++)
         {
-            var cell = new Box(x + ((int)zone * (wide + style.Hair)), y, wide, style.RowHeight);
+            var cell = new Box(x + ((int)zone * (CellWidth(style) + Gap(style))), y, CellWidth(style), style.RowHeight);
             var at = ((int)wheel * 3) + (int)zone;
             Zone(style, list, cell, isExample ? Reading.Measured(ExampleHeat[at]) : race.Tyres.Temperature(wheel, zone), ref _heat[at], isOld, player.OptimalTyreTemp);
         }
         y += style.RowHeight;
         Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
-        var line = new Box(x, y, all, style.HeaderHeight + (style.Unit / 2));
+        var line = new Box(x, y, TyreWidth(style), style.HeaderHeight + (style.Unit / 2));
         var pressure = player.TyrePressure[(int)wheel];
         var hasPressure = style.Switch("pressure") && !float.IsNaN(pressure);
         var tread = isExample ? Reading.Estimated(ExampleTread[(int)wheel]) : race.Tyres.Tread(wheel);
@@ -84,7 +83,7 @@ public sealed class TyresOverlay : Overlay
             var text = style.Units.Metric ? Format.Line(buffer, $"{Format.Number(number, pressure)} kPa") : Format.Line(buffer, $"{Format.Number(number, pressure * 0.14503774f, 1)} psi");
             list.Text(line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, text, style.Label, theme.Label, isLeft ? TextAlign.Right : TextAlign.Left);
         }
-        var bar = new Box(x, line.Bottom, all, BarHeight(style));
+        var bar = new Box(x, line.Bottom, TyreWidth(style), BarHeight(style));
         list.Fill(bar, theme.Line);
         if (!tread.IsKnown) return;
         // Tread goes from the outside to the middle of the car on both sides, like the picture of the car itself.
@@ -118,7 +117,7 @@ public sealed class TyresOverlay : Overlay
         list.Fill(cell, Rgba.Rgb(heat switch { -2 => 0x1F5FBF, -1 => 0x1E3A5C, 1 => 0x8A5A00, 2 => 0xC62828, _ => 0x1F2630 }), style.Unit * 0.4f);
         list.Text(cell, text, heat == 0 ? style.Value : style.ValueBold, theme.Key, TextAlign.Center);
         if (heat == 0) return;
-        var (size, count) = (Math.Max(5, style.SignUnit * 2), Math.Abs(heat));
+        var (size, count) = (Math.Max(5, style.Unit * 2), Math.Abs(heat));
         var left = cell.X + ((cell.Width - (count * size)) / 2);
         for (var i = 0; i < count; i++)
             list.Shape(new Box(left + (i * size), heat > 0 ? cell.Y - (size / 4) : cell.Bottom - (size * 3 / 4), size, size), heat > 0 ? Shapes.TriangleUp : Shapes.TriangleDown, theme.Key);

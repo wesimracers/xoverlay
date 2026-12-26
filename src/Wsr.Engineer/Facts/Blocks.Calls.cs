@@ -15,14 +15,13 @@ internal sealed partial class Blocks
     /// <summary>The blocks each call speaks of. The sentences in Words/Data decide it, so a new sentence gets its facts by itself.</summary>
     private static readonly ConcurrentDictionary<string, string[]> Needs = new();
 
-    private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call => Phrases.Find(call).Parts is { Count: > 0 } parts ? [.. parts.SelectMany(NeedsOf).Distinct()] :
+    private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call =>
         [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!'))
                 .Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
             .Select(path => path[..path.IndexOf('.', StringComparison.Ordinal)]).Distinct()]);
 
     public void For(string call, in CallSubject subject)
     {
-        _told = subject.Told;
         foreach (var block in NeedsOf(call)) Write(block, call, subject);
     }
 
@@ -65,7 +64,7 @@ internal sealed partial class Blocks
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
         ["leaders"] = static (blocks, _, _, in _) =>
         {
-            if (blocks.IsOn || (blocks.HasMe && !blocks.IsRace)) blocks.Leaders();
+            if (blocks.IsOn) blocks.Leaders();
         },
         // They come with the block of the same name.
         ["leaders_1"] = static (_, _, _, in _) => { },
@@ -92,9 +91,6 @@ internal sealed partial class Blocks
         ["pit"] = static (blocks, _, call, in _) => blocks.PitOrder(call),
         ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
         ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
-        ["lap"] = static (blocks, _, _, in subject) => blocks.LapJustEnded(subject.Lap),
-        ["tip"] = static (blocks, _, _, in subject) => blocks.TipFor(subject.Lap),
-        ["rhythm"] = static (blocks, _, _, in subject) => blocks.Rhythm(subject.Lap),
     }.ToFrozenDictionary();
 
     /// <summary>The blocks of a call that nobody here can write.</summary>
@@ -102,12 +98,6 @@ internal sealed partial class Blocks
 
     private void Write(string block, string call, in CallSubject subject)
     {
-        // Whoever has given up is not the next car any more, but the driver knows him as that.
-        if (call == "rival.retired")
-        {
-            if (subject.Event.Value == (float)(block == "ahead" ? Side.Ahead : Side.Behind)) Sheet.Block(block).Word("status", "out_of_the_race");
-            return;
-        }
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
