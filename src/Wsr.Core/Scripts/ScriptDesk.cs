@@ -385,6 +385,11 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     // ---- running ----
 
     /// <summary>All that wait for this moment, one after the other in the order of the list.</summary>
+    public IReadOnlyList<string> NamesFor(ScriptWhen what)
+    {
+        lock (_gate) return [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => entry.Name)];
+    }
+
     public void Happened(ScriptWhen what)
     {
         List<(string Id, int Wait)> now;

@@ -321,9 +321,11 @@ public sealed class PagesTests
     {
         Screen Side(string id, int x, int width) => new(2, id, new Box(x, 0, width, 1080), new Box(x, 0, width, 1080), false, 1, 0.3f);
         var app = App(app => app.Settings.Shield.MovePopupsToOtherMonitor = false);
-        Assert.True(Open("Quiet", app).Shows("Hides them until you stop."));
+        Assert.True(Open("Quiet", app).Shows("Windows, dialogs and notifications that come by themselves are hidden until you stop."));
         app.Screens = [app.Screens[0], Side("left", -1280, 1280), Side("right", 1920, 1920)];
-        var stage = Open("Quiet", app).Click("Hidden until you stop").Click("To the right one, 1920 x 1080");
+        // On every monitor there is nowhere to go to.
+        Assert.False(Open("Quiet", app).Shows("Where they go"));
+        var stage = Open("Quiet", app).Click("On every monitor").Click("Hidden until you stop").Click("To the right one, 1920 x 1080");
         Assert.Equal((true, "right"), (app.Settings.Shield.MovePopupsToOtherMonitor, app.Settings.Shield.OtherMonitor));
         app.Screens = [app.Screens[0], app.Screens[1]];
         Assert.True(stage.Send(default).Shows("To another monitor"));

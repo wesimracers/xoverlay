@@ -160,9 +160,12 @@ public sealed class TargetPageTests : WithFolder
     {
         var inputs = new InputsOverlay().Spec;
         var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "session");
+        // With his own laps there is no file to choose.
+        Assert.False(stage.Shows("Which lap"));
+        stage.Click("Your best lap of this session").Click("A lap file (VRS and others)");
         stage.Click("Always the fastest lap").Click($"{Util.Format.LapTime(stackalloc char[16], _laps.Fitting[1].Time).ToString()}  Another Example, 100002_testcar.blap");
         Assert.Equal("other", stage.App.Settings.Race.Target.Lap);
-        Assert.DoesNotContain("compare", stage.App.Settings.Overlay(inputs).Options.Keys);
+        Assert.Equal("file", stage.App.Settings.Overlay(inputs).Options["compare"]);
         // There is one place for it: no page of its own, and Dashboard leads here.
         Assert.False(stage.Open("Home").Send(default).Shows("Target lap"));
         stage.Open("Overlays").Send(default).Click("Dashboard");

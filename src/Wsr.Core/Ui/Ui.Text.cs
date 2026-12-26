@@ -41,7 +41,9 @@ public sealed partial class Ui
             _scope = Outside;
             FamilyClicked = Tabs(what, names, chosen);
             _scope = before;
-            if (help.Length > 0) Paragraph(help, UiTheme.Soft);
+            if (help.Length == 0) return;
+            Paragraph(help, UiTheme.Soft);
+            Space();
             return;
         }
         var box = Take(Px(40));

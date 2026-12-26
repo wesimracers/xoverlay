@@ -1,6 +1,8 @@
+using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Core.Web;
 
 namespace Wsr.Core.Ui.Pages;
@@ -40,6 +42,7 @@ public sealed class StreamPage : Page
 {
     private readonly Dictionary<string, QrCode> _codes = [];
     private readonly ClipCard _clip = new();
+    private readonly ButtonRow _start = new(CommandKind.StartStream);
     private string _opened = "";
 
     public override string Title => "Stream and phone";
@@ -51,6 +54,7 @@ public sealed class StreamPage : Page
         var stream = app.Settings.Stream;
         var pages = app.Service<IStreamPages>();
         ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
+        using (ui.Card("Start your stream")) DrawStart(ui, app, stream);
         _clip.Draw(ui, app);
         if (pages.Problem.Length > 0) ui.Notice(pages.Problem, UiTheme.Warn, Shapes.Warning);
         using (ui.Card("Garage cover")) DrawCover(ui, app, stream, pages);
@@ -61,6 +65,25 @@ public sealed class StreamPage : Page
         if (stream.Phone.On || stream.Door) DrawPhoneHelp(ui);
         if (stream.GarageCover || stream.Page.On || stream.Phone.On || stream.Door)
             using (ui.Card("Connection")) DrawPort(ui, app, stream);
+    }
+
+    private void DrawStart(Ui ui, IAppModel app, StreamSettings stream)
+    {
+        var desk = app.Service<IStreamDesk>();
+        ui.Paragraph("One press: your programs for the camera and the picture start, the garage cover goes on, and OBS goes live with the profile and the scene it had the last time. So everything looks as you have set it up there.");
+        ui.Space(6);
+        if (ui.Button(desk.Works ? "Starting" : "Start my stream", ButtonLook.Primary) && !desk.Works) app.Do(new AppCommand(CommandKind.StartStream));
+        if (desk.Says.Length > 0) ui.Paragraph(desk.Says);
+        _start.Draw(ui, app, "It also starts with", "No button starts it yet");
+        var obs = desk.Obs;
+        if (ui.RowButton("OBS Studio", obs.Length > 0 ? obs : "Not found. Choose the file obs64.exe.", "Choose") && ui.Host.PickFile("Where is OBS?", "OBS|obs64.exe|Programs|*.exe") is { Length: > 0 } file)
+        {
+            stream.ObsPath = file;
+            app.Save();
+        }
+        var first = desk.First;
+        if (ui.RowButton("Starts before OBS", first.Count > 0 ? Format.List(first) : "Nothing yet. Add Streamfog or another program for your camera on the page Scripts, and choose \"When I start my stream\".", "Open Scripts")) ui.GoTo = ScriptsPage.Name;
+        if ((first.Count > 0 || ui.Filter.Length > 0) && ui.Slider("Give them time", ref stream.ObsWait, 0, 60, "s", "Then OBS follows, and finds the camera.")) app.Save(ui.SameStep);
     }
 
     private static void DrawHelp(Ui ui)

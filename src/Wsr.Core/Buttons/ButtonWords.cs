@@ -133,6 +133,7 @@ public static class ButtonWords
             new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
             new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),
             new(new(CommandKind.SaveClip), app, "Save a clip of the last seconds"),
+            new(new(CommandKind.StartStream), app, "Start my stream"),
             new(new(CommandKind.SaveEvidence), app, "Save the last minute for a report"),
             new(new(CommandKind.StartRecording), app, "Start recording"),
             new(new(CommandKind.StopRecording), app, "Stop recording"),

@@ -264,7 +264,7 @@ public sealed class CornerNameTests : IDisposable
         stage.Click("Karussell");
         Assert.Equal("Karussell", watch.Now.Rows.Single(row => row.From == rows[0].From).Own);
         var box = stage.Find("Your own name for it")!.Value;
-        stage.Click(1500, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);
+        stage.Click(1300, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);
         Assert.Equal((rows[0].Name, ""), watch.Now.Rows.Single(row => row.From == rows[0].From) is var plain ? (plain.Name, plain.Own) : default);
     }
 

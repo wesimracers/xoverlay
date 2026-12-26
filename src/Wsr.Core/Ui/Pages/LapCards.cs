@@ -76,21 +76,23 @@ internal sealed partial class LapCards
             ui.Space();
         }
         if (ui.Filter.Length == 0 && laps.Problem.Length > 0) ui.Notice(laps.Problem, UiTheme.Warn, Shapes.Info);
+        if (now is { Bought: true } || (ui.Filter.Length > 0 && settings.BoughtAllowed)) DrawBought(ui, app, settings);
+        if (!HasFiles(app)) return;
+        if (ui.RowButton("A lap file from somewhere else", "A best lap of iRacing (.blap) or a telemetry file (.ibt). Files in iRacing's own folders are found without this.", "Add a file") && ui.Host.PickFile("Add a lap", "Laps|*.blap;*.ibt") is { } file) laps.Add(file);
+    }
+
+    /// <summary>Stands right below "Compare with", where he looks for it.</summary>
+    public static void DrawChoice(Ui ui, IAppModel app)
+    {
+        var (settings, fitting) = (app.Settings.Race.Target, app.Service<ITargetLaps>().Fitting);
         // What was chosen for another car or track is not in this list: there the fastest one counts.
         var lap = settings.Lap == TargetSettings.None || fitting.Any(one => one.Id == settings.Lap) ? settings.Lap : "";
         IReadOnlyList<(string, string)> choices = [("", "Always the fastest lap"), .. fitting.Select(one => (one.Id, NameOf(one))), (TargetSettings.None, "No target")];
         if (ui.Choice("Which lap", ref lap, choices))
         {
             settings.Lap = lap;
-            // Whoever chooses one wants to see it.
-            var inputs = app.Overlays.First(static one => one.Spec.Id == InputsOverlay.Id).Spec;
-            if (lap != TargetSettings.None && app.Settings.Overlay(inputs, null, app.Status.Sim).Options.GetValueOrDefault(InputsOverlay.Compare) is not (null or InputsOverlay.File or InputsOverlay.Both))
-                app.Settings.EditOverlay(inputs).Options.Remove(InputsOverlay.Compare);
             app.Save();
         }
-        if (now is { Bought: true } || (ui.Filter.Length > 0 && settings.BoughtAllowed)) DrawBought(ui, app, settings);
-        if (!HasFiles(app)) return;
-        if (ui.RowButton("A lap file from somewhere else", "A best lap of iRacing (.blap) or a telemetry file (.ibt). Files in iRacing's own folders are found without this.", "Add a file") && ui.Host.PickFile("Add a lap", "Laps|*.blap;*.ibt") is { } file) laps.Add(file);
     }
 
     private static void DrawNow(Ui ui, TargetChoice? now, IReadOnlyList<TargetChoice> fitting, TargetView view, TargetSettings settings, bool hasFiles)

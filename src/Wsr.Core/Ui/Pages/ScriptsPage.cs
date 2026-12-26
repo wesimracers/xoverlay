@@ -11,7 +11,7 @@ public sealed class ScriptsPage : Page
     private const int Most = 200;
     private static readonly int Picture = Shapes.Add("M3 5 L21 5 L21 19 L3 19 Z M6.5 9 L10 12 L6.5 15 M12 15.5 L17 15.5", stroked: true);
     private static readonly (ScriptWhen, string)[] Moments =
-        [(ScriptWhen.ByHand, "Only when I say so"), (ScriptWhen.WindowsStarts, "When Windows starts"), (ScriptWhen.GameStarts, "When a game starts"), (ScriptWhen.GameEnds, "When a game has ended"), (ScriptWhen.OnceADay, "Once a day"), (ScriptWhen.OnceAWeek, "Once a week")];
+        [(ScriptWhen.ByHand, "Only when I say so"), (ScriptWhen.WindowsStarts, "When Windows starts"), (ScriptWhen.GameStarts, "When a game starts"), (ScriptWhen.GameEnds, "When a game has ended"), (ScriptWhen.OnceADay, "Once a day"), (ScriptWhen.OnceAWeek, "Once a week"), (ScriptWhen.StreamStarts, "When I start my stream")];
     private static readonly (DayOfWeek, string)[] Days = [.. Enumerable.Range(1, 7).Select(static day => ((DayOfWeek)(day % 7), ((DayOfWeek)(day % 7)).ToString()))];
     private string _open = "", _note = "", _linkNote = "", _place = "";
     private bool _hasLooked;

@@ -418,7 +418,7 @@ internal static class PageSheet
 
     /// <summary>The page of Inputs, with the lap that it draws.</summary>
     private static Stage Inputs((int Width, int Height, float Scale) at, Action<StandInApp>? prepare = null) =>
-        Open(at, "Overlays", prepare).Click("Inputs").Turn(at, 2).ScrollTo("The lap", (int)(600 * at.Scale), (int)(480 * at.Scale));
+        Open(at, "Overlays", prepare).ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs").Turn(at, 2).ScrollTo("The lap", (int)(600 * at.Scale), (int)(480 * at.Scale));
 
     /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
     private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Inputs(at, app =>

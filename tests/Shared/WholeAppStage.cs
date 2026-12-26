@@ -314,6 +314,15 @@ internal sealed class StandInTelemetry : ITelemetryFiles
 }
 
 /// <summary>The addresses for OBS and the phones.</summary>
+internal sealed class StandInStream : Wsr.Core.Chat.IStreamDesk
+{
+    public string Obs { get; set; } = "";
+    public IReadOnlyList<string> First { get; set; } = [];
+    public bool Works { get; set; }
+    public string Says { get; set; } = "";
+    public void Start() { }
+}
+
 internal sealed class StandInPhones : IStreamPages
 {
     public string Problem => "";

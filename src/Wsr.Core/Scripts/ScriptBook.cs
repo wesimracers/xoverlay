@@ -13,6 +13,8 @@ public enum ScriptWhen : byte
     GameStarts, GameEnds, OnceADay,
     /// <summary>On the first day from <see cref="ScriptEntry.Day"/> on that the driver uses this PC. When it has ended well it rests until that day comes again.</summary>
     OnceAWeek,
+    /// <summary>With the press that starts his stream, before OBS: programs for the camera and the picture.</summary>
+    StreamStarts,
 }
 
 /// <summary>A script of the driver, or a program that he wants to have running.</summary>

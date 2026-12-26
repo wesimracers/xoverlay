@@ -470,7 +470,9 @@ public sealed class OverlaysPage : Page
             if (option.MeansNothingWhile is { Option: { } other, Value: var value } && now.Options.GetValueOrDefault(other, StartOf(spec.Options.First(known => known.Id == other))) == value) continue;
             var start = StartOf(option);
             var text = now.Options.GetValueOrDefault(option.Id, start);
-            if (!DrawOption(ui, option, ref text)) continue;
+            var isNew = DrawOption(ui, option, ref text);
+            if (option.Id == InputsOverlay.Compare && spec.Id == InputsOverlay.Id && text is "target" or InputsOverlay.File or InputsOverlay.Both) LapCards.DrawChoice(ui, app);
+            if (!isNew) continue;
             TellTaken(ui, app, it, it.TakeIn(changed =>
             {
                 if (text == start) changed.Options.Remove(option.Id);

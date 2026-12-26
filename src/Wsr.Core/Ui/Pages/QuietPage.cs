@@ -14,7 +14,7 @@ public sealed class QuietPage : Page
     public override string Title => "Quiet";
     public override int Icon => Shapes.Shield;
     public override double RefreshEvery => 2;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Quiet while racing", "protection focus steal do not disturb notification popup")];
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Quiet while racing", "protection focus steal do not disturb notification popup dialog toast bell")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -28,8 +28,11 @@ public sealed class QuietPage : Page
             using (ui.Card())
             {
                 var screens = app.Service<IDesktop>().Screens;
-                changed |= ui.Toggle("Take pop-up windows away", ref settings.CatchPopups, screens.Count > 1 ? "" : "Hides them until you stop.");
-                if (settings.CatchPopups && screens.Count > 1) changed |= DrawTarget(ui, settings, screens);
+                changed |= ui.Toggle("Take pop-up windows away", ref settings.CatchPopups, screens.Count > 1 && !settings.EveryMonitor ? "" : "Windows, dialogs and notifications that come by themselves are hidden until you stop.");
+                if (settings.CatchPopups && (screens.Count > 1 || ui.Filter.Length > 0)) changed |= ui.Toggle("On every monitor", ref settings.EveryMonitor, "Off = only what lies over the game. What stood on another monitor before stays there.");
+                if (settings is { CatchPopups: true, EveryMonitor: false } && screens.Count > 1) changed |= DrawTarget(ui, settings, screens);
+                changed |= ui.Toggle("Windows' own \"Do not disturb\"", ref settings.DoNotDisturb, app.Service<IQuietList>().WindowsRefuses ? "This version of Windows does not let a program switch it. Notifications are taken away all the same."
+                    : "Switched on when a game starts. Afterwards it stands as you had it.");
                 changed |= ui.Toggle("Give the keyboard back to the game", ref settings.ReturnFocus, "When another program takes it without your doing.");
                 changed |= ui.Toggle("Nobody may come to the front", ref settings.BlockAll, "Not even the programs you allowed below.");
                 changed |= DrawGames(ui, settings);
@@ -41,7 +44,7 @@ public sealed class QuietPage : Page
         using (ui.Card("What stays as it is"))
         {
             ui.Paragraph("Questions of Windows about security, passwords and administrator rights are never suppressed. When one about administrator rights has come during a race, the list above says so, and what usually causes it.");
-            ui.Paragraph("Windows mutes notifications by itself while a game fills the screen. The switch is called \"When playing a game\", under Notifications, Do not disturb.");
+            ui.Paragraph("Programs that run with administrator rights cannot be hidden either: Windows does not let an ordinary program do that.");
             if (ui.Button("Open notification settings")) ui.Host.OpenLink("ms-settings:notifications");
         }
         if (changed) app.Save(ui.SameStep);
