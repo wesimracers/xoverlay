@@ -327,8 +327,8 @@ public sealed class SetupLab : ITestBench
     /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
     public IReadOnlyList<SettingChange> AtTheStop(Feeling complaint, FeelingPhase where, CornerSpeed? speed = null) => WithoutValues(complaint, where, speed, static (car, setting) => car.InPits.Contains(setting));
 
-    /// <summary>Which way a setting helps against a complaint on every car: 1 = more of it, -1 = less, 0 = nobody can say. Whether more is a higher number is another question.</summary>
-    public static int Helps(string setting, Feeling complaint, FeelingPhase where) => Recipes.Helps(setting, complaint, where) * (setting.EndsWith("-camber", StringComparison.Ordinal) ? -1 : 1);
+    /// <summary>Which way a setting helps against a complaint: 1 = more of it, -1 = less, 0 = nobody can say. Whether more is a higher number on this car is another question.</summary>
+    public static int Helps(string setting, Feeling complaint, FeelingPhase where, CarFacts? car = null) => Recipes.Helps(setting, complaint, where, car) * (setting.EndsWith("-camber", StringComparison.Ordinal) ? -1 : 1);
 
     /// <summary>What is asked for now, the main thing first, also on top of a restricted setup: only what, which way and how many clicks, never a value. On a restricted one no more than the voice of this PC may say it.</summary>
     public IReadOnlyList<SettingChange> Asked => _view.Test is { Phase: TestPhase.Load } test ? [.. test.Now.Changes.Select(WithoutValues)] : [];

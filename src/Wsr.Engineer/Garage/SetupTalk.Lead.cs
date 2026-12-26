@@ -30,6 +30,8 @@ internal sealed partial class SetupTalk
     private const int MostCounted = 12;
     /// <summary>Seconds in which he looks for a quiet place to ask, and until he looks for one again.</summary>
     private const double AskWithin = 90, NotForNow = 60;
+    /// <summary>Seconds after a question to a brain in which he asks nothing of his own: a question from a list right behind an answer sounds as if he had not listened.</summary>
+    private const double InTalk = 180;
     /// <summary>Seconds for one change in the garage.</summary>
     private const float Turning = 90;
 
@@ -100,7 +102,7 @@ internal sealed partial class SetupTalk
         // How much time there is he asks before the first lap, in the garage or in the car, and never when the driver comes back: he may be about to leave.
         if (!_opened && !_wasOut && race.Session.Kind == SessionKind.Testing)
         {
-            if (race.Now - (player.Driving ? _wentOutAt : _outSince) <= Settled) return;
+            if (race.Now - (player.Driving ? _wentOutAt : _outSince) <= Settled || race.Now < _askAfter) return;
             (_opened, _plan) = (true, new Plan { IsLed = true });
             Ask(race, Asks.Time, "setup.open");
             return;
@@ -109,6 +111,9 @@ internal sealed partial class SetupTalk
         if (IsIn(race)) AskHow(race, isOnTrack: false);
         else if (_asked == 0 && player.Driving && !race.Pits[race.Me].InLane) AskHow(race, isOnTrack: true);
     }
+
+    /// <summary>The driver talks with a brain now, about whatever it is.</summary>
+    public void IsInTalk(RaceState race) => _askAfter = Math.Max(_askAfter, race.Now + InTalk);
 
     /// <summary>In this session. Counted only when there is a new one.</summary>
     private int CleanLaps(RaceState race)

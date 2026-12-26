@@ -612,11 +612,12 @@
         "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
       },
       "cockpit": ["abs", "traction-control", "throttle-shape"],
-      "pits": ["front-bar", "rear-bar"],
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": ["The rear wing and the anti-roll bars can be changed at a pit stop."]
     },
     "Porsche 911 GT3 Cup (992.1)": {
       "class": "CUP", "paths": ["porsche992cup"], "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-911-GT3-Cup-992_Manual.pdf",
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": [
         "The size and weight in the official manual belong to the GT3 R, so they are not used.",
         "The rear wing and the anti-roll bars can be changed at a pit stop."
@@ -683,6 +684,7 @@
     },
     "BMW M8 GTE": {
       "class": "GTE", "paths": ["bmwm8gte"], "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
+      "pits": ["front-bar", "rear-bar"], "notes": ["The anti-roll bars can be changed at a pit stop."],
       "settings": {
         "traction-control": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true },
         "traction-control-slip": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true, "effect": "Works when the car slides sideways. More help reacts sooner." },
@@ -790,7 +792,8 @@
     },
     "Supercars Gen 3": {
       "class": "V8SC", "paths": ["supercars fordmustanggen3", "supercars chevycamarogen3"], "wheelbase": 2767, "kg": 1340, "checked": true,
-      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf",
+      "pits": ["front-bar", "rear-bar"], "notes": ["The anti-roll bars can be changed at a pit stop."]
     },
     "NASCAR Cup Next Gen": {
       "class": "CUP", "paths": ["stockcars chevycamarozl12022", "stockcars fordmustang2022", "stockcars toyotacamry2022"], "wheelbase": 2794, "kg": 1456, "checked": true,

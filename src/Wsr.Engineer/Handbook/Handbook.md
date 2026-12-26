@@ -34,7 +34,7 @@ It costs nothing, works at once and with a fixed setup too. When it fits, say it
 
 ## 3. What to turn, the most likely first
 
-One of them at a time. Which of them his car has, and which way its numbers go, says "car_sheet"; "get_setup" puts them in order for his car, with its values and limits.
+One of them at a time. Which of them his car has, and which way its numbers go, says "car_sheet"; "get_setup" puts them in order for his car, with its values and limits. What has a unit goes the same way on every car: more N/mm is stiffer, more mm of ride height higher, more degrees of wing more wing. Only clicks, steps and letters differ.
 
 | what he feels | what to turn |
 |---|---|

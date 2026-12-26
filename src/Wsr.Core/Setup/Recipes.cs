@@ -100,11 +100,11 @@ internal static class Recipes
         : wanted.OrderBy(pair => pair.Line.Meaning.Area is Area.Wing or Area.RideHeight == (speed == CornerSpeed.Slow));
 
     /// <summary>Which way a setting helps: 1 = more of it, -1 = less, 0 = it does not belong to that, or it differs from car to car.</summary>
-    internal static int Helps(string id, Feeling complaint, FeelingPhase phase)
+    internal static int Helps(string id, Feeling complaint, FeelingPhase phase, CarFacts? car = null)
     {
         if (phase == FeelingPhase.Kerbs) return OverKerbs.Any(part => id.EndsWith(part, StringComparison.Ordinal)) ? -1 : 0;
         if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy) return Balance.TryGetValue(id, out var balance) ? InPhase(phase, balance.Entry, balance.Middle, balance.Exit) * (complaint == Feeling.Understeer ? 1 : -1) : 0;
-        return CuresOf(complaint, phase, null) is { } cures && Array.Find(cures, cure => cure.Id == id) is { Id: not null } known ? known.More : 0;
+        return CuresOf(complaint, phase, car) is { } cures && Array.Find(cures, cure => cure.Id == id) is { Id: not null } known ? known.More : 0;
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>

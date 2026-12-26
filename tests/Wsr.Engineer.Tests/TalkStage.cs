@@ -83,6 +83,8 @@ internal sealed class TalkStage
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public List<OwnWord> OwnWords { get; } = [];
+    /// <summary>What he wants him to know in every talk.</summary>
+    public IReadOnlyList<string> Notes { get; set; } = [];
     /// <summary>What is known about his car in general.</summary>
     public string CarSheet { get; set; } = "";
     /// <summary>For the program itself. Null = nobody can change it.</summary>
@@ -112,7 +114,7 @@ internal sealed class TalkStage
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasOther ? Other : null, "other-model", ""), new(HasBrain ? Brain : null, "brain-model", HasBrain ? "" : "No key yet."),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
-            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords, CarSheet = _ => CarSheet };
+            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords, CarSheet = _ => CarSheet, Notes = () => Notes };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.

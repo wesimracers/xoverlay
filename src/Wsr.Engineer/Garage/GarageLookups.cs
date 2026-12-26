@@ -180,10 +180,11 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     /// </summary>
     private string OnTheOtherHand(RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where, HashSet<string> offered)
     {
-        var facts = cars.Find(info.PlayerCar.Path)?.Settings ?? [];
+        var car = cars.Find(info.PlayerCar.Path);
+        var facts = car?.Settings ?? [];
         var there = (known.OnCar?.Settings ?? []).Where(setting => setting.Id.Length > 0 && !setting.IsReading).Select(setting => setting.Id).Concat(facts.Select(setting => setting.Id)).Distinct();
         return string.Join(", ", there.Where(id => !offered.Contains(id) && (facts.FirstOrDefault(setting => setting.Id == id)?.Amount ?? Direction.Unknown) == Direction.Unknown && IsInClicks(id))
-            .Select(id => (Id: id, More: SetupLab.Helps(id, complaint, where))).Where(one => one.More != 0).Select(one => $"{(one.More > 0 ? "stiffer" : "softer")} {Key(one.Id)}"));
+            .Select(id => (Id: id, More: SetupLab.Helps(id, complaint, where, car))).Where(one => one.More != 0).Select(one => $"{(one.More > 0 ? "stiffer" : "softer")} {Key(one.Id)}"));
 
         // What has a real unit is no riddle: N/mm, millimetres and degrees go the same way on every car.
         static bool IsInClicks(string id) => id.EndsWith("-bar", StringComparison.Ordinal) || id.EndsWith("-bump", StringComparison.Ordinal) || id.EndsWith("-rebound", StringComparison.Ordinal);

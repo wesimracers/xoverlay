@@ -282,6 +282,26 @@ public sealed class GarageBrainTests
         }
     }
 
+    /// <summary>"I've got twenty minutes left, what should I do?" He was answered, and in the same breath came "How does the car feel? Does it push, or does the rear step out?"</summary>
+    [Fact]
+    public void Right_behind_an_answer_he_asks_nothing_from_a_list()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.Director.CanThink = true;
+        stage.IsOwn();
+        stage.GoOut();
+        stage.Live(1.5 * stage.UsualLap);
+        Assert.False(stage.Tell("I've got twenty minutes left before the race, what should I do?"));
+        // Clean laps enough to ask. While they talk he does not.
+        stage.Live(150);
+        Assert.DoesNotContain("lead.ask", stage.Said);
+        Assert.False(stage.Tell("And why is that?"));
+        stage.Live(150);
+        Assert.DoesNotContain("lead.ask", stage.Said);
+        stage.Live(3 * stage.UsualLap);
+        Assert.Single(stage.Said, "lead.ask");
+    }
+
     /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>
     [Theory]
     [InlineData(1, 3, "In this car the setup with more understeer was better, three of four times.")]

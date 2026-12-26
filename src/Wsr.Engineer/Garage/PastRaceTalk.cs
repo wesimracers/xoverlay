@@ -99,7 +99,7 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
             var known = race;
             // No recording knows against which lap he drove then.
             var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All.Where(tool => tool.Name != Lookups.CompareTarget)] : [PartOfIt],
-                (call, state, rules, end) => IsOurs(call) ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true };
+                (call, state, rules, end) => IsOurs(call) ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true, Notes = setup.Knows.Notes };
             var said = new StringBuilder();
             var thinker = new Thinker(setup with { Knows = knows }, known, static (_, _) => false, new SpeakingTime(language), _clock);
             await thinker.AnswerAsync(new Inquiry(known.Story, question, sentence => said.Append(said.Length > 0 ? " " : "").Append(CardText.Of(sentence.Text, language, sentence.Facts)),

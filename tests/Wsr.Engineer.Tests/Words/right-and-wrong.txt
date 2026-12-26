@@ -708,3 +708,17 @@ pt-PT | yes | Melhor volta 1:33.8, e a baixar sempre. | Como estão os meus temp
 es-ES | yes | Mejor vuelta 1:33.8, y bajando todo el rato. | Hazme un resumen de la práctica.
 es-419 | yes | Vas P4, tu mejor vuelta es 1:33.8 y sigues bajando. | ¿Cómo voy?
 es-ES | no | Ruiz ha hecho 1:35.3 y se te acerca.
+# A foot presses the pedal and the air the car. Neither is a pressure in a tyre.
+en | yes | With your foot: a bit less pressure, and come off as the car slows down.
+en | yes | Less pressure at the end of the braking, and it stops locking.
+en | yes | That's the air pressing the car down, too much pressure for these springs.
+en | no | Brake earlier, and lower the pressures by one psi.
+en | no | A bit less pressure in the front tyres, and brake earlier.
+pt-BR | yes | No pé: um pouco menos de pressão, e vai aliviando conforme a velocidade cai.
+pt-BR | yes | É o carro afundando demais com a pressão aerodinâmica.
+pt-BR | no | Freia mais cedo e baixa um pouco as pressões.
+pt-PT | yes | No pé: um pouco menos de pressão, e vai aliviando à medida que a velocidade cai.
+pt-PT | no | Trava mais cedo e baixa as pressões atrás.
+es-ES | yes | Con el pie: un poco menos de presión al final, y deja de bloquear.
+es-ES | no | Frena antes y baja las presiones una libra.
+es-419 | yes | Es la presión del aire, que empuja el auto hacia abajo.

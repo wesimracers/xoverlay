@@ -103,13 +103,22 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     {
         if (!CanThink || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
         _used = clock.GetTimestamp();
-        var (driving, background) = await race.AskAsync(race => (IsDriving(race), AsText(setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race))), stop);
+        var (driving, background, carSheet) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race)), stop);
         var brain = Brains(driving).First();
-        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, background, OneSentence, story.Key, mayLookUp: true), stop);
+        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, AsText(background, carSheet), OneSentence, story.Key, mayLookUp: true), stop);
     }
 
-    /// <summary>What seldom changes, for the AI: a line for the facts of here and today, and one for what is known about his car.</summary>
-    private static string AsText(FactSheet? facts, string carSheet) => string.Join('\n', ((string[])[facts?.ForTalk() ?? "", carSheet]).Where(part => part.Length > 0));
+    /// <summary>What seldom changes, for the AI: a line for the facts of here and today, one for what is known about his car, and one for what he wants him to know.</summary>
+    private string AsText(FactSheet? facts, string carSheet) => string.Join('\n', ((string[])[facts?.ForTalk() ?? "", carSheet, AsJson(setup.Knows.Notes())]).Where(part => part.Length > 0));
+
+    private static string AsJson(IReadOnlyList<string> notes) => notes.Count == 0 ? "" : Encoding.UTF8.GetString(AiJson.Write(json =>
+    {
+        json.WriteStartObject();
+        json.WriteStartArray("his_notes");
+        foreach (var note in notes) json.WriteStringValue(note);
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }).Span);
 
     private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
         new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting, IsWaitedFor = true };

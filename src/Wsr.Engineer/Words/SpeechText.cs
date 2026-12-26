@@ -85,6 +85,13 @@ public static class SpeechText
                 var isCar = at > 0 && (lexicon["label.car"].Contains(tokens[at - 1].Text));
                 (words, last) = ordinal is not null ? (ordinal, at + 1) : (isCar ? speaker.CarDigits(token.Text) : speaker.CountOf((long)token.Value, NounAfter(at)), at);
             }
+            // "MX-5": nobody says the stroke.
+            else if (token.Text == "-" && next.Kind == TokenKind.Whole && at > 0 && tokens[at - 1] is { Kind: TokenKind.Word } letters && letters.End == token.Start)
+            {
+                Copy(token.Start);
+                copied = token.End;
+                continue;
+            }
             else if (next.Kind == TokenKind.Whole && next.Start == token.End)
             {
                 // "P4", "T5", "#63", "GT3"

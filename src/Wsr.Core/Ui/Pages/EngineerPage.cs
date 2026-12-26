@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Wsr.Core.Drawing;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
@@ -96,6 +97,8 @@ public sealed class EngineerPage : Page
     private readonly TalkCard _talk = new();
     /// <summary>The service whose key goes with one more click.</summary>
     private string _removing = "";
+    /// <summary>What he is writing down for him.</summary>
+    private string _note = "";
 
     public override string Title => "Engineer";
     public override int Icon => Shapes.Microphone;
@@ -115,6 +118,7 @@ public sealed class EngineerPage : Page
             var mayTalk = !DrawsWarning(ui, engineer);
             changed |= mayTalk ? _talk.Draw(ui, app) : DrawWarning(ui, engineer);
             changed |= DrawKeys(ui, app, engineer);
+            if (HasBrain(app)) DrawNotes(ui, app.Service<DriverBook>());
             changed |= DrawManner(ui, app, engineer);
             changed |= DrawCost(ui, app, engineer);
             using (ui.Card())
@@ -210,6 +214,36 @@ public sealed class EngineerPage : Page
             changed = true;
         }
         return other ? changed | BrainPicker.Draw(ui, app, "Who answers while you drive", "", engineer.QuickBrain, now, quick: true) : changed;
+    }
+
+    private static bool HasBrain(IAppModel app) => app.Service<IPlanSignIn>().SignedIn || AiService.All.Any(service => app.Service<ISecretStore>().Has(service.Id));
+
+    internal const string NotesTitle = "What he shall always know";
+
+    /// <summary>What is known about cars stands in his handbook. What only the driver can tell him stands here, or he hears it: "remember that ...".</summary>
+    private void DrawNotes(Ui ui, DriverBook book)
+    {
+        using var card = ui.Card(NotesTitle, "He has a handbook about setups, driving and races, and a sheet of the car you are in. What only you can tell him you write down here, or you say to him \"Remember that I brake with the left foot\". It goes to the AI with every question.");
+        if (book.Problem is { Length: > 0 } problem) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+        foreach (var line in book.Lines)
+            if (ui.RowRemove(line, "")) Tell(book.Write("", line));
+        ui.TextBox("One thing more", ref _note, "I like a calm rear", most: DriverBook.LongestLine, live: true);
+        if (ui.Button("Write it down", enabled: _note.AsSpan().Trim().Length > 0) && Tell(book.Write(_note))) _note = "";
+        if (!ui.Link("Open the file")) return;
+        try
+        {
+            ui.Host.OpenFile(book.Prepare());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Tell("The file could not be made. Is the disk full?");
+        }
+
+        bool Tell(string trouble)
+        {
+            if (trouble.Length > 0) ui.Toast(trouble);
+            return trouble.Length == 0;
+        }
     }
 
     /// <summary>

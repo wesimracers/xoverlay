@@ -22,15 +22,20 @@ public interface IAppHands
     /// <param name="wish">As an AI has written it down, <paramref name="said"/> what he has said himself just before.</param>
     /// <returns>Why it cannot take it now. Empty = the work has begun.</returns>
     Task<string> OrderAsync(string wish, string said, CancellationToken stop);
+
+    /// <summary>Writes down what he shall know in every talk, see <see cref="Core.Knowledge.DriverBook"/>.</summary>
+    /// <param name="instead">The line that it replaces. Without a note that line goes.</param>
+    /// <returns>Why it was not done. Empty = it stands there.</returns>
+    Task<string> RememberAsync(string note, string instead, CancellationToken stop);
 }
 
 /// <summary>
-/// What a brain can do with the program when the driver asks for it: change a setting, which is done at once and taken back as easily, or hand his wish to the
-/// workshop, where an AI changes the source. Settings that cost money, send something away or delete are his alone, see <see cref="Hands"/>.
+/// What a brain can do with the program when the driver asks for it: change a setting, which is done at once and taken back as easily, write down what it shall know
+/// from now on, or hand his wish to the workshop, where an AI changes the source. Settings that cost money, send something away or delete are his alone, see <see cref="Hands"/>.
 /// </summary>
 public static class AppTools
 {
-    public const string Find = "find_setting", Change = "change_setting", Repair = "change_program";
+    public const string Find = "find_setting", Change = "change_setting", Repair = "change_program", Remember = "remember";
     private const int MostFound = 14, LongestLine = 420;
 
     /// <summary>The two for settings. The workshop has them too: what a switch can do needs no new program.</summary>
@@ -46,7 +51,10 @@ public static class AppTools
         "Lets an AI change the program itself: something in it is wrong, or he wants something that no setting can do. It takes some minutes and can cost him about half a dollar, and the program starts again with the change when he is out of the car. Only when he wants it changed.",
         JsonElement.Parse("""{"type":"object","properties":{"wish":{"type":"string","description":"His whole wish in his own language and words: which overlay or call it is about, what he sees, and what it should be."}},"required":["wish"],"additionalProperties":false}"""));
 
-    public static bool Owns(string tool) => tool is Find or Change or Repair;
+    private static readonly ToolSpec Notes = new(Remember, "Writes one thing down that you shall know in every talk from now on, and it stands in his_notes then: how he drives, what he likes, what you shall leave out. Only when he wants you to remember it, or to forget it.",
+        JsonElement.Parse("""{"type":"object","properties":{"note":{"type":"string","description":"One short sentence in his language that still says it in a month, as he would say it: I like a calm rear. Empty = the other line goes."},"instead_of":{"type":"string","description":"The line of his_notes that it replaces, letter by letter. Empty = it is a new one."}},"required":["note","instead_of"],"additionalProperties":false}"""));
+
+    public static bool Owns(string tool) => tool is Find or Change or Repair or Remember;
 
     /// <summary>The same knowledge, and hands for the program beside it.</summary>
     public static Knowledge With(this Knowledge knows, IAppHands hands)
@@ -55,8 +63,8 @@ public static class AppTools
         var changes = 0;
         return knows with
         {
-            LookUps = [.. knows.LookUps, .. Settings, Workshop], HasHands = true,
-            LookUpAsync = (call, race, rules, stop) => Owns(call.Name) ? AnswerAsync(call, hands, new FactSheet(rules.Units, rules.Names).Block(call.Name == Change ? $"program_{++changes}" : "program"), stop)
+            LookUps = [.. knows.LookUps, .. Settings, Workshop, Notes], HasHands = true,
+            LookUpAsync = (call, race, rules, stop) => Owns(call.Name) ? AnswerAsync(call, hands, new FactSheet(rules.Units, rules.Names).Block(call.Name is Change or Remember ? $"program_{++changes}" : "program"), stop)
                 : knows.LookUpAsync(call, race, rules, stop),
         };
     }
@@ -65,6 +73,11 @@ public static class AppTools
     {
         try
         {
+            if (call.Name == Remember)
+            {
+                var because = await hands.RememberAsync(Given(call, "note"), Given(call, "instead_of"), stop).ConfigureAwait(false);
+                return because.Length > 0 ? sheet.Read("not_done", because, LongestLine) : sheet.Word("done", "yes");
+            }
             if (call.Name != Repair) return await SettingAsync(call, hands, sheet, stop).ConfigureAwait(false);
             var why = Given(call, "wish").Trim() is { Length: > 5 } wish ? await hands.OrderAsync(wish, Given(call, "said"), stop).ConfigureAwait(false) : "The wish is missing.";
             return why.Length > 0 ? sheet.Read("not_done", why, LongestLine) : sheet.Word("workshop", "has begun, and starts the program again when he is out of the car");
@@ -122,6 +135,7 @@ public static class AppTools
     internal static string Told(ToolCall call, FactSheet sheet)
     {
         if (call.Name == Repair && Of("workshop").Length > 0) return $"The workshop is at work: {Given(call, "wish")}";
+        if (call.Name == Remember && Of("done").Length > 0) return Given(call, "note") is { Length: > 0 } note ? $"Written down for every talk: {note}" : $"No longer for every talk: {Given(call, "instead_of")}";
         return call.Name == Change && Of("done").Length > 0 ? Told(call, Of("was"), Of("now")) : "";
 
         string Of(string key) => sheet.Facts.FirstOrDefault(fact => fact.Path.EndsWith($".{key}", StringComparison.Ordinal)).Text ?? "";

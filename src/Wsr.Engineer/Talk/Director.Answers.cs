@@ -125,6 +125,13 @@ public sealed partial class Director
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
     {
+        var isDone = Understand(heard, race);
+        if (!isDone && CanThink) _desk?.IsInTalk(race);
+        return isDone;
+    }
+
+    private bool Understand(Heard heard, RaceState race)
+    {
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
         LearnWords(race, _settings().Engineer);
