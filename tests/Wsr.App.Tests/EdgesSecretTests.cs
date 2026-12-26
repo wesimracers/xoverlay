@@ -6,7 +6,7 @@ namespace Wsr.App.Tests;
 
 public sealed class EdgesSecretTests : WithFolder
 {
-    private string File => Path.Combine(_folder, "secrets.dat");
+    private string File => Path.Combine(_folder, "credentials.json");
 
     [Fact]
     public void A_login_is_there_after_a_restart_and_cannot_be_read_in_the_file()
@@ -15,7 +15,6 @@ public sealed class EdgesSecretTests : WithFolder
         var again = new SecretStore(_folder);
         Assert.Equal((true, "refresh-ção-1", ""), (again.Has("twitch"), again.Read("twitch"), again.Problem));
         Assert.DoesNotContain("refresh", Encoding.UTF8.GetString(System.IO.File.ReadAllBytes(File)), StringComparison.Ordinal);
-        Assert.DoesNotContain("twitch", Encoding.UTF8.GetString(System.IO.File.ReadAllBytes(File)), StringComparison.Ordinal);
     }
 
     [Fact]

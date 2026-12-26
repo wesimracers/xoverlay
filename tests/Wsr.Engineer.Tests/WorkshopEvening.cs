@@ -38,7 +38,7 @@ public abstract class WorkshopEvening : WithFolder
     {
         using var zip = ZipFile.Open(place, ZipArchiveMode.Create);
         foreach (var (file, text) in new[] { File1, File2, File3 }.Zip(texts).Append(("docs/ARCHITECTURE.md", "THE CONTRACT")))
-            using (var entry = new StreamWriter(zip.CreateEntry($"xoverlay/{file}").Open())) entry.Write(text);
+            using (var entry = new StreamWriter(zip.CreateEntry($"overlay/{file}").Open())) entry.Write(text);
     }
 
     /// <summary>An update has come: GitHub gives out another source, and the tools are there from the last time.</summary>

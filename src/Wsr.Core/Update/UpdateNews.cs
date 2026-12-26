@@ -14,9 +14,9 @@ namespace Wsr.Core.Update;
 public sealed record UpdateNews(Version Version, DateTimeOffset Published, DateTimeOffset Expires, Version MinWindows, string Url, long Size, string Sha256, IReadOnlyList<string> Notes)
 {
     /// <summary>GitHub always leads this address to the newest release that is published.</summary>
-    public const string Address = "https://github.com/wesimracers/xoverlay/releases/latest/download/update.txt";
+    public const string Address = "https://github.com/wesimracers/overlay/releases/latest/download/update.txt";
     /// <summary>Programs are fetched from here only, whatever a list says.</summary>
-    public const string Downloads = "https://github.com/wesimracers/xoverlay/releases/download/";
+    public const string Downloads = "https://github.com/wesimracers/overlay/releases/download/";
     private const long MostBytes = 50 << 20;
 
     /// <summary>Null when the text is not such a list, or when it names a file that we would not fetch.</summary>

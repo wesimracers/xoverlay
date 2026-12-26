@@ -64,6 +64,52 @@ public sealed class BackupPageTests
         Assert.False(stage.Shows("I have written it down"));
     }
 
+    /// <summary>"Very simple for the user to back up and restore, even without a Google Drive account."</summary>
+    [Fact]
+    public void Two_files_are_saved_and_brought_back_with_one_click_each()
+    {
+        _desk.View = _desk.View with { Code = "7KQF2-9M2XA" };
+        var stage = Open();
+        stage.Folder = "E:\\Stick";
+        stage.Click("Save a copy");
+        Assert.Equal("save two E:\\Stick", _desk.Asked[^1]);
+        Assert.True(stage.Shows("Both files are saved"));
+        stage.Click("Show the files");
+        Assert.Equal("/data/own", stage.Links[^1]);
+        stage.Click("Copy the code");
+        Assert.Equal("7KQF2-9M2XA", stage.Clipboard);
+        _desk.SheetTrouble = "They could not be written there. Please take another folder.";
+        stage.Click("Save a copy");
+        Assert.True(stage.Shows(_desk.SheetTrouble));
+        stage.Click("Bring them back");
+        Assert.Equal("bring two E:\\Stick", _desk.Asked[^1]);
+        Assert.False(stage.Shows(_desk.SheetTrouble));
+
+        // The keys are from another PC: nothing has happened yet, and he can have the settings alone.
+        _desk.View = _desk.View with { AsksCodeFor = "E:\\Stick\\wesimracers 2026-12-26" };
+        Assert.False(stage.Send(default).Shows("Save a copy"));
+        stage.Click("Only the settings");
+        Assert.Equal("bring two E:\\Stick\\wesimracers 2026-12-26 without keys", _desk.Asked[^1]);
+        _desk.View = _desk.View with { AsksCodeFor = "", After = ["Your settings are ready. 2 keys and sign-ins are back."], WantsStart = true };
+        Assert.True(stage.Send(default).Shows("2 keys and sign-ins are back"));
+        Assert.Single(stage.Read().Split("Start again now").Skip(1));
+    }
+
+    [Fact]
+    public void A_file_of_keys_that_he_has_put_there_himself_asks_for_its_code()
+    {
+        _desk.View = _desk.View with { KeysWait = true };
+        _desk.CodeThatFits = "7KQF2";
+        var stage = Open();
+        stage.Click("7KQF2-9M2XA-...").Type("WRONG").Click("Open it");
+        Assert.True(stage.Shows("This code does not open it"));
+        stage.Click("7KQF2-9M2XA-...").Type("7KQF2").Click("Open it");
+        Assert.Equal("enter 7KQF2", _desk.Asked[^1]);
+        Assert.False(stage.Shows("This code does not open it"));
+        stage.Click("I sign in again myself");
+        Assert.Equal("enter", _desk.Asked[^1]);
+    }
+
     /// <summary>His words: "allow user to add and remove whatever is to sync. I would like now to delete several that I removed from the computer".</summary>
     [Fact]
     public void Every_program_can_be_taken_off_the_list_with_its_backups_and_put_back()

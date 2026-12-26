@@ -123,6 +123,10 @@ public sealed record BackupView
     public BroughtBack? Brought { get; init; }
     /// <summary>What he has to look at now.</summary>
     public IReadOnlyList<string> After { get; init; } = [];
+    /// <summary>His own two files came from another PC, and its code opens the keys. In this folder.</summary>
+    public string AsksCodeFor { get; init; } = "";
+    /// <summary>He has put a credentials.json of another PC there himself, and it waits for its code.</summary>
+    public bool KeysWait { get; init; }
     /// <summary>Files of this app lie ready, and come with its next start.</summary>
     public bool WantsStart { get; init; }
 }
@@ -153,6 +157,19 @@ public interface IBackupDesk
     /// <summary>Writes the page that he needs when this PC is gone, see <see cref="BackupSheet"/>.</summary>
     /// <returns>Why it did not work, for the driver. Empty = it is there.</returns>
     string SaveSheet(string folder);
+
+    /// <summary>The folder in which the two files lie.</summary>
+    string Home { get; }
+    /// <summary>settings.json and credentials.json into a folder of their own there, for whoever wants no Google and no list.</summary>
+    /// <returns>That folder, or why it did not work, for the driver.</returns>
+    (string Folder, string Trouble) SaveTwo(string folder);
+    /// <summary>The two files out of that folder: they take their places with the next start, and can be taken back.</summary>
+    /// <param name="code">Of the PC they come from. Empty = it is asked for when it is needed.</param>
+    /// <param name="withKeys">False = only the settings.</param>
+    void BringTwo(string folder, string code = "", bool withKeys = true);
+    /// <summary>The code for a credentials.json that he has put there himself. Empty = he does not want it.</summary>
+    /// <returns>False when it does not fit.</returns>
+    bool EnterCode(string code);
 
     /// <summary>Opens the sign-in at Google in the browser.</summary>
     /// <param name="clientFile">The file of his Google client, or his <see cref="BackupSheet"/>. Empty = the one of last time, or the one of this version.</param>

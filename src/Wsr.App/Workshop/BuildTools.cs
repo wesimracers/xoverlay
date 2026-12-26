@@ -158,7 +158,7 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         tells("The source of this version is on its way.", 0);
         try
         {
-            using var answer = await web.FollowAsync(WebCall.Get($"https://github.com/wesimracers/xoverlay/archive/{commit}.zip"), stop).ConfigureAwait(false);
+            using var answer = await web.FollowAsync(WebCall.Get($"https://github.com/wesimracers/overlay/archive/{commit}.zip"), stop).ConfigureAwait(false);
             if (!answer.Good) throw new WorkshopException($"GitHub does not give out the source of this version (answer {answer.Status}). Please try again later.");
             var zip = await answer.ReadAllAsync(stop, LargestSource).ConfigureAwait(false);
             foreach (var old in Directory.EnumerateFiles(folder, "source-*.zip")) File.Delete(old);

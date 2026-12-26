@@ -81,8 +81,7 @@ internal static unsafe partial class User32
     public const int SW_HIDE = 0, SW_SHOWNORMAL = 1, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOW = 5, SW_RESTORE = 9;
     /// <summary>A kind of window that is told of the second click of a double click.</summary>
     public const uint CS_DBLCLKS = 8;
-    // public const uint SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;  // 261226-174142 CLA
-    public const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;  // 261226-174142 CLA
+    public const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;
     public const uint QS_ALLINPUT = 0x04FF, MWMO_INPUTAVAILABLE = 4, PM_REMOVE = 1;
 
     /// <summary>Tells Windows which function gets the messages of this kind of window. More than once does no harm; when it is refused no such window can be made.</summary>

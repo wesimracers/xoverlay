@@ -518,7 +518,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         log.txt       The diary of the app, and every ten seconds what it costs.
         *.look        What the game handed out, byte for byte, without the chat. The name says the time at which it begins. To play it: wsr-lab look <file>
         *.wsr         The app's own recording of the session. To play it: wsr-lab replay <file>, and to hear the engineer again: wsr-lab engineer <file>
-        wsr-lab is in the source of the app, https://github.com/wesimracers/xoverlay, folder tools.
+        wsr-lab is in the source of the app, https://github.com/wesimracers/overlay, folder tools.
 
         """;
 }

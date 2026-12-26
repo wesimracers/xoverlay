@@ -18,7 +18,7 @@ public sealed partial class BackupPage : Page
     public override int Icon => Picture;
     public override double RefreshEvery => _isBusy ? 0.25 : 2;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Back up now", "save copy sync cloud Google Drive OneDrive Dropbox stick disk NAS crash"), ("What goes along in the backup", "add remove delete program folder file list"), ("Bring a backup back", "restore new PC crash reset reinstall recover return lost settings")];
+        [("Back up now", "save copy sync cloud Google Drive OneDrive Dropbox stick disk NAS crash"), ("What goes along in the backup", "add remove delete program folder file list"), ("Copy my settings and keys by hand", "settings.json credentials.json two files stick USB manual export import without Google"), ("Bring a backup back", "restore new PC crash reset reinstall recover return lost settings")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -33,6 +33,7 @@ public sealed partial class BackupPage : Page
         else if (view.Trouble.Length > 0) ui.Notice(view.Trouble, UiTheme.Warn, Shapes.Warning);
         if (view.To == BackupTo.Nowhere || _changesPlace) DrawPlace(ui, desk, view);
         if (_atGoogle || (view is { To: BackupTo.GoogleDrive, SignedIn: false })) DrawGoogle(ui, desk, view);
+        DrawTwo(ui, app, desk, view);
         // On a new PC the way back comes first, everywhere else it is hardly ever needed.
         var isNew = view is { To: not BackupTo.Nowhere, LastGood: null, Pcs.Count: > 0 };
         if (isNew) DrawBack(ui, app, desk, view);
@@ -228,15 +229,7 @@ public sealed partial class BackupPage : Page
         var on = view.WithKeys;
         if (ui.Toggle("Keep them too, locked", ref on, "Your keys for the AI, and the files of other programs that hold a sign-in, for example the stream key of OBS. They are locked on this PC before they go. Nobody opens them without your code, and you neither.", "password login credentials secret stream key")) desk.WithKeys(on);
         if (view.WithKeys && view.KeysMissed > 0) ui.Paragraph($"{view.KeysMissed} {(view.KeysMissed == 1 ? "file was" : "files were")} open in another program the last time. The next backup tries again.", UiTheme.Soft, ui.Small);
-        if (view.WithKeys && view.Code.Length > 0)
-        {
-            ui.Value("Your code", view.Code, UiTheme.Strong, "You need it on a new PC. Do not keep it on this one alone.");
-            if (ui.Button("Copy the code"))
-            {
-                ui.Host.WriteClipboard(view.Code);
-                ui.Toast("The code is copied");
-            }
-        }
+        if (view.WithKeys && view.Code.Length > 0) ui.Paragraph("Your code opens them. It stands above, beside your two files.", UiTheme.Soft, ui.Small);
         if (view.To != BackupTo.Nowhere && ui.RowButton("A page for your drawer", $"Where your backup is, {(view.WithKeys ? "your code, " : "")}and what to do on a new PC. Print it, or put it on your phone.", view.KeepsCode ? "Save it again" : "Save the page")) SaveSheet(ui, desk);
         if (_note.Length > 0) ui.Notice(_note, UiTheme.Warn, Shapes.Warning);
         if (view.SignIn.Count > 0) ui.Paragraph($"After a crash you sign in again yourself at {Format.List(view.SignIn)}: Windows ties these sign-ins to this PC.", UiTheme.Soft, ui.Small);

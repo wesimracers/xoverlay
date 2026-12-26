@@ -17,7 +17,8 @@ namespace Wsr.Core.Util;
 public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable) : ISecretStore
 {
     // Without I, L, O and U, which are easily mistaken when a code is written down.
-    private const string CodeName = "shared-code", Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    public const string CodeName = "shared-code";
+    private const string Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private const int CodeLength = 25, NonceLength = 12, TagLength = 16;
     private readonly Lock _gate = new();
     private readonly string _path = Path.Combine(folder, "shared-logins.dat");

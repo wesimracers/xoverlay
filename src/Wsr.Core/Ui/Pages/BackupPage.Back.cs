@@ -15,8 +15,8 @@ public sealed partial class BackupPage
     {
         using var card = ui.Card("Bring it back", view.LastGood is null && view.Pcs is { Count: > 0 } ? "There is a backup here already." : "On a new PC, or when something was lost.");
         if (view.Brought is { } brought) DrawBrought(ui, desk, brought);
-        if (view.WantsStart && ui.RowButton("The settings of wesimracers are ready", "They take their places when it starts again.", "Start again now", ButtonLook.Primary, enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
-        foreach (var word in view.After) ui.Notice(word, UiTheme.Accent, Shapes.Info);
+        if (!_isOfTwo && view.WantsStart && ui.RowButton("The settings of wesimracers are ready", "They take their places when it starts again.", "Start again now", ButtonLook.Primary, enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
+        if (!_isOfTwo) foreach (var word in view.After) ui.Notice(word, UiTheme.Accent, Shapes.Info);
         if (view.To == BackupTo.Nowhere)
         {
             ui.Paragraph("Choose above where your backup lies: the same folder, or the same Google Drive.", UiTheme.Soft);
@@ -60,7 +60,10 @@ public sealed partial class BackupPage
         }
         else
         {
-            if (ui.Button($"Bring {(chosenRows.Count == 1 ? chosenRows[0].Name : $"{chosenRows.Count} programs")} back", ButtonLook.Primary, enabled: !_isBusy) && !ui.Doubled) desk.BringBack();
+            if (ui.Button($"Bring {(chosenRows.Count == 1 ? chosenRows[0].Name : $"{chosenRows.Count} programs")} back", ButtonLook.Primary, enabled: !_isBusy) && !ui.Doubled) {
+                _isOfTwo = false;
+                desk.BringBack();
+            }
             ui.Paragraph("What is there now is kept, so you can take it back.", UiTheme.Soft, ui.Small);
         }
     }

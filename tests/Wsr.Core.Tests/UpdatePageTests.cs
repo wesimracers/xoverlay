@@ -106,7 +106,7 @@ public sealed class UpdatePageTests
         stage.Click("Copy it");
         Assert.Equal((read, 0), (stage.Clipboard, stage.Links.Count));
         stage.Click("Copy it and write to us on GitHub");
-        Assert.StartsWith("https://github.com/wesimracers/xoverlay/issues/new?", Assert.Single(stage.Links));
+        Assert.StartsWith("https://github.com/wesimracers/overlay/issues/new?", Assert.Single(stage.Links));
         Assert.Contains("forget", desk.Asked);
     }
 

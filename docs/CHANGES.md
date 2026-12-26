@@ -4,6 +4,7 @@ The app shows these lines to everybody before an update. One line for each thing
 
 ## 0.2.0
 - New: a backup of your games, your wheel, your tools and this app, once a day when the PC shuts down. Into a folder, also that of Google Drive, OneDrive or Dropbox, or directly into your Google Drive. On a new PC it brings everything back, and what could start a program there waits for your yes. Keys and sign-ins go along too, locked with a code that only you have. You add and take off what you want.
+- New: two files hold it all. settings.json has everything that you have set or chosen, credentials.json your keys and sign-ins, locked. Copy them by hand or with one click on the page Backup, and bring them back in the same way, on any PC and without Google.
 - New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, once a day or once a week. A bin takes any of them off the list.
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
 - Quiet while racing covers all monitors now: nothing opens by itself while you drive, no window, no dialog and no notification, and Windows' own "Do not disturb" goes on with the game.

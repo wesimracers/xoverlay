@@ -34,8 +34,7 @@ public sealed class OverlayStyle
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
     /// <param name="textSize">See <see cref="OverlaySettings.TextSize"/>.</param>
-    // public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), 11, 120);  // 261226-134130 CLA
-    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), SmallestText, 120);  // 261226-134130 CLA
+    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), SmallestText, 120);
 
     /// <summary>Pixels: smaller letters nobody can read.</summary>
     public const int SmallestText = 11;
@@ -43,8 +42,7 @@ public sealed class OverlayStyle
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
     /// <param name="others">How the driver has set another overlay, for one that shows others in itself. Null = as they start.</param>
-    // public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)  // 261226-160929 CLA
-    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
+    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)
     {
         _others = others;
         (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
@@ -99,8 +97,7 @@ public sealed class OverlayStyle
         if (_scaled.Times == times) return _scaled.Style;
         var settings = _settings.Copy();
         settings.TextSize *= times;
-        // _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels));  // 261226-160929 CLA
-        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels, _others));  // 261226-160929 CLA
+        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels, _others));
         return _scaled.Style;
     }
 
@@ -157,8 +154,7 @@ public sealed class OverlayStyle
     public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
-    // public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;  // 261226-134130 CLA
-    public Rgba Background => SeeThrough || _spec.DrawsPanel ? Rgba.Transparent : Theme.Panel;  // 261226-153942 CLA
+    public Rgba Background => SeeThrough || _spec.DrawsPanel ? Rgba.Transparent : Theme.Panel;
     /// <summary>For whoever draws the panel itself, see <see cref="OverlaySpec.DrawsPanel"/>.</summary>
     public Rgba Panel => SeeThrough ? Theme.Glass : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>

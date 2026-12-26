@@ -265,16 +265,23 @@ public sealed partial class BackupDesk
     private int TakeOwnKeys(ZipArchive zip, string stamp)
     {
         using var stream = zip.GetEntry(OwnKeys)?.Open();
-        var keys = stream is null ? [] : JsonSerializer.Deserialize(stream, BackupJson.Default.DictionaryStringString) ?? [];
-        // The folder of a shop may still have to come.
-        var changes = keys.Where(key => (_world.Keys.Contains(key.Key) || key.Key.StartsWith(AddOn.Secret, StringComparison.Ordinal)) && _world.Secrets.Read(key.Key) != key.Value).ToDictionary(static key => key.Key, key => new KeyChange(_world.Secrets.Read(key.Key), key.Value));
+        return TakeKeys((stream is null ? null : JsonSerializer.Deserialize(stream, BackupJson.Default.DictionaryStringString)) ?? [], IsLasting, _code, stamp);
+    }
+
+    /// <summary>A key that never changes by itself. A sign-in that renews itself is worth nothing when it is an old one. The folder of a shop may still have to come.</summary>
+    private bool IsLasting(string name) => _world.Keys.Contains(name) || name.StartsWith(AddOn.Secret, StringComparison.Ordinal);
+
+    /// <param name="code">With which they were opened. Null = this PC did that by itself.</param>
+    private int TakeKeys(IReadOnlyDictionary<string, string> keys, Func<string, bool> isWelcome, string? code, string stamp)
+    {
+        var changes = keys.Where(key => isWelcome(key.Key) && _world.Secrets.Read(key.Key) != key.Value).ToDictionary(static key => key.Key, key => new KeyChange(_world.Secrets.Read(key.Key), key.Value));
         // First written down, then done, like every file.
         if (changes.Count > 0) WriteKeysBefore(all => all[stamp] = changes);
         foreach (var (name, change) in changes) _world.Secrets.Write(name, change.Now);
         // From now on this PC locks with the same code, as long as it has locked nothing with another one: he has only one to look after, and he has it.
-        if (_code is not null && (!_world.Secrets.Has(CodeName) || !_book.Kept.ContainsKey(BackupPack.Keys)))
+        if (code is not null && (!_world.Secrets.Has(CodeName) || !_book.Kept.ContainsKey(BackupPack.Keys)))
         {
-            _world.Secrets.Write(CodeName, _code);
+            _world.Secrets.Write(CodeName, code);
             KeepsCode();
         }
         return changes.Count;
@@ -393,6 +400,8 @@ public sealed partial class BackupDesk
                 Log.Info($"our own files are as they were before{(failed > 0 ? $", {failed} not" : "")}");
             }
             else trouble = Bring(waiting, Path.Combine(keep, OwnId), aside, places);
+            // Everything in it has found its place already.
+            new WholeSettings(own, places.Of("data")!).Remember();
         }
         catch (Exception error)
         {

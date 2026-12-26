@@ -109,8 +109,7 @@ public sealed partial class Ui
         ShowsSecret = false;
         _editPlace = default;
         _region = new Region { Box = new Box(0, 0, width, height) };
-        // _scope = 17;  // 261226-174142 CLA
-        _scope = Outside;  // 261226-174142 CLA
+        _scope = Outside;
         _popupDraw = null;
         _focusMoved = false;
     }

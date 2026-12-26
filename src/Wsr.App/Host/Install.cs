@@ -71,7 +71,7 @@ internal sealed unsafe class Installation(string folder, string name)
         entry.SetValue("InstallLocation", folder);
         entry.SetValue("UninstallString", $"\"{Program}\" --uninstall");
         entry.SetValue("QuietUninstallString", $"\"{Program}\" --uninstall --silent");
-        entry.SetValue("URLInfoAbout", "https://github.com/wesimracers/xoverlay");
+        entry.SetValue("URLInfoAbout", "https://github.com/wesimracers/overlay");
         entry.SetValue("EstimatedSize", (int)(new FileInfo(Program).Length / 1024));
         entry.SetValue("NoModify", 1);
         entry.SetValue("NoRepair", 1);

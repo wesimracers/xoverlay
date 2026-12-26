@@ -194,9 +194,10 @@ internal sealed class SelfCheck
         var again = new SecretStore(_folder);
         Expect(again.Read("check") == Key, "a saved login could not be opened again");
         again.Write("check", null);
-        File.WriteAllBytes(Path.Combine(_folder, "secrets.dat"), [1, 2, 3]);
+        var file = Path.Combine(_folder, CredentialFile.FileName);
+        File.WriteAllBytes(file, [1, 2, 3]);
         Expect(new SecretStore(_folder).Problem.Length > 0, "a damaged file was not noticed");
-        File.Delete(Path.Combine(_folder, "secrets.dat"));
+        File.Delete(file);
         return "are locked with this Windows user and can be opened again";
     }
 

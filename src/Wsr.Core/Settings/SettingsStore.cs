@@ -12,18 +12,20 @@ public sealed class SettingsStore
 {
     private const int UndoSteps = 50;
     private readonly string _path;
+    private readonly WholeSettings? _whole;
     private readonly LinkedList<byte[]> _undo = new();
     private readonly string _notRead = "";
     private readonly bool _outOfReach;
     private byte[] _saved;
-    private bool _unwritten;
+    private bool _unwritten, _copyIsOld;
     private string _notSaved = "";
     private DateTime _written, _nextTry;
     private volatile AppSettings _current;
 
-    public SettingsStore(string folder)
+    /// <param name="whole">What else belongs into the file that he copies by hand. Null = only the settings.</param>
+    public SettingsStore(string folder, WholeSettings? whole = null)
     {
-        _path = Path.Combine(folder, "settings.json");
+        (_path, _whole) = (Path.Combine(folder, WholeSettings.FileName), whole);
         var read = SafeFile.Read(_path, From);
         if (read is null && File.Exists(_path))
         {
@@ -77,6 +79,9 @@ public sealed class SettingsStore
         Publish(last.Value);
     }
 
+    /// <summary>The file that he copies by hand, as it is now.</summary>
+    public byte[] Whole() => _whole?.With(_saved) ?? _saved;
+
     /// <summary>What happened so far cannot be undone, for example placing the overlays at the first start.</summary>
     public void ForgetSteps() => _undo.Clear();
 
@@ -84,12 +89,17 @@ public sealed class SettingsStore
     /// <param name="last">There is no later: do not wait for the next try.</param>
     public void Flush(bool last = false)
     {
-        if (!_unwritten || _outOfReach || (!last && DateTime.UtcNow < _nextTry)) return;
+        if (_outOfReach || (!last && DateTime.UtcNow < _nextTry) || (!_unwritten && !_copyIsOld && _whole?.HasNews() != true)) return;
         try
         {
-            SafeFile.Write(_path, _saved);
-            _written = File.GetLastWriteTimeUtc(_path);
-            (_unwritten, _notSaved) = (false, "");
+            if (_whole is not { IsCopy: false })
+            {
+                if (_unwritten) SafeFile.Write(_path, _saved);
+                _unwritten = false;
+            }
+            _whole?.Write(_saved);
+            _written = SafeFile.WrittenAt(_path) ?? SafeFile.NoFile;
+            (_unwritten, _copyIsOld, _notSaved) = (false, false, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -106,6 +116,9 @@ public sealed class SettingsStore
         if (_unwritten || SafeFile.WrittenAt(_path) is not { } written || written <= _written) return;
         if (SafeFile.Read(_path, From) is not { } read) return;
         _written = written;
+        // It was this app itself, or somebody has saved it without a change: nothing to do, and he can still go back step by step.
+        if (Bytes(read).AsSpan().SequenceEqual(_saved)) return;
+        _copyIsOld = _whole is { IsCopy: true };
         Master = read;
         _saved = Bytes(Master);
         _undo.Clear();
@@ -148,9 +161,9 @@ public sealed class SettingsStore
     }
 
     /// <summary>The settings in this folder, for whoever has to look into them before the app begins. Null when there are none that can be read.</summary>
-    internal static AppSettings? Read(string folder) => SafeFile.Read(Path.Combine(folder, "settings.json"), From);
+    internal static AppSettings? Read(string folder) => SafeFile.Read(Path.Combine(folder, WholeSettings.FileName), From);
 
-    internal static void Write(string folder, AppSettings settings) => SafeFile.Write(Path.Combine(folder, "settings.json"), Bytes(settings), keepOld: false);
+    internal static void Write(string folder, AppSettings settings) => SafeFile.Write(Path.Combine(folder, WholeSettings.FileName), Bytes(settings), keepOld: false);
 
     internal static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
 }

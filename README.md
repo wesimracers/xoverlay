@@ -45,7 +45,7 @@ Measured on a Windows PC with four cores, beside pretend games with 60 to 128 ca
 
 ## Start
 
-1. Download [wesimracers.exe](https://github.com/wesimracers/xoverlay/raw/main/dist/wesimracers.exe) and open it. Older versions are in [versions](versions).
+1. Download [wesimracers.exe](https://github.com/wesimracers/overlay/raw/main/dist/wesimracers.exe) and open it. Older versions are in [versions](versions).
 2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
 3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
 4. No race at hand? Open a saved replay in iRacing: the overlays with *Show in the garage* follow it.
@@ -62,7 +62,7 @@ It only reads the games. It never touches pedals, steering or the memory of a ga
 
 ## Your data
 
-Everything stays on your PC, unless you set up a backup in a cloud of yours. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+Everything stays on your PC, unless you set up a backup in a cloud of yours. Two files hold all that you have chosen, `settings.json` and `credentials.json`, and the second one is locked. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
 
 ## Build it yourself
 

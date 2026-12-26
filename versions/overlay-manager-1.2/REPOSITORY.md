@@ -1,7 +1,7 @@
 # XOverlay repository scope
 
-Destination: https://github.com/wesimracers/xoverlay (existing public repository).
-The product remains OverlayApp. Current application source is in `main/`; the Windows executable is in `releases/windows-x64/`. Files excluded from publication remain in their original local locations.
+Destination: https://github.com/wesimracers/overlay (existing public repository).
+The product remains OverlayApp. Current application source is in `main/`; the Windows executable is in ``. Files excluded from publication remain in their original local locations.
 
 ## Audited reduction
 

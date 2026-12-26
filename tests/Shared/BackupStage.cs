@@ -25,6 +25,19 @@ internal sealed class StandInBackup : IBackupDesk
         Asked.Add($"sheet {folder}");
         return SheetTrouble;
     }
+    public string Home => "/data/own";
+    public (string Folder, string Trouble) SaveTwo(string folder)
+    {
+        Asked.Add($"save two {folder}");
+        return SheetTrouble.Length > 0 ? ("", SheetTrouble) : ($"{folder}/wesimracers 2026-12-26", "");
+    }
+    public void BringTwo(string folder, string code = "", bool withKeys = true) => Asked.Add($"bring two {folder} {code}{(withKeys ? "" : "without keys")}".TrimEnd());
+    public string CodeThatFits { get; set; } = "";
+    public bool EnterCode(string code)
+    {
+        Asked.Add($"enter {code}".TrimEnd());
+        return code.Length == 0 || code == CodeThatFits;
+    }
     public void SignIn(string clientFile = "") => Asked.Add($"sign in {clientFile}".TrimEnd());
     public void SignOut() => Asked.Add("sign out");
     public void BackUp() => Asked.Add("back up");

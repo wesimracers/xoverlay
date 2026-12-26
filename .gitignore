@@ -17,5 +17,7 @@ TestResults/
 .env
 .env.*
 secrets*
+credentials*.json
+/settings.json
 captures/
 recordings/

@@ -30,9 +30,9 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 
 if (-not (Test-Path $source)) {
-    Invoke-WebRequest "https://github.com/wesimracers/xoverlay/archive/$Commit.zip" -OutFile "$Root\src\$short.zip" -UseBasicParsing
+    Invoke-WebRequest "https://github.com/wesimracers/overlay/archive/$Commit.zip" -OutFile "$Root\src\$short.zip" -UseBasicParsing
     Expand-Archive "$Root\src\$short.zip" "$Root\src\unpacked-$short" -Force
-    Move-Item "$Root\src\unpacked-$short\xoverlay-$Commit" $source
+    Move-Item "$Root\src\unpacked-$short\overlay-$Commit" $source
     Remove-Item "$Root\src\unpacked-$short", "$Root\src\$short.zip" -Recurse -Force
 }
 

@@ -13,6 +13,10 @@ public sealed record BackupSurroundings
     public required string Own { get; init; }
     public required IBackupPlaces Places { get; init; }
     public required ISecretStore Secrets { get; init; }
+    /// <summary>credentials.json, for whoever copies it by hand.</summary>
+    public ICredentialFile? Credentials { get; init; }
+    /// <summary>settings.json as it is now, complete.</summary>
+    public Func<byte[]> Settings { get; init; } = static () => "{}"u8.ToArray();
     /// <summary>Names of keys that work on every PC. A login that renews itself works in one place only and is not among them. The logins of his shops come to them, see <see cref="AddOn.SecretsOf"/>.</summary>
     public IReadOnlyList<string> Keys { get; init; } = [.. AiService.All.Select(static service => service.Id), YouTubeChat.KeySecret, DiscordChat.Secret, Obs.Secret, Pulsoid.Widget];
     public required Func<bool> GameRuns { get; init; }
@@ -48,7 +52,7 @@ public sealed record BackupSurroundings
 public sealed partial class BackupDesk : IBackupDesk, IDisposable
 {
     /// <summary>Name of the code among the own logins.</summary>
-    private const string CodeName = "backup-code", OwnFolder = "own:", Stopped = "Stopped. The next backup goes on from there.";
+    private const string CodeName = CredentialFile.CodeName, OwnFolder = "own:", Stopped = "Stopped. The next backup goes on from there.";
     /// <summary>This app itself in the list of programs.</summary>
     internal const string OwnId = "wesimracers";
     private readonly BackupSurroundings _world;
@@ -490,7 +494,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             return view with
             {
                 To = _book.To, Folder = _book.Folder, Pc = PcName, AtTheEnd = _book.AtTheEnd, SignedIn = _world.Secrets.Has(DriveShelf.Secret), WantsClient = _world.GoogleClient is null, Clouds = _clouds, HasLooked = _found.Count > 0,
-                LastGood = LastGood, IsOpen = _book.IsOpen, WithKeys = !_book.WithoutKeys, KeepsCode = _book.KeepsCode, HasLocked = _book.Kept.ContainsKey(BackupPack.Keys), Code = _world.Secrets.Read(CodeName) is { } code ? SpareCode.Shown(code) : "", Rows = [.. Listed.Select(RowOf).OfType<BackupRow>()],
+                LastGood = LastGood, IsOpen = _book.IsOpen, WithKeys = !_book.WithoutKeys, KeepsCode = _book.KeepsCode, HasLocked = _book.Kept.ContainsKey(BackupPack.Keys), Code = _world.Secrets.Read(CodeName) is { } code ? SpareCode.Shown(code) : "", KeysWait = _world.Credentials?.WantsCode == true, Rows = [.. Listed.Select(RowOf).OfType<BackupRow>()],
                 Off = [.. All.Where(program => _book.Off.Contains(program.Id)).Select(static program => new ProgramOff(program.Id, program.Name))], Asks = [.. _book.Asks], KeysMissed = _book.Kept.GetValueOrDefault(BackupPack.Keys)?.Missed ?? 0,
                 SignIn = [.. _world.List.SignIn.Where(one => BackupList.Resolve(_world.Places, one.Seen) is { } seen && Directory.Exists(seen)).Select(static one => one.Name)],
                 Brought = _broughtBack, WantsStart = WishThatWaits() is not null,

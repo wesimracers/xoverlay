@@ -123,7 +123,7 @@ public sealed class UpdateTests : WithFolder
 
     [Theory]
     [InlineData("https://github.com/somebody/else/releases/download/v1.4.0/wesimracers.exe")]
-    [InlineData("http://github.com/wesimracers/xoverlay/releases/download/v1.4.0/wesimracers.exe")]
+    [InlineData("http://github.com/wesimracers/overlay/releases/download/v1.4.0/wesimracers.exe")]
     public async Task A_program_from_another_place_is_not_fetched_even_when_we_signed_it(string url)
     {
         Serve(News() with { Url = url });

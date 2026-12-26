@@ -370,6 +370,6 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
 
     private WebCall Call(string method, string path, byte[] body) => new(method, Api + path)
     {
-        Headers = [new WebHeader("Authorization", "Bot " + token), new WebHeader("User-Agent", "DiscordBot (https://github.com/wesimracers/xoverlay, 1.0)")], Body = body, Patience = TimeSpan.FromSeconds(10),
+        Headers = [new WebHeader("Authorization", "Bot " + token), new WebHeader("User-Agent", "DiscordBot (https://github.com/wesimracers/overlay, 1.0)")], Body = body, Patience = TimeSpan.FromSeconds(10),
     };
 }

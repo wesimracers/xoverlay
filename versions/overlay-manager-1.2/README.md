@@ -1,6 +1,6 @@
 # Overlay
 
-OverlayApp 1.2 portable release in `wesimracers/xoverlay`. See [repository contents and exclusions](REPOSITORY.md) for the source layout, upstream references and publication scope.
+OverlayApp 1.2 portable release in `wesimracers/overlay`. See [repository contents and exclusions](REPOSITORY.md) for the source layout, upstream references and publication scope.
 
 Windows x64 iRacing overlays with Relative, Standings, Sectors, Info, Weather, Fuel, RPM, Input Trace, Tyres, Alerts, Heart Rate, Garage Cover, Wind, RaceChat and Pop-up Protection. The Manager has 15 rows with Config and ON/OFF controls; it adapts to shorter displays without requiring vertical scrolling.
 
@@ -22,7 +22,7 @@ RaceChat, heart-rate integrations and external providers require the user's own 
 
 ## Windows executable
 
-Download [OverlayApp.exe](https://github.com/wesimracers/xoverlay/raw/refs/heads/main/releases/windows-x64/OverlayApp.exe). The 48 MB file includes Python 3.12, Qt and the required helper resources. [Checksums and static verification](releases/windows-x64/) accompany it. See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
+Download [OverlayApp.exe](https://github.com/wesimracers/overlay/raw/main/versions/overlay-manager-1.2/OverlayApp.exe). The 48 MB file includes Python 3.12, Qt and the required helper resources. [Checksums and static verification](SHA256SUMS.txt) accompany it. See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
 
 ## Build from source
 
