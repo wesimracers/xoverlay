@@ -39,6 +39,8 @@ internal sealed class ScriptProgram : IScriptRunner
             return new ScriptEnd(-1, "", "Windows did not let it start. A virus scanner may be the reason.");
         }
         leash.Add(process);
+        // Nobody waits for it, and it may still be at work when a game starts. What it starts itself gets the same.
+        if (script.When is ScriptWhen.OnceADay or ScriptWhen.OnceAWeek) Calm(process);
         List<Task<string>> said = [];
         if (isHidden)
         {
@@ -57,6 +59,18 @@ internal sealed class ScriptProgram : IScriptRunner
         }
         await Task.WhenAny(Task.WhenAll(said), Task.Delay(LongestGoodbye, CancellationToken.None)).ConfigureAwait(false);
         return new ScriptEnd(process.ExitCode, string.Join('\n', said.Where(static part => part.IsCompletedSuccessfully).Select(static part => part.Result.Trim()).Where(static part => part.Length > 0)));
+    }
+
+    private static void Calm(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            // Over already.
+        }
     }
 
     /// <summary>The program for a script, and all that stands behind it. Null when it is not installed.</summary>

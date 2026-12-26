@@ -126,6 +126,97 @@ public sealed class ScriptTests : WithFolder
         Assert.Equal((6, "It was running already."), (_runner.Ran.Count, again.Rows[0].State.Said));
     }
 
+    /// <summary>"Once a week starting from Monday, once it is done, next week. If I do not log in on Monday it is the next day, the important part is only once."</summary>
+    [Fact]
+    public async Task Once_a_week_is_once_a_week_from_the_first_day_on_that_he_is_there()
+    {
+        var desk = Desk();
+        desk.Add(Put("fetch.ps1"));
+        var entry = desk.Rows[0].Entry;
+        entry.When = ScriptWhen.OnceAWeek;
+        desk.Change(entry);
+        // It is Saturday, so the first turn is on Monday.
+        Assert.Equal((DayOfWeek.Monday, new DateOnly(2026, 12, 28)), (entry.Day, desk.Rows[0].Next));
+        await Quiet(26, 0);
+        await Quiet(27, 0);
+        await Quiet(28, 1);
+        Assert.Equal(new DateOnly(2027, 1, 4), desk.Rows[0].Next);
+        for (var day = 29; day <= 34; day++) await Quiet(day, 1);
+        // He is away on Monday and on Tuesday, and the app has been closed meanwhile.
+        desk.Dispose();
+        desk = Desk();
+        await Quiet(37, 2);
+        for (var day = 38; day <= 41; day++) await Quiet(day, 2);
+        // The next week, and on that Monday something goes wrong: again on the next days, but not on every day of the week.
+        _runner.Then = static (_, _) => Task.FromResult(new ScriptEnd(1, "No connection."));
+        await Quiet(42, 3);
+        Assert.Equal(new DateOnly(2027, 1, 12), desk.Rows[0].Next);
+        await Quiet(43, 4);
+        await Quiet(44, 5);
+        for (var day = 45; day <= 48; day++) await Quiet(day, 5);
+        Assert.Equal(new DateOnly(2027, 1, 18), desk.Rows[0].Next);
+        // On the Sunday he runs it himself, and that week is done. The next one is not.
+        _runner.Then = static (_, _) => Task.FromResult(new ScriptEnd(0, "Done."));
+        desk.Run(entry.Id);
+        await desk.Done();
+        Assert.Equal(6, _runner.Ran.Count);
+        await Quiet(48, 6);
+        await Quiet(49, 7);
+        // By his own hand on a Thursday before its turn: not once more on the Friday.
+        entry = desk.Rows[0].Entry;
+        entry.Day = DayOfWeek.Friday;
+        desk.Change(entry);
+        Assert.Equal(new DateOnly(2027, 1, 22), desk.Rows[0].Next);
+        await Quiet(52, 7);
+        desk.Run(entry.Id);
+        await desk.Done();
+        await Quiet(53, 9);
+        await Quiet(54, 9);
+        desk.Dispose();
+
+        async Task Quiet(int december, int ran)
+        {
+            _clock.Now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero).AddDays(december - 1);
+            for (var more = 0; more < 3; more++)
+            {
+                desk.Quiet();
+                await desk.Done();
+            }
+            Assert.True(ran == _runner.Ran.Count, $"{december} December: {_runner.Ran.Count}");
+        }
+    }
+
+    /// <summary>The PC goes off in the middle of it, or he has stopped it: that was its turn for this day.</summary>
+    [Fact]
+    public async Task One_that_was_cut_short_has_its_next_turn_on_the_next_day()
+    {
+        var entry = default(ScriptEntry)!;
+        using (var desk = Desk())
+        {
+            desk.Add(Put("fetch.ps1"));
+            entry = desk.Rows[0].Entry;
+            (entry.When, entry.Day) = (ScriptWhen.OnceAWeek, DayOfWeek.Saturday);
+            desk.Change(entry);
+            Assert.Equal(new DateOnly(2026, 12, 26), desk.Rows[0].Next);
+            _runner.Then = static async (_, stop) =>
+            {
+                await Task.Delay(Timeout.Infinite, stop);
+                return new ScriptEnd(0, "");
+            };
+            desk.Quiet();
+            Assert.True(SpinWait.SpinUntil(() => desk.Rows[0].IsRunning && _runner.Ran.Count == 1, 5000));
+        }
+        using var again = Desk();
+        _runner.Then = static (_, _) => Task.FromResult(new ScriptEnd(0, "Done."));
+        again.Quiet();
+        await again.Done();
+        Assert.Equal((1, new DateOnly(2026, 12, 27)), (_runner.Ran.Count, again.Rows[0].Next));
+        _clock.Now += TimeSpan.FromDays(1);
+        again.Quiet();
+        await again.Done();
+        Assert.Equal((2, new DateOnly(2027, 1, 2)), (_runner.Ran.Count, again.Rows[0].Next));
+    }
+
     /// <summary>A file in a folder is quickly exchanged, and a backup lies on somebody else's server.</summary>
     [Fact]
     public async Task What_he_has_not_seen_does_not_run()

@@ -11,7 +11,8 @@ public sealed class ScriptsPage : Page
     private const int Most = 200;
     private static readonly int Picture = Shapes.Add("M3 5 L21 5 L21 19 L3 19 Z M6.5 9 L10 12 L6.5 15 M12 15.5 L17 15.5", stroked: true);
     private static readonly (ScriptWhen, string)[] Moments =
-        [(ScriptWhen.ByHand, "Only when I say so"), (ScriptWhen.WindowsStarts, "When Windows starts"), (ScriptWhen.GameStarts, "When a game starts"), (ScriptWhen.GameEnds, "When a game has ended"), (ScriptWhen.OnceADay, "Once a day")];
+        [(ScriptWhen.ByHand, "Only when I say so"), (ScriptWhen.WindowsStarts, "When Windows starts"), (ScriptWhen.GameStarts, "When a game starts"), (ScriptWhen.GameEnds, "When a game has ended"), (ScriptWhen.OnceADay, "Once a day"), (ScriptWhen.OnceAWeek, "Once a week")];
+    private static readonly (DayOfWeek, string)[] Days = [.. Enumerable.Range(1, 7).Select(static day => ((DayOfWeek)(day % 7), ((DayOfWeek)(day % 7)).ToString()))];
     private string _open = "", _note = "", _linkNote = "", _place = "";
     private bool _hasLooked;
 
@@ -95,9 +96,12 @@ public sealed class ScriptsPage : Page
         if (!row.IsAllowed) return ("Waits until you have looked at it", UiTheme.Warn);
         if (row.IsRunning) return ("Running", UiTheme.Accent);
         var when = Array.Find(Moments, moment => moment.Item1 == entry.When).Item2 + (entry.Wait > 0 && entry.When != ScriptWhen.ByHand ? $", {entry.Wait} s later" : "");
-        if (state.Last is not { } last) return (when, UiTheme.Soft);
-        return state.Code == 0 ? ($"{when}. Last time {BackupPage.Moment(last)}, all well", UiTheme.Soft) : ($"{when}. {Format.Capital(BackupPage.Moment(last))}: {Reason(state)}", UiTheme.Bad);
+        var next = row.Next is { } day ? $". Next: {Named(day)}" : "";
+        if (state.Last is not { } last) return (when + next, UiTheme.Soft);
+        return state.Code == 0 ? ($"{when}. Last time {BackupPage.Moment(last)}, all well{next}", UiTheme.Soft) : ($"{when}. {Format.Capital(BackupPage.Moment(last))}: {Reason(state)}{next}", UiTheme.Bad);
     }
+
+    private static string Named(DateOnly day) => (day.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber) switch { <= 0 => "today, while no game runs", 1 => "tomorrow", _ => $"{day:dddd, d MMMM}" };
 
     /// <summary>In one line. All of it stands below.</summary>
     private static string Reason(ScriptState state) => state.Code == -1 && state.Said.Length > 0 ? state.Said.Split('\n')[^1].Trim() : $"it ended with {state.Code}";
@@ -118,6 +122,8 @@ public sealed class ScriptsPage : Page
         }
         var changed = ui.TextBox("Name", ref entry.Name, most: 60);
         changed |= ui.Choice("When", ref entry.When, Moments, entry.When == ScriptWhen.ByHand ? $"Here, or on a button: page Buttons, \"Run {entry.Name}\"." : entry.When == ScriptWhen.OnceADay ? "While no game runs." : "");
+        if (entry.When == ScriptWhen.OnceAWeek)
+            changed |= ui.Choice("From", ref entry.Day, Days, "Its turn is the first day from then on that you use this PC, while no game runs. Once it has ended well it rests until that day comes again, also when you have run it yourself. After a failure it tries again on the next day, three times a week at most.");
         if (entry.When != ScriptWhen.ByHand) changed |= ui.Slider("Wait first", ref entry.Wait, 0, 300, "s", "Counted from that moment, or from the one before it in the list.");
         changed |= ui.TextBox("Words behind it", ref entry.Arguments, "None", entry.IsProgram ? "What stands behind the program in a shortcut, for example --minimize-to-tray. It starts only when it does not run yet." : "Its arguments.", most: Most);
         if (!entry.IsProgram)

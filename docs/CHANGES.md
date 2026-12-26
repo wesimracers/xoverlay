@@ -4,7 +4,7 @@ The app shows these lines to everybody before an update. One line for each thing
 
 ## 0.2.0
 - New: a backup of your games, your wheel, your tools and this app, once a day when the PC shuts down. Into a folder, also that of Google Drive, OneDrive or Dropbox, or directly into your Google Drive. On a new PC it brings everything back, and what could start a program there waits for your yes. Keys and sign-ins go along too, locked with a code that only you have. You add and take off what you want.
-- New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, or once a day. A bin takes any of them off the list.
+- New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, once a day or once a week. A bin takes any of them off the list.
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
 - Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. You choose the lines and how thick they are, and compare with your best lap, a lap file or both.
 - Strategy ends where it has nothing more to say. The dark empty rows below are gone.

@@ -33,6 +33,8 @@ public sealed record ScriptRow(ScriptEntry Entry, ScriptState State)
     public bool IsThere { get; init; }
     /// <summary>The whole way to its file.</summary>
     public string Place { get; init; } = "";
+    /// <summary>The day on which one that runs once a week has its next turn.</summary>
+    public DateOnly? Next { get; init; }
 }
 
 /// <summary>The scripts, for their page. Everything returns at once, except where files are copied.</summary>
@@ -77,11 +79,14 @@ public interface IScriptDesk
 public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks links, TimeProvider time, Action changed) : IScriptDesk, IDisposable
 {
     private const int LongestSaid = 1500;
+    /// <summary>What does not end well has another try on the next day, but not every day: behind it may be somebody's server.</summary>
+    private const int MostTriesAWeek = 3;
     private static readonly TimeSpan WatchesEvery = TimeSpan.FromSeconds(4);
 
     /// <summary>A file as it was seen the last time.</summary>
     private readonly record struct Seen(bool IsThere, string Sha);
 
+    private readonly Lock _looks = new();
     private readonly Lock _gate = new();
     private readonly ScriptBook _book = Opened(own, links);
     private readonly ScriptMemory _memory = ScriptMemory.Load(own);
@@ -100,7 +105,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     {
         get
         {
-            lock (_gate) return [.. _book.Entries.Select(entry => new ScriptRow(entry.Copy(), StateOf(entry.Id)) { IsRunning = _running.ContainsKey(entry.Id), IsAllowed = IsAllowed(entry), IsThere = !_seen.TryGetValue(entry.Id, out var seen) || seen.IsThere, Place = PlaceOf(entry) })];
+            lock (_gate) return [.. _book.Entries.Select(entry => new ScriptRow(entry.Copy(), StateOf(entry.Id)) { IsRunning = _running.ContainsKey(entry.Id), IsAllowed = IsAllowed(entry), IsThere = !_seen.TryGetValue(entry.Id, out var seen) || seen.IsThere, Place = PlaceOf(entry), Next = NextOf(entry) })];
         }
     }
 
@@ -238,6 +243,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
             var was = _book.Entries[at];
             var isAllowed = IsAllowed(was);
             _book.Entries[at] = entry.Copy();
+            if (entry.When == ScriptWhen.OnceAWeek && (entry.When, entry.Day) != (was.When, was.Day)) Known(entry.Id).From = Coming(entry.Day);
             if (isAllowed && entry.File == was.File) Known(entry.Id).Allowed = PrintOf(entry);
         }
         Save();
@@ -323,7 +329,12 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     /// <summary>He has said yes to it as it is now. It can lie on a server that sleeps, so mostly not on the thread of the window.</summary>
     private void LetIn(ScriptEntry entry)
     {
-        lock (_gate) (Known(entry.Id).At, Known(entry.Id).Allowed) = (entry.File, "his choice");
+        lock (_gate)
+        {
+            var state = Known(entry.Id);
+            (state.At, state.Allowed) = (entry.File, "his choice");
+            if (state.From == default) state.From = Coming(entry.Day);
+        }
         LookAt(entry);
         lock (_gate) Known(entry.Id).Allowed = PrintOf(entry);
     }
@@ -378,6 +389,11 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     {
         List<(string Id, int Wait)> now;
         lock (_gate) now = [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => (entry.Id, entry.Wait))];
+        RunAll(now);
+    }
+
+    private void RunAll(List<(string Id, int Wait)> now)
+    {
         if (now.Count > 0) Keep(Task.Run(async () =>
         {
             foreach (var (id, wait) in now)
@@ -420,6 +436,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         }
         changed();
         if (entry is null) return;
+        var began = Today;
         ScriptEnd end;
         try
         {
@@ -446,6 +463,8 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
             _running.Remove(entry.Id);
             var state = Known(entry.Id);
             (state.Last, state.Code, state.Said) = (time.GetUtcNow().UtcDateTime, end.Code, said.Length > LongestSaid ? said[^LongestSaid..] : said);
+            // Also by his own hand: then it is done for this week.
+            if (end.Code == 0) state.Went = began;
         }
         // Its name only: what it says may hold names and keys.
         Log.Info($"script {entry.Name}: {(end.Problem.Length > 0 ? end.Problem : $"ended with {end.Code}")}");
@@ -484,14 +503,49 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     /// <summary>Ask it now and then, while no game runs.</summary>
     public void Quiet()
     {
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
-        lock (_gate)
+        var (today, isNew) = (Today, false);
+        lock (_gate) (isNew, _memory.Day) = (_memory.Day != today, today);
+        if (isNew)
         {
-            if (_memory.Day == today) return;
-            _memory.Day = today;
+            Save();
+            Happened(ScriptWhen.OnceADay);
         }
+        List<(string Id, int Wait)> now = [];
+        lock (_gate)
+            foreach (var entry in _book.Entries.Where(entry => entry.When == ScriptWhen.OnceAWeek && IsAllowed(entry) && IsDue(entry, today)))
+            {
+                // Written down before it begins: whatever happens to it, it has had its turn today.
+                var state = Known(entry.Id);
+                (state.Tries, state.Tried) = (state.Tried < Began(entry.Day, today) ? 1 : state.Tries + 1, today);
+                now.Add((entry.Id, entry.Wait));
+            }
+        if (now.Count == 0) return;
         Save();
-        Happened(ScriptWhen.OnceADay);
+        RunAll(now);
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+
+    /// <summary>The day on which the week of this one began.</summary>
+    private static DateOnly Began(DayOfWeek first, DateOnly day) => day.AddDays(-((day.DayOfWeek - first + 7) % 7));
+
+    /// <summary>Whoever chooses Monday on a Saturday means the next one.</summary>
+    private DateOnly Coming(DayOfWeek first) => Began(first, Today) is var began && began == Today ? began : began.AddDays(7);
+
+    private bool IsDue(ScriptEntry entry, DateOnly day)
+    {
+        var (state, week) = (StateOf(entry.Id), Began(entry.Day, day));
+        // A clock that was wrong for an hour must not keep it away for years.
+        if (state.From > day && state.From <= day.AddDays(7)) return false;
+        if (state.Went >= week && state.Went <= day) return false;
+        return !(state.Tried == day || (state.Tried >= week && state.Tried < day && state.Tries >= MostTriesAWeek));
+    }
+
+    private DateOnly? NextOf(ScriptEntry entry)
+    {
+        if (entry.When != ScriptWhen.OnceAWeek) return null;
+        for (var day = Today; ; day = day.AddDays(1))
+            if (IsDue(entry, day)) return day;
     }
 
     // ---- links ----
@@ -501,6 +555,12 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     public void LookAtLinks() => Keep(Task.Run(FindLinks));
 
     private void FindLinks()
+    {
+        // One look after the other: an earlier one that takes longer must not have the last word.
+        lock (_looks) LookOnce();
+    }
+
+    private void LookOnce()
     {
         var found = links.Find();
         FolderLink[] all;

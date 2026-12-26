@@ -306,7 +306,7 @@ When something looks much smaller than the last time, or has lost its sign-ins, 
 
 ## Scripts and links
 
-The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day while nobody plays. They run one after the other, in the order of the list, and the page shows what each one said.
+The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day or once a week while nobody plays. *Once a week* means the first day on which you use the PC, from the day on that you choose. Once it has ended well it rests until the next week; after a failure it tries again on the next day, three times at most. They run one after the other, in the order of the list, and the page shows what each one said.
 
 - *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
 - Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.

@@ -46,6 +46,12 @@ public sealed class ScriptPageTests
         stage.Click("Only when I say so", 1).Click("Once a day");
         Assert.StartsWith("change", _desk.Asked[^1], StringComparison.Ordinal);
         Assert.Contains(", OnceADay, ", _desk.Asked[^1], StringComparison.Ordinal);
+        _desk.All.Clear();
+        _desk.All.Add(new ScriptRow(new ScriptEntry { Id = "vrs", Name = "Setups of the week", File = @"E:\tools\fetch.ps1", When = ScriptWhen.OnceAWeek }, new ScriptState()) { IsAllowed = true, IsThere = true, Next = DateOnly.FromDateTime(DateTime.Now).AddDays(1) });
+        stage.Send(default);
+        Assert.True(stage.Shows("Once a week. Next: tomorrow"), stage.Read());
+        stage.Click("Setups of the week").Click("Monday").Click("Thursday");
+        Assert.StartsWith("change Setups of the week, OnceAWeek", _desk.Asked[^1], StringComparison.Ordinal);
         _desk.Trouble = "This is no script and no program that Windows can start.";
         stage.Click("Add a script or a program");
         Assert.True(stage.Shows(_desk.Trouble));

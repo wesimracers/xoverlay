@@ -143,6 +143,38 @@ public sealed class TargetTests
         Assert.Empty(stage.Race.Target.Corners);
     }
 
+    /// <summary>"I should be able to select own best lap of the session, own optimum lap of the session": the optimum is his best sectors, in one lap that can be drawn like any other.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_best_lap_and_the_optimum_are_those_of_this_session(bool tellsSectors)
+    {
+        float[] starts = tellsSectors ? [0, 0.31f, 0.72f] : [0, 1 / 3f, 2 / 3f];
+        var stage = new TargetStage(perSecond: 60, change: info => info with { Track = info.Track with { SectorStarts = tellsSectors ? [0, 0.31f, 0.72f] : [] } });
+        Assert.Null(stage.Race.Target.SessionBest ?? stage.Race.Target.Optimum);
+        // One is slow at the beginning of the lap, the other one at its end.
+        var (first, second) = (TargetStage.Lap(TargetStage.SlowerInside(TargetStage.AtTheLimit(), 0)), TargetStage.Lap(TargetStage.SlowerInside(TargetStage.AtTheLimit(), 8, 12 / 3.6f)));
+        for (var lap = 0; lap < 2; lap++) stage.Drive(first);
+        for (var lap = 0; lap < 2; lap++) stage.Drive(second);
+        stage.Drive(first);
+        var (best, optimum) = (stage.Race.Target.SessionBest!, stage.Race.Target.Optimum!);
+        Assert.Equal(Math.Min(first.Time, second.Time), best.Time, 0.02f);
+        var sectors = starts.Select((from, i) => Math.Min(In(first, from, i), In(second, from, i))).ToArray();
+        Assert.True(optimum.Time < best.Time - 0.1f, $"{optimum.Time} {best.Time}");
+        Assert.Equal(sectors.Sum(), optimum.Time, 0.03f);
+        // It is one lap that can be drawn: time never goes back, and each part is that of the quicker one.
+        for (var step = 1; step <= optimum.Steps; step++) Assert.True(optimum.Seconds[step] >= optimum.Seconds[step - 1]);
+        Assert.Equal((optimum.Steps + 1, optimum.Steps + 1), (optimum.Speed.Length, optimum.Wheel.Length));
+        Assert.Equal(second.SecondsAt(0.2f), optimum.SecondsAt(0.2f), 0.03f);
+        Assert.Equal(first.Time - first.SecondsAt(0.95f), optimum.Time - optimum.SecondsAt(0.95f), 0.03f);
+        // The road gets wet: a dry lap means nothing then. And another session begins without one.
+        stage.Edit = frame => frame.Weather.Wetness = 5;
+        stage.Drive(first);
+        Assert.Null(stage.Race.Target.SessionBest ?? stage.Race.Target.Optimum);
+
+        float In(TargetLap lap, float from, int sector) => (sector == 2 ? lap.Time : lap.SecondsAt(starts[sector + 1])) - lap.SecondsAt(from);
+    }
+
     /// <summary>Judged after every lap, as in a practice: with every lap there is another chance to be wrong.</summary>
     [Fact]
     public void Whoever_drives_like_the_target_is_told_nothing_all_evening()

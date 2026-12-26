@@ -469,6 +469,8 @@ public sealed class OverlaysPage : Page
                 else changed.Options[option.Id] = text;
             }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option));
         }
+        if (spec.Id == InputsOverlay.Id && now.Options.GetValueOrDefault(InputsOverlay.Compare) is InputsOverlay.File or InputsOverlay.Both
+            && ui.RowButton("Which lap file", "The fastest one for this car and track by itself, or the one that you choose on the page Target lap.", "Choose")) ui.GoTo = "Target lap";
         var held = it.Overlay.Holds(now);
         foreach (var other in app.Overlays)
             if (held.Contains(other.Spec.Id) && ui.RowButton($"What {other.Spec.Title} shows", "Its own page says it, also for here.", "Open")) (_chosen, _column) = (other.Spec.Id, "");

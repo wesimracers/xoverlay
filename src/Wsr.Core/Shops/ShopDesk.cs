@@ -35,7 +35,7 @@ public sealed partial class ShopDesk : IDisposable
     private volatile bool _isLooking;
     /// <summary>What he has not been told yet: what was put in place, how much lay there before, and from which question on. On the worker.</summary>
     private readonly List<PlacedBatch> _news = [];
-    private int _thereBefore;
+    private int _thereBefore, _taken;
     private long _toldUntil;
     private RaceInfo? _seen;
 
@@ -234,8 +234,8 @@ public sealed partial class ShopDesk : IDisposable
         }.Where(sentence => sentence.Length > 0));
         _news.AddRange(result.Placed.Except(_news));
         // When something has failed everything comes once more, and what lies there now is no news.
-        if (!result.Failed) _thereBefore += result.AlreadyThere;
-        if (result.Placed.Count + _thereBefore + result.Asked > 0) TellSoon();
+        if (!result.Failed) (_thereBefore, _taken) = (_thereBefore + result.AlreadyThere, _taken + result.Taken);
+        if (result.Placed.Count + _thereBefore + _taken + result.Asked > 0) TellSoon();
     }
 
     private void TellSoon() => Volatile.Write(ref _tellAt, Clock + Calm);
@@ -250,14 +250,17 @@ public sealed partial class ShopDesk : IDisposable
         var missing = questions.Find(question => question.Missing.Length > 0)?.Missing ?? "";
         if (_offered > _book.Offered) Told?.Invoke("New setups", $"{Format.Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
         else if (asked > 0) Told?.Invoke("Which car and track?", $"{Format.Count(asked, "new file")} {(asked == 1 ? "does" : "do")} not say where {(asked == 1 ? "it belongs" : "they belong")}. Click here to answer.{(placed.Count > 0 ? $" {placed[0]}" : "")}");
-        else if (placed.Count > 0) Told?.Invoke(placed.Count == 1 ? "In place" : $"In place for {placed.Count} cars and tracks", string.Join(' ', placed.Take(2)));
+        else if (placed.Count > 0) Told?.Invoke(placed.Count == 1 ? "In place" : $"In place for {placed.Count} cars and tracks", $"{string.Join(' ', placed.Take(2))}{(_taken > 0 ? $" {More()}" : "")}");
         else if (missing.Length > 0) Told?.Invoke("Waiting for the game", missing);
         else if (_thereBefore > 0) Told?.Invoke("There already", $"{Format.Count(_thereBefore, "file")} {(_thereBefore == 1 ? "lies in its folder" : "lie in their folders")} already.");
-        (_thereBefore, _toldUntil) = (0, _book.LastId);
+        else if (_taken > 0) Told?.Invoke("One of each kind", More());
+        (_thereBefore, _taken, _toldUntil) = (0, 0, _book.LastId);
         _news.Clear();
         if (_book.Offered == _offered) return;
         _book.Offered = _offered;
         Save();
+
+        string More() => $"{Format.Count(_taken, "setup")} of a kind that this week has already {(_taken == 1 ? "stays" : "stay")} in your downloads.";
     }
 
     // ---- what the pages ask for, on the window thread ----

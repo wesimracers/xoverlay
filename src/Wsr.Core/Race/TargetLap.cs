@@ -112,6 +112,33 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         return new TargetLap(length, time, gas, brakes, gears) { Source = Source, Driver = Driver, Build = Build, Bought = Bought, Speed = speed, Yaw = yaw, Wheel = wheel };
     }
 
+    /// <summary>One lap out of a piece of each of these, which have the same number of steps.</summary>
+    /// <param name="starts">Lap fractions at which the pieces begin, the first at the line.</param>
+    internal static TargetLap Joined(TargetLap[] laps, float[] starts)
+    {
+        if (Array.TrueForAll(laps, lap => ReferenceEquals(lap, laps[0]))) return laps[0];
+        var steps = laps[0].Steps;
+        var (time, gas, brakes, gears) = (new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
+        var (speed, yaw, wheel) = (Room(static lap => lap.Speed), Room(static lap => lap.Yaw), Room(static lap => lap.Wheel));
+        var before = 0f;
+        for (var piece = 0; piece < laps.Length; piece++)
+        {
+            var lap = laps[piece];
+            var (from, until) = ((int)MathF.Round(starts[piece] * steps), piece + 1 < laps.Length ? (int)MathF.Round(starts[piece + 1] * steps) : steps);
+            for (var i = piece == 0 ? 0 : from + 1; i <= until; i++)
+            {
+                (time[i], gas[i], brakes[i], gears[i]) = (before + lap.Seconds[i] - lap.Seconds[from], lap.Throttle[i], lap.Brake[i], lap.Gear[i]);
+                if (speed.Length > 0) speed[i] = lap.Speed[i];
+                if (yaw.Length > 0) yaw[i] = lap.Yaw[i];
+                if (wheel.Length > 0) wheel[i] = lap.Wheel[i];
+            }
+            before = time[until];
+        }
+        return new TargetLap(laps[0].Length, time, gas, brakes, gears) { Source = laps[0].Source, Build = laps[0].Build, Speed = speed, Yaw = yaw, Wheel = wheel };
+
+        float[] Room(Func<TargetLap, float[]> of) => Array.TrueForAll(laps, lap => of(lap).Length == steps + 1) ? new float[steps + 1] : [];
+    }
+
     /// <summary>A lap of the driver himself. Null when a piece of it is missing.</summary>
     /// <param name="samples">From the last one before the line to the first one behind the next line, see <see cref="TrackModel.TryLap"/>.</param>
     /// <param name="time">As the game counts it.</param>

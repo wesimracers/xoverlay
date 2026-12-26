@@ -220,10 +220,43 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
-    public void Short_names_are_made_in_his_own_way_and_tell_two_of_one_kind_apart()
+    public void Short_names_are_made_in_his_own_way_and_there_is_one_of_each_kind()
     {
         _stage.Set(shortNames: true).Download("VRS_26S4AB_296GT3_Monza_R1_112L.sto", ShopStage.Sto(1)).Download("VRS_26S4AB_296GT3_Monza_R1_Full.sto", ShopStage.Sto(2)).Download("VRS_26S4AB_296GT3_Monza_Q1_Wet.sto", ShopStage.Sto(3)).Download("VRS_26S4AB_296GT3_Monza_special.sto", ShopStage.Sto(4)).Pass(300);
-        Assert.Equal(["ferrari296gt3/MON/E_261222.sto", "ferrari296gt3/MON/E_261222_2.sto", "ferrari296gt3/MON/QW_261222.sto", "ferrari296gt3/MON/VRS_26S4AB_296GT3_Monza_special.sto"], _stage.InPlace);
+        Assert.Equal(["ferrari296gt3/MON/E_261222.sto", "ferrari296gt3/MON/QW_261222.sto", "ferrari296gt3/MON/VRS_26S4AB_296GT3_Monza_special.sto"], _stage.InPlace);
+        Assert.EndsWith("1 setup of a kind that this week has already stays in your downloads.", _stage.Told[^1], StringComparison.Ordinal);
+        // Alone it is told too, and what is there stays as it is.
+        var first = File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "E_261222.sto"));
+        _stage.Download("VRS_26S4AB_296GT3_Monza_E2.sto", ShopStage.Sto(5)).Pass(300);
+        Assert.Equal(("One of each kind: 1 setup of a kind that this week has already stays in your downloads.", 3), (_stage.Told[^1], _stage.InPlace.Count));
+        Assert.Equal(first, File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "E_261222.sto")));
+    }
+
+    /// <summary>A zip with all of them: the usual one gets the name, and not the safe one that comes first in the alphabet or lies on top.</summary>
+    [Fact]
+    public void Of_several_of_one_kind_the_usual_and_newest_one_gets_the_name()
+    {
+        _stage.Set(shortNames: true).Download("VRS_26S4AB_296GT3_Monza.zip", ShopStage.Zip(("VRS_26S4AB_296GT3_Monza_R1_Safe.sto", ShopStage.Sto(1)), ("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(2)), ("VRS_26S4AB_296GT3_Monza_R2.sto", ShopStage.Sto(3)))).Pass(300);
+        Assert.Equal(["ferrari296gt3/MON/R_261222.sto"], _stage.InPlace);
+        Assert.Equal(ShopStage.Sto(3), File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "R_261222.sto")));
+    }
+
+    /// <summary>"I keep to myself the R RW E EW Q QW, then the system saves on the pattern R_261222_F67_MOSTLY_CLOUDY_H71_W10": the weather stands in the notes of VRS.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void His_plain_names_are_his_and_the_weather_comes_out_of_the_notes(bool shortNames)
+    {
+        const string notes = "Push from the second lap on.\r\n\r\nVRS\u00ae CONDITIONS\r\nStart date & time: 2027-03-01 9:10 am\r\nAir Temperature: 19.44 °C | 67.00 °F\r\nTrack temperature: 30 °C | 86 °F\r\nHumidity | Clouds: 71 % | MOSTLY_CLOUDY\r\nWind speed: 16.1 km/h | 10.0 mph\r\nWind direction: W\r\n";
+        var folder = Path.Combine(_stage.Setups, "ferrari296gt3", "MON");
+        // His own one is a copy of the very setup that comes from the shop now, and he has another one in the wet.
+        File.WriteAllBytes(Path.Combine(folder, "R.sto"), ShopStage.Sto(1));
+        File.WriteAllBytes(Path.Combine(folder, "RW.sto"), ShopStage.Sto(7));
+        _stage.Set(shortNames: shortNames, withoutNotes: true).Download("Ferrari 296 GT3 Monza.zip", ShopStage.Zip(("R.sto", ShopStage.Sto(1, notes: notes)), ("RW.sto", ShopStage.Sto(2)))).Pass(300);
+        // Without short names the shop's name counts, so what he has already does not come a second time.
+        Assert.Equal(shortNames ? ["ferrari296gt3/MON/R.sto", "ferrari296gt3/MON/RW.sto", "ferrari296gt3/MON/RW_261222.sto", "ferrari296gt3/MON/R_261222_F67_MOSTLY_CLOUDY_H71_W10.sto"] : ["ferrari296gt3/MON/R.sto", "ferrari296gt3/MON/RW.sto", "ferrari296gt3/MON/RW_261224.sto"], _stage.InPlace);
+        Assert.Equal(ShopStage.Sto(7), File.ReadAllBytes(Path.Combine(folder, "RW.sto")));
+        Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(folder, shortNames ? "R_261222_F67_MOSTLY_CLOUDY_H71_W10.sto" : "R.sto")));
     }
 
     // ---- week ----
