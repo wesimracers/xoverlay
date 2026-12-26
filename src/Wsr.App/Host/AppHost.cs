@@ -23,6 +23,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private const uint TrayMessage = User32.WM_APP + 1, PostMessageId = User32.WM_APP + 2;
     public const uint OpenMessage = User32.WM_APP + 3, QuitMessage = User32.WM_APP + 4;
     private const nuint StatusTimer = 7;
+    private const nint ForAnUpdate = 1;
     private static AppHost? _instance;
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly SettingsStore _store;
@@ -53,7 +54,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
         _parts = new Parts(this, folders.Data, folders.Own, demo, replay, sound);
-        _usage = new Usage(() => _parts.Ears.Local.Cost);
+        // _usage = new Usage(() => _parts.Ears.Local.Cost);  // 261226-110601 CLA
+        _usage = new Usage(() => _parts.Ears.Local.Cost, () => _parts.Clip.Cost);  // 261226-110601 CLA
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -106,6 +108,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     public int Run(bool openWindow)
     {
+        // The other programs end first when the PC goes off, and write down their settings: ours comes after them, so its backup has those too.
+        const uint afterTheOthers = 0x27F;
+        Kernel32.SetProcessShutdownParameters(afterTheOthers, 0);
         _tray.Show();
         _parts.Loop.Start();
         Apply(_store.Current);
@@ -242,7 +247,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);
         _parts.Overlays.Slower = _usage.Slower;
         if (_store.Current.Limits.Debug
-            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) { EarsMb = _usage.HelperMb } : null)) Log.Info(_costs.Last);
+            // && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) { EarsMb = _usage.HelperMb } : null)) Log.Info(_costs.Last);  // 261226-110601 CLA
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) { EarsMb = _usage.HelperMb, ClipMb = _usage.ClipMb } : null)) Log.Info(_costs.Last);  // 261226-110601 CLA
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {
@@ -283,7 +289,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             Sim = loop.Sim, Game = loop.Sim.Name(),
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
-            ShiftRpm = loop.ShiftRpm, Layout = _parts.Overlays.Layout?.Name ?? "", Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, EarsMb = _usage.HelperMb, Debug = _parts.Debug.Sign, Parts = parts,
+            // ShiftRpm = loop.ShiftRpm, Layout = _parts.Overlays.Layout?.Name ?? "", Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, EarsMb = _usage.HelperMb, Debug = _parts.Debug.Sign, Parts = parts,  // 261226-110601 CLA
+            ShiftRpm = loop.ShiftRpm, Layout = _parts.Overlays.Layout?.Name ?? "", Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, EarsMb = _usage.HelperMb, ClipMb = _usage.ClipMb, Debug = _parts.Debug.Sign, Parts = parts,  // 261226-110601 CLA
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");
@@ -367,7 +374,17 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case User32.WM_DISPLAYCHANGE:
                 Apply(_store.Current);
                 return true;
+            // An update that wants to change a file of ours asks the same way. Then the PC stays on.
+            case User32.WM_QUERYENDSESSION:
+                if ((l & ForAnUpdate) == 0) _parts.Backup.Announce(_window);
+                return true;
+            case User32.WM_ENDSESSION when w == 0:
+                _parts.Backup.Stays(_window);
+                return true;
             case User32.WM_ENDSESSION when w != 0:
+                // What he has just changed goes along.
+                _store.Flush();
+                _parts.Backup.Finish(_window);
                 // Windows ends the program as soon as this returns: the running session must be stored before.
                 Dispose();
                 User32.PostQuitMessage(0);

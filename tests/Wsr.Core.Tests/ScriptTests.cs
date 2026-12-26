@@ -1,0 +1,254 @@
+using Wsr.Core.Backup;
+using Wsr.Core.Scripts;
+using Wsr.Tests;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>His scripts run when he wants it, in his order, and never one that he has not seen.</summary>
+public sealed class ScriptTests : WithFolder
+{
+    private readonly FakeRunner _runner = new();
+    private readonly StandingClock _clock = new(new DateTimeOffset(2026, 12, 26, 20, 0, 0, TimeSpan.Zero));
+
+    private sealed class FakeRunner : IScriptRunner
+    {
+        public List<string> Ran { get; } = [];
+        public HashSet<string> Running { get; } = [];
+        public Func<ScriptEntry, CancellationToken, Task<ScriptEnd>> Then { get; set; } = static (_, _) => Task.FromResult(new ScriptEnd(0, "Done."));
+
+        public async Task<ScriptEnd> RunAsync(ScriptEntry script, string file, CancellationToken stop)
+        {
+            lock (Ran) Ran.Add($"{Path.GetFileName(file)} {script.Arguments}".TrimEnd());
+            return await Then(script, stop);
+        }
+
+        public string Start(ScriptEntry program)
+        {
+            lock (Ran) Ran.Add($"{Path.GetFileName(program.File)} {program.Arguments}".TrimEnd());
+            return "";
+        }
+
+        public bool Runs(string program) => Running.Contains(program);
+    }
+
+    private sealed class Places(string root) : IBackupPlaces
+    {
+        public string? Of(string name) => name.StartsWith("steam", StringComparison.Ordinal) ? null : Path.Combine(root, name);
+    }
+
+    private string Own => Path.Combine(_folder, "own");
+    private Places Here => new(Path.Combine(_folder, "pc"));
+
+    private ScriptDesk Desk() => new(Own, _runner, new FolderLinks(Here, static (place, target) => Directory.CreateSymbolicLink(place, target)), _clock, static () => { });
+
+    private string Put(string name, string text = "echo")
+    {
+        var file = Path.Combine(_folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
+        return file;
+    }
+
+    /// <summary>One that reads a list beside it would find nothing in our folder.</summary>
+    [Theory]
+    [InlineData("sync.ps1", "$list = Join-Path $PSScriptRoot 'folders.json'")]
+    [InlineData("clean.cmd", "@echo off\ncd /d %~dp0")]
+    [InlineData("lights.py", "here = os.path.dirname(os.path.abspath(__file__))")]
+    public async Task A_script_that_needs_its_neighbours_stays_beside_them(string name, string text)
+    {
+        using var desk = Desk();
+        var file = Put(name, text);
+        Assert.Equal("", desk.Add(file));
+        var row = Assert.Single(desk.Rows);
+        Assert.Equal((file, true, false, true, true), (row.Entry.File, row.Entry.StaysThere, row.Entry.IsProgram, row.IsAllowed, row.IsThere));
+        desk.Run(row.Entry.Id);
+        await desk.Done();
+        Assert.Equal([name], _runner.Ran);
+        // It is asked about again when somebody has changed it, like all others.
+        File.AppendAllText(file, "\n# more");
+        Assert.False(desk.Rows[0].IsAllowed);
+        // His own file is not ours to move.
+        desk.Remove(row.Entry.Id);
+        Assert.True(File.Exists(file));
+        Assert.Empty(desk.Rows);
+    }
+
+    [Fact]
+    public void A_whole_folder_comes_in_at_once_and_waits_for_his_word()
+    {
+        using var desk = Desk();
+        foreach (var name in (string[])["his/b.ps1", "his/a.cmd", "his/c.py", "his/tool.exe", "his/notes.txt", "his/more/d.ps1"]) Put(name);
+        Assert.Equal((3, ""), desk.AddFolder(Path.Combine(_folder, "his")));
+        Assert.Equal(["a", "b", "c"], desk.Rows.Select(static row => row.Entry.Name));
+        Assert.All(desk.Rows, static row => Assert.Equal((ScriptWhen.ByHand, true), (row.Entry.When, row.IsAllowed)));
+        Assert.Equal((0, "There is no script in this folder."), desk.AddFolder(Path.Combine(_folder, "his", "more", "..", "..", "own")));
+        Assert.Equal((0, "The folder cannot be read."), desk.AddFolder(Path.Combine(_folder, "gone")));
+    }
+
+    [Fact]
+    public async Task At_its_moment_everything_runs_in_his_order()
+    {
+        using var desk = Desk();
+        foreach (var name in (string[])["one.ps1", "two.cmd", "music.exe", "later.py"]) Assert.Equal("", desk.Add(Put(name)));
+        Assert.Equal("This is no script and no program that Windows can start.", desk.Add(Put("notes.txt")));
+        // His own file may go, the copy stays.
+        File.Delete(Path.Combine(_folder, "one.ps1"));
+        foreach (var row in desk.Rows)
+        {
+            row.Entry.When = row.Entry.Name == "later" ? ScriptWhen.GameEnds : ScriptWhen.WindowsStarts;
+            if (row.Entry.Name == "two") row.Entry.Arguments = "-quiet";
+            desk.Change(row.Entry);
+        }
+        desk.Arrange([desk.Rows[2].Entry.Id, desk.Rows[1].Entry.Id, desk.Rows[0].Entry.Id, desk.Rows[3].Entry.Id]);
+        desk.Started("today 8 o'clock");
+        await desk.Done();
+        Assert.Equal(["music.exe", "two.cmd -quiet", "one.ps1"], _runner.Ran);
+        Assert.All(desk.Rows.Take(3), static row => Assert.Equal((0, false), (row.State.Code, row.IsRunning)));
+        Assert.Equal("Done.", desk.Rows[2].State.Said);
+
+        // The app starts again after an update: that is no start of Windows. And everything is known.
+        using var again = Desk();
+        again.Started("today 8 o'clock");
+        await again.Done();
+        Assert.Equal(3, _runner.Ran.Count);
+        again.Happened(ScriptWhen.GameEnds);
+        await again.Done();
+        Assert.Equal("later.py", _runner.Ran[^1]);
+        // A program that is there already is not started a second time.
+        _runner.Running.Add(Path.Combine(_folder, "music.exe"));
+        again.Started("tomorrow 9 o'clock");
+        await again.Done();
+        Assert.Equal((6, "It was running already."), (_runner.Ran.Count, again.Rows[0].State.Said));
+    }
+
+    /// <summary>A file in a folder is quickly exchanged, and a backup lies on somebody else's server.</summary>
+    [Fact]
+    public async Task What_he_has_not_seen_does_not_run()
+    {
+        using (var desk = Desk())
+        {
+            desk.Add(Put("clean.ps1", "his own"));
+            var entry = desk.Rows[0].Entry;
+            entry.When = ScriptWhen.OnceADay;
+            desk.Change(entry);
+            desk.Quiet();
+            await desk.Done();
+            Assert.Single(_runner.Ran);
+            // Once a day is once a day.
+            desk.Quiet();
+            await desk.Done();
+            Assert.Single(_runner.Ran);
+            File.WriteAllText(Path.Combine(Own, "scripts", "clean.ps1"), "something else");
+            _clock.Now += TimeSpan.FromDays(1);
+            desk.Quiet();
+            desk.Run(entry.Id);
+            await desk.Done();
+            Assert.Single(_runner.Ran);
+            Assert.False(desk.Rows[0].IsAllowed);
+            // Another name or another moment is no yes to it.
+            entry.Name = "Clean up";
+            desk.Change(entry);
+            Assert.False(desk.Rows[0].IsAllowed);
+            desk.Allow(entry.Id);
+            desk.Run(entry.Id);
+            await desk.Done();
+            Assert.Equal(2, _runner.Ran.Count);
+        }
+        // On the next PC, out of the backup: the scripts and the list are there, what he has allowed is not.
+        foreach (var file in Directory.GetFiles(Own, "scripts-state*")) File.Delete(file);
+        using var fresh = Desk();
+        fresh.Quiet();
+        fresh.Run(fresh.Rows[0].Entry.Id);
+        await fresh.Done();
+        Assert.Equal((2, "Clean up", false), (_runner.Ran.Count, fresh.Rows[0].Entry.Name, fresh.Rows[0].IsAllowed));
+        Assert.Contains("scripts/", BackupList.Known.Programs.First(static program => program.Id == "wesimracers").Folders[0].Take);
+        Assert.DoesNotContain(BackupList.Known.Programs.First(static program => program.Id == "wesimracers").Folders[0].Take, static take => take.StartsWith("scripts-state", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task One_that_fails_or_hangs_says_why_and_the_next_one_runs_all_the_same()
+    {
+        _runner.Then = static async (script, stop) =>
+        {
+            if (script.Name == "hangs") await Task.Delay(Timeout.Infinite, stop);
+            return script.Name == "bad" ? throw new InvalidOperationException() : new ScriptEnd(script.Name == "wrong" ? 3 : 0, new string('x', 5000) + "end");
+        };
+        using var desk = Desk();
+        foreach (var name in (string[])["bad.ps1", "wrong.ps1", "hangs.ps1", "good.ps1"])
+        {
+            desk.Add(Put(name));
+            var entry = desk.Rows[^1].Entry;
+            entry.When = ScriptWhen.GameStarts;
+            desk.Change(entry);
+        }
+        desk.Happened(ScriptWhen.GameStarts);
+        for (var tries = 0; tries < 200 && !desk.Rows[2].IsRunning; tries++) await Task.Delay(10);
+        desk.Stop(desk.Rows[2].Entry.Id);
+        await desk.Done();
+        Assert.Equal(["It could not be started. The log says why.", "It was stopped."], [desk.Rows[0].State.Said, desk.Rows[2].State.Said]);
+        Assert.Equal((3, 0), (desk.Rows[1].State.Code, desk.Rows[3].State.Code));
+        Assert.True(desk.Rows[1].State.Said is { Length: 1500 } said && said.EndsWith("end", StringComparison.Ordinal));
+        // Taken off the list, its file is still somewhere.
+        desk.Remove(desk.Rows[0].Entry.Id);
+        Assert.Equal(3, desk.Rows.Count);
+        Assert.EndsWith("bad.ps1", Assert.Single(Directory.GetFiles(Path.Combine(Own, "scripts-removed"))), StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Own, "scripts", "bad.ps1")));
+    }
+
+    // ---- links ----
+
+    /// <summary>His own sync had stopped for three weeks because a link led to a drive that he had cleared, and nothing said so.</summary>
+    [Fact]
+    public async Task A_link_that_leads_to_nowhere_is_told_and_can_be_made_again()
+    {
+        var disk = Path.Combine(_folder, "disk");
+        foreach (var name in (string[])["paint", "telemetry"])
+        {
+            Directory.CreateDirectory(Path.Combine(disk, name));
+            Directory.CreateDirectory(Path.Combine(_folder, "pc", "documents", "iRacing"));
+            Directory.CreateSymbolicLink(Path.Combine(_folder, "pc", "documents", "iRacing", name), Path.Combine(disk, name));
+        }
+        using var desk = Desk();
+        desk.LookAtLinks();
+        await desk.Done();
+        Assert.Equal([("{documents}/iRacing/paint", LinkHealth.Good), ("{documents}/iRacing/telemetry", LinkHealth.Good)], desk.Links.Select(static row => (row.Link.At, row.Health)));
+        Directory.Delete(Path.Combine(disk, "paint"));
+        Directory.Delete(Path.Combine(_folder, "pc", "documents", "iRacing", "telemetry"));
+        desk.LookAtLinks();
+        await desk.Done();
+        Assert.Equal([LinkHealth.Broken, LinkHealth.Missing], desk.Links.Select(static row => row.Health));
+        foreach (var row in desk.Links) Assert.Equal("", desk.Make(row.Link));
+        await desk.Done();
+        Assert.All(desk.Links, static row => Assert.Equal(LinkHealth.Good, row.Health));
+        File.WriteAllText(Path.Combine(_folder, "pc", "documents", "iRacing", "paint", "car.tga"), "x");
+        Assert.True(File.Exists(Path.Combine(disk, "paint", "car.tga")));
+
+        // On another PC the user is called otherwise, and there is a folder with files in the place of one link.
+        Directory.Delete(Path.Combine(_folder, "pc"), recursive: true);
+        Directory.CreateDirectory(Path.Combine(_folder, "pc", "documents", "iRacing", "paint"));
+        File.WriteAllText(Path.Combine(_folder, "pc", "documents", "iRacing", "paint", "new.tga"), "x");
+        desk.LookAtLinks();
+        await desk.Done();
+        Assert.Equal([LinkHealth.Covered, LinkHealth.Missing], desk.Links.Select(static row => row.Health));
+        Assert.StartsWith("There is a folder with files at", desk.Make(desk.Links[0].Link), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(_folder, "pc", "documents", "iRacing", "paint", "new.tga")));
+        Assert.Equal("", desk.Make(desk.Links[1].Link));
+        // What was in the folder it leads to is still there.
+        Assert.True(File.Exists(Path.Combine(disk, "paint", "car.tga")));
+        desk.Forget(desk.Links[0].Link);
+        Assert.Single(desk.Links);
+    }
+
+    [Fact]
+    public async Task A_link_of_his_own_is_made_and_remembered()
+    {
+        var (place, target) = (Path.Combine(_folder, "pc", "documents", "iRacing", "replay"), Path.Combine(_folder, "large", "replay"));
+        using var desk = Desk();
+        Assert.Equal("", desk.AddLink(place, target));
+        await desk.Done();
+        Assert.Equal(("{documents}/iRacing/replay", LinkHealth.Good), (desk.Links[0].Link.At, desk.Links[0].Health));
+        // One that would lead into itself, and Windows walks in a circle.
+        Assert.Equal("The folder it leads to lies in the link itself.", desk.AddLink(Path.Combine(_folder, "a"), Path.Combine(_folder, "a", "b")));
+        Assert.Single(ScriptBook.Load(Own).Links);
+    }
+}

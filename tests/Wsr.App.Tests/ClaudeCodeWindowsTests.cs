@@ -114,7 +114,10 @@ public sealed class ClaudeCodeWindowsTests : WithFolder
         var error = await Assert.ThrowsAsync<WorkerException>(() => RunAsync(Program(silence, run), place, $"child 55\n{steps}"));
         Assert.Contains("so it was ended", error.Message, StringComparison.Ordinal);
         Assert.True(clock.Elapsed.TotalSeconds < 25, $"{clock.Elapsed}");
-        await Task.Delay(500);
+        // await Task.Delay(500);  // 261226-110601 CLA
+        // removed  261226-110601 CLA
+        // Windows ends them at once, but on a busy PC it takes them off its list a moment later.
+        for (var i = 0; i < 100 && Process.GetProcessesByName("claude").Length > 0; i++) await Task.Delay(100);
         Assert.Empty(Process.GetProcessesByName("claude"));
     }
 

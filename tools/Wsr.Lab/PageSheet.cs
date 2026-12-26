@@ -1,4 +1,6 @@
+using Wsr.Core.Backup;
 using Wsr.Core.Buttons;
+using Wsr.Core.Clips;
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
@@ -98,8 +100,24 @@ internal static class PageSheet
         app.Status = app.Status with { Debug = problem.Length > 0 ? "Debug cannot save" : "Debug is on: 1.2 GB" };
     });
 
+    private static Stage Backing((int, int, float) at, Func<BackupView, BackupView> change) => Open(at, "Backup", app => app.Extras.Insert(0, new StandInBackup { View = change(StandInBackup.Rig()) }));
+
     private static readonly (string Name, Func<(int Width, int Height, float Scale), Stage> Prepare)[] Scenes =
     [
+        ("scripts", at => Open(at, "Scripts", app => app.Extras.Insert(0, StandInScripts.Rig()))),
+        ("scripts-one", at => Open(at, "Scripts", app => app.Extras.Insert(0, StandInScripts.Rig())).Click("Old paints and replays").Turn(at, 4)),
+        ("scripts-unknown", at => Open(at, "Scripts", app => app.Extras.Insert(0, StandInScripts.Rig())).Click("Router first").Turn(at, 4)),
+        ("scripts-links", at => Open(at, "Scripts", app => app.Extras.Insert(0, StandInScripts.Rig())).Turn(at, 40)),
+        ("scripts-empty", at => Open(at, "Scripts")),
+        ("backup-start", at => Backing(at, static view => view with { To = BackupTo.Nowhere, Folder = "", LastGood = null, Clouds = [new CloudFolder("Google Drive", @"G:\My Drive")] })),
+        ("backup", at => Backing(at, static view => view)),
+        ("backup-what", at => Backing(at, static view => view with { Rows = [view.Rows[0], view.Rows[1] with { Shrunk = true, Files = 212, Size = 900_000 }, .. view.Rows.Skip(2)] }).Turn(at, 5)),
+        ("backup-keys", at => Backing(at, static view => view with { WithKeys = true, Code = "7KQF2-9M2XA-0C4TD-RW8HE-5BNJ3" }).Turn(at, 60)),
+        ("backup-saving", at => Backing(at, static view => view with { Work = BackupWork.Saving, Doing = "Le Mans Ultimate", Share = 0.62f })),
+        ("backup-trouble", at => Backing(at, static view => view with { Trouble = @"The folder F:\ is not there. Is the disk connected?", IsOpen = true })),
+        ("backup-google", at => Backing(at, static view => view with { To = BackupTo.GoogleDrive, Folder = "", LastGood = null })),
+        ("backup-back", at => Backing(at, static _ => StandInBackup.NewPc())),
+        ("backup-back-end", at => Backing(at, static _ => StandInBackup.NewPc()).Turn(at, 5)),
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
         ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
@@ -260,6 +278,17 @@ internal static class PageSheet
         ("chat-used", at => Chat(at, WholeApp.ChatInUse())),
         ("chat-used-more", at => Chat(at, WholeApp.ChatInUse()).Turn(at, 8)),
         ("stream", at => Open(at, "Stream and phone")),
+        ("stream-clip", at => Open(at, "Stream and phone", app =>
+        {
+            app.Extras.Insert(0, new StandInClips { Now = new(ClipPhase.Filming, "", @"C:\Users\Max\Videos\wesimracers\2026-12-26 20-14-03 Road America.mp4") });
+            app.Settings.Clip.On = true;
+            TalkButton.Set(app.Settings.Buttons, "Key:F13", job: CommandKind.SaveClip);
+        })),
+        ("stream-clip-new", at => Open(at, "Stream and phone", app =>
+        {
+            app.Extras.Insert(0, new StandInClips { Now = new(ClipPhase.Stopped, "This graphics card has no encoder for films, or its driver does not offer it to Windows.") });
+            app.Settings.Clip.On = true;
+        })),
         ("stream-on", at => Open(at, "Stream and phone", app => (app.Settings.Stream.GarageCover, app.Settings.Stream.Page.On, app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true, true, true))),
         ("stream-more", at => Open(at, "Stream and phone", app => (app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true)).Turn(at, 7)),
         ("quiet-more", at => Open(at, "Quiet").Click("Other games")),

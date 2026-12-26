@@ -184,6 +184,12 @@ internal sealed class EngineerShift : IAsyncDisposable
     /// <summary>What needs no brain. The director knows a race from its first frame on: before that there is nothing to tell, but he can be heard.</summary>
     private bool Answer(Heard heard, RaceState race)
     {
+        if (_settings().Clip.On && ClipWords.Asks(heard.Said))
+        {
+            _with.Send(new AppCommand(CommandKind.SaveClip));
+            _radio.Tell("radio.copy");
+            return true;
+        }
         if (_director.Handle(heard, race)) return true;
         if (race.Live || heard.Kind is not (HeardKind.Question or HeardKind.RadioCheck)) return false;
         _radio.Tell(heard.Kind == HeardKind.RadioCheck ? "radio.check" : "radio.no-game");

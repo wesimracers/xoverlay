@@ -65,7 +65,9 @@ internal static class GoogleSignIn
         return client.Text("client_id").Length > 0 && client.Text("client_secret").Length > 0 ? (client.Text("client_id"), client.Text("client_secret")) : null;
     }
 
-    public static async Task<JsonElement> RunAsync(IWeb web, string client, string clientSecret, Action<string, string> show, TimeProvider time, CancellationToken stop)
+    /// <param name="rights">What the app may do there, <see cref="Rights"/> for the chat.</param>
+    // public static async Task<JsonElement> RunAsync(IWeb web, string client, string clientSecret, Action<string, string> show, TimeProvider time, CancellationToken stop)  // 261226-110601 CLA
+    public static async Task<JsonElement> RunAsync(IWeb web, string client, string clientSecret, string rights, Action<string, string> show, TimeProvider time, CancellationToken stop)  // 261226-110601 CLA
     {
         var proof = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(48));
         var ours = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(24));
@@ -78,7 +80,8 @@ internal static class GoogleSignIn
         });
         var back = $"http://127.0.0.1:{server.Port}";
         show("https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&code_challenge_method=S256"
-            + $"&client_id={Uri.EscapeDataString(client)}&redirect_uri={Uri.EscapeDataString(back)}&scope={Uri.EscapeDataString(Rights)}&state={ours}&code_challenge={Challenge(proof)}", "");
+            // + $"&client_id={Uri.EscapeDataString(client)}&redirect_uri={Uri.EscapeDataString(back)}&scope={Uri.EscapeDataString(Rights)}&state={ours}&code_challenge={Challenge(proof)}", "");  // 261226-110601 CLA
+            + $"&client_id={Uri.EscapeDataString(client)}&redirect_uri={Uri.EscapeDataString(back)}&scope={Uri.EscapeDataString(rights)}&state={ours}&code_challenge={Challenge(proof)}", "");  // 261226-110601 CLA
         string code;
         try
         {

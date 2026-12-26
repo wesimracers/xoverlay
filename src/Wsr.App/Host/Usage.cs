@@ -8,7 +8,9 @@ namespace Wsr.App.Host;
 
 /// <summary>What the app itself uses, measured once per second with the two cheapest calls Windows has, and what follows from the driver's limits.</summary>
 /// <param name="helper">Processor time and memory of a helper program of ours, zero while there is none. It counts as ours.</param>
-internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper)
+/// <param name="clip">The same of the helper that films.</param>
+// internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper)  // 261226-110601 CLA
+internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper, Func<(TimeSpan Processor, float Memory)>? clip = null)  // 261226-110601 CLA
 {
     /// <summary>Beats of the processor per second, the same on all its cores and however fast they run just now.</summary>
     private static readonly double Beat = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) is int and > 0 and var millions ? millions * 1e6 : 3e9;
@@ -37,6 +39,8 @@ internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper)
     public float MemoryMb { get; private set; }
     /// <summary>The part of it that the helper has.</summary>
     public float HelperMb { get; private set; }
+    /// <summary>The part of it that the one that films has.</summary>
+    public float ClipMb { get; private set; }
     /// <summary>See <see cref="OverlayHost.Slower"/>.</summary>
     public int Slower => _slowdown.Times;
 
@@ -44,13 +48,16 @@ internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper)
     /// <param name="drives">He sits in the car.</param>
     public void Measure(LimitSettings limits, bool catchesUp, bool drives)
     {
-        var (worked, time, (helped, memory)) = (Worked, Stopwatch.GetTimestamp(), helper());
+        // var (worked, time, (helped, memory)) = (Worked, Stopwatch.GetTimestamp(), helper());  // 261226-110601 CLA
+        var (worked, time, (helped, memory), (filmed, film)) = (Worked, Stopwatch.GetTimestamp(), helper(), clip?.Invoke() ?? default);  // 261226-110601 CLA
+        helped += filmed;
         var percent = Math.Max(1, Stopwatch.GetElapsedTime(_lastTime, time).TotalMilliseconds) * Environment.ProcessorCount / 100;
         _slowdown.Take((float)((worked - _lastWorked).TotalMilliseconds / percent), limits.MaxCpuPercent, mayGrow: !catchesUp);
         // One that has ended takes its time with it.
         _helped[_seconds % _helped.Length] = (float)(Math.Max(0, (helped - _lastHelper).TotalMilliseconds) / percent);
         (_lastWorked, _lastTime, _lastHelper) = (worked, time, helped);
-        (MemoryMb, HelperMb) = (MemoryOf(Kernel32.GetCurrentProcess()) + memory, memory);
+        // (MemoryMb, HelperMb) = (MemoryOf(Kernel32.GetCurrentProcess()) + memory, memory);  // 261226-110601 CLA
+        (MemoryMb, HelperMb, ClipMb) = (MemoryOf(Kernel32.GetCurrentProcess()) + memory + film, memory, film);  // 261226-110601 CLA
         _seconds++;
         if (_seconds - _cleanedAt >= CleanEvery) CleanUp(limits.MaxMemoryMb, drives);
     }

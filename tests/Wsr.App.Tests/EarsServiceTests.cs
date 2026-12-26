@@ -189,6 +189,18 @@ public sealed class EarsServiceTests : WithFolder
         Assert.ThrowsAny<IOException>(() => EarsLine.Write(helper.Input, EarsLine.Sound, new byte[100_000]));
     }
 
+    /// <summary>A helper that finds something wrong in its first moment may be gone before it is put into the box. What it has said is still there to be read.</summary>
+    [Fact]
+    public void Whoever_is_gone_already_needs_no_box()
+    {
+        using var program = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 3") { UseShellExecute = false, CreateNoWindow = true })!;
+        program.WaitForExit();
+        using var box = new Job(Job.Idle);
+        box.Add(program.Handle);
+        Assert.Equal(3, program.ExitCode);
+        Assert.Throws<Win32Exception>(() => box.Add(0));
+    }
+
     [Fact]
     public void What_lies_in_the_box_works_behind_everybody_else_until_it_may_come_forward()
     {
