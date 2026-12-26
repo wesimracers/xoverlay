@@ -171,6 +171,8 @@ public sealed partial class OverlayPullTests : IDisposable
         Grab();
         Assert.NotEqual(0, SetCursorPos(start.X + 60 + 333, start.Y + 40 + 531));
         var there = Placement.Snap(start.Offset(333, 531), Screen, Others(overlay));
+        // On a busy machine Windows brings the news of the mouse some steps later, like the click.
+        for (var tries = 0; Place(overlay) == start; Steps(1)) Assert.True(tries++ < 60, "The mouse has moved, and the overlay has not come along.");
         for (var i = 0; i < 30; i++)
         {
             Steps(1);
