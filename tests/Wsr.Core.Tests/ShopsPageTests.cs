@@ -39,6 +39,21 @@ public sealed class ShopsPageTests : IDisposable
 
     private Stage Shops() => _stage.Open("Setup").Click("Shops");
 
+    /// <summary>He had opened the page of his shop, was signed in there, and nothing said that the next step is his, and that sorting was still off.</summary>
+    [Fact]
+    public void The_shops_say_what_comes_next_and_when_nothing_would_happen()
+    {
+        const string off = "Sorting is off, so what you download stays in your downloads. Switch it on in the card Downloads above.";
+        _shops.Set(sort: null);
+        Assert.False(Shops().Shows(off));
+        _app.Settings.Shops.Mine.Add("vrs");
+        _app.Save();
+        Assert.Contains(off, _stage.Send(default).Read().ReplaceLineEndings(" "), StringComparison.Ordinal);
+        Click("Yes, sort my setups");
+        Assert.DoesNotContain("Sorting is off", _stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("it waits for your downloads", _stage.Read().ReplaceLineEndings(" "), StringComparison.Ordinal);
+    }
+
     // ---- Home ----
 
     [Fact]
