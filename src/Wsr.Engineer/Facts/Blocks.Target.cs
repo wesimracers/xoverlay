@@ -20,8 +20,15 @@ internal sealed partial class Blocks
     /// <summary>For the picture: against which lap he drives, and how far he is away from it. In a race he has other things to think of, and can still ask.</summary>
     public void Target()
     {
-        if (race.Session.IsRace || race.Target.Lap is null) return;
-        if (IsClosed(race)) Sheet.Block(AgainstTarget).Word("is", "a lap of somebody else, and you do not get to see it").Word("say", "compare_target answers him all the same");
+        if (race.Target.Lap is not { } target) return;
+        if (race.Session.IsRace)
+        {
+            // What he loses in a corner says something only beside the name of the lap that it is held against.
+            if (IsClosed(race) || race.Target.Worst.Count == 0) return;
+            Sheet.Block(AgainstTarget).Word("is", NameOf(target));
+            Put("lap_time", target.Time, FactKind.LapTime);
+        }
+        else if (IsClosed(race)) Sheet.Block(AgainstTarget).Word("is", "a lap of somebody else, and you do not get to see it").Word("say", "compare_target answers him all the same");
         else WholeLap();
     }
 
@@ -48,6 +55,8 @@ internal sealed partial class Blocks
         }
     }
 
+    private static string NameOf(TargetLap lap) => lap.Source == TargetSource.OwnBest ? "own_best" : "another_lap";
+
     /// <summary>For a call: the whole lap, or what keeps us from comparing.</summary>
     private void WholeLap()
     {
@@ -58,7 +67,7 @@ internal sealed partial class Blocks
             return;
         }
         if (IsClosed(race)) Sheet.KeepHere();
-        Sheet.Word("is", target.Source == TargetSource.OwnBest ? "own_best" : "another_lap");
+        Sheet.Word("is", NameOf(target));
         Put("lap_time", target.Time, FactKind.LapTime);
         var corners = race.Target.Corners;
         if (corners.Count == 0)

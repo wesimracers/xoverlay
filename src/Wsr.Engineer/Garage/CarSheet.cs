@@ -63,8 +63,8 @@ internal static class CarSheet
 
     private static void Height(Utf8JsonWriter json, RideHeightTarget height)
     {
-        if (!float.IsNaN(height.Front)) json.WriteNumber("best_front_ride_height_on_track_mm", height.Front);
-        if (!float.IsNaN(height.Rear)) json.WriteNumber("best_rear_ride_height_on_track_mm", height.Rear);
+        if (!float.IsNaN(height.Front)) json.WriteNumber("best_front_ride_height_at_speed_mm", height.Front);
+        if (!float.IsNaN(height.Rear)) json.WriteNumber("best_rear_ride_height_at_speed_mm", height.Rear);
         if (height.Note.Length > 0) json.WriteString("ride_height", height.Note);
     }
 

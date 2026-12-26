@@ -34,7 +34,7 @@ It costs nothing, works at once and with a fixed setup too. When it fits, say it
 
 ## 3. What to turn, the most likely first
 
-One of them at a time. Which of them his car has, and which way its numbers go, says "car_sheet"; "get_setup" puts them in order for his car, with its values and limits. What has a unit goes the same way on every car: more N/mm is stiffer, more mm of ride height higher, more degrees of wing more wing. Only clicks, steps and letters differ.
+One of them at a time. Which of them his car has, and which way its numbers go, says "car_sheet"; "get_setup" puts them in order for his car, with its values and limits. N/mm, millimetres of ride height and degrees of wing go the same way on every car: more is stiffer, higher, more wing. All else goes by the sheet.
 
 | what he feels | what to turn |
 |---|---|
@@ -59,16 +59,17 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 - Rather give grip to the end that slides than take it from the other one: first soften there.
 - What a differential does on the throttle, and what the slow bump and rebound of the rear do, differs from car to car. Without a word about it in the sheet say that you would try it, never what it will do.
 - Softer springs let that end sink at speed: a softer front bites more in fast corners until the floor touches, a softer rear pushes more there.
-- "More traction control" is more help from it: on some cars that is a lower number.
+- "More traction control" is more help from it: on some cars that is a lower number. The right one is found with less help, click by click, until he has to catch the car, and then one back.
+- The brake bias is found with half a percent to the rear at a time, until the rear moves, and then one percent back.
 - Slow on the straight: first how he leaves the corner before it. Then less wing, or a lower rear, which has less drag.
 - Wing for a GT3 by the speed at the end of the longest straight: below 250 km/h much, up to 270 a middle one, above that little.
 
 ## 4. What belongs together
 
-- More rear wing wants the rear higher or the front lower, less wing the other way round, or the balance goes with it. The sheet and "get_setup" have the millimetres for his car.
-- Another spring or torsion bar carries the car at another height: bring the height back, unless the sheet says that the game keeps it. More or less fuel changes it too: look at it before the car goes out.
+- More rear wing wants the rear higher or the front lower, less wing the other way round, or the balance goes with it. The sheet has the millimetres for his car. When the balance is what he wants to change, leave the heights alone.
+- In iRacing another spring or torsion bar and more or less fuel move the ride height: bring it back, unless the sheet says that the game keeps it. In Le Mans Ultimate and rFactor 2 the number in the garage stays, but a full tank lowers the car.
 - On road courses left and right are the same.
-- A low front grips more until the floor touches the ground: then it is gone at once. The rear mostly has a best height, and below it loses grip as well. Never lower than the rules allow: such a car does not leave the garage, and most fronts stand at that limit already.
+- Both ends have a best height, often in the sheet: above and below it downforce goes, and where the floor touches the ground all of it at once. It holds at speed, where the car sits lower than in the garage. Never lower than the rules allow: such a car does not leave the garage, and most fronts stand at that limit already.
 - Camber gives grip in corners and takes it when braking and on the throttle. Toe-out at the front turns in quicker, toe-in at the rear calms; both drag on the straight and heat the tyres. Toe-out at the rear only with front-wheel drive.
 - After another setting of the ABS or other tyres look at the brake bias again.
 
@@ -76,13 +77,13 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 
 - Order: brakes safe, then height and wing until the fast corners are right, then bars, differential and springs for the slow ones, then dampers for kerbs and changes of direction, camber and toe last. When one thing bothers him, begin there.
 - Begin with three to five clean laps on what he has. The first lap out of the pits never counts, with prototypes often not the second either.
-- One change at a time, large enough to feel: one step of a wing, a dial or a short bar, two or three clicks of a damper. The same fuel, the same tyres, about the same track.
+- One change at a time, large enough to feel: one step of a wing, a dial or a short bar, two clicks of a damper that has a dozen, six of one that has forty. The same fuel, the same tyres, about the same track.
 - First how it felt, then the times. "Better, the same or worse than before", then where.
 - One driver's laps lie a few tenths apart. Three laps against three point the right way in about seven of ten cases: say "looks better", never "proven". He also gets quicker with every lap he drives, so go back to the old setup once before you believe it.
 - What helps stays, and a second step of it may help again. What does not help goes back before the next one.
 - When three changes have not helped, it is hardly the car: put it back and look at the driving, or sleep over it.
-- For a race: a full tank, old tyres and traffic. A calm rear and a car that forgives beat two tenths on one lap. For qualifying it may be sharper.
-- With a fixed setup there are only the dials in the car: brake bias, ABS, traction control and maps. Tell him which, and what to do with his feet.
+- For a race: the fuel he starts with, old tyres and traffic. A calm rear and a car that forgives beat two tenths on one lap. For qualifying it may be sharper.
+- With a fixed setup there is only what he can turn in the car, see "in_the_car". Tell him which, and what to do with his feet.
 
 ## 6. The cars
 
@@ -92,20 +93,20 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 - GTP and Hypercar: much downforce, heavy, most of them with an electric motor. They live on their ride height: heave springs and heights first, then wing, bars, differential. What the sheet turns from the seat, bars and brake migration, is there for single corners and for tyres that go off: turn it on the straight. Cold tyres are the danger on the first laps.
 - LMP2 and LMP3: light, no ABS. Brake as hard as possible at high speed and give back as the downforce goes. Very sensitive to height.
 - Formula cars with wings: the rear wing sets how much downforce, the front wing the balance.
-- Front-wheel drive, TCR: the front tyres do everything, so much here is the other way round. A stiff rear and even some toe-out there help it turn, and traction comes from a softer front and a stiffer rear. When the rear steps out, throttle pulls it straight; spare the fronts.
+- Front-wheel drive, TCR: the front tyres do everything, so spare them. A stiff rear and even some toe-out there help it turn. The cures for a push and for a loose rear hold here too, only traction is the other way round: a softer front and a stiffer rear. When the rear steps out, throttle pulls it straight.
 - Ovals: "tight" is a push, "loose" a rear that steps out. More cross weight is tighter. Left and right differ there.
 
 ## 7. The games
 
-- iRacing: the car must pass the inspection, above all with its lowest height. A series may switch ABS or traction control off: name only dials that stand in "in_the_car". Sliding overheats the tyres, and that costs more than driving a touch slower. In the rain the usual line is the slippery one.
+- iRacing: the car must pass the inspection, above all with its lowest height. A series may switch ABS or traction control off: name only dials that stand in "in_the_car".
 - Le Mans Ultimate: settings are steps, and every car has its own limits. The maps of the ABS have characters of their own, balanced or understeer: try them. Hypercar and LMGT3 have virtual energy beside the fuel, and running out of it costs a long penalty stop. Kerbs are harsh on prototypes.
 - rFactor 2: like Le Mans Ultimate, but every car comes from another maker: trust the test more than the rule.
 
 ## 8. Track, weather, fuel and wear
 
 - Hot track: less grip, tyres overheat: smoother, a little more wing. Cold track: the tyres need longer, then it is often quicker.
-- Rain: less of everything: later and softer on the throttle, brakes a little to the rear, more help from ABS and traction control, a softer car, more wing. Off the rubbered line, no painted kerbs. When it dries, cool the wet tyres in the puddles.
-- Fuel: ten litres cost a GT3 about a tenth a lap, a prototype up to two. A lighter car stands higher and brakes later; which way its balance goes, his own stint shows.
+- Rain: less of everything: later and softer on the throttle, brakes a little to the rear, more help from ABS and traction control, a softer car, more wing. Off the rubbered line, no painted kerbs. Slicks or wets: change when those who have changed are quicker, not at the first drops. When it dries, cool the wet tyres in the puddles.
+- Fuel to the end: laps to go times what he uses at most, and one lap more. Ten litres cost a GT3 about a tenth a lap, a prototype up to two. A lighter car stands higher and brakes later; which way its balance goes, his own stint shows.
 - Worn fronts: it pushes: brake bias to the rear, spare them with less wheel. Worn rears: it steps out: more traction control, softer on the throttle.
 - Wind from the front gives grip in fast corners and when braking, from behind it takes it.
 
@@ -114,7 +115,7 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 - The corner before the longest straight counts most: late apex, early and full on the throttle. 2 km/h more at its beginning are about half a tenth at its end.
 - In a slow corner 3 km/h more in the middle are about a tenth. Braking five metres too early costs about a tenth before a slow corner and a few hundredths before a fast one.
 - In fast corners time is lost by lifting: rather a small lift early than a big one late.
-- Rolling with both feet up is lost time, except to save fuel.
+- Rolling before the brake is lost time, except to save fuel.
 - One corner and one thing per run. First the one that costs most, then the same on every lap, then faster.
 
 ## 10. The race
@@ -124,6 +125,7 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 - Whom to fight: only who is in his race when all stops are counted. The others he lets go before they cost him time.
 - A faster class: stay on the line, no surprises; let them by on the straight or as he leaves a corner. A slower class: pass where they expect it, not on the way in.
 - To pass he needs a better exit from the corner before the straight than the one ahead: leave a little room on the way in and be early on the throttle.
+- New tyres pay when what they gain on a lap, times the laps to go, is more than they cost.
 - After a stop: cold tyres and cold brakes. More is lost there than won.
 
 ## 11. His words for the car
@@ -141,4 +143,4 @@ A change is told with what, which way, how far, and how he notices it. With his 
 - He stands: "It pushes in the slow corners." You: "Then a softer front bar, one step. It should hold the line in the middle. Watch the rear in the fast ones. Three laps, then tell me how it felt before you look at the times."
 - He stands: "The car is awful tonight." You: "Where does it bother you most: while you brake, in the middle, or when you go on the throttle?"
 - He stands: "We changed the bar and it's no better." You: "Then the bar goes back. What you describe comes before the middle: let's take half a percent of brake bias to the rear instead."
-- The sheet does not know it: "Is five softer or stiffer?" You: "On most cars stiffer, but for this one I don't know it. Go one step and drive two laps: if it pushes more, that was the wrong way, and we go two back."
+- The sheet does not know it: "Is five softer or stiffer?" You: "On most cars stiffer, but for this one I don't know it. Go one step and drive two laps: if it gets worse, that was the wrong way, and we go two back."
