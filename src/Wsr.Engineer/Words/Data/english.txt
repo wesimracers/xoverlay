@@ -685,19 +685,24 @@ garage.understeer = understeer~ | ^ still pushing $ | under steer~ | plow~ | plo
   | pushing on exit | pushing on entry | pushing on the way | pushing in the middle | pushing mid~ | pushing everywhere | of push | much push | more push | some push | corner push | exit push | entry push | car is tight
   | car feels tight | tight on exit | tight on entry | tight in the middle | tight off | tight in turn | it is tight in | it is tight on | too tight in | too tight on | pushes
   | more the front than the rear | more the front than the back | front more than the rear | front more than the back | more at the front than at the rear
+  | front escape~ | front is escaping | front runs away | front go out | out-of front | out-of the front | lose the front | losing the front | car no turn~
 garage.oversteer = oversteer~ | over steer~ | loose | rear steps out | rear slides | rear slide | rear is sliding | rear end slides | back steps out | tail happy | rear comes round | rear comes around | back comes round | back comes around
   | slide | slides | sliding | slid~ away | rear goes | rear is going | rear lets go | rear gives up | rear breaks away | rear kicks out | kicks out | back end goes | swaps ends | spins round | spins around | rotates too much | too much rotation
   | no rear grip | lack of rear grip | lacks rear grip | rear is gone | rear moves | rear is loose | not trust the rear | not trust the back | no grip * rear | no grip * back | rear does not grip | rear does not hold | rear will not hold | tail steps | tail slides | tail comes | tail goes | tail is out | tail wags | back end steps
   | rear * overtake~ * front | back * overtake~ * front | back end slides | back end is loose | back end comes | car spins | it spins | spins on me | spinning on me
   | more the rear than the front | more the back than the front | rear more than the front | back more than the front | more at the rear than at the front
+  | rear escape~ | rear is escaping | back escape~ | rear runs away | rear go out | out-of rear | out-of the rear | out-of back | lose the rear | losing the rear | lose the back | losing the back
 garage.front = front | fronts | front end | front axle | front wheel~ | front tyre~ | nose
 garage.rear = at the back | at the rear | rear | rears | rear end | rear axle | rear wheel~ | rear tyre~ | back | back end
 garage.snappy = snap~ | twitchy | edgy | knife edge | unpredictable | not predictable | car * nervous | it is nervous | rear * nervous | feels nervous | nervous rear | nervous car | too nervous | sudden snap~ | sudden slide~ | suddenly snaps
   | suddenly steps | suddenly slides | suddenly goes | it bites | bites me | without any warning | nervous on | nervous in | nervous under | nervous over
 garage.slow = lazy | lazier | sluggish | numb | slow to react | slow to respond | slow to turn | react~ * slow~ | react~ * late | respond~ * slow~ | respond~ * late | slow reaction~ | late reaction~ | take~ * to react | take~ * to respond | does not respond | does not react | unresponsive | not responsive
+  | slow to change direction | slow to change of direction | slow in direction change~ | slow in change~ of direction | slow when i change direction
 garage.unstable = unstable | not stable | moves around * brak~ | moving around * brak~ | brak~ * moves around | wobbl~ * brak~ | brak~ * wobbl~ | restless * brak~ | instability
 garage.locks-front = front locks | front is locking | fronts lock | fronts are locking | lock~ the front~ | lock~ up the front~ | lock~ * front~ | front lock~ | front wheel~ lock~
+  | front tyre~ lock~ | front tyre~ are locking | front wheel~ are locking | front~ block~ | front tyre~ block~ | front wheel~ block~ | block~ the front~
 garage.locks-rear = rear locks | rear is locking | rears lock | rears are locking | lock~ the rear~ | lock~ up the rear~ | lock~ * rear~ | rear lock~ | rear wheel~ lock~
+  | rear tyre~ lock~ | rear tyre~ are locking | rear wheel~ are locking | rear~ block~ | rear tyre~ block~ | rear wheel~ block~ | block~ the rear~
 garage.traction = no traction | wheelspin | wheel spin | spin~ the rear~ | lights up the rear~ | can not put the power down | lacks traction | traction is bad | bad traction | poor traction | not enough traction | spins up
   | spinning up | no drive out | no drive off | no drive on | no drive $
 garage.bottoms = hits the ground | hitting the ground | touch~ the ground | hits the floor | grounding | bottoms | bottoming | bottomed | bottom out | scrape | scrapes | scraping
@@ -722,7 +727,7 @@ garage.keep = keep | keep it | keep that | leave it on | leave it in | stay with
 garage.stay = ^ leave it $ | leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
   | keep it like that | keep it as it is | keep the car like this | keep the car as it is | stay like this | stay with this | stay with this one | stick with this | stick with this one | as it is now
 garage.repeat = once more | again | one more time | repeat it | try it again | run it again | another run | do it again | one more run
-garage.back = back | old one | old setup | old version | the first setup | first setup | lose it | the one before | from before | without it
+garage.back = back | old one | other one was | other one is | other one felt | other setup | previous one | previous setup | old setup | old version | the first setup | first setup | lose it | the one before | from before | without it
 garage.undo = go back | back to the first | back to the old | undo | revert | take it off | take it out | drop it | keep * old | keep * first | keep * one before | keep * from before | stay with * old | stay with * first | stick with * old | stick with * first | take * old | take * first | back to what it was
   | back to how it was | back to before | take that off | take this off | take that out | take this out | put it back | put that back | get rid of it | get rid of that
 garage.test = test~ * setup | setup * test~ | setup work | work on the setup | work on the car | work on the balance | start a test | start testing | let is test | let us test | want to test | do some testing | make a plan | test plan | try something | what should i change

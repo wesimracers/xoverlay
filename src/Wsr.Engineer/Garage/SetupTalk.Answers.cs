@@ -189,6 +189,8 @@ internal sealed partial class SetupTalk
     {
         // "How does the car feel?" "I want to test the setup, I have an hour." That is more than one thing to try.
         if (_asks == Asks.Feels && (words.Any(Says.Compare | Says.Test) || !float.IsNaN(words.Minutes))) return false;
+        // "Before or after you touch the throttle?" "Let me try braking ten metres later in turn five."
+        if (_asks == Asks.Where && words.Any(Says.Try) && words.Turn > 0) return false;
         // "What bothers you most: the front, the rear?" "The rear." And a question later: "No, the front."
         if (_asks is Asks.Feels or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear))
             words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };

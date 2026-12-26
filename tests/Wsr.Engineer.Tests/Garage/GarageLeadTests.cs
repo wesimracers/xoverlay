@@ -365,6 +365,9 @@ public sealed class GarageLeadTests
     [InlineData("en", "Worse, take it off.", "lead.off")]
     [InlineData("en", "It's worse, go back to the old one.", "lead.off")]
     [InlineData("en", "The old one was worse.", "lead.better")]
+    [InlineData("en", "The other one was better.", "lead.off")]
+    [InlineData("pt-BR", "O outro estava melhor.", "lead.off")]
+    [InlineData("es-ES", "La otra era mejor.", "lead.off")]
     [InlineData("en", "Much better than before.", "lead.better")]
     [InlineData("en", "It was much better before.", "lead.off")]
     [InlineData("pt-BR", "Bem melhor que antes.", "lead.better")]
@@ -1031,6 +1034,19 @@ public sealed class GarageLeadTests
         Assert.Empty(stage.Desk.Card.Steps);
         // When he comes back to it himself, it goes on.
         Say(stage, "The rear is loose on exit.", "lead.why");
+    }
+
+    /// <summary>"Braking" is a place on the track too, but this is a wish and no answer to "before or after you touch the throttle?".</summary>
+    [Fact]
+    public void Who_wants_to_try_something_in_a_corner_meanwhile_gets_that()
+    {
+        var (stage, _) = AskedWithFixedSetup();
+        Say(stage, "The rear is loose.", "test.when");
+        Say(stage, "Let me try braking ten metres later in turn five.", "trial.start");
+        // One thing at a time: with another brake bias meanwhile nobody would know what has helped.
+        stage.Live(300);
+        Assert.Contains("trial.now", stage.Said);
+        Assert.DoesNotContain(stage.Said, call => call is "lead.try" or "feel.cockpit");
     }
 
     /// <summary>Two laps later nobody turns it back any more: he drives with it.</summary>
