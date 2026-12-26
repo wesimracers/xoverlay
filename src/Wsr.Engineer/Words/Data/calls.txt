@@ -1910,10 +1910,12 @@ en    any  Nothing yet. {tip.gear} there.
 en    any  Still the same. Try {tip.gear}.
 pt    any  Igual. Tenta a {tip.gear}.
 pt    any  Ainda não. Usa a {tip.gear}.
-pt    any  Nada ainda. Tenta a {tip.gear}.
+pt-BR any  Nada ainda. Tenta a {tip.gear}.
+pt-PT any  Ainda nada. Tenta a {tip.gear}.
 pt    any  Continua igual. Usa a {tip.gear}.
 es    any  Igual. Prueba la {tip.gear}.
-es    any  Aún no. Usa la {tip.gear}.
+es-ES any  Aún no. Usa la {tip.gear}.
+es-419 any  Todavía no. Usa la {tip.gear}.
 es    any  Todavía nada. Prueba la {tip.gear}.
 es    any  Sigue igual. Usa la {tip.gear}.
 ? tip.do tip.corner
@@ -1972,7 +1974,7 @@ es-ES any  Has frenado demasiado tarde {tip.where}. Un poco antes.
 es-419 any  Te pasaste en la frenada {tip.where}. Un poco antes.
 es-419 any  Frenaste demasiado tarde {tip.where}. Un poco antes.
 es    any  Demasiado {tip.where}. Un poco menos.
-es    any  Muy tarde en la frenada {tip.where}. Un poco antes.
+es    any  Muy tarde {tip.where}. Frena un poco antes.
 
 # The number stands where nobody can take it for the change: "he pulls away: four tenths" could be both.
 [gap.ahead] 3
