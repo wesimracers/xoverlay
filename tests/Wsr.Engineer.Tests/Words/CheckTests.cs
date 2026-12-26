@@ -293,6 +293,18 @@ public sealed class CheckTests
         Assert.Contains("behind.gap_s is 6.1", complaint);
     }
 
+    /// <summary>In five laps he has pulled away, and on the last one the driver took something back: both can be told.</summary>
+    [Theory]
+    [InlineData("en", "You took two tenths out of him on the last lap.|In the last two laps you've been catching him again.|Moreau is pulling away.", "You're closing on him.|You're catching Moreau.|The gap to Moreau is steady.")]
+    [InlineData("pt-BR", "Nas últimas duas voltas você está chegando nele.|O Moreau está abrindo.", "Você está chegando no Moreau.")]
+    [InlineData("es-ES", "En las últimas dos vueltas te acercas a él.|Moreau se escapa.", "Te estás acercando a Moreau.")]
+    public void What_a_gap_has_done_in_all_says_nothing_against_the_last_laps(string language, string right, string wrong)
+    {
+        var sheet = Picture.Fixed().Drop("ahead.gap_trend").Drop("ahead.gap_change_s_per_lap").Block("ahead").Word("gap_lately", "growing").Add("gap_4_laps_ago", 2.3f, FactKind.Seconds, 1);
+        foreach (var sentence in right.Split('|')) Assert.Equal((sentence, ""), (sentence, new SentenceCheck(Languages.Parse(language), sheet).Check(sentence).Complaint));
+        foreach (var sentence in wrong.Split('|')) Assert.Contains("gap_lately", new SentenceCheck(Languages.Parse(language), sheet).Check(sentence).Complaint, StringComparison.Ordinal);
+    }
+
     /// <summary>"The six point six in front of him as well" is what a driver would have heard on trial.</summary>
     [Theory]
     [InlineData("en", "Moreau ahead of you, by 2 tenths a lap, and the nine in front of him as well.", "Moreau ahead of you, by two tenths a lap, and the nine in front of him as well.")]

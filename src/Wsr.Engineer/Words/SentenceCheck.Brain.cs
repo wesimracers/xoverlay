@@ -541,6 +541,8 @@ public sealed partial class SentenceCheck
         // "Stay on the wets, they are still faster."
         if (at > 0 && !read.Clauses[at].Starts && Find(clause, "they") is var (they, _) && ClaimsOf(read.Clauses[at - 1].Items).Find(claim => (claim.Meaning & KindsOfTyre) != 0) is { To: > 0 } tyre) claims.Add(tyre with { From = they, To = they + 1 });
         if (Find(clause, "says.still-out") is var (first, last)) claims.Add(new Found<Claim>(Claim.NotInPits, first, last, 1));
+        // "You took two tenths out of him on the last lap": what has become of the gap in five laps says nothing against that.
+        var isOfSomeLaps = Find(clause, "some-laps") is not null;
         foreach (var (word, from, to, _) in claims)
         {
             // An order holds whatever else the sentence says, unless he calls it his own opinion.
@@ -609,7 +611,7 @@ public sealed partial class SentenceCheck
             var fact = (negated ? shown : against)!.Value;
             Add(from, to, isOrder ? $"The strategist says otherwise: {fact.Path} is {fact.Text}. Follow him, or say that it is your own opinion." : $"The facts say otherwise: {fact.Path} is {(fact.Text.Length > 0 ? fact.Text : fact.Value.ToString("0.###"))}.");
 
-            Fact? Shown(Claim what) => _facts.Entries.Find(entry => (entry.Proves & what) != 0 && Concerns(entry, what, cars) && (!isRanked || entry.Subject.HasFlag(Subject.Faster)))?.Fact;
+            Fact? Shown(Claim what) => _facts.Entries.Find(entry => (entry.Proves & what) != 0 && Concerns(entry, what, cars) && (!isRanked || entry.Subject.HasFlag(Subject.Faster)) && !(isOfSomeLaps && entry.Fact.Path.EndsWith("gap_lately", StringComparison.Ordinal)))?.Fact;
         }
 
         void Add(int from, int to, string why) => problems.Add(new Problem(ProblemKind.Claim, read.Text[clause[from].Start..clause[to - 1].End], why));

@@ -369,6 +369,8 @@ can = pode | podes | podem | podia | deve | devem | deves
 wish = quer | queres | querem | precisa | precisas | precisamos | tenta | imagina | poupar | economizar | deixa | deixe | mantem | mantenha | da espaco
 to-come = vai ficar | vai ter | vai estar | vai ser | vai chegar | vai dar | vais ficar | vais ter | vais estar | vais ser | vais chegar | vamos ficar | vamos ter | faltando # | com # para o fim | no fim | no final | depois disso | na proxima volta | mais tarde | logo mais | daqui a pouco | ^ depois | depois voce | depois ficas | depois da punicao | depois da penalizacao | na bandeirada
 past = foi | era | eram | estava | estavas | estavam | tinha | tinhas | tinham | fez | fizeste | tava | ha # | no inicio | na largada | na partida | desde | comecou | perdeu | perdeste | ganhou | ganhaste
+# It is about these laps, and not about all that has become of a gap.
+some-laps = ultima volta | nesta volta | nessa volta | esta volta | essa volta | ultimas #laps | ultimas voltas | volta passada | ha #laps
 my-view = eu ~aria | eu ~eria | eu ~iria | eu ~ia | na minha opiniao | por mim | acho que | eu acho | se fosse eu | eu diria | pessoalmente | minha dica | meu conselho | ia | iria
 follows = entao | porque | por isso | logo | portanto | significa | assim | sim | tranquilo | calma | relaxa | pressa
 somewhere = curva~ | setor~ | sector~ | reta~ | recta~ | frea~ | trava~ | entrada~ | saida~ | apice~ | vertice~ | zebra~ | corretor~ | chicane~ | gancho~ | ali | la | meio | molhado | chuva | trafego | transito | ar limpo | pneus | pneu | largada | partida | parada | paragem | box | pits | frio | rapidas | lentas

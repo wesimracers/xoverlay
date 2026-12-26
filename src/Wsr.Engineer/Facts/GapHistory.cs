@@ -85,7 +85,20 @@ internal static class GapHistory
         Span<LapGap> gaps = stackalloc LapGap[TrendLaps];
         var count = Read(race, front, back, gaps, untilBroken: true);
         if (count < FewestLaps) return default;
-        var then = gaps[count - 1];
+        var then = gaps[SinceWhen(gaps[..count], seconds)];
         return MathF.Abs(then.Seconds - seconds) < Math.Max(another, share * MathF.Abs(then.Seconds)) ? default : (then.Seconds, gaps[0].Lap - then.Lap);
+    }
+
+    /// <summary>
+    /// The lap from which it counts: the oldest one, or the one on which it has turned when the last laps clearly go against all of them together. Of somebody who was three seconds
+    /// away, then one and a half and now is two behind again, "he has come closer" is no answer to "is he catching me?".
+    /// </summary>
+    private static int SinceWhen(ReadOnlySpan<LapGap> gaps, float seconds)
+    {
+        const int some = 2;
+        const float clearly = 0.3f;
+        var (oldest, turned) = (gaps.Length - 1, 0);
+        while (turned < oldest && (gaps[turned].Seconds - gaps[turned + 1].Seconds) * (seconds - gaps[oldest].Seconds) < 0) turned++;
+        return turned >= some && MathF.Abs(seconds - gaps[turned].Seconds) >= clearly ? turned : oldest;
     }
 }

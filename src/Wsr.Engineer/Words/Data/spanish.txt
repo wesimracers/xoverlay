@@ -366,6 +366,8 @@ can = puede | puedes | pueden | debe | deben | debes
 wish = quiere | quieres | necesita | necesitas | necesitamos | intenta | imagina | ahorrar | deja | manten | da espacio
 to-come = sera | seras | estara | estaras | tendra | tendras | llegara | llegaras | quedara | quedaras | alcanzara | alcanzaras | saldra | saldras | vendra | parara | pararas | perdera | perderas | ganara | ganaras | hara | haras | podra | podras | terminara | terminaras | acabara | faltara | faltaran | caera | vas a ~ar | vas a ~er | vas a ~ir | va a ~ar | va a ~er | va a ~ir | vamos a ~ar | vamos a ~er | vamos a ~ir | van a ~ar | van a ~er | van a ~ir | con # para el final | al final | despues de eso | la proxima vuelta | mas tarde | dentro de poco | luego | ^ despues | despues quedas | despues de la sancion | en la meta
 past = fue | era | eran | eras | estaba | estabas | estaban | tenia | tenias | tenian | hizo | hiciste | hace # | al principio | en la salida | desde | empezo | perdio | perdiste | gano | ganaste | iba | ibas
+# It is about these laps, and not about all that has become of a gap.
+some-laps = ultima vuelta | esta vuelta | esa vuelta | ultimas #laps | ultimas vueltas | vuelta pasada | desde hace #laps
 my-view = yo ~aria | yo ~eria | yo ~iria | yo ~dria | en mi opinion | por mi | para mi | creo que | si fuera yo | yo diria | personalmente | mi consejo | yo entro
 follows = entonces | porque | por eso | asi que | asi | luego | significa | por tanto | si | tranquilo | calma | relajate | prisa
 somewhere = curva~ | sector~ | recta~ | frena~ | entrada~ | salida~ | vertice~ | piano~ | chicane~ | horquilla~ | ahi | alli | mitad | mojado | lluvia | trafico | aire limpio | neumatico~ | rueda~ | llanta~ | goma~ | parada | boxes | pits | frio | rapidas | lentas

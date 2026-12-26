@@ -358,6 +358,8 @@ can = can | should | ought
 wish = want | wants | need | needs | aim | try | hope | save | imagine | leave | keep | give | allow | let
 to-come = will | going to | with # to go | with # left | by the end | soon | eventually | after that | next lap | from there | by then | later | from now | after it | after this | at the flag | at the finish | in the end
 past = was | were | had | did | used to | ago | earlier | at the start | last time | since | so far | already lost | began | two laps back
+# It is about these laps, and not about all that has become of a gap.
+some-laps = last lap | this lap | that lap | last #laps | last few laps | past few laps | last couple of laps | for #laps | lap before
 # He says that an order is his own opinion.
 my-view = i would | i would say | my call | my view | my opinion | if it was me | if it were me | if you ask me | i think | personally | my money | my advice | me
 # What follows from a number is wrong when the number was.
