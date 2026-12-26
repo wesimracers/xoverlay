@@ -5,6 +5,7 @@ using Wsr.Core.Chat;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
@@ -125,7 +126,7 @@ public sealed class ChatSoundTests
     public async Task Debug_keeps_that_something_was_heard_and_said_and_not_a_word_of_it()
     {
         var folder = Directory.CreateTempSubdirectory("wsr-").FullName;
-        var book = new Core.Doctor.DebugBook(folder, Core.Util.RunAtOnce.Instance);
+        var book = new Core.Doctor.DebugBook(folder, new OneAtATime());
         book.Set(true, 5000);
         var sound = Sound with { Book = book };
         Assert.True(await new ChatVoice(sound, () => _settings).SayAsync("gossip", _begins, default));
