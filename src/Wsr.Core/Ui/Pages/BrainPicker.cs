@@ -19,7 +19,7 @@ internal static class BrainPicker
 {
     private const string Plan = "openai-plan", Nobody = "none";
 
-    private static readonly (Effort, string)[] Efforts = [(Effort.Low, "Low"), (Effort.Medium, "Medium"), (Effort.High, "High"), (Effort.ExtraHigh, "Extra high"), (Effort.Max, "Max")];
+    private static readonly (Effort Effort, string Name)[] Efforts = [(Effort.Low, "Low"), (Effort.Medium, "Medium"), (Effort.High, "High"), (Effort.ExtraHigh, "Extra high"), (Effort.Max, "Max")];
 
     /// <param name="now">Who does it as long as nothing is chosen.</param>
     /// <param name="like">The first entry of the list, for "the same as": then nothing else is shown. Empty = there is none.</param>
@@ -44,7 +44,12 @@ internal static class BrainPicker
         }
         var chosen = models.FirstOrDefault(model => model.Id == id) ?? new BrainModel(id, id, Effort.High, null, 0);
         if (choice.Effort > chosen.Most) choice.Effort = chosen.Most;
-        changed |= ui.Segments("Effort", ref choice.Effort, Efforts[..((int)chosen.Most + 1)], "How hard it thinks. More is better and takes longer, and it costs more.");
+        var effort = choice.Effort.ToString();
+        if (ui.Choice("Effort", ref effort, [.. Efforts.Where(one => one.Effort <= chosen.Most).Select(one => (one.Effort.ToString(), one.Name))], "How hard it thinks. More is better and takes longer, and it costs more."))
+        {
+            choice.Effort = Enum.Parse<Effort>(effort);
+            changed = true;
+        }
         if (chosen.StillUpTo >= choice.Effort) changed |= ui.Segments("Thinking", ref choice.Still, [(false, "Automatic"), (true, "Off")], "Off: it answers at once, and overlooks more.");
         else ui.Value("Thinking", "Always on");
         if (chosen.FastTimes > 0) changed |= ui.Segments("Speed", ref choice.Fast, [(false, "Normal"), (true, "Fast")], $"Fast: the same answers sooner, for {chosen.FastTimes:0.#} times the price.");

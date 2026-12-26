@@ -36,13 +36,13 @@ public static class RacePicture
         "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class. "field" is his class in its order, with the gap of everybody to him.
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
         Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
-        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap; "planned_stop" are all stops of that plan, "option" the other plans he has worked out, and "costs" what each of them loses against the best one. "net" places and gaps count all stops that everybody still has to make.
+        "stop" is what the strategist wants, from "from_lap" to "to_lap" is his window, "loss" is what a stop costs, "now_" what happens after a stop on this lap; "planned_stop" are all stops of that plan, "option" the other plans he has worked out, and "costs" what each of them loses against the best one. "net" places and gaps count all stops that everybody still has to make.
         "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
         "lap" are his last laps, "sector" his sectors beside the best ones. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
         "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does.
         "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here.
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
-        "T5" is turn 5. "estimated" and "old" name the numbers that are not measured now. A block or name that is missing is not known. Never guess it.
+        "fast_repair" says whether he still has one. "T5" is turn 5. "estimated" and "old" name the numbers that are not measured now. A block or name that is missing is not measured: when he asks for it say so, and what you would expect from what you know.
         """;
 
     private const int NewsInPicture = 5;

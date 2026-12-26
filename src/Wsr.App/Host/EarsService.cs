@@ -40,8 +40,8 @@ internal sealed class EarsService : IAppService, IEarsDesk
 {
     /// <summary>After the session or the last question, and between two starts that nobody has asked for.</summary>
     private static readonly TimeSpan StaysAwake = TimeSpan.FromMinutes(5), StartsAgain = TimeSpan.FromMinutes(1);
-    /// <summary>In the folder of the Windows user. In the second one lie the ears of whoever got them before there were better ones.</summary>
-    public const string Folder = "better-ears", Former = "ears";
+    /// <summary>In the folder of the Windows user.</summary>
+    public const string Folder = "ears";
     /// <summary>
     /// Bytes that must be free before they wake up, because the game will want some more too, and so that they may stay awake. With less Windows
     /// takes their memory first, but every question would fetch it back from the drive, and the game would stand still for that.
@@ -49,7 +49,6 @@ internal sealed class EarsService : IAppService, IEarsDesk
     private const ulong Room = 1500UL << 20, LastRoom = 600UL << 20;
     private readonly EarsSurroundings _with;
     private readonly EarsStore _store;
-    private readonly EarsStore? _former;
     private readonly TimeProvider _clock;
     private volatile AppSettings _settings = new();
     /// <summary>Timestamps, 0 = never.</summary>
@@ -60,16 +59,15 @@ internal sealed class EarsService : IAppService, IEarsDesk
 
     /// <param name="folder">Of this Windows user alone. Shared data is copied from one folder to the other, and nobody shall wait for these files at the start.</param>
     public EarsService(EarsSurroundings with, IWeb web, string folder)
-        : this(with, new EarsStore(web, Path.Combine(folder, Folder), EarsParts.All, TimeProvider.System), static folder => new EarsProcess(folder), TimeProvider.System,
-            new EarsStore(web, Path.Combine(folder, Former), EarsParts.Former, TimeProvider.System))
+        : this(with, new EarsStore(web, Path.Combine(folder, Folder), EarsParts.All, TimeProvider.System), static folder => new EarsProcess(folder), TimeProvider.System)
     {
     }
 
     /// <summary>For tests, with files, a helper and a clock of their own.</summary>
-    internal EarsService(EarsSurroundings with, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock, EarsStore? former = null)
+    internal EarsService(EarsSurroundings with, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock)
     {
-        (_with, _store, _former, _clock) = (with, store, former, clock);
-        Local = new LocalEars(store, start, Obstacle, clock) { Book = with.Book, Former = former };
+        (_with, _store, _clock) = (with, store, clock);
+        Local = new LocalEars(store, start, Obstacle, clock) { Book = with.Book };
     }
 
     public LocalEars Local { get; }
@@ -101,7 +99,7 @@ internal sealed class EarsService : IAppService, IEarsDesk
     {
         _store.Look(_with.GameRuns);
         // Without a button to talk with nobody would ever ask them.
-        var isNeeded = Local.IsThere && _with.HasSession() && _with.InUse() && _settings.Buttons.Has(CommandKind.Talk);
+        var isNeeded = _store.IsReady && _with.HasSession() && _with.InUse() && _settings.Buttons.Has(CommandKind.Talk);
         if (isNeeded) _neededAt = _clock.GetTimestamp();
         var obstacle = isNeeded || Local.IsAwake ? Obstacle() : "";
         _trouble = !isNeeded ? "" : obstacle.Length > 0 ? obstacle : Local.Fault;
@@ -132,7 +130,6 @@ internal sealed class EarsService : IAppService, IEarsDesk
     public void Dispose()
     {
         _store.Dispose();
-        _former?.Dispose();
         Local.Dispose();
     }
 
@@ -147,13 +144,5 @@ internal sealed class EarsService : IAppService, IEarsDesk
         // As long as it runs, Windows does not let go of the files.
         Local.Sleep();
         _store.Remove();
-    }
-
-    public bool HasFormer => _former is { IsReady: true };
-
-    public void RemoveFormer()
-    {
-        Local.Sleep();
-        _former?.Remove();
     }
 }

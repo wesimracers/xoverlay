@@ -18,7 +18,6 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Review;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
@@ -59,14 +58,13 @@ internal sealed class Parts : IDisposable
         var isReal = !demo && played is null;
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
         var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
-        EngineerService? engineer = null;
         Debug = new DebugBook(Path.Combine(ownFolder, "debug"), Worker)
         {
             Recording = () => memory.Recorder.Status.File is { Length: > 0 } file ? Path.Combine(memory.Recordings, file) : "", Link = DebugService.Link,
-            Version = $"{Program.Version}+{Program.Commit}", Engineer = () => engineer?.InWords ?? "",
         };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         // What hears on this PC. What it asks others it asks only when all of them are there.
+        EngineerService? engineer = null;
         UpdateService? updates = null;
         Ears = new EarsService(new EarsSurroundings
         {
@@ -136,7 +134,7 @@ internal sealed class Parts : IDisposable
         };
         Loop.Watch(target.Follow);
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy) { Book = Debug }, () => oldApps.Widget);
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy), () => oldApps.Widget);
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
@@ -145,10 +143,8 @@ internal sealed class Parts : IDisposable
         updates = new UpdateService(app, Loop, doctor, _web);
         var workplace = Path.Combine(ownFolder, BuildTools.Place);
         var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns, () => Loop.Status.Driving, Path.Combine(app.Folders.Data, "settings.json"));
-        var code = new ClaudeCode(() => updates.GameRuns, tools.Distrust, () => app.Post(static () => MainWindow.Current?.Refresh()));
         workshop = new WorkshopDesk(new WorkshopSurroundings
         {
-            WantsCode = () => app.Settings.Engineer.WorkshopWorker == WorkshopWorker.ClaudeCode, Code = () => code.Usable, Found = () => code.Found, Version = Program.Version.ToString(3),
             Hands = hands,
             Brain = () => engineer.Thinker, Spent = () => engineer.SpentUsd, MaySpend = () => engineer.MaySpend, Limit = () => app.Settings.Engineer.WorkshopLimit, Drives = () => Loop.Status.Driving,
             Take = updates.TakeOwn, Post = app.Post, Changed = static () => MainWindow.Current?.Refresh(), Report = wish => WorkshopReport(app, updates, wish),
@@ -159,7 +155,7 @@ internal sealed class Parts : IDisposable
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [new DebugService(Debug, Loop, Overlays), recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, code, () => Loop.Status.Driving, (title, words, page) =>
+        Services = [new DebugService(Debug, Loop, Overlays), recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, () => Loop.Status.Driving, (title, words, page) =>
         {
             if (MainWindow.IsInFront) return;
             app.Tell(title, words, page);

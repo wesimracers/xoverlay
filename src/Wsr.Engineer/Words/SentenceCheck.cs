@@ -85,14 +85,28 @@ public sealed partial class SentenceCheck
     private readonly double _lapSeconds;
     private readonly bool _isOurs, _hasChange;
     private Subject _before;
+    /// <summary>The rows of the class that were spoken of last, by the driver too: "he" is one of them.</summary>
+    private HashSet<string> _spokenOf = [];
     /// <summary>The first sentence still answers the question, the next ones may start something new.</summary>
     private bool _answers = true;
     /// <summary>"Who is quicker, he or I?": then "You." claims something.</summary>
     private readonly bool _askedWhoIsFaster;
     /// <summary>"What is the gap?": then "it is two seconds" is one.</summary>
     private readonly bool _asksGap;
+    /// <summary>"Is he getting away?": then "eight seconds" are the gap too, and "in three" are laps.</summary>
+    private readonly bool _asksTrend;
     /// <summary>"Explain the undercut to me": the answer is about nobody in this race.</summary>
     private readonly bool _isLesson;
+    /// <summary>"If I stop now, where do I come out?", "what's my real place?": then "P14" is the place of then, and not wrong because he is P11 now.</summary>
+    private readonly bool _asksWhatIf;
+    /// <summary>"And if I stop now?": only of a stop on this lap somebody has worked out where it leads.</summary>
+    private readonly bool _asksAboutNow;
+    /// <summary>"What's the limit in the pits?": then "sixty" is a speed there.</summary>
+    private readonly bool _asksPitSpeed;
+    /// <summary>"How many laps of fuel do I have?": then "six" are laps of that.</summary>
+    private readonly bool _asksLaps;
+    /// <summary>What the question speaks of.</summary>
+    private readonly Subject _question;
 
     /// <param name="question">What the driver asked: it says what a short answer is about.</param>
     /// <param name="isOurs">One of our own phrases: everything in it must be shown by a fact.</param>
@@ -104,6 +118,7 @@ public sealed partial class SentenceCheck
         _otherCar = _lexicon.Patterns("him");
         _sheet = sheet;
         _all = _facts = new FactIndex(sheet, _lexicon, isOurs ? null : new HashSet<string>());
+        if (!isOurs) _facts = IndexFor(question);
         _hasChange = _facts.HasChange;
         _lapSeconds = sheet.Facts.FirstOrDefault(fact => fact.Kind == FactKind.LapTime && fact.Path.StartsWith("me.", StringComparison.Ordinal)).Value;
         foreach (var clause in new Sentence(question, _lexicon, _facts).Clauses)
@@ -112,8 +127,32 @@ public sealed partial class SentenceCheck
             _askedWhoIsFaster |= Find(clause.Items, "hear.who") is not null && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.FasterNow);
             _isLesson |= !isOurs && Find(clause.Items, "explains") is not null && Find(clause.Items, "the-target") is null && Find(clause.Items, "penalty") is null;
             _asksGap |= clause.Items.Exists(item => _lexicon["gaps"].Contains(item.Word));
+            _asksTrend |= ClaimsOf(clause.Items).Exists(claim => claim.Meaning is Claim.Closing or Claim.Growing);
+            _question |= SubjectsOf(clause.Items);
+            // "Am I going to run out?" asks about the fuel without a word for it.
+            if (!isOurs && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.ShortNow) && (_question & (Subject.Fuel | Subject.Energy)) == 0) (_question, _before) = (_question | Subject.Fuel, _before | Subject.Fuel);
+            _asksWhatIf |= (IsCondition(clause.Items) && Find(clause.Items, "asks.when") is null) || _question.HasFlag(Subject.AfterStop);
+            _asksPitSpeed |= Find(clause.Items, "asks.pit-speed") is not null;
+            _asksLaps |= Find(clause.Items, "asks.laps") is not null;
+            _asksAboutNow |= _asksWhatIf && Find(clause.Items, "asks.now") is not null;
             foreach (var item in clause.Items) if (item.Number is { } number) _asked.Add(number);
         }
+        if (!isOurs) Remember(_before);
+    }
+
+    /// <summary>The facts for one sentence: of the list of the class only those it names, and those who were spoken of before.</summary>
+    private FactIndex IndexFor(string sentence)
+    {
+        var rows = FactIndex.RowsNamed(_sheet, sentence, _lexicon);
+        rows.UnionWith(_spokenOf);
+        return rows.Count > 0 ? new FactIndex(_sheet, _lexicon, rows) : _all;
+    }
+
+    /// <summary>What the next sentence follows. A car from the list is kept by its row, because every index gives it another name.</summary>
+    private void Remember(Subject about)
+    {
+        _spokenOf = _facts.RowsOf(about);
+        _before = about & ~_facts.CarsIn(_spokenOf);
     }
 
     /// <param name="sentence">May contain {paths}. Usually one sentence; several are fine.</param>
@@ -231,6 +270,8 @@ public sealed partial class SentenceCheck
         if (named != 0) return named;
         // "The leader is Weber, 43 seconds up the road", "an LMP2, 6.5 back, lapped traffic": the side is still that of the car before.
         if (Find(clause, "side-car") is null && (known & (own.HasFlag(Subject.Road) && side == 0 ? Subject.Road : side)) is not Subject.None and var same) return same;
+        // "The next one is Silva, fourteen seconds ahead": of a car from the list too.
+        if (!_isOurs && Find(clause, "side-car") is null && (known & Meaning.OtherCars) is not Subject.None and var listed && (_facts.SidesOf(listed) & side) != 0) return listed;
         if (own.HasFlag(Subject.Leader)) return Subject.Leader;
         if (own.HasFlag(Subject.Road)) return side == 0 ? Subject.Road : side & Subject.Road;
         if (side != 0) return _facts.HasRivals ? own & (Subject.Ahead | Subject.Behind) : side & Subject.Road;

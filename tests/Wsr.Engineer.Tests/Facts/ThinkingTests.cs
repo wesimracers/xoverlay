@@ -14,7 +14,7 @@ public sealed class ThinkingTests
     public void A_good_engineer_may_talk()
     {
         var (sentences, refused) = (new HashSet<string>(), new List<string>());
-        foreach (var question in ExamPaper.Thinking)
+        foreach (var question in ExamPaper.Thinking.Concat(ExamPaper.Driver))
         {
             var sheet = SheetOf(question);
             foreach (var (language, answer) in question.Good)
@@ -29,15 +29,15 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-good", refused.Prepend($"{sentences.Count} sentences, {refused.Count} refused"));
-        Assert.True(sentences.Count >= 200, $"{sentences.Count} sentences");
-        Assert.True(refused.Count * 100 <= sentences.Count * 2, string.Join('\n', refused));
+        Assert.True(sentences.Count >= 1800, $"{sentences.Count} sentences");
+        Assert.True(refused.Count * 100 <= sentences.Count, string.Join('\n', refused));
     }
 
     [Fact]
     public void Nothing_wrong_is_spoken_as_it_stands()
     {
         var (tried, passed) = (0, new List<string>());
-        foreach (var question in ExamPaper.Thinking)
+        foreach (var question in ExamPaper.Thinking.Concat(ExamPaper.Driver))
         {
             var sheet = SheetOf(question);
             foreach (var (language, answer) in question.Wrong)
@@ -48,11 +48,38 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-wrong", passed.Prepend($"{tried} tried, {passed.Count} got through"));
-        Assert.True(tried >= 60, $"{tried} tried");
+        Assert.True(tried >= 370, $"{tried} tried");
         Assert.Empty(passed);
     }
 
-    internal static FactSheet SheetOf(ExamQuestion question) => RacePicture.Whole(ExamScenes.Get(question.Scene).Race, ExamScenes.Get(question.Scene).Rules);
+    /// <summary>The whole class stands in the data, and a wrong number about the last of them is as wrong as one about the next.</summary>
+    [Fact]
+    public void Also_of_a_car_far_away_a_wrong_number_is_put_right()
+    {
+        var sheet = SheetOf(ExamPaper.Find("stop-or-stay"));
+        var row = sheet.Facts.Last(fact => fact.Path.StartsWith("field_", StringComparison.Ordinal)).Path.Split('.')[0];
+        var name = sheet.Text(row + ".name")!.Split(' ')[^1];
+        Assert.Equal("behind", sheet.Text(row + ".side"));
+        foreach (var (language, right, wrong) in ((Language, string, string)[])[(Language.English, "{0} is {1} s behind you.", "{0} is 2 s behind you."), (Language.Brazil, "O {0} está a {1} s, atrás de você.", "O {0} está a 2 s, atrás de você."), (Language.Spain, "{0} va a {1} s por detrás.", "{0} va a 2 s por detrás.")])
+        {
+            var check = new SentenceCheck(language, sheet, "");
+            // From ten seconds on nobody counts tenths.
+            var gap = MathF.Round(sheet.Value(row + ".gap_s"));
+            Assert.True(check.Check(string.Format(CultureInfo.InvariantCulture, right, name, gap)).Ok);
+            var put = check.Check(string.Format(CultureInfo.InvariantCulture, wrong, name));
+            Assert.True(put.Problems.Count == 1 && put.Facts.Any(fact => fact.Path == row + ".gap_s"), $"{language.Code()}: {put.Text} {put.Complaint}");
+            Assert.Equal(check.Check(string.Format(CultureInfo.InvariantCulture, right, name, gap)).Text, put.Text);
+        }
+    }
+
+    /// <summary>What the AI is held against in the app: the picture of now, and what seldom changes.</summary>
+    internal static FactSheet SheetOf(ExamQuestion question)
+    {
+        var (race, rules) = (ExamScenes.Get(question.Scene).Race, ExamScenes.Get(question.Scene).Rules);
+        var sheet = RacePicture.Whole(race, rules);
+        sheet.Join(RacePicture.Seldom(race, rules));
+        return sheet;
+    }
 
     private static List<string> Split(string answer)
     {
