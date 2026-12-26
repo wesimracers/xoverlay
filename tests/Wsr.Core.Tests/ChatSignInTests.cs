@@ -17,7 +17,7 @@ public sealed class ChatSignInTests
         var done = RunAsync();
         return (done, Fields(await link.Task.WaitAsync(TimeSpan.FromSeconds(10))));
 
-        async Task<string> RunAsync() => (await GoogleSignIn.RunAsync(_web, "client", "secret", (page, _) => link.TrySetResult(page), _time, default)).Text("refresh_token");
+        async Task<string> RunAsync() => (await GoogleSignIn.RunAsync(_web, "client", "secret", GoogleSignIn.Rights, (page, _) => link.TrySetResult(page), _time, default)).Text("refresh_token");
     }
 
     private static Dictionary<string, string> Fields(string text) =>

@@ -10,11 +10,13 @@ namespace Wsr.App.Windows;
 /// <param name="test">The folder of a test run, empty otherwise.</param>
 internal sealed unsafe partial class UserFolders(string test)
 {
-    private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");
+    private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B"), SavedGamesId = new("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");
 
     public string Documents => test.Length > 0 ? Path.Combine(test, "Documents") : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
     public string Downloads => test.Length > 0 ? Path.Combine(test, "Downloads") : Known(DownloadsId) is { Length: > 0 } place ? place : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+    public string SavedGames => test.Length > 0 ? Path.Combine(test, "Saved Games") : Known(SavedGamesId) is { Length: > 0 } place ? place : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games");
 
     /// <summary>LMU's folder "UserData".</summary>
     /// <param name="found">Where it really is.</param>

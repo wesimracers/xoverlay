@@ -32,7 +32,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook(), new StandInBackup(), new StandInScripts()];
     /// <summary>For a test that is not about buttons.</summary>
     private readonly StandInWheel _wheel = new();
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? _wheel as T ?? (T)(object)this;

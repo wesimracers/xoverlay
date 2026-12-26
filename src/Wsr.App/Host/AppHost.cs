@@ -23,6 +23,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private const uint TrayMessage = User32.WM_APP + 1, PostMessageId = User32.WM_APP + 2;
     public const uint OpenMessage = User32.WM_APP + 3, QuitMessage = User32.WM_APP + 4;
     private const nuint StatusTimer = 7;
+    private const nint ForAnUpdate = 1;
     private static AppHost? _instance;
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly SettingsStore _store;
@@ -106,6 +107,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     public int Run(bool openWindow)
     {
+        // The other programs end first when the PC goes off, and write down their settings: ours comes after them, so its backup has those too.
+        const uint afterTheOthers = 0x27F;
+        Kernel32.SetProcessShutdownParameters(afterTheOthers, 0);
         _tray.Show();
         _parts.Loop.Start();
         Apply(_store.Current);
@@ -367,7 +371,17 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case User32.WM_DISPLAYCHANGE:
                 Apply(_store.Current);
                 return true;
+            // An update that wants to change a file of ours asks the same way. Then the PC stays on.
+            case User32.WM_QUERYENDSESSION:
+                if ((l & ForAnUpdate) == 0) _parts.Backup.Announce(_window);
+                return true;
+            case User32.WM_ENDSESSION when w == 0:
+                _parts.Backup.Stays(_window);
+                return true;
             case User32.WM_ENDSESSION when w != 0:
+                // What he has just changed goes along.
+                _store.Flush();
+                _parts.Backup.Finish(_window);
                 // Windows ends the program as soon as this returns: the running session must be stored before.
                 Dispose();
                 User32.PostQuitMessage(0);
