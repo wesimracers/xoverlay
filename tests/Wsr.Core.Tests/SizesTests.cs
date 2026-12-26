@@ -296,6 +296,23 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(2, seen.Count);
     }
 
+    /// <summary>The map as a strip: at 300 % its cars and numbers had hardly grown, and more than half of the window was empty.</summary>
+    [Fact]
+    public void A_strip_of_cars_fills_the_height_of_its_window_too()
+    {
+        var (map, context) = Take("map");
+        var settings = Start(map);
+        settings.Options["shape"] = "strip";
+        var start = Of(map, settings, 14.11f);
+        foreach (var (wide, high, held) in ((float, float, Edges)[])[(1, 1, Edges.Right), (2, 2, Edges.Right | Edges.Bottom), (3, 3, Edges.Right | Edges.Bottom), (2, 1, Edges.Right), (0.6f, 1, Edges.Left), (1, 2, Edges.Bottom), (1, 3, Edges.Top)])
+        {
+            var list = CockpitStage.Draw(context, map, CockpitStage.Dress(map, context.Race.Info, 14.11f, start.To((int)(start.Now.Width * wide), (int)(start.Now.Height * high), held, out _)), new DisplayList());
+            var inks = list.Commands.ToArray().Select(command => CockpitStage.InkOf(list, command)).ToList();
+            var (above, below) = (inks.Min(ink => ink.Y), list.Height - inks.Max(ink => ink.Bottom));
+            Assert.True(above >= 0 && below >= 0 && above + below < list.Height * 0.3f, $"{list.Width} x {list.Height}: {above} empty above and {below} below");
+        }
+    }
+
     /// <summary>What a table has at its edges in every width: no empty place, neither at the right nor at the left.</summary>
     [Theory]
     [InlineData("relative")]
