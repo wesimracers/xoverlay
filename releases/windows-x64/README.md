@@ -1,5 +1,7 @@
-# OverlayApp for Windows x64
+# The old app
 
-Download `OverlayApp.exe` and run it normally. Python, Qt, the ordinary guard, the administrative setup helper and factory configuration are embedded in this single file. Windows PowerShell and .NET are existing Windows components used by optional protection features. The program creates personal settings locally on first use; no personal configuration is included.
+`OverlayApp.exe` is Overlay Manager 1.2 for iRacing, from before [wesimracers](../../README.md). It stays here because links lead to it. It gets no new versions.
 
-See the repository README, `THIRD_PARTY_NOTICES.md` and `licenses/` for build/use documentation and the bundled component license texts. `SHA256SUMS.txt` identifies these artifacts. `verification.json` records static inspection of 39 current source modules and embedded helper resources without launching the application or setup. Experimental elevation behavior retains the limitations described in the source documentation.
+Its source, its licences and its description are in [versions/overlay-manager-1.2](../../versions/overlay-manager-1.2). `SHA256SUMS.txt` and `verification.json` belong to this one file.
+
+wesimracers takes over your settings from it and changes nothing there. Close the old one before you drive with the new one, or you see everything twice.

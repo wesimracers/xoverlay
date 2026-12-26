@@ -1,0 +1,19 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ico binary
+*.png binary
+*.ttf binary
+*.otf binary
+*.wav binary
+# The old app stays where links lead to. Whoever fetches the source of this one does not need its 48 MB.
+releases/** -text
+releases export-ignore
+# Lists to which every part adds a line of its own: both sides stay.
+tools/Wsr.Lab/Program.cs merge=union
+src/Wsr.Core/Overlays/AllOverlays.cs merge=union
+
+# The programs and the old versions do not belong to the source: whoever downloads that as a zip gets it without them. The workshop of the app does.
+/dist export-ignore
+/versions export-ignore
+versions/** -text

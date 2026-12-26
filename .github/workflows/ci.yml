@@ -1,0 +1,159 @@
+name: build and test
+
+on:
+  push:
+    branches: [main, wesimracers-v1]
+  # Also what somebody else would like to add. GitHub gives such a run no secret.
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      # What a release asks Google with for the backup, see docs/RELEASING.md. Without it everything else works.
+      GOOGLE_CLIENT:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Bigger screen
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Tests
+        shell: pwsh
+        # One after the other: the voice and the sound work at a low priority, and beside two more test programs they would get no time for seconds.
+        run: |
+          dotnet build wesimracers.slnx -c Release -v q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $failed = 0
+          foreach ($part in 'App', 'Core', 'Engineer') {
+            dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger "console;verbosity=minimal"
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+      - name: Build the app as one native file
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT }}
+        run: |
+          # dotnet publish src/Wsr.App -c Release -o out/app  # 261226-110601 CLA
+          dotnet publish src/Wsr.App -c Release -o out/app "-p:GoogleClient=$env:GOOGLE_CLIENT"  # 261226-110601 CLA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content LICENSE, src/Wsr.Core/Assets/Licences.txt, "$env:USERPROFILE/.nuget/packages/runtime.win-x64.microsoft.dotnet.ilcompiler/*/THIRD-PARTY-NOTICES.TXT" | Set-Content out/app/licences.txt
+      - name: What came out
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Get-ChildItem out/app -Recurse | Select-Object Name, Length | Format-Table -AutoSize
+          (Get-FileHash out/app/wesimracers.exe).Hash
+      - name: Install it, start it, remove it
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          function Run($file, $arguments) {
+            $p = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "'$arguments' did not finish." }
+            $p.ExitCode
+          }
+          $program = "$env:LOCALAPPDATA/Programs/wesimracers/wesimracers.exe"
+          $places = $program, "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/wesimracers.lnk", 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/wesimracers'
+          if ((Run out/app/wesimracers.exe '--hello') -ne 77) { throw 'It does not start.' }
+          # In a folder with downloads anything may lie beside it, also libraries with the names of Windows' own.
+          $strange = New-Item -ItemType Directory "$env:RUNNER_TEMP/strange"
+          Copy-Item out/app/wesimracers.exe $strange
+          foreach ($name in 'version', 'bcrypt', 'crypt32', 'iphlpapi', 'winhttp', 'dwmapi') { 'no library' | Set-Content "$strange/$name.dll" }
+          if ((Run "$strange/wesimracers.exe" '--hello') -ne 77) { throw 'It takes libraries from its own folder.' }
+          if ((Run out/app/wesimracers.exe '--install', '--silent') -ne 0) { throw 'It could not be installed.' }
+          if ((Test-Path $places) -contains $false) { throw 'Something is missing after installing.' }
+          Start-Process $program
+          Start-Sleep 5
+          if ((Run $program '--uninstall', '--silent', '--delete-data') -ne 0) { throw 'It could not be removed.' }
+          if ((Test-Path ($places + "$env:LOCALAPPDATA/wesimracers")) -contains $true) { throw 'Something was left behind.' }
+          if (Get-Process wesimracers -ErrorAction Ignore | Where-Object { -not $_.WaitForExit(1500) }) { throw 'It was closed, but it does not end.' }
+      - name: What Windows' virus scanner thinks
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
+          # With any other slashes in the path it answers "was skipped", and nobody has looked at the program.
+          # On some of these machines its service still sleeps: then it answers 0x800106ba, and nobody has looked at the program either.
+          foreach ($try in 1..8) {
+            $said = & $scanner -Scan -ScanType 3 -File "$pwd\out\app\wesimracers.exe" -DisableRemediation | Out-String
+            Write-Output $said
+            if ($said -notmatch '0x800106ba') { break }
+            Start-Service WinDefend -ErrorAction SilentlyContinue
+            Start-Sleep 15
+          }
+          if ($said -match '0x800106ba') { throw 'The virus scanner did not run. Start this run again.' }
+          if ($said -notmatch 'found no threats') { throw 'The virus scanner did not call the program clean. Do not release it.' }
+          exit 0
+      - name: Voices and sound of Windows
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--sound', "$pwd/out/sound" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The sound check did not finish.' }
+          Get-Content out/sound/sound.txt
+          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
+      - name: Self-check of everything the app needs from Windows
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--check', "$pwd/out/check", 'https://github.com' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The self-check did not finish.' }
+          Get-Content out/check/check.txt
+          if ($p.ExitCode -ne 0) { throw 'Something that must work on every PC does not.' }
+      - name: The app itself with an invented race
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          New-Item -ItemType Directory -Force out/run | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+            [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0,0,0,0,$picture.Size)
+            $picture.Save("$PWD/out/run/$name.png")
+          }
+          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--data', "$PWD/out/run/data", '--demo', '--open' -PassThru
+          Start-Sleep 12; Shot 'open'
+          Start-Sleep 20; $p.Refresh(); $before = $p.TotalProcessorTime; Start-Sleep 20; $p.Refresh()
+          if ($p.HasExited) { throw "The app has ended with $($p.ExitCode)." }
+          'processor {0:F2} % of the whole PC, private memory {1:F1} MB, {2} threads, {3} handles' -f (($p.TotalProcessorTime - $before).TotalSeconds / 20 / [Environment]::ProcessorCount * 100), ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount | Tee-Object out/run/cost.txt
+          Shot 'later'
+          Get-Content out/run/data/logs/*.log
+          Stop-Process $p
+      - name: The PC shuts down, and the backup of today is made first
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./tools/shuts-down.ps1 -App out/app/wesimracers.exe -Out "$env:RUNNER_TEMP/end"
+      - name: The app beside a pretend iRacing, Le Mans Ultimate and rFactor 2
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          dotnet build tools/Wsr.Pretender -c Release -v q
+          ./tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows
+          path: out
+          retention-days: 7
