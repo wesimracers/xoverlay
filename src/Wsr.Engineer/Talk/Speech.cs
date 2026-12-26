@@ -18,6 +18,8 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     private readonly StringBuilder _said = new();
     private readonly TaskCompletionSource _begun = new(TaskCreationOptions.RunContinuationsAsynchronously), _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TimeSpan _start;
+    /// <summary>A voice has said something of it that is not bound to our words.</summary>
+    private bool _isFree;
     /// <summary>Seconds of sound so far.</summary>
     private double _length;
 
@@ -141,7 +143,14 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
 
     public List<string> Given { get; } = [];
 
-    public void Said(string words) => _said.Append(words);
+    public void Said(string words)
+    {
+        _said.Append(words);
+        _isFree |= Line is { Voice.Traits.SpeaksExactly: false };
+    }
+
+    /// <summary>What a live voice has said instead of the words it was given. Empty when it has kept to them, and for a voice that always does.</summary>
+    public string OwnWords => _isFree && _said.ToString().Trim() is var said && said != Text ? said : "";
 
     /// <summary>The sentences the voice has not brought to their end.</summary>
     /// <param name="broke">The line has let us down. An exact voice tells a whole sentence with its first sound, so the last one may lack most of its sound.</param>

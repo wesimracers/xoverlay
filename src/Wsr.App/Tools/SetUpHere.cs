@@ -31,9 +31,8 @@ internal static class SetUpHere
     /// </summary>
     private sealed class Refusal : IWeb
     {
-        // A fault of the internet would only be told as "no connection".
-        private static readonly AiError Why = new(AiErrorKind.SignInNeeded, "renew_first", "The sign-in with ChatGPT has to be renewed first. Ask your engineer something in the app, then try again.", null, Retryable: false);
-        public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => throw new AiException(Why);
-        public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => throw new AiException(Why);
+        private const string Why = "The sign-in with ChatGPT has to be renewed first. Ask your engineer something in the app, then try again.";
+        public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => throw new WebFault(WebFaultKind.Other, Why);
+        public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => throw new WebFault(WebFaultKind.Other, Why);
     }
 }

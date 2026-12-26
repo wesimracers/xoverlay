@@ -20,6 +20,7 @@ public sealed class Preview
     public const string Preparing = "The cars are on their way";
 
     private readonly Dictionary<Sim, Task<OverlayContext>> _races = [];
+    private readonly Dictionary<Sim, OverlayContext> _starts = [];
 
     /// <summary>The invented race of this game. Null for a second or two, while it is being driven.</summary>
     public OverlayContext? Race(Ui ui, Sim game)
@@ -29,6 +30,9 @@ public sealed class Preview
         if (!race.IsCompleted) ui.WakeIn(0.1);
         return null;
     }
+
+    /// <summary>The start of that race, at once: to measure an overlay with, whether anybody sees its picture or not.</summary>
+    public OverlayContext Start(Sim game) => _starts.GetValueOrDefault(game) ?? (_starts[game] = SampleRace.Begin(Scene.Script with { Sim = game }));
 
     private static Task<OverlayContext> Drive(Sim game)
     {
@@ -96,8 +100,18 @@ public sealed class Preview
                 case DrawKind.Fill: to.Fill(box, command.Color, command.Size * scale); break;
                 case DrawKind.Stroke: to.Stroke(box, command.Color, 1, command.Size * scale); break;
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
-                case DrawKind.Trace: to.Trace(box, from.ValuesOf(command), Math.Max(1, command.Size * scale), command.Color); break;
+                case DrawKind.Trace:
+                    var values = from.ValuesOf(command);
+                    var fewer = new byte[box.Width];
+                    for (var i = 0; i < fewer.Length; i++) fewer[i] = values[i * values.Length / fewer.Length];
+                    to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
+                    break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
+                case DrawKind.Path:
+                    var points = from.PointsOf(command).ToArray();
+                    for (var i = 0; i < points.Length; i++) points[i] = (points[i] + (i % 2 == 0 ? command.X0 : command.Y0)) * scale;
+                    to.Path(points, Math.Max(0.7f, command.Size * scale), command.Color, x, y);
+                    break;
                 case DrawKind.Text:
                     var font = ui.Fonts.ById(command.Resource);
                     var text = from.TextOf(command);

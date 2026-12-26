@@ -1,22 +1,108 @@
 set -o pipefail
 mkdir -p out
-mkdir -p lab m work/ears work/better-ears && base64 -d <<'X' | gunzip > lab/says.json
-H4sICG8KL2sCA3NheXMzLmpzb24AzZm/btswEMZf5aA5KGy2XbIE3dq9QIeiCGiLjmhTUiBKcZKiUxYjzZAWXZLsGTx16RAUyBJ0oPUUfZMe6TSwLclhFNH2pj8G+ePHT3fH88fPHve9bWi3Wq0t8ASN9vDOY5GHd5Kad97beAg9mgCXkAYMBKM+S3b0L7pUMv2LTGZU6AcHMe+aJ4Pt/XCXCnaonwp2wISeBa/5PtXvg/yM4qj5SP1Qt3pkn4LIR9xn6nbH+7IFzYCJOPMXuFiRi6yei6ZsUa/erh8ndL16hVnYEaxEMkmjdI6tNc82OTVw3/JzdQNqfAx3P9WFIczPfXU5i0gceK2oXY09JS68VhCuvXqwErNt0o6Wm66x+NFeihZm3QB6GRPgx/AOIsZ8SGPo8YjL4FHjlQSTooxhPpqcpZMT6PXzUYZ6XuBk5gqoGkM0lRRSlFcvaByp8eTE0SJKTGoTeHAJ9GEFeK/xgfYNO05FNThO5g67aOGyb4tUcPNy8Ml3PsvOHcFX+vvx2FBLd+Lc85sPXuZzt4YhTt1uEw3XrXll8bCaEEkql/EmRPAelSlLMAfRyCSiLuakDgt45NcpL2bEV1ehVllzXeEUmI58nALz0QD3A+86PMCLvp7HAa9l1TEj+d11aERF4LtrmapLndnPo2l+Hzyk/M7fX781OIrtiNyuLNkYpa3LFDJL/OerHTKGloXP0qGfnRqEOLT28jBYyx/EoZ/ZhpujwtJOwt3LSuL3TAgIGQwDNqVNKI9ApjRJ5Ys61ciMxqnG1KnxjMNQXRnQw3zE+hEeGlJDrCdpmtSy/GgvB1U3KyC1qjVaC6DCgGJ2NqgmMBhYjAWgYachwgWvdZHxLG2JM7/ubySpXZ+sCRcQZ65dGrXWJax9Q+2ZQevV0iI+Fj7QhEF4BOlRwmStEqFw4MhH8XCIA2PUDzElaLI+JgS50xiaXQlAysH0ac0lm1W+X4No1lm9eA5DuMkpjn1f4oW6DDSGG6vL44USpGHHseb2lTTuOYsWmc2+EgeGs+jjrmhXn9HnsvwoXlfCfQhi3QXW3WUe7Wm+rqBS1vmXal4/3YLQ3e//je8x1uxGwIEwx6NGCe3S8Lx6mRn1vjtl4PqGDavzZtmsUi5ZC5t9lq2lHXHivMdiyqrgLDtIZD1wT24SrRDOuiP05JDy6R9b/WuAmR8AAA==
-X
-base64 -d <<'X' | gunzip > lab/speak2.py
-H4sICLwBL2sCA3NwZWFrMi5weQCVWNuO28gRfZ+vIAYJ2JRaFMnR3CS3HxL4YbHwxhgniwCMIrTE1ogr3swmZygP5il/kG8Ikn/xV+VUN3Wz14tkgNU2q6svVXXqVLUvLy8/VkputdNslFPVqpK1ShytikYVK6WnTlHWucy4s1Q6TZQjnaxsE0cVj2mhuPOcNhuzdKkgKNLi0Vm1jVOu19yRReLkbb7MVOI7mk6J/GrnvNFyp/1fdFm8dd7kZaIyjcG6zBJVv728vLxI86qsG0fvNC81J0X+LJ8U/5yly/1k0ebYSmqnqLhTFkVXt0WT5opEmL9Y12Xu6FVa7XydPhYyc/qFtdIyrzK1qMpsB6vaplE1d3Sp12nWr8sljOr1H1fJxYMIb4IgmDl0c/6e27sKXNCX9eNTHE4n85nzs4C+/1FpnZbFn6oGv5p5kPtp0dRyUVYL3HrRbGolEy0mM5yTKPHyevHhhw/vHsSLu5ZLVbtTt2oWf3gYma9RrpK0zV3urmTSHubo4zj1i1qvD1P0cZxK4Lh1h0mlF+8+juznyaaZbBNlp9//dWQ/R5v0ceO+XiRq7VRppWpWyFzxtJIcUVSJN71w8LcWa/fl/ev4KW30yOiNXowlManPX8dnXz4FyTUL07VDMiCrcdLCeGFqfq2qYOTHH4q1qgmCvUPZmv/Mq7p8AghrLWL3jx/+8q5TABsmP/Ryd+4ZvPhZKRNWVgrLhq7BmsuxWZkAoMJtm/Wd63meuQ0QJo6HIyjil9itNmWhcrVIk0UuKxfiFCHLUt2wPHb/jnOsC8raWZEN8I11Sm+fEeZTWjUUWLFw58M8Xs2t/WdC93euFdeqaevC0T6gzH7C+fzFTYuqbdxpUQFotdyxGGvnHJ+A1M3E41ZhkSEdm40+VYSIQdk709YrmakzNf/m5paHYxNX7t8Z7TW811xF3qsXB3MfCbORlWKj0POlbnYYnuhwOAuYSUt3Hrt9ZtWyUbCJ4LMtt2Vd/jp+fhTvh+7YaozyNmvSUSaLx9FTuAjGB6S4W/cMKAcva/GrMPlx6BpOsXj73zAzM3jUQvuPqlmY5blqJPP8VaubMl/QVyIbSWCAmURlql6YRe7c11WWNgzZhI2acksZvb8kASSjuxss4m6YV4X2m675FpBH2+hPisyvdVOnFXP/VrgePuw5jstDe1IsEaC5QHSZjMMek/Rn8AzPIZc0N9fkUDexBb+B6BTd5alMwfD+MkVynIT0JOL8Ogx4yKPrm0OyHHd7EodjZpQAAv9hbZXJlWJu8uWf8MiXf9HF97Lmyz9I9p8zmSbRv8l3lGIxmbWan2XWIaEwR0eJF+kbAiElSRM2cCYXQLmv30sn1rvfNcA6jHGIgyKknD6bcA8E45gjcPKQcpacfZZNzS4Ddz4Z5tAQJ6ozUPfmJ+nnGsyf5pwR/P+ZFk1Qg0xW2eLLCl4Xjz1qGmH2R/5A7o0fZs5qlwnM+6sNhZnFN/yOh8HcIKcyM22RwoM5u7kOAn6PH8xl5bPA/OB03r++5v7tNWYflazPlvr3PPIjzMjmTB5wUrWYqTZSK8FYM5SN93sjH9PvzKmrXODAIcOJIwy8gdEdDPy7GcoLpsc3wQCGjKMZthHRAEZWKf2u2ly3OVvDVHOIEvSJCZ0WbIt9htvB1huwcOibVSTeLz+96BW/9waN5423OPXeIGpLiDh607/mYcT9aw9WqoGAI7Dltb2pObr4bEy3fRKjfCmg+gw4UExWZfFUZk+IymeKOHCoWRh5Y+xJfKkI+JtUa1F8Hn1HfeKNJ3vl3lg1JpuahClv6F9dD+i0vYjGkIbRgPbdS2mMo/qsOFlvebooV1t9hqiObv9Z1SXEx2pn0i0OuHEiEkE9gllhdC47BsNHYQQY8bNJsIjnzY/kloscwSBF6EvcqYvlVA7z+VCwrxyZexQy1VVsdAxI7o3vA2/4G0G9DXgUBWbtcc3Dd/a6ug487xzvExDsKYd0xkfU97Ku904ljvmMUa5kwbo4nabDqyiYDwaRZ9yVkrvsUQEnTui80VV4z6HkzY/hIFs+1Q3b71TF1VsM4VNv4Adgdhsl6lBZx7cIMF/zQkTe9EBztn9ltp9FINe9mhYPvGwb8JpwoeR6vLObabSCaKr2Bj0L6rF92zNx93lJwHz2tWqK1UYWBQiShXsRFfrnNGk2LNqL1jXwSZWfPRjRc502ygg1I7tWGQpZx1FTQm9wFd3e3J6SHMAS3nh+Uy53DRZ4ZotVVmrFvIulXOINIWJwfyGoC1crEVyQe0ty71cNn+nRv+n1rJEpXyFrUbnK2E0Td87xf5LYkamHVMwABgov4paUuQ9nSXQnC0gZPUH8Vb26ihia3/T1hVa/ur45D3elixt6F4a22SmsQh+Q9kMkA2jJD29NWSNqFG7/SnJtGerB13EpmG2PSPUJJQKq217JNNwee4qjqbk86iSssP0ViFrg3cIkp1h04uzNgyA8jMePXOLHHrQlY5836KMoFHKpgdK3h9EBhldUpGi7LiZRwLf4HuFl5E238SicD++Cfn7cp8q+h/vKyiMVdILIqxv6N9eDHtwu6kAlNbqC0Fak3YGHFlm6Vftt94SU8E8EAob7+Deokiy8xyii0QTNC2gQo9srjAI0MVNnFydTMM2nQRdP+4RM5icX2hFLZGmhK2pPQk7Fj/R2nvdbtmXU806Nc6gdezgnFCog0QTH25MogFNLsOD7FZYWlDjxgXC/swV2QPr2fd63yzv+1QZ+dOcZmkGZNaaSBcbPe2fTS6/3dgjePjr/Fr2GPSdZ4mXa6lZm7jSckEqLENLAmHzPj3G9f43JHQABKpTtUXJTUQZhMBiwUbIcR8E3njP7HSKghqIvRv1S/+70YWW5YOoshR3FZ6WGrLRy2D2DEmWx0ulnxZYoJjPa3dLkiakR4ay/YXh1uGEnWDdUw28rktWcTEiz/zqN1AhYG4X33mEjcMHli/0nA7yJkar0ynHnr5czp9TIri0e47h7wlWH9+UCD4g/163yZvaBnWBN+jqyROODo93Zkbpn9l2xjqejyRwPXfOscJ+/fVpYOmYlvdGI+L4Ogo2v+RebEx++mQTT3uO+rHASgL/Hv92hGIrQEDIetOjEqpqAV6BZKdsi0dzlNQ0YFNDJgfkBlrRoQfEuX2et3lhTL/4L3vBzQ4YSAAA=
-X
-base64 -d <<'X' | gunzip > lab/measure.ps1
-H4sICG8KL2sCA21lYXN1cmUzLnBzMQCFVW1v2zYQ/u5fcdAM2Nok106zrpVRIE6TLMGWJqgz5IPjDax1ttlIpEHScT1V/313lOWXJMAMmBCPD3l3zz08/gSn2s3hUarUgp4CCmNhTiO4OYIVOQ16yYsrSTg2TqWSdo4pLIyeGZEnsJoLx0trWBnpMIK5XkGm1Qwk2cUj2giESiscismcPGQLNKAQU9tpLAQd0x5ZZ6SajZuDxSKC7Wzo3e8ZzoQTe9ObpQsbzU0s8BHaX9Dq7AnjW0EB82Fhhz/74He+RLC1hnzGVXzlMAc/3q0XCGfS4MRps4b4QpsJAnuEH0Bj/HmZZf3K8OJYjqt2XOXwElPZK1hjqo3npt3MhJotxQxBKjhpR/RvoWpFwGMYhlA0gH6jq5vOhcxwnCT3TPsgy+7wu2sHPqMHi84RQbbzzWoV0OYimKFCI7IgKYKpNNZ9WaozrTBInFliGQWoZpJKYhhAe7w5ClbCKDpoMJngwmEaJL0oqCMMkqAFv8A24lFvTNNWUJat0AfZnOospUp/hGCT7UNzl+CoOw4D4sciKoKMtCEspuOToqx2U1knaJm5oRPGxbeb+bbe8cDMljkq96e0DoI49toNgo3fIIA4TrnsQUVLwJZbYe3d3CzJs6IK0um1o84l6TRD73w1J3KhHSvt9tft+XciO62rwL9d5Ta6prr9jrtoV2hlbsQE6W7F58ZoM5g4qRUMyYNy2fqTVlSrJZKs7ufEQHzz9RuJDgpo/tO5SiFWuAuB5uW+d0/UI10+5rgOgVDMrJzWCTDFHfYjpLJtxrOQKvuIp2Paz/LfuB6uLd0A2pFl6IO1nYExYu15Lg+d1yTuzuoM0rR90t5Gc2vkk3B4jTldpKH8F98dwxvoXZ+G0Za1zr021IdmQ3Svrd6ieHwVUQPutBPZhnJt7mSOlWmIE+07yMFRtyS/9JV4wnCb2y7LSnzDDHEB8bXMMmmrQ6HX7TZ22FbRTS4vkzxPrC2h6JUJoEqpVfrmWRyVIKaO9FG8TS66JdgWxFQglgppEzmXvZsR7UrOkvukU+Qc9m2cJMQ7nI+TjeFB6o1DkbJWSKGVJP7Atd1XU1M8r2Wfz/flI/tJ2wN+APXCczpuX6kUM5S0NNREVmUP+5yS5fbI+0Y8kKaWylHYvfHWawvqJ6HoEmm1v9zXB3KZ0qUkPj1r16cRfOC3qteFr5jRU1Mc8UIEuSZPvpdUBG8s+MTnHrOlD6tKQgRz4CMrft2DFu8q1KKWETimuPitqlefXjX9SPUs3pd+paog0xRtWRqNpHLjdj3dpPsGjsLx/4F+hs6HA1TcG0cVg6Pj7dfOdrT9estfW3L3JLkr+2LzorS4Rab8nPiPmBA5mhZ3g096sa7ev7qBPvht1RtCRnrUnvfveA/RJwjPKJZDUEJLLHNuQNTxnh+fp9SVz9VEp1yav+4u3r/WCSHOhaNUWn/HJJiSEiwb/wFIZBhXwAgAAA==
-X
-get() { curl -sSL --retry 8 --retry-all-errors --retry-delay 15 -o "$2" "https://huggingface.co/$1" || echo "failed $1"; }
-N=istupakov/cohere-transcribe-2.0-nano-onnx/resolve/f9ea5867af8688f80787dc1eac46125de7d4d30b; for f in vocab.txt decoder-model.int8.onnx encoder-model.int8.onnx; do get $N/$f work/better-ears/$f & done
-O=csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0; for f in tokens.txt joiner.int8.onnx decoder.int8.onnx encoder.int8.onnx; do get $O/$f work/ears/$f & done
-curl -sSL -o e.zip https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg &
-(cd m; for v in kokoro-multi-lang-v1_0 vits-piper-pt_BR-faber-medium vits-piper-pt_BR-cadu-medium vits-piper-pt_BR-jeff-medium vits-piper-es_ES-davefx-medium vits-piper-es_MX-claude-high; do curl -sSL --retry 5 -o $v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$v.tar.bz2 && tar xjf $v.tar.bz2 && rm $v.tar.bz2; done; ls) &
-python -m pip -q install onnxruntime numpy scipy 2>&1 | tail -1
-dotnet publish src/Wsr.App -c Release -o app -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; wait
-python -c "import zipfile; z=zipfile.ZipFile('e.zip'); [open('work/ears/'+n.split('/')[-1],'wb').write(z.read(n)) for n in z.namelist() if n.startswith('runtimes/win-x64/native/')]"; cp work/ears/onnxruntime.dll work/better-ears/; ls -la work/ears work/better-ears app/wesimracers.exe
-date +%T; PYTHONIOENCODING=utf8 PYTHONUTF8=1 python lab/speak2.py lab/says.json m sounds; date +%T
-powershell -NoProfile -ExecutionPolicy Bypass -File lab/measure.ps1 -App app/wesimracers.exe -Sounds sounds -Data work -Out out/ears 2>&1; date +%T
-mkdir -p out/some; true; ls out/ears; rm -rf app
+new=$PWD
+git fetch -q --depth 1 origin dacc5ed218ecc3fb6e2fdce8064cd4eeb6e039a7 && git worktree add -q --detach ../before FETCH_HEAD
+mkdir -p ../cost ../cost-old ../his
+cat > ../cost/Program.cs <<'CS'
+using System.Diagnostics;
+using Wsr.Core.Demo; using Wsr.Core.Drawing; using Wsr.Core.Knowledge; using Wsr.Core.Model; using Wsr.Core.Overlays; using Wsr.Core.Race; using Wsr.Core.Settings; using Wsr.Core.Util;
+// cost <settings folder or "start"> <value pixels> [lmu]: what composing, comparing and painting costs in a second of the race, as the host does it
+var isStart = args[0] == "start";
+var settings = isStart ? new AppSettings() : new SettingsStore(args[0]).Current;
+var pixels = float.Parse(args[1]);
+var sim = args.Contains("lmu") ? Sim.LeMansUltimate : Sim.IRacing;
+var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Busy with { Player = 45, Sim = sim }), new Frame());
+simulator.RunUntil(1200, 0.25, frame, now => race.Update(now, simulator.Info));
+var context = new OverlayContext(race) { Heart = new HeartRate(142, race.Now), Chat = SampleRace.Chat };
+var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+var items = AllOverlays.Create().Select(overlay =>
+{
+    var one = settings.Overlay(overlay.Spec, null, sim);
+    if (isStart) one = new OverlaySettings();
+#if !OLD
+    if (isStart) one = new OverlaySettings { TextSize = overlay.Spec.HundredPercent };
+#endif
+    var style = new OverlayStyle(overlay.Spec, one, settings.Look, race.Info, fonts, pixels);
+    var (width, height) = overlay.Measure(context, style);
+    return new Item(overlay, style, new Surface(width, height));
+}).ToArray();
+var dirty = new DirtyRegion();
+const int seconds = 40;
+for (var round = 0; round < 6; round++)
+{
+    foreach (var item in items) (item.Ticks, item.Paints, item.Area, item.Most) = (0, 0, 0, 0);
+    for (var step = 0; step < seconds * 30; step++)
+    {
+        // iRacing speaks 60 times a second, here once for each step.
+        simulator.Step(1 / 30.0, frame);
+        // A driver who brakes hard and lets go slowly, and presses the throttle in a second.
+        var t = simulator.Time % 7;
+        float Ramp(double from, double to) => (float)Math.Clamp((t - from) / (to - from), 0, 1);
+        frame.Player.Throttle = t < 3 ? 1 - Ramp(1.9, 2.05) : MathF.Pow(Ramp(4.3, 5.6), 1.6f);
+        frame.Player.Brake = Ramp(2.0, 2.18) * (1 - (0.75f * MathF.Sqrt(Ramp(2.5, 4.1)))) * (1 - Ramp(4.1, 4.25));
+        race.Update(frame, simulator.Info);
+        foreach (var item in items)
+        {
+            if (step % (30 / item.Overlay.Spec.Rate) != 0) continue;
+            var started = Stopwatch.GetTimestamp();
+            (item.Now, item.Before) = (item.Before, item.Now);
+            item.Now.Begin(item.Surface.Width, item.Surface.Height, item.Style.Background);
+            item.Overlay.Compose(context, item.Style, item.Now);
+            dirty.Clear();
+            if (item.IsFresh) dirty.Add(item.Surface.Bounds);
+            else dirty.Compare(item.Before, item.Now);
+            if (!dirty.IsEmpty)
+            {
+#if OLD
+                Painter.Paint(item.Surface, item.Now, fonts, dirty.Boxes);
+#else
+                if (!item.IsFresh && item.Now.StandsOnSame(item.Before)) Painter.PaintMoving(item.Surface, item.Before, item.Now, fonts, item.Backdrop);
+                else Painter.Paint(item.Surface, item.Now, fonts, dirty.Boxes, item.Backdrop);
+#endif
+                item.Area += dirty.Area;
+                item.Paints++;
+            }
+            item.IsFresh = false;
+            var took = Stopwatch.GetTimestamp() - started;
+            item.Ticks += took;
+            item.Most = Math.Max(item.Most, took);
+        }
+    }
+    foreach (var item in items) item.Best = Math.Min(item.Best, item.Ticks);
+}
+var sum = 0.0;
+foreach (var item in items)
+{
+    var micros = item.Best * 1e6 / Stopwatch.Frequency / seconds;
+    sum += micros;
+    Console.WriteLine($"{item.Overlay.Spec.Id,-10} {item.Surface.Width,4} x {item.Surface.Height,-4} {item.Overlay.Spec.Rate,2} a second: {micros,7:F0} microseconds a second, {item.Best * 1e6 / Stopwatch.Frequency / seconds / item.Overlay.Spec.Rate,6:F1} for a picture, {item.Area / (double)seconds,9:F0} pixels a second");
+}
+Console.WriteLine($"all together {sum:F0} microseconds a second = {sum / 10000:F3} % of one core");
+
+sealed class Item(Overlay overlay, OverlayStyle style, Surface surface)
+{
+    public Overlay Overlay => overlay; public OverlayStyle Style => style; public Surface Surface => surface;
+    public DisplayList Now = new(), Before = new(); public bool IsFresh = true; public long Ticks, Best = long.MaxValue, Area, Most; public int Paints;
+#if !OLD
+    public Backdrop Backdrop { get; } = new();
+#endif
+}
+CS
+cat > ../cost/cost.csproj <<'XML'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><RunAnalyzers>false</RunAnalyzers><AssemblyName>Wsr.Lab</AssemblyName><InvariantGlobalization>true</InvariantGlobalization><AllowUnsafeBlocks>true</AllowUnsafeBlocks><DefineConstants>$(DefineConstants);$(Extra)</DefineConstants><TieredPGO>true</TieredPGO></PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(Work)/src/Wsr.Core/Wsr.Core.csproj" /></ItemGroup>
+</Project>
+XML
+cp ../cost/* ../cost-old/
+echo '{ "format": 1, "general": { "firstRunDone": true }, "look": { "textSize": 0.8 }, "overlays": {' > ../his/settings.json
+for one in relative:1.36 standings:1.3 info:1 weather:1.1 tyres:1.5 map:2 heart:1.5 wind:1.2 chat:1 fuel:1 sectors:1 engineer:1 now:1 alerts:1 rpm:1 delta:1 inputs:1 radar:1 strategy:1; do echo "\"${one%%:*}\": { \"on\": true, \"placed\": true, \"textSize\": ${one##*:} },"; done >> ../his/settings.json
+echo '"none": { } } }' >> ../his/settings.json
+(cd ../cost && dotnet build cost.csproj -c Release -o app -v q -p:Work=$new -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u)
+(cd ../cost-old && dotnet build cost.csproj -c Release -o app -v q -p:Work=$(cd ../before; pwd) -p:Extra=OLD -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u)
+for round in 1 2 3; do
+  for who in cost-old cost; do cp -r ../his ../his-$who-$round; ../$who/app/Wsr.Lab ../his-$who-$round 14.11 > out/$who-$round.txt; echo "$who $round: $(tail -1 out/$who-$round.txt)"; done
+done
+for who in cost-old cost; do cp -r ../his ../his-$who-l; ../$who/app/Wsr.Lab ../his-$who-l 14.11 lmu > out/$who-lmu.txt; echo "$who LMU: $(tail -1 out/$who-lmu.txt)"; done
+echo "start sizes of each version:"; ../cost-old/app/Wsr.Lab start 14.11 | tail -1; ../cost/app/Wsr.Lab start 14.11 | tee out/start.txt | tail -1
+paste <(cut -c1-22,41- out/cost-old-2.txt) <(cut -c41- out/cost-2.txt)

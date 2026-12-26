@@ -30,7 +30,9 @@ public interface IDebugDesk
 /// <summary>The switch that keeps everything for finding a fault, how much that is by now, and the way to be rid of it.</summary>
 internal sealed class DebugCard
 {
-    private const string Delete = "Delete", Words = "debug log record recording save saving microphone audio sound transcription telemetry data stutter";
+    private const string Delete = "Delete", Words = "debug=enabled log recording saved saving microphone audio sound transcription telemetry data storage stutter";
+    /// <summary>Megabytes. Until his own hours say it better.</summary>
+    private const double UsualHour = 100;
     private static readonly (int, string)[] Most = [(1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (20000, "20 GB"), (50000, "50 GB")];
     /// <summary>He has switched it off, or wants to delete the files: is he sure?</summary>
     private bool _asks;
@@ -41,8 +43,9 @@ internal sealed class DebugCard
         var (limits, desk) = (app.Settings.Limits, app.Service<IDebugDesk>());
         var state = desk.State;
         using var card = ui.Card("Debug");
-        var changed = ui.Toggle("Keep everything for finding a fault", ref limits.Debug, "What the game hands out, your voice and what was understood of it, every word of your engineer and why he kept quiet, what the overlays showed, and the log. "
-            + "It stays on this PC. It takes room, so switch it off when you have what you need.", Words);
+        var hour = DebugState.InWords(state.PerHour > 0 ? state.PerHour : UsualHour * 1048576);
+        var changed = ui.Toggle("Keep everything for finding a fault", ref limits.Debug, "The game's own data with the names of all drivers, your voice and what was understood of it, every word of your engineer and why he kept quiet, "
+            + $"what an AI was asked, what the overlays showed, and the log. Never keys, never the chat. It stays on this PC. An hour in a game takes about {hour}, so switch it off when you have what you need.", Words);
         if (changed) _asks = !limits.Debug;
         if (limits.Debug && state.Problem.Length > 0) ui.Notice(state.Problem, UiTheme.Warn, Shapes.Warning);
         if (state.Bytes > 0 && _asks) Ask(ui, desk, state);
@@ -53,8 +56,7 @@ internal sealed class DebugCard
 
     private void DrawFiles(Ui ui, IDebugDesk desk, DebugState state)
     {
-        var perHour = state.PerHour > 0 ? $"About {DebugState.InWords(state.PerHour)} for an hour in a game. " : "";
-        switch (TwoButtons(ui, $"Saved so far: {state.Size}", $"{perHour}One folder for each session. Begin with talk.txt in it.", "Open the folder", ButtonLook.Normal, Delete, enabled: state.Bytes > 0))
+        switch (TwoButtons(ui, $"Saved so far: {state.Size}", "One folder for each session. Begin with talk.txt in it.", "Open the folder", ButtonLook.Normal, Delete, enabled: state.Bytes > 0))
         {
             case 0: ui.Host.OpenLink(desk.Folder); break;
             case 1: _asks = true; break;

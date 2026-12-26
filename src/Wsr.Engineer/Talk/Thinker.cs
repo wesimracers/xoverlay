@@ -36,8 +36,8 @@ internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say
     /// <summary>Learns that a setting is about to change, with an empty text, and then what has changed, see <see cref="AppTools.Told"/>.</summary>
     public Action<string> Changes { get; init; } = static _ => { };
 
-    /// <summary>Learns of every sentence that the AI has written what the check made of it. Without a text the driver never hears it.</summary>
-    public Action<string, Checked> Judged { get; init; } = static (_, _) => { };
+    /// <summary>Learns of a sentence that was wrong, and what has become of it: nothing, or the same with the right number.</summary>
+    public Action<string, Checked> Refused { get; init; } = static (_, _) => { };
 }
 
 /// <summary>
@@ -55,8 +55,6 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private const float MostDriving = 40, MostStanding = 150;
     /// <summary>Seconds after which the line to a service has gone cold.</summary>
     private const double ColdAfter = 90;
-    /// <summary>Nothing is wrong with the sentence, he has only talked long enough.</summary>
-    private static readonly Checked TooMuch = new("", [], []);
 
     private readonly Language _language = Languages.Parse(setup.Settings.Language);
     private readonly string _aside = Guid.NewGuid().ToString("N");
@@ -172,15 +170,13 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
             void Take(string sentence)
             {
-                if (sentence.Length == 0) return;
-                if (length > (driving ? MostDriving : MostStanding))
-                {
-                    inquiry.Judged(sentence, TooMuch);
-                    return;
-                }
+                if (sentence.Length == 0 || length > (driving ? MostDriving : MostStanding)) return;
                 var result = check.Check(sentence, brief: driving);
-                inquiry.Judged(sentence, result);
-                if (result.Problems.Count > 0) wrong.Add((sentence, result.Complaint));
+                if (result.Problems.Count > 0)
+                {
+                    wrong.Add((sentence, result.Complaint));
+                    inquiry.Refused(sentence, result);
+                }
                 isAnswerWrong |= sentences++ == 0 && result is { Text.Length: 0, Problems.Count: > 0 };
                 if (!result.Text.Any(char.IsLetter)) return;
                 length += time.Seconds(result.Text);

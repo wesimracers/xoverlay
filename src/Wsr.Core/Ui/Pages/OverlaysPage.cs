@@ -36,14 +36,16 @@ public sealed class OverlaysPage : Page
 
     /// <param name="any">At least one overlay is on.</param>
     public static string MoveHelp(AppStatus status, bool any) => !any ? "All overlays are off. Switch on first what you want to see."
-        : $"Drag every overlay to where you want it{(status.ArrangedFor.Length > 0 ? $" in {status.ArrangedFor}" : "")}. They snap to edges and to each other; hold Alt to stop that.";
+        : $"Drag every overlay to where you want it{(status.ArrangedFor.Length > 0 ? $" in {status.ArrangedFor}" : "")}. Pull an edge or a corner to change its size, a double click brings the start size back. They snap to edges and to each other; hold Alt to stop that.";
 
     /// <summary>One overlay as it is in one layout, null = the normal one, and in one game.</summary>
-    private sealed class Edited(IAppModel app, LayoutSettings? layout, Sim game, OverlaySpec spec)
+    private sealed class Edited(IAppModel app, LayoutSettings? layout, Sim game, Overlay overlay)
     {
+        private readonly OverlaySpec spec = overlay.Spec;
+        public Overlay Overlay => overlay;
         public OverlaySpec Spec => spec;
         public Sim Game => game;
-        public OverlaySettings Now { get; } = app.Settings.Overlay(spec, layout, game);
+        public OverlaySettings Now { get; } = app.Settings.Overlay(overlay.Spec, layout, game);
         /// <summary>The layout has its own version of it.</summary>
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
 
@@ -52,7 +54,7 @@ public sealed class OverlaysPage : Page
         public void Change(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
         {
             app.Settings.Change(spec, game, change, layout);
-            if (isShape) app.Settings.ForgetSize(spec, layout);
+            if (isShape) app.Settings.ForgetShape(spec, layout);
             app.Save(sameStep);
         }
 
@@ -80,14 +82,14 @@ public sealed class OverlaysPage : Page
             if (Own) layout!.Forget(spec.Id);
             else
             {
-                app.Settings.Change(spec, game, now => (now.Width, now.Height, now.TextSize) = (0, 0, 1));
+                app.Settings.Change(spec, game, now => now.StartAgain(spec));
                 var first = OverlayPlace.Of(app.Settings.EditOverlay(spec));
                 first.PutInto(app.Settings.Overlays[spec.Id] = new() { ShowInGarage = spec.InGarageByDefault });
             }
             app.Save();
         }
 
-        public bool Changed => Now.Rate != 0 || Now.TextSize != 1 || Now.Width != 0 || Now.Height != 0 || Now.SeeThrough is not null || Now.ShowInGarage != spec.InGarageByDefault || Now.Options.Count > 0
+        public bool Changed => Now.Rate != 0 || !Now.IsStart(spec) || Now.SeeThrough is not null || Now.ShowInGarage != spec.InGarageByDefault || Now.Options.Count > 0
             || !Now.ColumnsInOrder(spec).SequenceEqual(new OverlaySettings().ColumnsInOrder(spec));
 
         private List<ColumnSettings> Columns() =>
@@ -125,7 +127,7 @@ public sealed class OverlaysPage : Page
             return;
         }
         var overlay = app.Overlays.FirstOrDefault(known => known.Spec.Id == _chosen) ?? app.Overlays[0];
-        using (ui.Scope(overlay.Spec.Id)) DrawOverlay(ui, app, overlay, new Edited(app, layout, game, overlay.Spec), right);
+        using (ui.Scope(overlay.Spec.Id)) DrawOverlay(ui, app, new Edited(app, layout, game, overlay), right);
     }
 
     // ---- the list ----
@@ -165,7 +167,7 @@ public sealed class OverlaysPage : Page
         if (layout?.When.Game is Sim.None or null) DrawGames(ui, app, game);
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
         using (ui.OneStop("overlays"))
-            foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay.Spec), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
+            foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
         ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
@@ -213,7 +215,7 @@ public sealed class OverlaysPage : Page
 
     // ---- one overlay ----
 
-    private void DrawOverlay(Ui ui, IAppModel app, Overlay overlay, Edited it, Box room)
+    private void DrawOverlay(Ui ui, IAppModel app, Edited it, Box room)
     {
         using (ui.Column(room with { Width = room.Width - ui.Px(12) }))
         {
@@ -228,7 +230,7 @@ public sealed class OverlaysPage : Page
             }
             ui.Paragraph(it.Spec.Purpose, UiTheme.Soft);
             ui.Space(10);
-            DrawPicture(ui, app, overlay, it, room.Height * 45 / 100);
+            DrawPicture(ui, app, it, room.Height * 45 / 100);
             using (ui.Scroll("settings " + it.Spec.Id, Box.FromEdges(room.X, ui.Rest.Y, room.Right, room.Bottom)))
             {
                 if (it.Spec.Columns.Count > 0)
@@ -244,14 +246,14 @@ public sealed class OverlaysPage : Page
         it.Reset();
     }
 
-    private void DrawPicture(Ui ui, IAppModel app, Overlay overlay, Edited it, int most)
+    private void DrawPicture(Ui ui, IAppModel app, Edited it, int most)
     {
-        var margin = ui.Px(20);
+        var (overlay, margin) = (it.Overlay, ui.Px(20));
         // A column that only one game has is shown with a race in that game.
         var only = it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Only ?? Sim.None;
         var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : it.Game != Sim.None ? it.Game : Sim.IRacing);
         var look = app.Settings.Look;
-        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, PixelsOn(app, it.Now), ui.Width - (2 * margin), most - (2 * margin));
+        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin));
         var stage = ui.Take(Math.Clamp((picture?.List.Height ?? 0) + (2 * margin), ui.Px(120), Math.Max(ui.Px(120), most)));
         Preview.Scenery(ui.List, stage);
         var line = ui.Take(ui.Px(it.Spec.Columns.Count > 0 ? 44 : 12));
@@ -300,9 +302,9 @@ public sealed class OverlaysPage : Page
         }
         if (touch.Started && Math.Max(edge, under) >= 0)
         {
-            var column = columns[edge >= 0 ? edge : under];
-            _column = column.Spec.Id;
-            _drag = new Drag(_column, x, column.Width / style.DigitWidth, place.X, edge >= 0);
+            _column = columns[edge >= 0 ? edge : under].Spec.Id;
+            // Its own width: in a wide table it may have got more.
+            _drag = new Drag(_column, x, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, place.X, edge >= 0);
         }
         if (!touch.Held) _drag = null;
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
@@ -417,9 +419,10 @@ public sealed class OverlaysPage : Page
 
     // ---- settings ----
 
-    private static void DrawSettings(Ui ui, IAppModel app, Edited it)
+    private void DrawSettings(Ui ui, IAppModel app, Edited it)
     {
         var (spec, now) = (it.Spec, it.Now);
+        DrawSize(ui, app, it);
         foreach (var option in spec.Options)
         {
             var start = StartOf(option);
@@ -431,17 +434,6 @@ public sealed class OverlaysPage : Page
                 else changed.Options[option.Id] = text;
             }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
         }
-        var percent = (int)MathF.Round(now.TextSize * 100);
-        if (ui.Slider("Size", ref percent, 60, 200, "%", "Compared with the other overlays.")) it.Change(changed => changed.TextSize = percent / 100f, ui.SameStep);
-        if (spec.FreeSize.Width > 0)
-        {
-            var size = OverlayStyle.SizeOf(PixelsOn(app, now), app.Settings.Look, now.TextSize) / 15f;
-            var start = spec.StartSize(now.Options);
-            int startWidth = (int)(start.Width * size), startHeight = (int)(start.Height * size);
-            var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
-            if (ui.Slider("Width", ref width, startWidth / 3, startWidth * 3, "px")) it.Change(changed => changed.Width = width, ui.SameStep);
-            if (ui.Slider("Height", ref height, Math.Max(4, startHeight / 3), startHeight * 3, "px")) it.Change(changed => changed.Height = height, ui.SameStep);
-        }
         var clear = now.SeeThrough ?? spec.SeeThrough;
         if (ui.Toggle("See-through", ref clear, "The game stays visible behind it.")) it.Change(changed => changed.SeeThrough = clear == spec.SeeThrough ? null : clear);
         var garage = now.ShowInGarage;
@@ -452,11 +444,30 @@ public sealed class OverlaysPage : Page
         if (ui.Choice("Refresh", ref rate, rates, "Less often is calmer and costs the game less.")) it.Change(changed => changed.Rate = rate);
     }
 
-    /// <summary>See <see cref="Screen.ValuePixels"/>: on the monitor where the overlay stands.</summary>
-    private static float PixelsOn(IAppModel app, OverlaySettings settings)
+    /// <summary>One size for all of it, and the room that it fills, in pixels as it stands there. The same as pulling its corner and its edges on the screen.</summary>
+    private void DrawSize(Ui ui, IAppModel app, Edited it)
+    {
+        var (spec, now, screen) = (it.Spec, it.Now, ScreenOf(app, it.Now));
+        var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));
+        var smallest = Math.Max(50, sizing.LeastPercent);
+        var percent = Math.Max(smallest, now.PercentOf(spec));
+        if (ui.Slider("Size", ref percent, smallest, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
+        if (!sizing.KeepsShape)
+        {
+            var (start, least, (width, height)) = (sizing.Start, sizing.Least, sizing.Now);
+            if (ui.Slider("Width", ref width, least.Width, Math.Max(width, Math.Min(screen.Area.Width, 3 * start.Width)), "px")) Take(sizing.To(width, sizing.Now.Height, Edges.Right, out _));
+            if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "Or pull its edges while you move the overlays.")) Take(sizing.To(sizing.Now.Width, height, Edges.Bottom, out _));
+        }
+        if (!now.IsStart(spec) && ui.Link("Back to the start size")) it.Change(changed => changed.StartAgain(spec));
+
+        void Take(OverlaySettings settings) => it.Change(changed => changed.SetSize(settings), ui.SameStep);
+    }
+
+    /// <summary>The monitor where the overlay stands.</summary>
+    private static Screen ScreenOf(IAppModel app, OverlaySettings settings)
     {
         var screens = app.Service<IDesktop>().Screens;
-        return Placement.Home(settings, screens, screens[0]).ValuePixels(app.Settings.Look);
+        return Placement.Home(settings, screens, screens[0]);
     }
 
     private static string Times(int perSecond) => perSecond switch { 1 => "once a second", 2 => "twice a second", _ => $"{perSecond} times a second" };
@@ -584,7 +595,7 @@ public sealed class OverlaysPage : Page
         foreach (var overlay in app.Overlays)
         {
             var layout = onScreen?.Overlays.ContainsKey(overlay.Spec.Id) == true ? onScreen : null;
-            var it = new Edited(app, layout, layout?.When.Game is Sim.None or null ? GameOf(app) : layout.When.Game, overlay.Spec);
+            var it = new Edited(app, layout, layout?.When.Game is Sim.None or null ? GameOf(app) : layout.When.Game, overlay);
             using (ui.Scope(it.Spec.Id))
             using (ui.Card(it.Spec.Title))
             {
