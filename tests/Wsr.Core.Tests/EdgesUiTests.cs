@@ -36,7 +36,7 @@ public sealed class EdgesUiTests : IUiHost
             }
         }
         Assert.Equal(_ui.Nodes.Count(node => node.Focusable), reached.Count);
-        Assert.Equal(["Engineer", "Small", "Speak after", "Voice", "Quiet", "Normal", "Track", "API key", "Save", "Erase", "Lap 1, Time 1:40", "Lap 2, Time 1:41"],
+        Assert.Equal(["Engineer", "Small", "Speak after", "Speak after, exact", "Voice", "Quiet", "Normal", "Track", "API key", "Save", "Erase", "Lap 1, Time 1:40", "Lap 2, Time 1:41"],
             _ui.Nodes.Where(node => node.Focusable && _ui.Nodes.Find(parent => parent.Id == node.Parent)?.Role != UiRole.Menu).Select(node => node.Name));
 
         void Press(UiKey key) => Draw(new UiEvent(UiEventKind.Key, Key: key));

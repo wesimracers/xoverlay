@@ -65,7 +65,7 @@ public sealed class BrainMannerTests
         Answers(1);
         await OtherAi.Brain("anthropic", _web, _till).RunAsync(Ask(model, new Manner(Effort.Low, still), isWaitedFor));
         var body = Sent(0);
-        Assert.Equal(isAsked, body.GetProperty("system")[0].GetProperty("text").GetString()!.TrimEnd().EndsWith("look up before you reply.", StringComparison.Ordinal));
+        Assert.Equal(isAsked, body.GetProperty("system").EnumerateArray().Last().GetProperty("text").GetString()!.TrimEnd().EndsWith("look up before you reply.", StringComparison.Ordinal));
         Assert.Equal(model == "claude-haiku-5-5" ? "disabled" : "adaptive", body.GetProperty("thinking").GetProperty("type").GetString());
     }
 

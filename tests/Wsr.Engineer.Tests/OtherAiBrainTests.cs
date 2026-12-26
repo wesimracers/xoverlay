@@ -450,6 +450,27 @@ public sealed class OtherAiBrainTests
         Assert.Equal(2, _till.All.Count);
     }
 
+    /// <summary>What it keeps is found again only up to the first other letter. So the long part that never changes has a mark of its own, and the language stands behind it.</summary>
+    [Fact]
+    public async Task Claude_finds_the_rules_again_when_the_driver_goes_on_in_another_language()
+    {
+        var (address, model) = OtherAi.Of("anthropic");
+        var claude = OtherAi.Brain("anthropic", _web, _till);
+        List<string> kept = [], ends = [];
+        foreach (var ending in (string[])["Always speak English.", "Fale sempre português."])
+        {
+            _web.On(address, _ => OtherAi.Stream(Begin("anthropic")));
+            await claude.FailAsync(OtherAi.Ask(model, Question) with { Ending = ending });
+            var system = LastBody().GetProperty("system").EnumerateArray().ToList();
+            Assert.Equal("1h", system[0].GetProperty("cache_control").GetProperty("ttl").GetString());
+            Assert.All(system.Skip(1), part => Assert.False(part.TryGetProperty("cache_control", out _)));
+            kept.Add($"{LastBody().GetProperty("tools").GetRawText()}{system[0].GetRawText()}");
+            ends.Add(system[1].GetProperty("text").GetString()!);
+        }
+        Assert.Single(kept.Distinct());
+        Assert.Equal(["Always speak English.", "Fale sempre português."], ends);
+    }
+
     [Theory]
     [InlineData("anthropic")]
     [InlineData("google")]

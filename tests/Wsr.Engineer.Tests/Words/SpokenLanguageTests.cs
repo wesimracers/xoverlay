@@ -93,7 +93,7 @@ public sealed class SpokenLanguageTests
         var stage = new TalkStage();
         stage.Brain.Script.Enqueue(["Você perde mais na saída da curva três."]);
         stage.Ask("Onde é que eu perco mais tempo, e por quê?").UntilSilent();
-        Assert.Contains("Fale sempre português do Brasil", stage.Brain.Requests[0].Rules, StringComparison.Ordinal);
+        Assert.Contains("Fale sempre português do Brasil", stage.Brain.Requests[0].WholeRules(), StringComparison.Ordinal);
     }
 
     /// <summary>A voice for English that reads Spanish out is what he complained about. The words then stand on the card, in the language he has chosen.</summary>

@@ -145,9 +145,18 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteStartArray("system");
         json.WriteStartObject();
         json.WriteString("type", "text");
-        json.WriteString("text", how is { Hurries: true } && request.IsWaitedFor ? $"{request.Rules}\n\n{Legend}\n\n{AtOnce}" : $"{request.Rules}\n\n{Legend}");
+        json.WriteString("text", $"{request.Rules}\n\n{Legend}");
+        // All of it up to here is the same in every language: whoever goes on in another one pays for the rest only.
         WriteCacheMark(json);
         json.WriteEndObject();
+        foreach (var part in (string[])[request.Ending, how is { Hurries: true } && request.IsWaitedFor ? AtOnce : ""])
+        {
+            if (part.Length == 0) continue;
+            json.WriteStartObject();
+            json.WriteString("type", "text");
+            json.WriteString("text", part);
+            json.WriteEndObject();
+        }
         json.WriteEndArray();
     }
 

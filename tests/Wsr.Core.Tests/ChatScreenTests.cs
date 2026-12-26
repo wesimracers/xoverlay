@@ -94,6 +94,36 @@ public sealed class ChatScreenTests
         }
     }
 
+    /// <summary>"A similar option to show it in a square, similar to wind": side by side the two look like one row, in every size. Nothing is cut off, and the number is the largest thing in it.</summary>
+    [Fact]
+    public void The_pulse_can_stand_in_a_box_as_large_as_the_one_of_the_wind()
+    {
+        var (heart, wind) = (new HeartOverlay(), new WindOverlay());
+        var settings = new OverlaySettings { Options = { ["look"] = "box", ["highest"] = "150" } };
+        foreach (var pixels in (float[])[11, 14.11f, 20, 40])
+        {
+            var (style, beside) = (Dress(heart, settings, pixels), Dress(wind, new() { Options = { ["number"] = "on" } }, pixels));
+            Assert.Equal(wind.Measure(_context, beside).Height, heart.Measure(_context, style).Height);
+            Assert.InRange(heart.Measure(_context, style).Width, wind.Measure(_context, beside).Width, wind.Measure(_context, beside).Width * 1.1f);
+            foreach (var (beats, text, color) in ((int, string, Rgba)[])[(142, "142", style.Theme.Loss), (100, "100", style.Theme.Key), (0, "--", style.Theme.Off)])
+            {
+                _context.Heart = new HeartRate(beats, _context.Race.Now);
+                var list = CockpitStage.Draw(_context, heart, style, new DisplayList());
+                Assert.Equal([text, "bpm"], ViewsStage.Texts(list));
+                Assert.Empty(CockpitStage.CutOff(list));
+                Assert.Empty(CockpitStage.Covered(list));
+                var parts = list.Commands.ToArray();
+                Assert.Equal(color, parts.Single(part => part.Kind == DrawKind.Text && list.TextOf(part).SequenceEqual(text)).Color);
+                var inks = parts.Where(static part => part.Kind != DrawKind.Fill).Select(part => CockpitStage.InkOf(list, part)).ToList();
+                Assert.All(inks, ink => Assert.Equal(ink, ink.Intersect(new Box(0, 0, list.Width, list.Height))));
+                for (var i = 0; i < inks.Count; i++)
+                    for (var other = 0; other < i; other++) Assert.True(inks[i].Intersect(inks[other]).IsEmpty, $"{pixels}: {i} lies on {other}");
+            }
+        }
+
+        OverlayStyle Dress(Overlay overlay, OverlaySettings own, float pixels) => new(overlay.Spec, own, new LookSettings(), _context.Race.Info, CockpitStage.Fonts, pixels);
+    }
+
     [Fact]
     public void Both_overlays_draw_without_using_memory()
     {

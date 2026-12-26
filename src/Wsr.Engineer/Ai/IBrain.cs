@@ -33,6 +33,13 @@ public sealed record ToolAnswered(string CallId, string Name, string ResultJson,
 public sealed record BrainRequest(string Model, Manner Manner, string Rules, IReadOnlyList<ToolSpec> Tools, IReadOnlyList<BrainItem> History,
     int MaxOutputTokens, string CacheKey, JsonElement? AnswerSchema = null, bool MayLookUp = true)
 {
+    /// <summary>What belongs to the rules and is another one from talk to talk, for example the language. It stands behind them, so that the services find the long part in front of it again.</summary>
+    public string Ending { get; init; } = "";
+
+    /// <summary>Both, for a service that finds the beginning of a text again by itself.</summary>
+    /// <param name="own">What this service needs to be told, the same in every talk.</param>
+    public string WholeRules(string own = "") => string.Join("\n\n", ((string[])[Rules, own, Ending]).Where(static part => part.Length > 0));
+
     /// <summary>What seldom changes in the race, as JSON. It goes before the conversation, so the services keep it like the rules. Empty = nothing.</summary>
     public string Background { get; init; } = "";
 

@@ -16,7 +16,8 @@ public enum UiCursor : byte { Arrow, Hand, Text, Move, SizeColumn }
 /// <param name="Text">What is in it at the moment it is opened.</param>
 /// <param name="Place">Room for the text, without the frame.</param>
 /// <param name="InSight">The part of it that is not scrolled away.</param>
-public readonly record struct EditBox(int Id, string Text, string Placeholder, Box Place, Box InSight, bool Secret, int Most);
+/// <param name="IsNumber">The click that opens it chooses all of it, so that what is typed takes its place.</param>
+public readonly record struct EditBox(int Id, string Text, string Placeholder, Box Place, Box InSight, bool Secret, int Most, bool IsNumber = false);
 
 /// <summary>What the settings screen needs from Windows.</summary>
 public interface IUiHost

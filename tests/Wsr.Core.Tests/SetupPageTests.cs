@@ -107,7 +107,7 @@ public sealed class SetupPageTests
     {
         var evening = Two();
         // The slider is on the right side of its line: a long evening has many runs.
-        var window = new SetupWindow(evening, 860, 560).Click("How long will you drive?", right: 470);
+        var window = new SetupWindow(evening, 860, 560).Click("How long will you drive?", right: 420);
         Down("Start").Click("Start");
         Assert.InRange(evening.View.Test!.Runs.Count, 9, 99);
         Assert.Contains("Drive 3 clean laps", window.Text, StringComparison.Ordinal);

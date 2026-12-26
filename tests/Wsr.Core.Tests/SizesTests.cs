@@ -79,32 +79,29 @@ public sealed class SizesTests : WithFolder
     }
 
     /// <summary>
-    /// The numbers are what the version before drew with these settings on a screen like his. Its columns were wider, with an empty place at the right. He has lined his overlays up edge to edge, so each one
-    /// keeps its box, and its columns share the room.
+    /// One version kept every table from an earlier one as wide as it had been, although its columns had become narrower, and wrote "wide": 0 for that. The room stood between the columns: "it is very big right now,
+    /// I definitely don't like it". Now a table is as wide as its columns need, whatever the file says.
     /// </summary>
     [Theory]
-    [InlineData(Sim.IRacing, "", 326, 366, 264, 314, 256)]
-    [InlineData(Sim.LeMansUltimate, "", 274, 400, 307, 314, 256)]
-    [InlineData(Sim.IRacing, "name best average gap level condition", 566, 562, 314, 314, 344)]
-    [InlineData(Sim.LeMansUltimate, "name best average gap level condition", 514, 596, 357, 314, 344)]
-    public void A_table_from_an_earlier_version_keeps_its_box_to_the_pixel(Sim game, string columns, int relative, int standings, int fuel, int info, int weather)
+    [InlineData(Sim.IRacing, 1, "")]
+    [InlineData(Sim.IRacing, 2, "")]
+    [InlineData(Sim.LeMansUltimate, 2, "name best average gap level condition")]
+    public void After_the_update_the_columns_of_a_table_stand_as_close_as_designed(Sim game, int format, string columns)
     {
         string[] tables = ["relative", "standings", "fuel", "info", "weather"];
         var overlays = new JsonObject();
         foreach (var id in tables)
-            overlays[id] = new JsonObject { ["on"] = true, ["textSize"] = 1.25, ["columns"] = new JsonArray([.. columns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(column => new JsonObject { ["id"] = column })]) };
-        System.IO.File.WriteAllText(File, new JsonObject { ["format"] = 1, ["look"] = new JsonObject { ["textSize"] = 0.8 }, ["overlays"] = overlays }.ToJsonString());
+            overlays[id] = new JsonObject { ["on"] = true, ["textSize"] = 1.25, ["wide"] = format == 2 ? 0 : 1, ["columns"] = new JsonArray([.. columns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(column => new JsonObject { ["id"] = column })]) };
+        System.IO.File.WriteAllText(File, new JsonObject { ["format"] = format, ["look"] = new JsonObject { ["textSize"] = format == 1 ? 0.8 : 1 }, ["overlays"] = overlays }.ToJsonString());
         var settings = new SettingsStore(_folder).Current;
         var context = SampleRace.Make(DemoScript.Busy with { Sim = game, Player = 45 });
-        Assert.Equal([relative, standings, fuel, info, weather], tables.Select(id => WidthOf(id, settings.Overlays[id])));
-        // From here on it is his own size: twice as large is twice as wide.
-        var twice = new Sizing(Take("info").Overlay, context, settings.Overlays["info"], Look, CockpitStage.Fonts, 14.11f).Drawn(2);
-        Assert.InRange(WidthOf("info", twice), (2 * info) - 8, (2 * info) + 8);
-
-        int WidthOf(string id, OverlaySettings one)
+        foreach (var id in tables)
         {
             var overlay = Take(id).Overlay;
-            return overlay.Measure(context, new OverlayStyle(overlay.Spec, one, Look, context.Race.Info, CockpitStage.Fonts, 14.11f)).Width;
+            var style = new OverlayStyle(overlay.Spec, settings.Overlays[id], Look, context.Race.Info, CockpitStage.Fonts, 14.11f);
+            var places = style.Columns.ToArray();
+            Assert.All(places.Zip(places.Skip(1)), pair => Assert.Equal(style.Space, pair.Second.X - pair.First.X - pair.First.Width));
+            Assert.Equal((1f, style.Space), (settings.Overlays[id].Wide, style.Between));
         }
     }
 
@@ -126,9 +123,8 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(2.4f, settings.Overlays["info"].TextSize, 0.0001f);
         Assert.Equal(1, settings.Stream.Page.Look.TextSize);
         // Pulled with a version that had not translated everything yet.
-        Assert.Equal((0f, 1.4f), (settings.Overlays["info"].Wide, settings.Overlays["weather"].Wide));
-        // What the version before drew for them.
-        Assert.Equal((809, 359), (WidthOf(viewers), WidthOf(phone)));
+        Assert.Equal((1f, 1.4f), (settings.Overlays["info"].Wide, settings.Overlays["weather"].Wide));
+        Assert.Equal((WidthOf(new() { TextSize = 1.8f }), WidthOf(new() { TextSize = 0.8f })), (WidthOf(viewers), WidthOf(phone)));
 
         static int WidthOf(OverlaySettings one)
         {
@@ -219,7 +215,8 @@ public sealed class SizesTests : WithFolder
         var stage = new Stage(app, [new LookPage(), new OverlaysPage()]).Open("Look").Wait();
         var name = stage.Find("Size of all overlays")!.Value;
         stage.Click(name.X + 5, name.Y + 5).Key(UiKey.Tab);
-        for (var i = 0; i < 3 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(UiKey.Tab).Key(UiKey.PageUp);
+        // Every bar and its box are a stop of their own.
+        for (var i = 0; i < 6 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(UiKey.Tab).Key(UiKey.PageUp);
         Assert.Equal((110, 165, 110, 1f), (Percent(0, Sim.IRacing), Percent(0, Sim.LeMansUltimate), Percent(1, Sim.IRacing), app.Settings.Look.TextSize));
         Assert.True(stage.Shows("110 %"));
         stage.Click("Every overlay at 100 %");
@@ -447,6 +444,83 @@ public sealed class SizesTests : WithFolder
         Assert.InRange(gaps.Max() - gaps.Min(), 0, 1);
     }
 
+    /// <summary>"Each widget allow user to select the column spacing": some like air, he does not. In every table and every size nothing is cut off and nothing lies on something else, also with one pixel.</summary>
+    [Theory]
+    [InlineData("relative")]
+    [InlineData("standings")]
+    [InlineData("fuel")]
+    [InlineData("info")]
+    [InlineData("weather")]
+    [InlineData("sectors")]
+    public void He_chooses_how_far_the_columns_of_a_table_stand_apart(string id)
+    {
+        var (overlay, context) = Take(id);
+        foreach (var pixels in (float[])[11, 14.11f, 23.42f, 40])
+        {
+            var start = Of(overlay, Start(overlay), pixels);
+            var last = 0;
+            foreach (var space in (int[])[1, 2, start.Between, start.Between + 9, 30])
+            {
+                var settings = start.Spaced(space);
+                var style = CockpitStage.Dress(overlay, context.Race.Info, pixels, settings);
+                var places = style.Columns.ToArray();
+                var where = $"{id} at {pixels} with {space} pixels";
+                Assert.All(places.Zip(places.Skip(1)), pair => Assert.True(pair.Second.X - pair.First.X - pair.First.Width == space, where));
+                Assert.Equal((space, start.Now.Height, settings.TextSize), (Of(overlay, settings, pixels).Between, overlay.Measure(context, style).Height, Start(overlay).TextSize));
+                var width = overlay.Measure(context, style).Width;
+                Assert.True(space == start.Between ? width == start.Now.Width : last == 0 || width > last, $"{where}: {width} after {last}");
+                last = width;
+                var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
+                Assert.True(CockpitStage.CutOff(list) is [], $"{where}: {string.Join(", ", CockpitStage.CutOff(list))}");
+                Assert.True(CockpitStage.Covered(list) is [], $"{where}: something lies on {string.Join(", ", CockpitStage.Covered(list))}");
+            }
+        }
+    }
+
+    /// <summary>He has pulled it wider and wants its columns closer again: the air goes, and long names keep the room they have got. When he pulls it afterwards, that comes on top.</summary>
+    [Fact]
+    public void Closer_columns_take_the_air_away_and_leave_the_names_their_room()
+    {
+        var overlay = Take("standings").Overlay;
+        var start = new OverlaySettings { Columns = [new() { Id = "name" }] };
+        var pulled = Of(overlay, start).To(Of(overlay, start).Now.Width * 3, 200, Edges.Right, out _);
+        var before = CockpitStage.Dress(overlay, Race.Value.Race.Info, 15, pulled);
+        Assert.True(before.Between > 3 * before.Space && before.LongerNames > 0);
+        var close = Of(overlay, pulled).Spaced(3);
+        var after = CockpitStage.Dress(overlay, Race.Value.Race.Info, 15, close);
+        Assert.Equal((3, before.Value.Size), (after.Space, after.Value.Size));
+        Assert.InRange(after.Between, 3, 4);
+        Assert.InRange(NameOf(after), NameOf(before) - 2, NameOf(before) + 2);
+        var again = Of(overlay, close).To(Of(overlay, close).Now.Width + 200, Of(overlay, close).Now.Height, Edges.Right, out var got);
+        Assert.InRange(got.Width, Of(overlay, close).Now.Width + 199, Of(overlay, close).Now.Width + 201);
+        Assert.True(Of(overlay, again).Between > 8);
+
+        static int NameOf(OverlayStyle style) => style.Columns.ToArray().Single(static column => column.Spec.Id == "name").Width;
+    }
+
+    /// <summary>On its page, in pixels, for this widget alone and in all games. "Reset" brings back what was designed.</summary>
+    [Fact]
+    public void The_space_between_columns_is_a_setting_of_every_table_and_of_nothing_else()
+    {
+        var app = new StandInApp();
+        app.Settings.General.FirstRunDone = true;
+        app.Settings.Meet(Sim.IRacing);
+        app.Settings.Meet(Sim.LeMansUltimate);
+        var hands = new Hands([new OverlaysPage()], app);
+        Assert.Equal(["Fuel", "Info", "Relative", "Sectors", "Standings", "Weather"], hands.All().Where(static one => one.Id.EndsWith("/ Space between columns", StringComparison.Ordinal)).Select(static one => one.Id.Split(" / ")[1]).Order());
+        var usual = Value("Relative", "Space between columns");
+        var wide = int.Parse(Value("Relative", "Width").Split(' ')[0], CultureInfo.InvariantCulture);
+        hands.Set("Overlays / Relative / Space between columns", "1");
+        Assert.Equal(("1 px", usual), (Value("Relative", "Space between columns"), Value("Standings", "Space between columns")));
+        Assert.InRange(int.Parse(Value("Relative", "Width").Split(' ')[0], CultureInfo.InvariantCulture), wide / 2, wide - 20);
+        var relative = Specs.Single(static spec => spec.Id == "relative");
+        Assert.True(app.Settings.Overlay(relative).ColumnSpace < 0.4f && app.Settings.Overlay(relative, null, Sim.LeMansUltimate).ColumnSpace < 0.4f);
+        new Stage(app, [new OverlaysPage()]).Open("Overlays").Wait().Click("Relative").Click("Reset");
+        Assert.Equal(usual, Value("Relative", "Space between columns"));
+
+        string Value(string overlay, string setting) => hands.All().Single(one => one.Id == $"Overlays / {overlay} / {setting}").Value;
+    }
+
     /// <summary>The same as pulling it on the screen, in numbers. An AI does it this way when he asks for it.</summary>
     [Fact]
     public void The_page_gives_an_overlay_its_size_its_width_and_its_height_and_has_a_way_back()
@@ -478,6 +552,42 @@ public sealed class SizesTests : WithFolder
 
         string Value(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}").Value;
         (int Width, int Height) Now() => new Sizing(weather, Race.Value, app.Settings.Overlay(weather.Spec), app.Settings.Look, CockpitStage.Fonts, pixels).Now;
+    }
+
+    /// <summary>"It is impossible to be precise": beside every bar stands the number in a box, one click chooses it, and what he types is what he gets.</summary>
+    [Fact]
+    public void He_types_the_exact_number_beside_the_bar()
+    {
+        var app = new StandInApp();
+        app.Settings.General.FirstRunDone = true;
+        app.Settings.EditOverlay(Take("weather").Overlay.Spec).On = true;
+        var hands = new Hands([new OverlaysPage()], app);
+        var stage = new Stage(app, [new OverlaysPage(), new EngineerPage()]).Open("Overlays").Wait().Click("Weather");
+        var (least, most) = (Of("Width").Allowed.Split(' ')[0], Of("Width").Allowed.Split(' ')[2]);
+        foreach (var (typed, now) in ((string, string)[])[("503", "503 px"), ("417 px", "417 px"), (" 1.000 ", $"{most} px"), ("421,4", "421 px"), ("wide", "421 px"), ("5", $"{least} px"), ("512", "512 px")])
+        {
+            stage.Click(Of("Width").Value).Type(typed).Key(UiKey.Enter);
+            Assert.Equal((now, true), (Of("Width").Value, stage.Shows(now)));
+        }
+        // Escape forgets what he has typed, and whoever goes on to the next box has meant it.
+        stage.Click("512 px").Type("600").Key(UiKey.Escape);
+        Assert.Equal("512 px", Of("Width").Value);
+        stage.Click("512 px").Type("601").Key(UiKey.Tab);
+        Assert.Equal("601 px", Of("Width").Value);
+        stage.Click(Of("Space between columns").Value).Type("3").Key(UiKey.Enter);
+        Assert.Equal("3 px", Of("Space between columns").Value);
+        // One digit more, without typing all of it again: the second click puts the cursor where he points.
+        var box = stage.Find(Of("Size").Value)!.Value;
+        stage.Click(box.X + 60, box.Y + (box.Height / 2)).Click(box.X + 60, box.Y + (box.Height / 2)).Key(UiKey.End).Key(UiKey.Backspace).Type("3").Key(UiKey.Enter);
+        Assert.EndsWith("3 %", Of("Size").Value, StringComparison.Ordinal);
+
+        app.Settings.Engineer.On = true;
+        app.Settings.Engineer.SpeakPlace = SpeakPlace.AfterCorner;
+        stage.Open("Engineer").Wait();
+        stage.ScrollTo("Wait after the corner", 500, 400).Click($"{app.Settings.Engineer.SpeakDelay:F1} s").Type("0,7").Key(UiKey.Enter);
+        Assert.Equal(0.7f, app.Settings.Engineer.SpeakDelay, 0.001f);
+
+        PageSetting Of(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}");
     }
 
     /// <summary>A monitor on which 100 % is hardly larger than what can be read: below that nothing would get smaller, so the page does not offer it.</summary>

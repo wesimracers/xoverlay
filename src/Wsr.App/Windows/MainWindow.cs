@@ -203,7 +203,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _editor ??= new TextEditor(Handle, box, _ui.Body, Draw, Pasted);
         if (_editor.Handle == 0) return;
         if (_editor.Follow(box)) User32.InvalidateRect(Handle, 0, 0);
-        if (isNew) _editor.TakeKeyboard(selectAll: !clicked);
+        if (isNew) _editor.TakeKeyboard(selectAll: !clicked || box.IsNumber);
     }
 
     private void TellScreenReader(UiNode[] nodes)
@@ -336,7 +336,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 if (_editor is null || _editor == before) return 0;
                 // From here on the mouse belongs to the text field, so the page would never hear of the release.
                 Draw(new UiEvent(UiEventKind.Up, x, y));
-                _editor?.Click(x);
+                // In a number the click has chosen all of it. A second one puts the cursor between its digits.
+                if (_wanted is not { IsNumber: true }) _editor?.Click(x);
                 return 0;
             case User32.WM_SETFOCUS when _editor is { Handle: not 0 } editor:
                 User32.SetFocus(editor.Handle);

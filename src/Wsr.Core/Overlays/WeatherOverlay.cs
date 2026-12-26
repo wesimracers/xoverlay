@@ -21,12 +21,12 @@ public sealed class WeatherOverlay : Overlay
         Id = "weather", Title = "Weather", Purpose = "What does the track do, and is it time for other tyres?", Rate = 1, OnByDefault = true, InGarageByDefault = true,
         Columns =
         [
-            new("air", "AIR", "Air temperature", 4, Align: TextAlign.Left) { Before = 3.8f },
-            new("track", "TRACK", "Track temperature (an arrow: it changes)", 4.4f, Align: TextAlign.Left) { Before = 5 },
-            new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.3f, Align: TextAlign.Center) { Before = 5.6f },
-            new("condition", "STATE", "The game's own word for it", 12.2f, OnByDefault: false, Align: TextAlign.Left) { Before = 11 },
-            new("rain", "RAIN", "How hard it rains (or in how many minutes)", 5.6f, Align: TextAlign.Left) { Before = 5.8f },
-            new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 7.4f) { Before = 9.4f },
+            new("air", "AIR", "Air temperature", 4, Align: TextAlign.Left),
+            new("track", "TRACK", "Track temperature (an arrow: it changes)", 4.4f, Align: TextAlign.Left),
+            new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.3f, Align: TextAlign.Center),
+            new("condition", "STATE", "The game's own word for it", 12.2f, OnByDefault: false, Align: TextAlign.Left),
+            new("rain", "RAIN", "How hard it rains (or in how many minutes)", 5.6f, Align: TextAlign.Left),
+            new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 7.4f),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };

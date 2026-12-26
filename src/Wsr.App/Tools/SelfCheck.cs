@@ -290,9 +290,13 @@ internal sealed class SelfCheck
         using var overlay = new OverlayWindow("check", new Box(20, 20, 60, 30), Glass.Solid, clickThrough: false, passive: false);
         overlay.Show(true);
         Pump(TimeSpan.FromMilliseconds(100));
-        Expect(User32.GetForegroundWindow() == before, "a window over the game took the keyboard");
+        var now = User32.GetForegroundWindow();
+        // Somebody works on this PC meanwhile and may have clicked into another program at this very moment. Only a window of ours would be a fault of ours.
+        Expect(now == before || !IsOurs(now), "a window over the game took the keyboard");
         return "appear without taking the keyboard";
     }
+
+    private static bool IsOurs(nint window) => window != 0 && User32.GetWindowThreadProcessId(window, out var process) != 0 && process == Environment.ProcessId;
 
     /// <summary>Whatever the user has copied stays as it is.</summary>
     private static string Clipboard()

@@ -33,7 +33,8 @@ public sealed partial class ChatDesk
         {
             if (_strap is { } strap && _world.Straps is { } radio) Start(() => StrapLine.HoldAsync(radio, strap, link.Show, link.Tell, now => Post(() => Moved(now)), _world.Time, link.Stop.Token));
             else if (_world.Secrets.Read(Pulsoid.Widget) is { Length: > 0 } widget) Start(() => Pulsoid.WatchAsync(_world.Web, widget, link.Show, link.Tell, _world.Time, link.Stop.Token));
-            else link.Tell(Health.Attention, "Choose your strap first.");
+            // He can do nothing about it in the car, so it is no alarm on the way to the start: the page says it.
+            else link.Tell(Health.Waiting, "Choose your strap first.");
         });
         if (ShowsHeart()) TakeOldWidget();
     }

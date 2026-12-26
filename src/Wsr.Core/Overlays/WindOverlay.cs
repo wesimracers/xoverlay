@@ -48,6 +48,13 @@ public sealed class WindOverlay : Overlay
         return (Math.Max(whole, number), whole + (number > 0 ? style.RowHeight - style.Unit : 0));
     }
 
+    /// <summary>The box with the car and the speed under it, as large as it is in this text size, and where the line under the picture stands. For a neighbour that shall look like it.</summary>
+    internal static (int Width, int Height, Box Line) TwinOf(OverlayStyle style)
+    {
+        var whole = 2 * SizesOf(style).Half;
+        return (whole, whole + style.RowHeight - style.Unit, new Box(0, whole - style.Unit, whole, style.RowHeight - style.Unit));
+    }
+
     private static bool IsFlat(OverlayStyle style) => style.Choice("look") == "line";
 
     private static int Wide(SizedFont font, ReadOnlySpan<char> text) => (int)MathF.Ceiling(font.Measure(text));

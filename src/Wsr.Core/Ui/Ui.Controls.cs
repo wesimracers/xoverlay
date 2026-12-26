@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wsr.Core.Drawing;
 
 namespace Wsr.Core.Ui;
@@ -115,18 +116,24 @@ public sealed partial class Ui
         return Changed();
     }
 
+    /// <summary>A bar for moving it roughly, and beside it a box in which he types the exact number.</summary>
+    /// <param name="step">Of the bar and its keys. What is typed counts as it is, with as many decimals as the step has.</param>
     public bool Slider(string title, ref float value, float min, float max, float step, string unit, string help = "")
     {
         if (!Row(title, help, RowControl, out var place)) return false;
         var id = Id(title);
-        var numberWidth = Px(64);
-        var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), place.Width - numberWidth - Px(12), Px(4));
+        var box = new Box(place.Right - Px(92), place.Y + ((place.Height - Px(30)) / 2), Px(92), Px(30));
+        var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), box.X - place.X - Px(20), Px(4));
         var touch = Interact(id, new Box(track.X - Px(8), place.Y, track.Width + Px(16), place.Height), ownKeys: true);
         var next = value;
         var keys = !touch.Focused || _event.Kind != UiEventKind.Key || _event.Alt ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
         if (touch.Held && track.Width > 0) next = min + ((_mouseX - track.X) / (float)track.Width * (max - min));
-        if (Asked(id, UiActionKind.Set)) next = _asked.Number;
-        if (touch.Held || keys != 0 || next != value) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
+        if (touch.Held || keys != 0) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
+        var decimals = step >= 1 ? 0 : step >= 0.1f ? 1 : 2;
+        if (Asked(id, UiActionKind.Set)) next = Math.Clamp(MathF.Round(_asked.Number, decimals), min, max);
+        var typed = next.ToString("F" + decimals, CultureInfo.InvariantCulture);
+        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.Slider, title, place with { Width = box.X - place.X }) { Value = unit.Length > 0 ? $"{typed} {unit}" : typed, Number = (next, min, max, step), Focusable = true });
+        if (TextBoxAt(box, $"{title}, exact", ref typed, most: 12, unit: unit) && NumberIn(typed, decimals == 0) is { } exact) next = Math.Clamp(MathF.Round(exact, decimals), min, max);
         var share = max > min ? Math.Clamp((next - min) / (max - min), 0, 1) : 0;
         var knob = Px(16);
         var at = track.X + (int)(share * track.Width);
@@ -136,21 +143,26 @@ public sealed partial class Ui
         List.Fill(ball, touch.Hover || touch.Held ? UiTheme.Strong : UiTheme.Text, knob / 2f);
         if (touch.Hover || touch.Held) Cursor = UiCursor.Hand;
         if (touch.Focused) FocusRing(ball, knob / 2f);
-        var decimals = step >= 1 ? 0 : step >= 0.1f ? 1 : 2;
-        var text = next.ToString("F" + decimals) + (unit.Length > 0 ? " " + unit : "");
-        List.Text(new Box(place.Right - numberWidth, place.Y, numberWidth, place.Height), text, Body, UiTheme.Text, TextAlign.Right);
-        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.Slider, title, place) { Value = text, Number = (next, min, max, step), Focusable = true });
         if (next == value) return false;
         value = next;
         (SameStep, _dragReported) = (touch.Held && _dragReported, touch.Held);
         return Changed();
     }
 
+    /// <summary>A number as somebody types it: with a point or a comma, with its unit or without. Null = it is none.</summary>
+    /// <param name="isWhole">It has no decimals, so the point in 7.300 only makes it easier to read.</param>
+    internal static float? NumberIn(string text, bool isWhole)
+    {
+        var bare = text.Replace(" ", "", StringComparison.Ordinal).TrimEnd("%$/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".ToCharArray()).Replace(',', '.');
+        if (isWhole && bare.IndexOf('.') is > 0 and var at && bare.Length - at == 4) bare = bare.Remove(at, 1);
+        return float.TryParse(bare, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && float.IsFinite(number) ? number : null;
+    }
+
     public bool Slider(string title, ref int value, int min, int max, string unit = "", string help = "")
     {
         float number = value;
         if (!Slider(title, ref number, min, max, 1, unit, help)) return false;
-        value = (int)number;
+        value = (int)MathF.Round(number);
         return true;
     }
 

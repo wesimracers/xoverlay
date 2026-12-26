@@ -762,7 +762,7 @@ public sealed class ChatDeskTests : WithFolder
         await using (var today = new ChatDesk(surroundings))
         {
             today.Apply(_settings);
-            await _time.Until(() => Pulse(today) == (Health.Attention, "Choose your strap first."));
+            await _time.Until(() => Pulse(today) == (Health.Waiting, "Choose your strap first."));
             today.SearchStraps();
             await _time.Until(() => today.View.Search is { Running: true, Found.Count: 0, Trouble: "" });
             _radio.Shows(Other, -80);
@@ -820,7 +820,7 @@ public sealed class ChatDeskTests : WithFolder
         _settings.Chat.Twitch = false;
         _settings.Overlays["heart"] = new OverlaySettings { On = true };
         _desk.Apply(_settings);
-        await _time.Until(() => Pulse() is (Health.Attention, "Choose your strap first."));
+        await _time.Until(() => Pulse() is (Health.Waiting, "Choose your strap first."));
         _desk.Keep("pulsoid-widget", "https://pulsoid.net/");
         await _time.Until(() => View.Note == "That is no address of a Pulsoid widget. Please copy it once more.", step: 0);
         Assert.False(_secrets.Has("pulsoid-widget"));
@@ -890,7 +890,7 @@ public sealed class ChatDeskTests : WithFolder
             // Thrown away it stays away.
             desk.Keep("pulsoid-widget", "");
             desk.Apply(_settings);
-            await _time.Until(() => desk.View.Services[ChatPlatform.Heart].Health == Health.Attention);
+            await _time.Until(() => desk.View.Services[ChatPlatform.Heart].Health == Health.Waiting);
         }
         _settings.Chat.OldWidgetSeen = true;
         await using (var later = new ChatDesk(surroundings))

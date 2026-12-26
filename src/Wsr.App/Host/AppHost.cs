@@ -271,7 +271,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 state = new ServiceState(Health.Broken, $"{service.Name} has a fault. The log says why.");
             }
             if (state.Text.Length == 0) continue;       // nothing to say about it
-            parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
+            parts.Add(new PartStatus(state.Who.Length > 0 ? state.Who : service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == Health.Broken) trouble = state.Text;
         }
         _parts.Loop.IsWatched = isWatched;

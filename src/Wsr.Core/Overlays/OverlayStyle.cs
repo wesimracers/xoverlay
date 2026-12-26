@@ -19,6 +19,8 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
     private readonly FontSet _fonts;
+    /// <summary>Space between two columns, in heights of a value.</summary>
+    private const float Designed = 0.38f;
 
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
@@ -54,8 +56,16 @@ public sealed class OverlayStyle
         (RowHeight, HeaderHeight) = ((int)(ValueHeight * higher), (int)(LabelHeight * higher));
         DigitWidth = WidthOfDigit(fonts);
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        _columns = PlaceColumns(settings.ColumnsInOrder(spec), asBefore: settings.Wide == 0);
+        Space = SpaceOf(size, settings.ColumnSpace);
+        _columns = PlaceColumns(settings.ColumnsInOrder(spec));
     }
+
+    /// <summary>Pixels between two columns. As designed it is never less than two; whoever wants it closer gets one, or two numbers would grow together.</summary>
+    /// <param name="wish">See <see cref="OverlaySettings.ColumnSpace"/>.</param>
+    private static int SpaceOf(int size, float wish) => wish is >= 0 and < 20 and not 1 ? Math.Max(1, (int)MathF.Round(size * Designed * wish)) : Math.Max(2, (int)MathF.Round(size * Designed));
+
+    /// <summary>The wish that leads to so many pixels between two columns.</summary>
+    public static float SpaceFor(int pixels, int size) => pixels / (size * Designed);
 
     /// <summary>What was written into the file by hand is held within what makes sense.</summary>
     private static float Times(float wish, float least) => wish is > 0 and < 20 ? Math.Max(wish, least) : 1;
@@ -71,7 +81,7 @@ public sealed class OverlayStyle
     /// <summary>For overlays with a free size: what the driver chose, or the start size.</summary>
     public (int Width, int Height) Size { get; }
     /// <summary>See <see cref="OverlaySize.Wide"/>. In columns, rows and <see cref="Size"/> it is contained already.</summary>
-    public float Wide { get; private set; }
+    public float Wide { get; }
     public float High { get; }
     public Theme Theme { get; }
     public PlateStyle Plates { get; }
@@ -93,7 +103,11 @@ public sealed class OverlayStyle
     public int LabelHeight { get; }
     public float DigitWidth { get; }
     /// <summary>Between two columns, at least.</summary>
-    public int Space => Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
+    public int Space { get; }
+    /// <summary>Pixels that long names have got in addition, because the overlay is wider than its columns need.</summary>
+    public int LongerNames { get; private set; }
+    /// <summary>Between two columns as it is: <see cref="Space"/>, and what is left of an overlay that he has pulled wider. 0 = it has fewer than two.</summary>
+    public int Between { get; private set; }
     /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
     public float Millimetre { get; }
     public bool SeeThrough { get; }
@@ -170,22 +184,22 @@ public sealed class OverlayStyle
     }
 
     /// <summary>One behind the other with a space between them. An overlay that is wider than that gives its room to names first, and then to the spaces: numbers and plates keep their shape.</summary>
-    /// <param name="asBefore">See <see cref="ColumnSpec.Before"/>.</param>
-    private ColumnPlace[] PlaceColumns(IReadOnlyList<ResolvedColumn> columns, bool asBefore)
+    private ColumnPlace[] PlaceColumns(IReadOnlyList<ResolvedColumn> columns)
     {
         var places = new List<ColumnPlace>(columns.Count);
-        var (x, wider) = (BarWidth + Unit, 0);
+        var x = BarWidth + Unit;
         foreach (var column in columns)
         {
             if (!column.On || !column.Spec.IsIn(Info.Sim) || !column.Spec.IsOn(Info.Track)) continue;
             var isOwn = column.Digits != column.Spec.Digits;
             var width = DigitsToPixels(isOwn ? column.Digits : column.Digits + (column.Spec.More?.Invoke(Info) ?? 0));
-            wider += DigitsToPixels(isOwn || column.Spec.Before == 0 ? column.Digits : column.Spec.Before) - width;
+            // The longest headings take a pixel or two of the space beside them. Where he leaves them none, their column gets it.
+            if (!isOwn && column.Header == column.Spec.Header) width = Math.Max(width, (int)MathF.Ceiling(Label.Measure(column.Header)) - (Space / 2));
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + Space;
         }
         var natural = x - Space + (2 * Unit);
-        if (asBefore && wider > 0) Wide = (float)(natural + wider) / natural;
+        Between = places.Count < 2 ? 0 : Space;
         if (Wide <= 1 || places.Count == 0) return [.. places];
         var (more, moved, names) = (Stretched(natural, Wide) - natural, 0, places.Count(static place => place.Spec.IsLong));
         var spread = new ColumnPlace[places.Count];
@@ -197,6 +211,8 @@ public sealed class OverlayStyle
         }
         // What is left stands between the columns, evenly; with a single one it is the column itself.
         var rest = more - moved;
+        LongerNames = moved;
+        if (spread.Length > 1) Between += (int)MathF.Round((float)rest / (spread.Length - 1));
         if (spread.Length == 1) spread[0] = spread[0] with { Width = spread[0].Width + rest };
         else
             for (var i = 1; i < spread.Length; i++) spread[i] = spread[i] with { X = spread[i].X + (rest * i / (spread.Length - 1)) };

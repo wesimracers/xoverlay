@@ -55,6 +55,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private const float MostDriving = 40, MostStanding = 150;
     /// <summary>Seconds after which the line to a service has gone cold.</summary>
     private const double ColdAfter = 90;
+    /// <summary>Seconds. So long a question waits at most until the service has read what comes with every question.</summary>
+    private const double LongestWait = 4;
     /// <summary>Nothing is wrong with the sentence, he has only talked long enough.</summary>
     private static readonly Checked TooMuch = new("", [], []);
 
@@ -63,6 +65,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <summary>For a model that its service does not have any more another one of the same service.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Provider, string Model), string> _instead = new();
     private long _used;
+    private volatile Task _warming = Task.CompletedTask;
 
     /// <summary>What the driver should know about his AI. Empty = it is the one he has chosen.</summary>
     public string Note { get; private set; } = "";
@@ -70,6 +73,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     public bool CanThink => setup.Parts.Deep.Part is not null || setup.Parts.Quick.Part is not null;
 
     private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands);
+    private string TheEnding => field ??= Rules.Ending(setup.Settings);
     private IReadOnlyList<ToolSpec> Tools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 
     /// <summary>Who answers, and who when that one cannot: his brain, or the other one while he drives.</summary>
@@ -105,7 +109,21 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         _used = clock.GetTimestamp();
         var (driving, background, carSheet) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race)), stop);
         var brain = Brains(driving).First();
-        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, AsText(background, carSheet), OneSentence, story.Key, mayLookUp: true), stop);
+        var warming = brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, AsText(background, carSheet), OneSentence, story.Key, mayLookUp: true), stop).AsTask();
+        _warming = warming;
+        await warming;
+    }
+
+    /// <summary>
+    /// The first question of an hour. When it goes out while the service still reads the rules for it, the service reads them a second time, no quicker, and he pays for both: 16 cents
+    /// in place of 8, seen in the first trial with a real key.
+    /// </summary>
+    private async Task WarmedAsync(CancellationToken stop)
+    {
+        if (_warming.IsCompleted) return;
+        // What goes wrong there is told there. Here only the end of it counts.
+        await Task.WhenAny(_warming, Task.Delay(TimeSpan.FromSeconds(LongestWait), clock, stop));
+        stop.ThrowIfCancellationRequested();
     }
 
     /// <summary>What seldom changes, for the AI: a line for the facts of here and today, one for what is known about his car, and one for what he wants him to know.</summary>
@@ -121,11 +139,12 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     }).Span);
 
     private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
-        new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting, IsWaitedFor = true };
+        new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Ending = TheEnding, Background = background, Lasting = lasting, IsWaitedFor = true };
 
     /// <exception cref="AiException">The services do not work. Sentences may have been given out before.</exception>
     public async Task<Outcome> AnswerAsync(Inquiry inquiry)
     {
+        await WarmedAsync(inquiry.Stop);
         var (known, background, carSheet, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race), IsDriving(race)), inquiry.Stop);
         var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
         if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);

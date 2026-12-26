@@ -14,8 +14,6 @@ public sealed record ColumnSpec(string Id, string Header, string Title, float Di
 {
     /// <summary>It is about this sector. Many ovals have only two, and an empty column looks like a fault.</summary>
     public int Sector { get; init; }
-    /// <summary>What it was wide in earlier versions, 0 = the same. A table from their settings stays as wide as the driver knows it, and its columns share the room.</summary>
-    public float Before { get; init; }
     /// <summary>More digits for numbers that only a long event has. Whoever drives an hour gets no empty place for the last lap of 24 hours.</summary>
     public Func<RaceInfo, float>? More { get; init; }
     /// <summary>Text of any length. When the driver has made the overlay wider this column gets the room first, up to twice its width.</summary>

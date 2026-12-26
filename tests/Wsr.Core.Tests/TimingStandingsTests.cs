@@ -168,6 +168,27 @@ public sealed class TimingStandingsTests
         Assert.All(late.Race.Standings.Mine!.Rows.ToArray(), row => Assert.Null(row.PlacesGained));
     }
 
+    /// <summary>
+    /// Seen in a race against AI cars: he waited in his box, which lies just before the line, while the others drove the formation lap. The table said first of eleven, iRacing's own Relative said seventh, and
+    /// so did iRacing's list of the grid, which we had all the time.
+    /// </summary>
+    [Fact]
+    public void On_the_way_to_the_green_flag_the_places_are_those_of_the_grid()
+    {
+        var stage = new LapsStage(4, at: -0.6);
+        stage.Info = stage.Info with { QualifyingClassPosition = new Dictionary<int, int> { [0] = 7, [1] = 2, [2] = 1 } };
+        (stage.Cars[0].Distance, stage.Cars[0].Stands, stage.Cars[0].OnPitRoad, stage.Cars[0].Spot) = (-0.05, true, true, TrackSpot.PitStall);
+        stage.Run(12);
+        // Car 3 was not in qualifying. It comes behind everybody who was.
+        Assert.Equal([2, 1, 0, 3], Order(stage.Race.Standings.Mine!));
+        Assert.Equal([1, 2, 7, 8], stage.Race.Standings.Mine!.Rows.ToArray().Select(row => row.ClassPosition));
+        Assert.Equal((7, 7), (stage.Race.Standings.PlaceOf(0), stage.Race.Standings.Shown[0].Rows.ToArray().Single(row => row.Car == 0).ClassPosition));
+        // From the green flag on it is the road, and he is still in the pits.
+        stage.Phase = SessionPhase.Racing;
+        stage.Run(30);
+        Assert.Equal([1, 2, 3, 0], Order(stage.Race.Standings.Mine!));
+    }
+
     /// <summary>iRacing says the places of the grid two seconds after the green flag. By then two rows have changed places on the road: that is a place won, and not where they have started.</summary>
     [Fact]
     public void Who_has_won_places_before_the_game_says_the_first_ones_has_won_them()

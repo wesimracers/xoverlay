@@ -281,6 +281,8 @@ internal sealed class CockpitStage
         foreach (var number in (string[])["off", "on"])
             yield return ($"Wind, pointer only, speed {number}", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, 300, 12 / 3.6f)), new OverlaySettings { Options = { ["look"] = "line", ["number"] = number } });
         yield return ("Heart, for comparison", new HeartOverlay(), With(At(), context => context.Heart = new HeartRate(142, context.Race.Now)), null);
+        foreach (var beats in (int[])[96, 142, 171, 0])
+            yield return ($"Heart in a box, {beats}", new HeartOverlay(), With(At(), context => context.Heart = new HeartRate(beats, context.Race.Now)), new OverlaySettings { Options = { ["look"] = "box", ["highest"] = "175" } });
     }
 
     /// <summary>Something happens in front of him, and this many seconds later we look.</summary>

@@ -292,17 +292,24 @@ public sealed class StandingsBoard : RaceModule
         table.Buffer[at] = new StandingRow { Car = car };
     }
 
-    /// <summary>The game's word first. Cars it has not placed come after the others: in a race by distance, else by best lap.</summary>
+    /// <summary>The game's word first. Cars it has not placed come after the others: before the start as they stand on the grid, in a race by distance, else by best lap.</summary>
     private bool IsAhead(int car, int other)
     {
         ref readonly var mine = ref Frame.Cars[car];
         ref readonly var theirs = ref Frame.Cars[other];
         var (a, b) = (PlaceOf(mine), PlaceOf(theirs));
         if (a != b) return a < b;
+        if (GridPlace(car) is var start && GridPlace(other) is var otherStart && start != otherStart) return start < otherStart;
         if (Race.Session.IsRace && Waits(mine) != Waits(theirs)) return Waits(theirs);
         if (Race.Session.IsRace) return _cars[car].Distance > _cars[other].Distance || double.IsNaN(_cars[other].Distance);
         return Race.Laps.BestOf(car) < Race.Laps.BestOf(other) || float.IsNaN(Race.Laps.BestOf(other));
     }
+
+    /// <summary>
+    /// On the way to the green flag iRacing gives no places, but its list of the grid is there. Whoever stands in his box then is not in front because it lies near the line: he was
+    /// shown as first of his class and had qualified seventh. Nobody knows it: the highest number.
+    /// </summary>
+    private int GridPlace(int car) => Race.Session is { IsRace: true, Phase: < SessionPhase.Racing } && Info.QualifyingClassPosition.TryGetValue(car, out var place) && place > 0 ? place : int.MaxValue;
 
     /// <summary>
     /// He starts from the pits and has not set off yet. Where the boxes lie behind the line he is farther on than the whole grid: at four of five
@@ -359,7 +366,12 @@ public sealed class StandingsBoard : RaceModule
         var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
         table.LeaderLap = 0;
         // The places the game gives, in their order: some may be missing, for cars that nobody sees.
-        for (var i = 0; i < rows.Length; i++) (rows[i].ClassPosition, _cars[rows[i].Car].Measured) = (Frame.Cars[rows[i].Car].ClassPosition is > 0 and var place ? place : i + 1, false);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var car = rows[i].Car;
+            rows[i].ClassPosition = Frame.Cars[car].ClassPosition is > 0 and var place ? place : GridPlace(car) is < int.MaxValue and var start ? start : i == 0 ? 1 : Math.Max(i, rows[i - 1].ClassPosition) + 1;
+            _cars[car].Measured = false;
+        }
         FollowTheRoad(rows);
         var leader = table.Leader = rows.Length == 0 ? -1 : racing ? LeaderOf(rows) : rows[0].Car;
         // Who has finished has done that many laps, whatever the game goes on counting.
