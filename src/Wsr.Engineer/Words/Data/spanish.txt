@@ -698,6 +698,8 @@ near.unknown = fue la parada | ha sido la parada | fue mi parada | ha ido la par
   | perdi en la parada | perdi en boxes | perdi en el box | he perdido en la parada | he perdido en boxes
   | donde es mas | donde va mas
 near.mine = yo | mi | mis | me | nos | nuestro | nuestra | puedo | debo | deberia | tengo | necesito | voy | vamos | estoy | estamos
+near.penalty = tengo ** sancion | tenemos ** sancion | hay ** sancion | alguna sancion | cumplir ** sancion | pagar ** sancion | ^ sancion $ | tengo ** penalizacion | tenemos ** penalizacion | hay ** penalizacion | alguna penalizacion | cumplir ** penalizacion | pagar ** penalizacion | ^ penalizacion $
+  | tengo ** sanciones | tengo ** penalizaciones | tengo ** drive through | cumplir ** drive through | bajo investigacion | me investigan | me estan investigando | bandera negra | me han sancionado | me sancionaron | me han penalizado | me penalizaron
 near.pit-lane = limite de velocidad | velocidad maxima | velocidad en boxes | velocidad en los boxes | velocidad de boxes | velocidad en pits | velocidad en el pit | velocidad del pit | limite en boxes | limite de boxes
   | limite en pits | limite en el pit | limite del pit | boxes * abierto~ | pit~ * abierto~ | boxes * cerrado~ | pit~ * cerrado~ | abierto~ * boxes | abierto~ * pit~ | cerrado~ * boxes | cerrado~ * pit~
 near.pit-cost = pierdo en boxes | pierdo en los boxes | pierdo en el box | pierdo en pits | pierdo en los pits | pierdo en la parada | pierdo parando | pierdo si paro | cuesta * parada | cuesta parar | dura * parada

@@ -1245,6 +1245,33 @@ en     any  No faster class near you.
 pt     any  Nenhuma classe mais rápida por perto.
 es     any  Ninguna clase más rápida cerca.
 
+# "Do I have a penalty?" Without one he hears after it how many points are left, see NearAnswers.
+[answer.penalty] 1
+= flag.disqualified
+= flag.repair
+? penalty.open=yes penalty.kind penalty.reason penalty.sure=no
+en     any  Yes. {penalty.kind}, probably {penalty.reason}.
+pt     any  Sim. {penalty.kind}, provavelmente {penalty.reason}.
+es     any  Sí. {penalty.kind}, probablemente {penalty.reason}.
+? penalty.open=yes penalty.kind penalty.reason
+en     any  Yes. {penalty.kind} {penalty.reason}.
+pt     any  Sim. {penalty.kind} {penalty.reason}.
+es     any  Sí. {penalty.kind} {penalty.reason}.
+? penalty.open=yes penalty.kind
+en     any  Yes. {penalty.kind}.
+pt     any  Sim. {penalty.kind}.
+es     any  Sí. {penalty.kind}.
+? penalty.open=yes
+en     any  Yes, we have a penalty to serve.
+pt-BR  any  Sim, temos uma punição para cumprir.
+pt-PT  any  Sim, temos uma penalização para cumprir.
+es     any  Sí, tenemos una sanción que cumplir.
+?
+en     any  No penalty.
+pt-BR  any  Nenhuma punição.
+pt-PT  any  Nenhuma penalização.
+es     any  Ninguna sanción.
+
 # "Is he faster than me?" And how far away he is.
 [answer.faster-ahead] 1
 ? leader.is_me=yes

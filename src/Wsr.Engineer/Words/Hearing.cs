@@ -158,7 +158,7 @@ public static class Hearing
         // "¿Es más rápido que yo?" In Spanish and Portuguese nobody says "he".
         var whom = (words & Word.Ahead) != 0 ? "ahead" : (words & Word.Behind) != 0 ? "behind" : (words & Word.Leader) != 0 ? "leader" : (words & Word.He) != 0 || (!hasStranger && Finds("near.him", items, lexicon)) ? Him : "";
         // What he wants to know about a thing comes before the thing: "how fast in the pits?" is not about his stop, and "should I change tyres?" not about their age.
-        if (IsOwn(whom, items, lexicon) && Array.Find(["pit-lane", "pit-cost", "which-tyre", "refill", "fuel-use"], name => Finds("near." + name, items, lexicon)) is { } particular) return particular;
+        if (IsOwn(whom, items, lexicon) && Array.Find(["penalty", "pit-lane", "pit-cost", "which-tyre", "refill", "fuel-use"], name => Finds("near." + name, items, lexicon)) is { } particular) return particular;
         if (whom == Him) return (words & Word.Gap) != 0 ? "gap-" + Him : InOtherWords(said, items, whom, hasStranger, lexicon);
         words &= ~(aside | Word.He);
         if ((words & Word.Now) != 0) words = (words & ~Word.Now) | Word.Pit;

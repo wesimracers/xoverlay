@@ -23,6 +23,7 @@ public static class NearAnswers
             "goal" when race.Finish.Finished => Of("answer.laps"),
             // The strategist knows it. Without an order of his the two things that decide it.
             "goal" => race.Strategy.Goal.Kind switch { GoalKind.Push => Of("goal.push"), GoalKind.Save => Of("goal.save"), GoalKind.Hold => Of("goal.hold"), _ => isRace ? Of("answer.gaps", "answer.fuel") : Of("answer.losing-time") },
+            "penalty" => race.Status.OpenPenalties(race.Me) > 0 || race.Info.Sim == Sim.RFactor2 ? Of("answer.penalty") : Of("answer.penalty", "answer.incidents"),
             "traffic" => race.Traffic.FasterBehind is [var first, ..] ? [("traffic.first", first.Car)] : Of("answer.no-traffic"),
             "gap-" + Hearing.Him => Of(him.Length > 0 ? "answer.gap-" + him : "answer.gaps"),
             // "Can I catch him?" Nobody catches the one behind.

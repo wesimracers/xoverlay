@@ -232,6 +232,8 @@ public sealed class DirectorAnswerTests
         Assert.Equal(["answer.fuel-use"], Calls("fuel-use", 1));
         Assert.Equal(["answer.which-tyre"], Calls("which-tyre", 1));
         Assert.Equal("The track is dry, no rain.", race.Line.Heard[^1].Text);
+        Assert.Equal(["answer.penalty", "answer.incidents"], Calls("penalty", 2));
+        Assert.Equal("No penalty.", race.Line.Heard[^2].Text);
 
         string[] Calls(string topic, int count) => CallsFor(race, topic, count);
     }

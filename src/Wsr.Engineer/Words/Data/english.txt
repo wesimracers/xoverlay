@@ -680,6 +680,8 @@ near.unknown = gap before | position before | place before | position was i | pl
   | lost in the pit~ | lost at the stop
   | where is he faster | where is he quicker | where are they faster | where are they quicker | where is ** faster than me | where is ** quicker than me
 near.mine = i | my | we | our | me
+near.penalty = have ** penalty | have ** penalties | got ** penalty | got ** penalties | get ** penalty | any penalty | any penalties | is there ** penalty | are there ** penalties | penalty to serve | serve ** penalty | have ** drive through | got ** drive through | serve ** drive through
+  | under investigation | being investigated | investigating me | black flag | black flagged | i penalised | i penalized | we penalised | we penalized | ^ penalty $ | ^ penalties $
 near.pit-lane = pit speed | pit limit | speed limit | pit lane speed | pit lane limit | speed in the pit~ | speed for the pit~ | fast in the pit~ | limit in the pit~ | limit for the pit~ | pit~ open | pit lane open | pit~ closed
   | pit lane closed
 near.pit-cost = lose in the pit~ | lose in the box | lose at the stop | lose with the stop | lose by stopping | lose when i stop | cost~ * stop~ | stop cost~ | how long * the stop | how long * a stop | how long * pit stop
