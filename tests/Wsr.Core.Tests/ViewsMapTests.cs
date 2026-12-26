@@ -94,6 +94,27 @@ public sealed class ViewsMapTests
         }
     }
 
+    /// <summary>"Call this corner turn fifteen": the road is the same one, and the numbers beside it are others in the next picture.</summary>
+    [Fact]
+    public void The_number_that_he_gives_a_turn_stands_on_the_map_at_once()
+    {
+        // A track that is on no list: there his number counts more than ours.
+        var stage = new ViewsStage(1);
+        stage.Others = stage.Info with { Version = stage.Info.Version + 1, Track = stage.Info.Track with { Key = "another-ring", Path = "another ring", Name = "Another Ring" } };
+        stage.Run(200);
+        var track = stage.Race.Track;
+        var (road, before) = (track.Outline, Numbers());
+        Assert.True(before.Length > 3);
+        Assert.DoesNotContain("15", before);
+        track.Call(track.Turns.Last(corner => corner.Official > 0).Apex, "15");
+        Assert.Same(road, track.Outline);
+        Assert.Contains("15", Numbers());
+        Assert.Equal(before.Length, Numbers().Length);
+
+        // Only what stands still: the cars carry their places.
+        string[] Numbers() => stage.Draw(_overlay, Style()) is var list ? [.. list.Commands[..list.Still].ToArray().Where(command => command.Kind == DrawKind.Text).Select(command => list.TextOf(command).ToString())] : [];
+    }
+
     [Theory]
     [InlineData(0.00f, "0", -1, 0)]
     [InlineData(0.25f, "0", 0, -1)]

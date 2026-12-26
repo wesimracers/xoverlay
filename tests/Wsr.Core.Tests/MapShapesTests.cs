@@ -157,4 +157,30 @@ public sealed class MapShapesTests
         Assert.Equal(Enumerable.Range(1, road.Corners.Length / 5).Select(i => i * 5), list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).Select(command => int.Parse(list.TextOf(command))).Order());
         Assert.Equal(1, MapRoad.Every(RoadOf("folded").Corners));
     }
+
+    /// <summary>The 4 of one turn stood right on the 6 of another one, as if somebody had written them there together, although there was room on the other side of the road.</summary>
+    [Theory]
+    [InlineData("infield 2")]
+    [InlineData("infield 11")]
+    [InlineData("infield 27")]
+    [InlineData("infield 48")]
+    [InlineData("infield 54")]
+    public void Where_there_is_room_no_two_numbers_form_a_column(string name)
+    {
+        var list = Draw(RoadOf(name), 800, 560);
+        var numbers = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).ToArray();
+        Assert.True(numbers.Length > 10);
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            for (var other = i + 1; other < numbers.Length; other++)
+            {
+                var (a, b, high) = (numbers[i].Box, numbers[other].Box, _fonts.ById(numbers[i].Resource).CapHeight);
+                var across = Math.Abs(a.X - b.X + ((a.Width - b.Width) / 2f)) - ((Wide(numbers[i]) + Wide(numbers[other])) / 2f);
+                var down = Math.Abs(a.Y - b.Y + ((a.Height - b.Height) / 2f)) - high;
+                Assert.False(across < high && down < high, $"{list.TextOf(numbers[i])} and {list.TextOf(numbers[other])}");
+            }
+        }
+
+        float Wide(in DrawCommand command) => _fonts.ById(command.Resource).Measure(list.TextOf(command));
+    }
 }
