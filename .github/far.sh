@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -60; test ${PIPESTATUS[0]} -eq 0
+dotnet test tests/Wsr.Core.Tests --nologo -p:RunAnalyzers=false 2>&1 | grep -E "CAUGHT|Passed!|Failed!"

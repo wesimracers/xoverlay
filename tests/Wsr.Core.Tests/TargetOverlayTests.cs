@@ -457,24 +457,35 @@ public sealed class TargetOverlayTests
         using var backdrop = new Backdrop();
         using var surface = new Surface(style.Size.Width, style.Size.Height);
         var (pictures, bytes) = (0, 0L);
+        var seen = new List<string>(4000);
+        long Here() => GC.GetAllocatedBytesForCurrentThread();
+        var (a, b, c, d) = (0L, 0L, 0L, 0L);
         void Paint(float _)
         {
-            // As the window of the overlay does it.
+            a = b = c = d = Here();
             (now, before) = (before, now);
             now.Begin(surface.Width, surface.Height, style.Background);
             _overlay.Compose(_context, style, now);
+            b = c = d = Here();
             dirty.Clear();
             if (pictures++ == 0) dirty.Add(surface.Bounds);
             else dirty.Compare(before, now);
+            c = d = Here();
             if (dirty.IsEmpty) return;
             if (pictures > 1 && now.StandsOnSame(before)) Painter.PaintMoving(surface, before, now, CockpitStage.Fonts, backdrop);
             else Painter.Paint(surface, now, CockpitStage.Fonts, dirty.Boxes, backdrop);
+            d = Here();
         }
         for (var lap = 0; lap < 2; lap++) _stage.Drive(Coach, each: Paint);
         pictures = 1;
-        _stage.Drive(Coach, each: metres => bytes += Garbage.Of(() => Paint(metres)));
+        _stage.Drive(Coach, each: metres => 
+        {
+            var (g0, g1, g2, one) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), Garbage.Of(() => Paint(metres)));
+            bytes += one;
+            if (one != 0) seen.Add($"{pictures}:{one}={b - a}+{c - b}+{d - c} gc{GC.CollectionCount(0) - g0}{GC.CollectionCount(1) - g1}{GC.CollectionCount(2) - g2}");
+        });
         // A digit or a place of a line that was never there before still needs its own.
-        Assert.True(pictures > 3000 && bytes < 20_000, $"{pictures} pictures, {bytes} bytes");
+        Assert.Fail($"CAUGHT {compare} {pictures} pictures, {bytes} bytes, {seen.Count} times: {string.Join(" ", seen.Take(60))}");
     }
 
     /// <summary>Seen in others: the first braking point behind the line comes from the lap that begins there.</summary>
