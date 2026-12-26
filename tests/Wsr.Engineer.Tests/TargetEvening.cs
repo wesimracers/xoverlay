@@ -53,10 +53,11 @@ internal sealed class Evening
     private readonly bool _hasNumbers;
 
     /// <param name="hasNumbers">False = the app has not counted the corners, and no list knows them.</param>
-    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true)
+    /// <param name="turns">So many the game counts, 0 = it does not say.</param>
+    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true, int turns = 0)
     {
         _hasNumbers = hasNumbers;
-        _stage = new TargetStage(perSecond: 20, change: info => info with { Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
+        _stage = new TargetStage(perSecond: 20, change: info => info with { Track = info.Track with { TurnCount = turns }, Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
         Settings.Engineer.TalkLevel = TalkLevel.Talkative;
         set?.Invoke(Settings);
         Race.Settings = Settings.Race;

@@ -50,7 +50,7 @@ public static class SampleFacts
     private static readonly Place[] Places =
     [
         new(PlaceKind.Turn, 5, "", 0.3f), new(PlaceKind.Turn, 1, "", 0.1f), new(PlaceKind.StraightAfterTurn, 7, "", 0.5f),
-        new(PlaceKind.Turn, 3, "Eau Rouge", 0.2f), new(PlaceKind.Share, 0, "", 0.34f), new(PlaceKind.Turn, 21, "", 0.9f),
+        new(PlaceKind.Turn, 3, "Eau Rouge", 0.2f), new(PlaceKind.Share, 0, "", 0.34f), new(PlaceKind.LastCorner, 0, "", 0.9f),
     ];
 
     /// <summary>One sheet for every case of a call, in the order of the texts.</summary>

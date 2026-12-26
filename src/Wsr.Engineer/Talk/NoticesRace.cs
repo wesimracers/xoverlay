@@ -453,12 +453,15 @@ internal sealed class GapNotice() : Notice("gaps")
     /// quarter of what he has heard last, but not less than the one and not more than the other.
     /// </summary>
     private const float Beside = 1, StillBeside = 0.8f, Far = 20, OutOfReach = 60, Another = 0.25f, AtLeast = 0.5f, AtMost = 2;
-    /// <summary>Laps from the start until the field has sorted itself out; between two of these, and until the same is worth a word again. Said on one line, it is due on the line so many laps later.</summary>
+    /// <summary>Laps from the start until the field has sorted itself out.</summary>
     private const int Sorted = 2;
-    private const float Between = 1.7f, SameAgain = 3.7f;
-    /// <summary>Seconds after another word in which this one is too much on the same lap, unless he comes closer or it is so many laps since the last one.</summary>
+    /// <summary>Seconds after another word in which this one is too much on the same lap, unless he comes closer or the last one was long ago.</summary>
     private const double JustSpoken = 25, OnceMore = 60;
-    private const float LongAgo = 2.7f;
+    /// <summary>
+    /// Laps between two of these about the same side, until the same is worth a word again, and until it comes also behind another word. Said on one line, it is due on the line so
+    /// many laps later. Whoever wants to hear all he has hears one of the two on every lap.
+    /// </summary>
+    private (float Between, float SameAgain, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 1.7f, 0) : (1.7f, 3.7f, 2.7f);
     /// <summary>Laps after which nobody knows the last number any more.</summary>
     private const float Remembered = 6;
     /// <summary>What he has heard last of the car ahead and of the one behind, and which one that was. For him it is "the car behind", whoever drives it.</summary>
@@ -491,7 +494,7 @@ internal sealed class GapNotice() : Notice("gaps")
             _isDue = true;
         }
         // Behind the line he has just heard something else: then this one has its turn on the next lap.
-        if (Waits is { Fate: Fate.Waits } && !_isClosing && Silence < Math.Min(race.Now - _lineAt, JustSpoken) && race.Now - Math.Max(_told[0].At, _told[1].At) < LongAgo * LongAsOne(race)) Drop();
+        if (Waits is { Fate: Fate.Waits } && !_isClosing && Silence < Math.Min(race.Now - _lineAt, JustSpoken) && race.Now - Math.Max(_told[0].At, _told[1].At) < Often.LongAgo * LongAsOne(race)) Drop();
         // On a long lap the line is far away.
         if (!_isDue && Waits is null && IsTooQuiet(race) && race.Now - _looked > OnceMore) _isDue = race.Frame.PlayerCar.LapsCompleted >= Sorted;
         if (!_isDue || !MayBeTold(race)) return;
@@ -510,9 +513,9 @@ internal sealed class GapNotice() : Notice("gaps")
     {
         isClosing = false;
         var car = Neighbour(race, step);
-        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < (IsTooQuiet(race) ? OutOfReach : Far)) || race.Now - _told[IndexOf(step)].At < Between * LongAsOne(race)) return 0;
+        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < (IsTooQuiet(race) ? OutOfReach : Far)) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;
         var told = HeardOf(race, car, step);
-        if (told is { } before && race.Now - _told[IndexOf(step)].At < SameAgain * LongAsOne(race) && MathF.Abs(gap - before) < Math.Clamp(Another * before, AtLeast, AtMost)) return 0;
+        if (told is { } before && race.Now - _told[IndexOf(step)].At < Often.SameAgain * LongAsOne(race) && MathF.Abs(gap - before) < Math.Clamp(Another * before, AtLeast, AtMost)) return 0;
         isClosing = (step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) < 0;
         // The other one has its turn too.
         return (isClosing ? 3 : 1) * (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);

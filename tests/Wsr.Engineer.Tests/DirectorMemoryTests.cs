@@ -22,7 +22,7 @@ public sealed class DirectorMemoryTests
     private static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);
 
     /// <summary>The car drives so much of a lap in front of him (below 0 behind him), also on the clock of the game.</summary>
-    private static void Put(DirectorRace race, Frame frame, int car, float by)
+    internal static void Put(DirectorRace race, Frame frame, int car, float by)
     {
         var lap = race.Info.Driver(car)!.ReferenceLap;
         DirectorReasonTests.Follow(frame, car, lapsAhead: 0, by: by);

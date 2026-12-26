@@ -185,7 +185,10 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         return null;
     }
 
-    /// <summary>What to call this corner of our own count. Without number and name it can still be the first or the last one of the lap: when no bend at all lies between it and the line.</summary>
+    /// <summary>
+    /// What to call this corner of our own count. Without number and name it can still be the first or the last one of the lap: when no bend at all lies between it and the line, and
+    /// most of the corners were found.
+    /// </summary>
     public Place PlaceOfCorner(int number)
     {
         // Metres from the braking to the slowest point: longer, and several corners were taken for one.
@@ -194,10 +197,22 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         {
             if (Corners[i] is not { } corner || corner.Number != number) continue;
             var place = PlaceAt(corner.Apex);
-            if (place.HasName() || !corner.Slows || !(LapPlace.Ahead(corner.BrakingStart, corner.Apex) * Length < one)) return place;
+            if (place.HasName() || !corner.Slows || !(LapPlace.Ahead(corner.BrakingStart, corner.Apex) * Length < one) || !KnowsMost()) return place;
             return i == Corners.Count - 1 ? place with { Kind = PlaceKind.LastCorner } : i == 0 ? place with { Kind = PlaceKind.FirstCorner } : place;
         }
         return default;
+    }
+
+    /// <summary>
+    /// Of the turns that the game counts, or that stand on our list of this circuit. A recording with few readings shows only the slowest ones: there the last one that was found can
+    /// lie in the middle of the lap, and what he loses "in a corner" may be lost in one of those behind it.
+    /// </summary>
+    public bool KnowsMost()
+    {
+        const float most = 2 / 3f;
+        var listed = 0;
+        foreach (var turn in _turns) if (!turn.Easy) listed++;
+        return Corners.Count >= Math.Max(Info.Track.TurnCount, listed) * most;
     }
 
     public override void Forget(int car)
