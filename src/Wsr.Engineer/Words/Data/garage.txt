@@ -83,8 +83,8 @@ pt-PT any  E o carro, como vai? É a frente que escorrega ou a traseira?
 pt-PT any  Fala-me do carro. Está a fugir de frente ou solto de trás?
 pt-PT any  O que sentes no carro? A frente foge ou a traseira está nervosa?
 es-ES any  ¿Cómo va el coche? ¿Se va de morro o se te va la trasera?
-es-ES any  Cuéntame del coche. ¿Es el morro el que desliza o la trasera?
-es-ES any  ¿Qué tal el coche? ¿Es el morro o se mueve de detrás?
+es-ES any  Háblame del coche. ¿Es el morro el que desliza o la trasera?
+es-ES any  ¿Qué tal el coche? ¿Es el morro o se mueve de atrás?
 es-ES any  ¿Cómo lo sientes? ¿El morro no entra o la trasera está nerviosa?
 es-419 any  ¿Cómo va el auto? ¿Se va de trompa o se te va la cola?
 es-419 any  Cuéntame del auto. ¿Es la trompa la que desliza o la cola?
@@ -457,9 +457,9 @@ pt-BR any  Ainda é o acerto antigo. Tudo bem, fica pra próxima.
 pt-PT any  Saíste com a afinação antiga. Testamos na próxima.
 pt-PT any  Ainda é a afinação antiga. Tudo bem, fica para a próxima.
 es-ES any  Has salido con el reglaje viejo. Lo probamos a la próxima.
-es-ES any  Sigue el reglaje viejo. No pasa nada, a la próxima.
+es-ES any  Aún llevas el reglaje viejo. No pasa nada, a la próxima.
 es-419 any  Saliste con la puesta a punto vieja. Lo probamos en la próxima.
-es-419 any  Sigue la puesta a punto vieja. No pasa nada, en la próxima.
+es-419 any  Todavía llevas la puesta a punto vieja. No pasa nada, en la próxima.
 
 [lead.how] 2 test.run_laps
 en    any  That's your {test.run_laps}. Better, the same or worse?
@@ -497,7 +497,7 @@ pt-PT any  Boa, os dados dizem o mesmo. Queres testar outra? | Boa, os dados diz
 pt-PT any  Também o vejo. Fica no carro. Queres a próxima?
 es    any  Bien, y los datos lo confirman. ¿Vamos con una más? | Bien, y lo veo también en los datos. Lo dejamos puesto. ¿Vamos con una más?
 es    any  Coincide con lo que veo. Lo dejamos puesto. ¿Probamos otra?
-es    any  Bien, los datos dicen lo mismo. ¿Quieres probar otra? | Bien, los datos dicen lo mismo, así que lo dejamos. ¿Quieres probar otra?
+es    any  Bien, los datos dicen lo mismo. ¿Quieres probar otra? | Bien, los datos dicen lo mismo, así que no lo quitamos. ¿Quieres probar otra?
 es    any  Yo también lo veo. Lo dejamos puesto. ¿Quieres lo siguiente?
 ?
 en    any  Good, it stays. Shall we try one more thing?
@@ -505,16 +505,16 @@ en    any  Nice, we keep it. Want to try something else?
 en    any  That's what I wanted to hear. It stays. One more?
 en    any  Good, we leave that on. Do you want the next one?
 pt-BR any  Boa, fica no carro. Vamos de mais uma?
-pt-BR any  Show, a gente deixa. Quer testar mais uma coisa?
+pt-BR any  Show, a gente deixa no carro. Quer testar mais uma coisa?
 pt-BR any  Era isso que eu queria ouvir. Fica. Mais uma?
 pt-BR any  Boa, isso fica. Quer a próxima?
 pt-PT any  Boa, fica no carro. Vamos a mais uma?
-pt-PT any  Ótimo, deixamos. Queres testar mais uma coisa?
+pt-PT any  Ótimo, deixamos no carro. Queres testar mais uma coisa?
 pt-PT any  Era isso que eu queria ouvir. Fica. Mais uma?
 pt-PT any  Boa, isso fica. Queres a próxima?
 es    any  Bien, lo dejamos puesto. ¿Vamos con una más?
-es    any  Genial, lo dejamos. ¿Quieres probar otra cosa?
-es    any  Eso quería oír. Lo dejamos. ¿Una más?
+es    any  Genial, eso no se toca. ¿Quieres probar otra cosa?
+es    any  Eso quería oír. Lo dejamos así. ¿Una más?
 es    any  Bien, eso lo dejamos puesto. ¿Quieres lo siguiente?
 
 # On the track, to "one more" and to "it's fine now".
@@ -542,17 +542,17 @@ en    any  Copy, we keep it.
 en    any  Alright, we leave it there.
 en    any  Good. Then that stays on.
 pt-BR any  Boa, fica assim.
-pt-BR any  Copiado, a gente deixa.
+pt-BR any  Copiado, isso não sai mais.
 pt-BR any  Tá, então fica como está.
 pt-BR any  Beleza, isso fica no carro.
 pt-PT any  Boa, fica assim.
-pt-PT any  Entendido, deixamos.
+pt-PT any  Entendido, não mexemos mais.
 pt-PT any  Está bem, então fica como está.
 pt-PT any  Certo, isso fica no carro.
 es    any  Bien, así lo dejamos.
 es    any  Recibido, lo dejamos puesto.
 es    any  De acuerdo, entonces no lo tocamos más.
-es    any  Perfecto, eso va así.
+es    any  Perfecto, ya no lo quitamos.
 
 [lead.done] 1
 # None of it was any better.
@@ -1768,8 +1768,8 @@ es    any  Primero sin puntos de incidente, después más rápido.
 en    any  In practice, follow somebody quicker for a few laps and watch where he brakes.
 pt-BR any  Num treino, segue alguém mais rápido por algumas voltas e olha onde ele freia.
 pt-PT any  Num treino, segue alguém mais rápido durante algumas voltas e vê onde ele trava.
-es-ES any  En un entrenamiento, sigue a alguien veloz unas vueltas y mira dónde frena.
-es-419 any En una práctica, sigue a alguien veloz unas vueltas y mira dónde frena.
+es-ES any  En un entrenamiento, sigue unas vueltas a alguien rápido y mira dónde frena.
+es-419 any En una práctica, sigue unas vueltas a alguien rápido y mira dónde frena.
 
 [sum.next-go] 4 pit.late_go_s
 en    any  At the stop you stood {pit.late_go_s} longer than the work took. Watch the signal to go.
