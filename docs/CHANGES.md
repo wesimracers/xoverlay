@@ -7,6 +7,10 @@ The app shows these lines to everybody before an update. One line for each thing
 - New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, or once a day.
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
 - The app starts with Windows when it is installed. General switches that off.
+- In a replay during a session only those overlays stay that you want in the garage.
+
+## 0.1.1
+- Fixed: in a lone qualifying of iRacing, Relative, map and warnings showed cars that are not on your road.
 
 ## 0.1.0
 - The first version: overlays, buttons and a talking race engineer for iRacing, Le Mans Ultimate and rFactor 2 in one small program.

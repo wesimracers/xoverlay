@@ -54,6 +54,8 @@ public sealed class Frame
     public MachineSample Machine = MachineSample.Unknown;
 
     public bool HasPlayer => (uint)PlayerIndex < (uint)CarCount;
+    /// <summary>The game plays a replay from a file. In a running session there are cars, also while the driver looks at what has been.</summary>
+    public bool PlaysFile => Player.InReplay && CarCount == 0;
 
     public ref CarSample PlayerCar => ref Cars[PlayerIndex];
 

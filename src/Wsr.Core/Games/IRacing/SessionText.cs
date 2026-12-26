@@ -192,7 +192,8 @@ internal sealed class SessionText(ICarLibrary cars)
             }
             if (number is < 0 or > 50 || (!whole && entries.IsLast)) continue;
             while (sessions.Count < number) sessions.Add(new SessionItem(sessions.Count, SessionKind.Unknown, "", double.NaN, -1));
-            if (sessions.Count == number) sessions.Add(new SessionItem(number, KindOf(type), name, time, laps));
+            // if (sessions.Count == number) sessions.Add(new SessionItem(number, KindOf(type), name, time, laps));  // 261226-111726 CLA
+            if (sessions.Count == number) sessions.Add(new SessionItem(number, KindOf(type), name, time, laps) { Alone = type.StartsWith("Lone", StringComparison.Ordinal) });  // 261226-111726 CLA
             if (surface.Length > 0) rubber[number] = surface;
             if (number == wanted) ReadResults(entries.Current, results);
         }

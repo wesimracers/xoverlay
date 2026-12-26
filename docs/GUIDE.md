@@ -242,7 +242,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay, so *Fuel*, *Tyres* and *Strategy* stay away. How long the race still lasts is told once you have played it over the green flag.
 
-**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
+**Pause the replay and ask (iRacing):** while you look at a replay in a running session, the screen is as in the garage: only what is set to *Show in the garage*. But the engineer knows the moment in the picture and answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 
 ## Quiet while racing
 
