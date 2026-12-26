@@ -14,7 +14,7 @@ public sealed class BackupServiceTests : WithFolder
     private readonly StandingClock _clock = new(new DateTimeOffset(2026, 12, 26, 20, 0, 0, TimeSpan.Zero));
     private bool _plays = true;
 
-    private BackupDesk Desk(BackupPlaces places) => new(new BackupSurroundings { Own = Path.Combine(_folder, "data"), Places = places, Secrets = _secrets, GameRuns = () => _plays, Running = static _ => [], Web = new FakeWeb(), Pc = "ACER (27)", Time = _clock });
+    private BackupDesk Desk(BackupPlaces places) => new(new BackupSurroundings { Own = Path.Combine(_folder, "data"), Places = places, Secrets = _secrets, GameRuns = () => _plays, Running = static _ => [], Web = new FakeWeb(), Pc = "RIG-1 (27)", Time = _clock });
 
     private BackupPlaces Places() => new(new UserFolders(_folder), new Folders(Path.Combine(_folder, "data"), Path.Combine(_folder, "data")), _folder);
 

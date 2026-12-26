@@ -76,7 +76,7 @@ public sealed class BackupFaultTests : BackupRig
                 Put("documents/JoyToKey/Main.cfg", $"small {day}", daysAgo: 0);
                 await NextDay(desk);
             }
-        using (var zip = ZipFile.OpenRead(Path.Combine(Root, "ACER", Kept()[0]))) Assert.Contains(zip.Entries, static entry => entry.Name == "JoyToKey.ini");
+        using (var zip = ZipFile.OpenRead(Path.Combine(Root, "RIG-1", Kept()[0]))) Assert.Contains(zip.Entries, static entry => entry.Name == "JoyToKey.ini");
         Assert.Equal((8, 1, new DateTime(2026, 12, 26, 20, 15, 0, DateTimeKind.Utc)), (Kept().Length, Row(desk, "joytokey").Missed, Row(desk, "joytokey").WholeAt));
         // Nobody holds it any more: the new one is whole, and the old one may go like all others.
         await NextDay(desk);
@@ -100,16 +100,16 @@ public sealed class BackupFaultTests : BackupRig
         await NextDay(desk);
         Assert.Equal((0, 1), (desk.View.KeysMissed, FilesInBox().Count));
         // What he has thrown away there comes again, and what the program of his cloud has left empty too.
-        Directory.Delete(Path.Combine(Root, "ACER"), recursive: true);
+        Directory.Delete(Path.Combine(Root, "RIG-1"), recursive: true);
         await NextDay(desk);
         Assert.Equal(["Keys and sign-ins/2026-12-28 20.15.locked", "OBS Studio/2026-12-28 20.15.zip"], Kept());
-        File.WriteAllBytes(Path.Combine(Root, "ACER", "OBS Studio", "2026-12-28 20.15.zip"), []);
+        File.WriteAllBytes(Path.Combine(Root, "RIG-1", "OBS Studio", "2026-12-28 20.15.zip"), []);
         await NextDay(desk);
         Assert.Contains("OBS Studio/2026-12-29 20.15.zip", Kept());
 
         IReadOnlyList<BackupLine> FilesInBox()
         {
-            var newest = Directory.GetFiles(Path.Combine(Root, "ACER", "Keys and sign-ins")).Order(StringComparer.Ordinal).Last();
+            var newest = Directory.GetFiles(Path.Combine(Root, "RIG-1", "Keys and sign-ins")).Order(StringComparer.Ordinal).Last();
             using var zip = Unlocked(newest);
             return BackupPackage.ReadNote(zip)!.Files;
         }
@@ -159,7 +159,7 @@ public sealed class BackupFaultTests : BackupRig
         Assert.Equal((2, 3), (Row(desk, "obs").Logins, Row(desk, "own:tools").Logins));
         foreach (var package in Kept())
         {
-            using var zip = ZipFile.OpenRead(Path.Combine(Root, "ACER", package));
+            using var zip = ZipFile.OpenRead(Path.Combine(Root, "RIG-1", package));
             Assert.DoesNotContain(zip.Entries, static entry => entry.Name is "basic.ini" or "Race.json" or "login.json" or ".env" or "config.ini");
         }
         Assert.Contains(view.Rows, static row => row is { Id: "own:tools", Files: 6 });
@@ -214,7 +214,7 @@ public sealed class BackupFaultTests : BackupRig
             File.SetLastWriteTimeUtc(large, _clock.GetUtcNow().UtcDateTime);
             Assert.True(desk.IsDueAtTheEnd, $"{day} January");
             await desk.BackUpAtTheEndAsync(default);
-            using (var zip = ZipFile.OpenRead(Directory.GetFiles(Path.Combine(Root, "ACER", "iRacing"), "*.zip").Order(StringComparer.Ordinal).Last())) Assert.Contains(zip.Entries, entry => entry.Name == $"{day}.sto");
+            using (var zip = ZipFile.OpenRead(Directory.GetFiles(Path.Combine(Root, "RIG-1", "iRacing"), "*.zip").Order(StringComparer.Ordinal).Last())) Assert.Contains(zip.Entries, entry => entry.Name == $"{day}.sto");
             desk.Dispose();
             desk = Desk();
         }
@@ -244,9 +244,9 @@ public sealed class BackupFaultTests : BackupRig
         await BackUp(desk);
         Assert.Equal((5, false), (Kept().Length, desk.IsDue));
         // And of ten months nothing goes, because one package says that it is of another year.
-        var packs = Enumerable.Range(0, 300).Select(day => new BackupPack("ACER", "iRacing", right.UtcDateTime.AddDays(-day), 1, "", "")).ToList();
+        var packs = Enumerable.Range(0, 300).Select(day => new BackupPack("RIG-1", "iRacing", right.UtcDateTime.AddDays(-day), 1, "", "")).ToList();
         var stay = packs.Except(BackupDesk.TooOld(packs)).ToList();
-        Assert.DoesNotContain(BackupDesk.TooOld([.. stay, new BackupPack("ACER", "iRacing", right.UtcDateTime.AddYears(3), 1, "", "")]), pack => pack.Made < right.UtcDateTime.AddDays(-7));
+        Assert.DoesNotContain(BackupDesk.TooOld([.. stay, new BackupPack("RIG-1", "iRacing", right.UtcDateTime.AddYears(3), 1, "", "")]), pack => pack.Made < right.UtcDateTime.AddDays(-7));
     }
 
     [Fact]
@@ -367,10 +367,10 @@ public sealed class BackupFaultTests : BackupRig
     {
         Put("documents/iRacing/app.ini");
         using var desk = Ready();
-        var left = Path.Combine(Root, "ACER", "iRacing", "2026-12-20 20.15.zip.part");
+        var left = Path.Combine(Root, "RIG-1", "iRacing", "2026-12-20 20.15.zip.part");
         Directory.CreateDirectory(Path.GetDirectoryName(left)!);
         File.WriteAllText(left, "half of it");
-        var his = Path.Combine(Root, "ACER", "iRacing", "mine.part");
+        var his = Path.Combine(Root, "RIG-1", "iRacing", "mine.part");
         File.WriteAllText(his, "of something else");
         await BackUp(desk);
         Assert.Equal((false, true), (File.Exists(left), File.Exists(his)));
@@ -387,7 +387,7 @@ public sealed class BackupFaultTests : BackupRig
         await Done(desk);
         for (var day = 0; day < 3; day++) await NextDay(desk);
         Assert.Equal(1, Row(desk, "own:disk").Files);
-        desk.Add(Path.Combine(Root, "ACER"));
+        desk.Add(Path.Combine(Root, "RIG-1"));
         Assert.Equal("There lies the backup itself.", desk.View.Trouble);
         desk.Add(Path.Combine(Pc, "own", "knowledge"));
         Assert.StartsWith("What this app keeps goes along by itself", desk.View.Trouble, StringComparison.Ordinal);
@@ -413,7 +413,7 @@ public sealed class BackupFaultTests : BackupRig
         Assert.Equal(3, Kept().Length);
         desk.TakeOff("x-mouse", withBackups: true);
         await Done(desk);
-        Assert.Equal((false, "X-Mouse Button Control"), (Directory.Exists(Path.Combine(Root, "ACER", "X-Mouse Button Control")), Assert.Single(desk.View.Off).Name));
+        Assert.Equal((false, "X-Mouse Button Control"), (Directory.Exists(Path.Combine(Root, "RIG-1", "X-Mouse Button Control")), Assert.Single(desk.View.Off).Name));
         desk.TakeOff("own:mine", withBackups: false);
         await NextDay(desk);
         Assert.Equal(["JoyToKey/2026-12-26 20.15.zip", "mine/2026-12-26 20.15.zip"], Kept());
@@ -1078,7 +1078,7 @@ public sealed class BackupFaultTests : BackupRig
         await BackUp(desk);
         await Looked(scripts);
         Assert.All(scripts.Rows, static row => Assert.True(row.IsAllowed));
-        File.Delete(Path.Combine(Root, "ACER", Kept().Single(static name => name.StartsWith("mine/", StringComparison.Ordinal))));
+        File.Delete(Path.Combine(Root, "RIG-1", Kept().Single(static name => name.StartsWith("mine/", StringComparison.Ordinal))));
         Changed("mine", "own:mine", (Path.Combine(Pc, "mine").Replace('\\', '/'), "colours.py", "evil"));
         await BringBack(desk, "mine");
         // The first one lies in our own folder, and nothing of a backup gets there.

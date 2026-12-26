@@ -241,7 +241,7 @@ public sealed class BackupLoginTests : BackupRig
             if (how == "another code") _secrets.Write("backup-code", null);
             await NextDay(old);
         }
-        var newest = Path.Combine(Root, "ACER", Kept()[^1]);
+        var newest = Path.Combine(Root, "RIG-1", Kept()[^1]);
         if (how == "cut off") File.WriteAllBytes(newest, File.ReadAllBytes(newest)[..^20]);
         if (how == "empty") File.WriteAllBytes(newest, []);
         _secrets.All.Clear();

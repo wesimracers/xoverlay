@@ -28,7 +28,7 @@ public sealed class BackupDriveTests : WithFolder
         var bytes = new byte[size];
         new Random(size + day).NextBytes(bytes);
         File.WriteAllBytes(file, bytes);
-        return (new BackupPack("ACER", name, new DateTime(2026, 12, day, 20, 15, 0, DateTimeKind.Utc), size, Convert.ToHexStringLower(SHA256.HashData(bytes)), ""), file);
+        return (new BackupPack("RIG-1", name, new DateTime(2026, 12, day, 20, 15, 0, DateTimeKind.Utc), size, Convert.ToHexStringLower(SHA256.HashData(bytes)), ""), file);
     }
 
     [Fact]
@@ -46,14 +46,14 @@ public sealed class BackupDriveTests : WithFolder
             await shelf.GetAsync(kept, back, static _ => { }, default);
             Assert.Equal(pack.Sha, BackupPackage.ShaOf(back));
         }
-        Assert.Equal(["wesimracers", "wesimracers/ACER", "wesimracers/ACER/Le Mans Ultimate", "wesimracers/ACER/Le Mans Ultimate/2026-12-26 20.15.zip", "wesimracers/ACER/Le Mans Ultimate/2026-12-27 20.15.zip", "wesimracers/ACER/iRacing", "wesimracers/ACER/iRacing/2026-12-26 20.15.zip"],
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/Le Mans Ultimate", "wesimracers/RIG-1/Le Mans Ultimate/2026-12-26 20.15.zip", "wesimracers/RIG-1/Le Mans Ultimate/2026-12-27 20.15.zip", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip"],
             _drive.Paths());
 
         // After the next start, and when he has renamed a folder: the same ones, and no second folder.
-        _drive.Rename("ACER", "My old PC");
+        _drive.Rename("RIG-1", "My old PC");
         shelf = Shelf();
         var all = await shelf.ListAsync(default);
-        Assert.Equal([("ACER", "Le Mans Ultimate", 26), ("ACER", "Le Mans Ultimate", 27), ("ACER", "iRacing", 26)], all.Select(static one => (one.Pc, one.Name, one.Made.Day)).Order());
+        Assert.Equal([("RIG-1", "Le Mans Ultimate", 26), ("RIG-1", "Le Mans Ultimate", 27), ("RIG-1", "iRacing", 26)], all.Select(static one => (one.Pc, one.Name, one.Made.Day)).Order());
         var (more, next) = Package("iRacing", 10, 28);
         await shelf.PutAsync(more, next, static _ => { }, default);
         Assert.Contains("wesimracers/My old PC/iRacing/2026-12-28 20.15.zip", _drive.Paths());
@@ -74,29 +74,29 @@ public sealed class BackupDriveTests : WithFolder
             await shelf.PutAsync(pack, file, static _ => { }, default);
         }
         _drive.Rename("wesimracers", "wesimracers backup");
-        await shelf.TidyAsync("ACER", default);
-        Assert.Contains("wesimracers/ACER/iRacing/2026-12-26 20.15.zip", _drive.Paths());
+        await shelf.TidyAsync("RIG-1", default);
+        Assert.Contains("wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", _drive.Paths());
 
-        await shelf.DropAllAsync("ACER", "NoPing", default);
+        await shelf.DropAllAsync("RIG-1", "NoPing", default);
         Assert.Equal("iRacing", Assert.Single(await shelf.ListAsync(default)).Name);
-        Assert.Equal(["wesimracers", "wesimracers/ACER", "wesimracers/ACER/iRacing", "wesimracers/ACER/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine", "wesimracers/quarantine/NoPing, ACER", "wesimracers/quarantine/NoPing, ACER/2026-12-25 20.15.zip",
-            "wesimracers/quarantine/NoPing, ACER/2026-12-26 20.15.zip"], _drive.Paths());
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine", "wesimracers/quarantine/NoPing, RIG-1", "wesimracers/quarantine/NoPing, RIG-1/2026-12-25 20.15.zip",
+            "wesimracers/quarantine/NoPing, RIG-1/2026-12-26 20.15.zip"], _drive.Paths());
         // He has changed his mind, and the next time not.
-        await shelf.TakeOutAsync("ACER", "NoPing", default);
+        await shelf.TakeOutAsync("RIG-1", "NoPing", default);
         Assert.Equal(3, (await shelf.ListAsync(default)).Count);
-        Assert.Contains("wesimracers/ACER/NoPing/2026-12-25 20.15.zip", _drive.Paths());
-        Assert.DoesNotContain("wesimracers/quarantine/NoPing, ACER", _drive.Paths());
-        await shelf.DropAllAsync("ACER", "NoPing", default);
+        Assert.Contains("wesimracers/RIG-1/NoPing/2026-12-25 20.15.zip", _drive.Paths());
+        Assert.DoesNotContain("wesimracers/quarantine/NoPing, RIG-1", _drive.Paths());
+        await shelf.DropAllAsync("RIG-1", "NoPing", default);
         _time.Advance(29 * 86400);
-        await Shelf().TidyAsync("ACER", default);
-        Assert.Equal(2, _drive.Paths().Count(static path => path.StartsWith("wesimracers/quarantine/NoPing, ACER/", StringComparison.Ordinal)));
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Equal(2, _drive.Paths().Count(static path => path.StartsWith("wesimracers/quarantine/NoPing, RIG-1/", StringComparison.Ordinal)));
         _time.Advance(2 * 86400);
-        await Shelf().TidyAsync("ACER", default);
-        Assert.Equal(["wesimracers", "wesimracers/ACER", "wesimracers/ACER/iRacing", "wesimracers/ACER/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine"], _drive.Paths());
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine"], _drive.Paths());
         // A folder that he has called something else himself keeps that name.
         _drive.Rename("wesimracers", "My sim racing");
-        await Shelf().TidyAsync("ACER", default);
-        Assert.Contains("My sim racing/ACER", _drive.Paths());
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Contains("My sim racing/RIG-1", _drive.Paths());
     }
 
     /// <summary>Whatever happens on the way, in the end it is there once and whole.</summary>
@@ -149,7 +149,7 @@ public sealed class BackupDriveTests : WithFolder
         using var http = new HttpClient();
         using var desk = new BackupDesk(new BackupSurroundings
         {
-            Own = Path.Combine(pc, "own"), Places = new Places(pc), Secrets = _secrets, Keys = [], GameRuns = static () => false, Running = static _ => [], Web = _drive, Pc = "ACER",
+            Own = Path.Combine(pc, "own"), Places = new Places(pc), Secrets = _secrets, Keys = [], GameRuns = static () => false, Running = static _ => [], Web = _drive, Pc = "RIG-1",
             // He clicks "Allow" in his browser.
             OpenLink = link =>
             {

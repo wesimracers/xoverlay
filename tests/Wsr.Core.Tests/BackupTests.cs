@@ -46,10 +46,10 @@ public sealed class BackupTests : BackupRig
         Assert.Equal(("", BackupWork.Nothing, _clock.GetUtcNow().UtcDateTime), (view.Trouble, view.Work, view.LastGood));
         Assert.Equal(["Le Mans Ultimate/2026-12-26 20.15.zip", "OBS Studio/2026-12-26 20.15.zip", "iRacing/2026-12-26 20.15.zip", "wesimracers/2026-12-26 20.15.zip"], Kept());
         // Anybody can open it, also when this app is gone.
-        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/ACER/iRacing/2026-12-26 20.15.zip")))
+        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip")))
             Assert.Equal(["documents/iRacing/app.ini", "documents/iRacing/controls.cfg", "documents/iRacing/setups/porsche992rgt3/ROA/race.sto", "what-is-in-it.json"], zip.Entries.Select(static entry => entry.FullName).Order(StringComparer.Ordinal));
         // The key of his stream is not in there, and the page says that it exists.
-        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/ACER/OBS Studio/2026-12-26 20.15.zip"))) Assert.DoesNotContain(zip.Entries, static entry => entry.Name == "service.json");
+        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/RIG-1/OBS Studio/2026-12-26 20.15.zip"))) Assert.DoesNotContain(zip.Entries, static entry => entry.Name == "service.json");
         Assert.False(desk.IsDue || desk.IsDueAtTheEnd);
         Assert.Equal((3, true, false), (view.Rows.Single(static row => row.Id == "iracing").Files, view.Rows.Single(static row => row.Id == "iracing").IsKept, view.Rows.Single(static row => row.Id == "iracing").Shrunk));
 
@@ -70,7 +70,7 @@ public sealed class BackupTests : BackupRig
         Assert.Equal(["iRacing/2026-12-26 20.15.zip", "iRacing/2026-12-27 19.15.zip"], Kept().Where(static name => name.StartsWith("iRacing", StringComparison.Ordinal)));
         Assert.Equal(5, Kept().Length);
         // What he has thrown away there comes again.
-        File.Delete(Path.Combine(Shelf, "wesimracers/ACER/Le Mans Ultimate/2026-12-26 20.15.zip"));
+        File.Delete(Path.Combine(Shelf, "wesimracers/RIG-1/Le Mans Ultimate/2026-12-26 20.15.zip"));
         _clock.Now += TimeSpan.FromHours(24);
         desk.BackUp();
         await Done(desk);
@@ -131,7 +131,7 @@ public sealed class BackupTests : BackupRig
     public void Seven_days_stay_and_one_of_every_month_for_a_year()
     {
         var now = new DateTime(2026, 12, 26, 20, 0, 0, DateTimeKind.Utc);
-        var packs = Enumerable.Range(0, 500).SelectMany(day => (BackupPack[])[new("ACER", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day), 1, "", $"{day}"), new("ACER", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day).AddHours(-5), 1, "", $"{day} at noon")]).ToList();
+        var packs = Enumerable.Range(0, 500).SelectMany(day => (BackupPack[])[new("RIG-1", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day), 1, "", $"{day}"), new("RIG-1", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day).AddHours(-5), 1, "", $"{day} at noon")]).ToList();
         var stay = packs.Except(BackupDesk.TooOld(packs)).Where(static pack => pack.Name == "iRacing").Select(static pack => pack.Made).ToList();
         // Of a day with two of them the later one.
         Assert.Equal(Enumerable.Range(0, 7).Select(i => now.AddDays(-2 * i)), stay.Take(7));
@@ -168,7 +168,7 @@ public sealed class BackupTests : BackupRig
         desk.Choose(BackupTo.Folder, Shelf);
         desk.FindBackups();
         var view = await Done(desk);
-        Assert.Equal([new BackupPc("ACER", new DateTime(2026, 12, 26, 20, 15, 0, DateTimeKind.Utc))], view.Pcs);
+        Assert.Equal([new BackupPc("RIG-1", new DateTime(2026, 12, 26, 20, 15, 0, DateTimeKind.Utc))], view.Pcs);
         Assert.Equal(["iRacing", "Le Mans Ultimate", "OBS Studio", "wesimracers", "Keys and sign-ins"], view.Back.Select(static row => row.Name));
         Assert.All(view.Back, row => Assert.Equal(!row.IsLocked, row.Chosen is not null));
         desk.Open("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
@@ -246,15 +246,15 @@ public sealed class BackupTests : BackupRig
     {
         foreach (var name in (string[])["iRacing", "A folder of mine"])
         {
-            var note = new BackupNote { Program = "iracing", Name = name, Pc = "ACER", Made = _clock.GetUtcNow().UtcDateTime };
-            var folder = Path.Combine(Shelf, "wesimracers", "ACER", name);
+            var note = new BackupNote { Program = "iracing", Name = name, Pc = "RIG-1", Made = _clock.GetUtcNow().UtcDateTime };
+            var folder = Path.Combine(Shelf, "wesimracers", "RIG-1", name);
             Directory.CreateDirectory(folder);
             using (var zip = ZipFile.Open(Path.Combine(folder, "2026-12-26 20.15.zip"), ZipArchiveMode.Create))
             {
                 using (var entry = zip.CreateEntry("evil").Open()) entry.Write("evil"u8);
                 note = note with { Files = [new BackupLine(at, path, "evil", 4, note.Made, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("evil"u8)))] };
                 using var into = zip.CreateEntry(BackupPackage.NoteName).Open();
-                into.Write(Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { kind = 1, program = note.Program, name, pc = "ACER", made = note.Made, files = new[] { new { at, path, entry = "evil", size = 4, written = note.Made, sha = note.Files[0].Sha } } })));
+                into.Write(Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { kind = 1, program = note.Program, name, pc = "RIG-1", made = note.Made, files = new[] { new { at, path, entry = "evil", size = 4, written = note.Made, sha = note.Files[0].Sha } } })));
             }
         }
         using var desk = Desk();
@@ -278,7 +278,7 @@ public sealed class BackupTests : BackupRig
         desk.Choose(BackupTo.Folder, Shelf);
         desk.BackUp();
         await Done(desk);
-        var file = Path.Combine(Shelf, "wesimracers/ACER/iRacing/2026-12-26 20.15.zip");
+        var file = Path.Combine(Shelf, "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip");
         File.WriteAllBytes(file, File.ReadAllBytes(file)[..^40]);
         desk.FindBackups();
         var made = (await Done(desk)).Back.Single(static row => row.Name == "iRacing").Versions[0];
@@ -320,7 +320,7 @@ public sealed class BackupTests : BackupRig
     {
         AnEvening();
         using (var old = Ready(mark: "7K2Q")) await BackUp(old);
-        var before = Kept("ACER 7K2Q");
+        var before = Kept("RIG-1 7K2Q");
         var fresh = Path.Combine(_folder, "fresh");
         Put("documents/iRacing/app.ini", "as installed", fresh);
         using var desk = Ready(fresh, mark: "4XDA");
@@ -331,11 +331,11 @@ public sealed class BackupTests : BackupRig
             desk.BackUp();
             Assert.Equal("", (await Done(desk)).Trouble);
         }
-        Assert.Equal("ACER 4XDA", desk.View.Pc);
+        Assert.Equal("RIG-1 4XDA", desk.View.Pc);
         Assert.Equal(4, before.Length);
-        Assert.Equal(before, Kept("ACER 7K2Q"));
+        Assert.Equal(before, Kept("RIG-1 7K2Q"));
         // Of the ten days the last seven. The last one of December is among them.
-        Assert.Equal(7, Kept("ACER 4XDA").Length);
+        Assert.Equal(7, Kept("RIG-1 4XDA").Length);
     }
 
     /// <summary>Windows gives half a minute. A film of his races would be cut off there every evening, and nothing else would ever get its turn.</summary>
