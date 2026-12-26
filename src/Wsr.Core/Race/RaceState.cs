@@ -139,6 +139,9 @@ public sealed class RaceState
     /// <summary>It is fed from a recording: what it says was so then and is over.</summary>
     public bool IsPast { get; init; }
 
+    /// <summary>He sits in the car and drives, now. In a replay he does not, whatever he did in the moment that it shows.</summary>
+    public bool IsAtTheWheel => !IsPast && Frame.Player is { Driving: true, InReplay: false };
+
     /// <summary>The game plays a replay from a file and hands out the cars in the picture: no tank, no tyres, so there will never be a plan.</summary>
     public bool IsFilm { get; init; }
 

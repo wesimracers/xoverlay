@@ -3,8 +3,14 @@ name: build and test
 on:
   push:
     branches: [main, wesimracers-v1]
+  # Also what somebody else would like to add. GitHub gives such a run no secret.
+  pull_request:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      # What a release asks Google with for the backup, see docs/RELEASING.md. Without it everything else works.
+      GOOGLE_CLIENT:
+        required: false
 
 permissions:
   contents: read
@@ -45,8 +51,11 @@ jobs:
       - name: Build the app as one native file
         if: ${{ !cancelled() }}
         shell: pwsh
+        env:
+          GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT }}
         run: |
-          dotnet publish src/Wsr.App -c Release -o out/app
+          # dotnet publish src/Wsr.App -c Release -o out/app  # 261226-110601 CLA
+          dotnet publish src/Wsr.App -c Release -o out/app "-p:GoogleClient=$env:GOOGLE_CLIENT"  # 261226-110601 CLA
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-Content LICENSE, src/Wsr.Core/Assets/Licences.txt, "$env:USERPROFILE/.nuget/packages/runtime.win-x64.microsoft.dotnet.ilcompiler/*/THIRD-PARTY-NOTICES.TXT" | Set-Content out/app/licences.txt
       - name: What came out
@@ -132,6 +141,10 @@ jobs:
           Shot 'later'
           Get-Content out/run/data/logs/*.log
           Stop-Process $p
+      - name: The PC shuts down, and the backup of today is made first
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./tools/shuts-down.ps1 -App out/app/wesimracers.exe -Out "$env:RUNNER_TEMP/end"
       - name: The app beside a pretend iRacing, Le Mans Ultimate and rFactor 2
         if: ${{ !cancelled() }}
         shell: powershell

@@ -15,7 +15,7 @@ namespace Wsr.App.Host;
 
 /// <summary>
 /// Shows the overlays. Everything runs on the race thread. One clock of 30 steps per second drives all of them; each one
-/// paints on a divisor of it, only what changed, in one batch. Windows are created once per session and stay.
+/// paints on a divisor of it, only what changed, in one batch. Those that go with the game (<see cref="Overlay.WithTheGame"/>) paint between two steps too. Windows are created once per session and stay.
 /// </summary>
 internal sealed class OverlayHost : IDisposable
 {
@@ -25,6 +25,10 @@ internal sealed class OverlayHost : IDisposable
     private static readonly long Budget = Stopwatch.Frequency / 1000;
     /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
     private const int Smooth = 2;
+    /// <summary>Seconds between two pictures of an overlay that goes with the game. The game has a new one every 0.0167 seconds, a little sooner or later: each of them counts, and two that come at once do not.</summary>
+    private const double Shortest = 0.01;
+    /// <summary>The same while nothing moves in it.</summary>
+    private const double WhileStill = 0.25;
     /// <summary>Seconds between two pictures of an overlay that he pulls larger, and more sizes of letters than all overlays together need.</summary>
     private const double PullEvery = 0.012;
     private const int ManyFonts = 120;
@@ -37,6 +41,7 @@ internal sealed class OverlayHost : IDisposable
     private AppSettings _settings = new();
     private List<Screen> _screens = [];
     private long _lastStep;
+    private double _clock;
     private (RaceState? Race, long Info, SessionKind Session, Sim Game) _laidOut;
     /// <summary>The windows were laid out for driving, and the driver's car and the session were known.</summary>
     private bool _fits;
@@ -161,8 +166,11 @@ internal sealed class OverlayHost : IDisposable
     /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
     public List<ShownText> Shown(bool everything = false)
     {
-        var hasBought = Context.Race.Target.Lap is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
+        // var hasBought = Context.Race.Target.Lap is { Bought: true };  // 261226-134130 CLA
+        var target = Context.Race.Target;  // 261226-134130 CLA
+        var hasBought = target.Lap is { Bought: true } || target.ByName.File is { Bought: true };
+        // return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))  // 261226-160929 CLA
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay or DashboardOverlay)))  // 261226-160929 CLA
             .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
@@ -218,11 +226,15 @@ internal sealed class OverlayHost : IDisposable
         if (_pull is not null) _pull.IsNews = true;
     }
 
+    /// <summary>For an overlay that shows others in itself.</summary>
+    private OverlaySettings Others(OverlaySpec spec) => _settings.Overlay(spec, Layout, Game);
+
     /// <summary>The style for its settings. Returns how large the window is with it: Windows gives nobody one of any size, and a file with settings can be written by hand.</summary>
     private (int Width, int Height) Dress(Item item, Box screen)
     {
         var context = Drawn(item.Overlay);
-        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels);
+        // item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels);  // 261226-160929 CLA
+        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels, Others);  // 261226-160929 CLA
         var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
         return (Math.Clamp(width, 8, screen.Width), Math.Clamp(height, 4, screen.Height));
     }
@@ -269,8 +281,14 @@ internal sealed class OverlayHost : IDisposable
             _nextPull = clock + PullEvery;
             FollowHand(_pull);
         }
+        _clock = clock;
         var step = (long)(clock * Overlay.StepsPerSecond);
-        if (step == _lastStep) return;
+        // if (step == _lastStep) return;  // 261226-134130 CLA
+        if (step == _lastStep)  // 261226-134130 CLA
+        {
+            GoWithTheGame();
+            return;
+        }
         _lastStep = step;
         if (_newSample is { } driven)
         {
@@ -298,8 +316,11 @@ internal sealed class OverlayHost : IDisposable
                 item.Window?.Show(false);
                 continue;
             }
-            var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;
-            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, rate)) * Slower;
+            // var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            if (IsJustPainted(item)) continue;
+            // var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, rate)) * Slower;  // 261226-134130 CLA
+            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, item.Rate)) * Slower;  // 261226-134130 CLA
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
@@ -316,6 +337,20 @@ internal sealed class OverlayHost : IDisposable
         if (clock >= _nextCost) CountCosts(clock);
     }
 
+    /// <summary>Between two steps: the few that move with every picture of the game.</summary>
+    private void GoWithTheGame()
+    {
+        if (Slower > 1 || _late) return;
+        foreach (var item in _items)
+        {
+            if (item.Rate < Overlay.WithTheGame || item.Window is not { Visible: true } || item.Fresh || item.Errors >= ErrorsBeforeOff || IsJustPainted(item)) continue;
+            _shown.Go(_clock);
+            Paint(item, ContextOf(item.Overlay), item.LastPaint);
+        }
+    }
+
+    private bool IsJustPainted(Item item) => item.Rate >= Overlay.WithTheGame && !item.Fresh && _clock - item.PaintedAt is var passed && (passed < Shortest || (passed < WhileStill && !item.Overlay.Moves(ContextOf(item.Overlay), item.Style)));
+
     private bool ShouldShow(Item item, OverlayContext context)
     {
         if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
@@ -326,14 +361,16 @@ internal sealed class OverlayHost : IDisposable
         // It has nothing to do with his car, so any session and any replay will do. But it goes with the game: nobody wants it on his desktop for the rest of the evening.
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
         if (!race.Live || race.Me < 0) return false;
-        // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
-        return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
+        // Every replay is like the garage, also one from a file: he wants to see the picture.
+        // return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;  // 261226-153942 CLA
+        return race.IsAtTheWheel || item.Settings.ShowInGarage;  // 261226-153942 CLA
     }
 
     private void Paint(Item item, OverlayContext context, long step)
     {
         var started = Stopwatch.GetTimestamp();
-        item.LastPaint = step;
+        // item.LastPaint = step;  // 261226-134130 CLA
+        (item.LastPaint, item.PaintedAt) = (step, _clock);  // 261226-134130 CLA
         try
         {
             // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
@@ -402,7 +439,8 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>He pulls edges of an overlay, and the mouse is so far from where he has taken them. The overlay follows with the next step: a mouse can say a thousand times per second where it is.</summary>
     private void PullTo(Item item, Edges held, int dx, int dy)
     {
-        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));
+        // if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));  // 261226-160929 CLA
+        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels, Others));  // 261226-160929 CLA
         (_pull.X, _pull.Y, _pull.IsNews) = (dx, dy, true);
     }
 
@@ -498,11 +536,16 @@ internal sealed class OverlayHost : IDisposable
         public (int Width, int Height) Size;
         public Box Place;
         public long LastPaint;
+        /// <summary>The same by the clock.</summary>
+        public double PaintedAt;
         /// <summary>The next picture is painted as a whole. / What stands there is not from the moment that the game shows.</summary>
         public bool Fresh = true, IsDim;
         public int Errors, Paints, Pixels;
         /// <summary>What it cost since the costs were counted, and the last time.</summary>
         public long Ticks, Took;
+
+        /// <summary>Pictures per second, at most.</summary>
+        public int Rate => Settings.Rate > 0 ? Math.Min(Settings.Rate, Overlay.Spec.Rate) : Overlay.Spec.Rate;
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
@@ -536,7 +579,8 @@ internal sealed class OverlayHost : IDisposable
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
-            (Style.SeeThrough ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
+            // (Style.SeeThrough ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);  // 261226-134130 CLA
+            (Style.Background.A < byte.MaxValue ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);  // 261226-134130 CLA
 
         public void OpenWindow(OverlayHost host, LookSettings look)
         {

@@ -282,6 +282,7 @@ public sealed class ShopsPageTests : IDisposable
     [InlineData("vrs", "Shops and add-ons")]
     [InlineData("downloads", "Sort what I download")]
     [InlineData("short names", "Short names")]
+    [InlineData("clean", "Without notes")]
     public void The_search_finds_it(string word, string title)
     {
         Assert.True(_stage.Click("Find a setting").Type(word).Shows(title), _stage.Read());

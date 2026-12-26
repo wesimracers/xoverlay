@@ -99,4 +99,18 @@ public sealed class SettingsStoreTests : WithFolder
         }
         Assert.Equal(0.5f, new SettingsStore(_folder).Current.Engineer.Volume);
     }
+
+    /// <summary>Until 0.1.0 no seconds ahead in Inputs meant: without the other lap.</summary>
+    [Theory]
+    [InlineData("", "0", null, "none")]
+    [InlineData("", "2", "2", null)]
+    [InlineData("\"clip\": {}, ", "0", "0", null)]
+    public void Inputs_without_another_lap_stay_without_one(string newer, string ahead, string? stays, string? compare)
+    {
+        var inputs = $$$"""{ "inputs": { "options": { "ahead": "{{{ahead}}}" } } }""";
+        System.IO.File.WriteAllText(File, $$$"""{ {{{newer}}}"overlays": {{{inputs}}}, "layouts": [ { "name": "Night", "overlays": {{{inputs}}} } ] }""");
+        var now = new SettingsStore(_folder).Current;
+        foreach (var overlays in new[] { now.Overlays, now.Layouts.Single().Overlays })
+            Assert.Equal((stays, compare), (overlays["inputs"].Options.GetValueOrDefault("ahead"), overlays["inputs"].Options.GetValueOrDefault("compare")));
+    }
 }

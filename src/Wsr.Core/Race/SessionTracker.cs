@@ -16,6 +16,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public SessionPhase Phase { get; private set; }
     public string Name { get; private set; } = "";
     public bool IsRace => Kind == SessionKind.Race;
+    /// <summary>See <see cref="SessionItem.Alone"/>: nobody else is on the driver's road.</summary>
+    public bool Alone { get; private set; }
     /// <summary>What is driven now decides about places.</summary>
     public bool IsForPlaces => Kind is SessionKind.Race or SessionKind.Qualifying;
     /// <summary>The green flag has been given and the clock counts.</summary>
@@ -49,14 +51,16 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader, Away, WonLaps) = (default, -1, 0, -1);
-        _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = false;
+        // _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = false;  // 261226-111726 CLA
+        _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = Alone = false;  // 261226-111726 CLA
     }
 
     public override void Begin() => Race.Events.Add(RaceEventKind.SessionStarted);
 
     public override void Update()
     {
-        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit) = (session.Kind, session.Name, session.TimeLimit);
+        // if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit) = (session.Kind, session.Name, session.TimeLimit);  // 261226-111726 CLA
+        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit, Alone) = (session.Kind, session.Name, session.TimeLimit, session.Alone);  // 261226-111726 CLA
         Phase = Frame.Phase;
         TimeLeft = Math.Max(0, Frame.TimeRemaining);
         (Away, _seenAt) = (Frame.SessionTime - _seenAt is > Hole and var away ? away : 0, Frame.SessionTime);

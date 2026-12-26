@@ -24,6 +24,10 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
+**The last 30 seconds.** Something happens, you press a button or say "save the clip", and the film is on your disk. The graphics card makes it, and no other program is needed.
+
+**A new PC in one evening.** Once a day, when the PC shuts down, the settings of your games, your wheel, your tools and this app go into a backup: a folder, or your own Google Drive. On a new PC it brings them back. Your own scripts have their place too, on a button or when a game starts.
+
 **For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.
 
 ## What it costs your PC
@@ -33,7 +37,8 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Processor | about 0.6 % of the whole PC |
 | Memory | 30 to 40 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
-| Program | one file, 33 MB |
+| Program | one file, 35 MB |
+| Clip of the last 30 seconds, only if you switch it on | about 200 MB more on a screen of 3440 x 1440, 0.1 % of the processor, and the part of the graphics card that makes films |
 | Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
@@ -43,7 +48,7 @@ Measured on a Windows PC with four cores, beside pretend games with 60 to 128 ca
 1. Download `wesimracers.exe` from [Releases](https://github.com/wesimracers/xoverlay/releases) and open it.
 2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
 3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
-4. No race at hand? Open a saved replay in iRacing: the overlays follow it.
+4. No race at hand? Open a saved replay in iRacing: the overlays with *Show in the garage* follow it.
 
 iRacing needs nothing. In Le Mans Ultimate switch on *Settings, Gameplay, Enable Plugins*. rFactor 2 needs its well-known shared memory plugin. Drive in a window without a border.
 
@@ -57,11 +62,15 @@ It only reads the games. It never touches pedals, steering or the memory of a ga
 
 ## Your data
 
-Everything stays on your PC. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+Everything stays on your PC, unless you set up a backup in a cloud of yours. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
 
 ## Build it yourself
 
 With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotnet test tests/Wsr.Core.Tests` anywhere. [How it is built](docs/ARCHITECTURE.md)
+
+## The old app
+
+Overlay Manager 1.2 is still [there](releases/windows-x64), and its source is on the branch [python-legacy](https://github.com/wesimracers/xoverlay/tree/python-legacy).
 
 ## Licence
 

@@ -136,6 +136,7 @@ internal sealed class PlayedRace : IRaceAccess, IDisposable
             if (away < 1) speed[step] *= 1 + (Better * MathF.Pow(MathF.Cos(away * MathF.PI / 2), 2));
             if (step > 0) seconds[step] = seconds[step - 1] + (lap.Length / lap.Steps * 2 / (speed[step] + speed[step - 1]));
         }
-        return new TargetLap(lap.Length, seconds, lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = speed, Turns = lap.Turns, Source = TargetSource.LapFile };
+        // return new TargetLap(lap.Length, seconds, lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = speed, Turns = lap.Turns, Source = TargetSource.LapFile };  // 261226-134130 CLA
+        return new TargetLap(lap.Length, seconds, lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = speed, Yaw = lap.Yaw, Wheel = lap.Wheel, Source = TargetSource.LapFile };  // 261226-134130 CLA
     }
 }

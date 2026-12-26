@@ -36,13 +36,21 @@ public enum Audience : byte
 }
 
 /// <summary>A setting of an overlay. The settings screen builds the right control from it.</summary>
-public abstract record OptionSpec(string Id, string Title, string Help);
+// public abstract record OptionSpec(string Id, string Title, string Help);  // 261226-134130 CLA
+public abstract record OptionSpec(string Id, string Title, string Help)  // 261226-134130 CLA
+{
+    /// <summary>It changes nothing while another option has this value, so the page leaves it out.</summary>
+    public (string Option, string Value) MeansNothingWhile { get; init; }
+}
 
 public sealed record SwitchOption(string Id, string Title, string Help, bool Default) : OptionSpec(Id, Title, Help);
 
 public sealed record NumberOption(string Id, string Title, string Help, float Default, float Min, float Max, float Step, string Unit = "") : OptionSpec(Id, Title, Help);
 
 public sealed record ChoiceOption(string Id, string Title, string Help, string Default, IReadOnlyList<(string Value, string Title)> Choices) : OptionSpec(Id, Title, Help);
+
+/// <summary>Some things in one row, each with a tick: which lines of a graph he wants. All are ticked at first. Stored as the ids that are, separated by commas.</summary>
+public sealed record TicksOption(string Id, string Title, string Help, IReadOnlyList<(string Value, string Title)> Items) : OptionSpec(Id, Title, Help);
 
 /// <summary>A list the driver can reorder, for example which alert wins. Stored as ids separated by commas.</summary>
 public sealed record OrderOption(string Id, string Title, string Help, IReadOnlyList<(string Value, string Title)> Items) : OptionSpec(Id, Title, Help);
@@ -55,7 +63,7 @@ public sealed record OverlaySpec
     public required string Title { get; init; }
     /// <summary>The question it answers, one short sentence for the settings screen.</summary>
     public required string Purpose { get; init; }
-    /// <summary>Most repaints per second: 30, 15, 10, 5, 2 or 1, so that all overlays share one clock.</summary>
+    /// <summary>Most repaints per second: 30, 15, 10, 5, 2 or 1, so that all overlays share one clock. Or <see cref="Overlay.WithTheGame"/>, for a curve that runs.</summary>
     public required int Rate { get; init; }
     public bool OnByDefault { get; init; }
     /// <summary>Start value of "show when not driving".</summary>
@@ -76,6 +84,8 @@ public sealed record OverlaySpec
     private readonly (float Wide, float High)? _least;
     /// <summary>Another start size while an option has this value: a strip needs another room than a map.</summary>
     public (string Option, string Value, int Width, int Height) OtherSize { get; init; }
+    /// <summary>It draws its panel itself, because that is not a whole box: it has round corners, or ends where nothing more is to be said. So its window is never a plain one, also when the panel is solid.</summary>
+    public bool DrawsPanel { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>

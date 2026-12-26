@@ -63,6 +63,33 @@ public sealed class ButtonsPageTests
         PagesTests.Hear(_stage.Ui, () => _stage.Send(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
     }
 
+    /// <summary>On a new PC, with ten texts for the chat: he reads all of them at one place, and one click is enough.</summary>
+    [Fact]
+    public void What_came_with_a_backup_works_after_one_yes()
+    {
+        static Mapping Waits(string input, ButtonAction action)
+        {
+            action.Asks = true;
+            return new Mapping { Input = input, Action = action };
+        }
+        var stage = Open(prepare: buttons => buttons.Always =
+        [
+            Waits("Key:F13", new() { Kind = ActionKind.Launch, Path = @"C:\Tools\lights.exe", Arguments = "--red" }), Waits("Key:F14", new() { Kind = ActionKind.TypeText, Text = "gg everyone", Enter = true }),
+            Waits("Key:F15", new() { Kind = ActionKind.SendKeys, Keys = "Win+R" }), new() { Input = "Key:F16", Action = new() { Kind = ActionKind.SendKeys, Keys = "F" } },
+        ]);
+        var said = stage.Read();
+        foreach (var line in (string[])[@"F13 opens C:\Tools\lights.exe --red", "F14 types \"gg everyone\" and presses Enter", "F15 presses Win + R"]) Assert.Contains(line, said, StringComparison.Ordinal);
+        Assert.DoesNotContain("F16 presses", said, StringComparison.Ordinal);
+        // Or one by one, and what he writes himself needs no yes.
+        stage.Click("Type \"gg everyone\" and Enter");
+        Assert.Contains("The button types \"gg everyone\" and presses Enter. Is that what you want?", stage.Read().ReplaceLineEndings(" "), StringComparison.Ordinal);
+        stage.Click("Yes, let it work");
+        Assert.Equal([true, false, true, false], stage.App.Settings.Buttons.Always.Select(static line => line.Action.Asks));
+        stage = Open(prepare: buttons => buttons.Always = stage.App.Settings.Buttons.Always);
+        stage.Click("Yes, let all 2 work");
+        Assert.Equal((0, false), (ButtonCheck.Waiting(stage.App.Settings.Buttons).Count(), stage.Shows("From your backup")));
+    }
+
     [Fact]
     public void A_talk_button_takes_two_clicks_and_one_press()
     {

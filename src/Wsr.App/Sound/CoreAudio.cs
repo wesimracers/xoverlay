@@ -40,7 +40,8 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
 
     public IOpenMicrophone OpenMicrophone(string deviceId, int sampleRate) => new OpenMicrophoneStream(Open(Recording, deviceId, sampleRate, channels: 1, TicksPerSecond / 2, out _, out _));
 
-    private static nint Open(int direction, string deviceId, int sampleRate, ushort channels, long bufferTicks, out string id, out bool bluetooth)
+    // private static nint Open(int direction, string deviceId, int sampleRate, ushort channels, long bufferTicks, out string id, out bool bluetooth)  // 261226-110601 CLA
+    private static nint Open(int direction, string deviceId, int sampleRate, ushort channels, long bufferTicks, out string id, out bool bluetooth, uint more = 0)  // 261226-110601 CLA
     {
         nint finder = 0, device = 0, client = 0;
         try
@@ -51,7 +52,8 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
             const uint anywhere = 23, convertFormat = 0x80000000, convertWell = 0x08000000;
             fixed (Guid* contract = &Client) Com.Check(((delegate* unmanaged<nint, Guid*, uint, nint, nint*, int>)Com.Method(device, 3))(device, contract, anywhere, 0, &client));
             var format = new WaveFormat(sampleRate, channels);
-            Com.Check(((delegate* unmanaged<nint, int, uint, long, long, WaveFormat*, Guid*, int>)Com.Method(client, 3))(client, 0, convertFormat | convertWell, bufferTicks, 0, &format, null));
+            // Com.Check(((delegate* unmanaged<nint, int, uint, long, long, WaveFormat*, Guid*, int>)Com.Method(client, 3))(client, 0, convertFormat | convertWell, bufferTicks, 0, &format, null));  // 261226-110601 CLA
+            Com.Check(((delegate* unmanaged<nint, int, uint, long, long, WaveFormat*, Guid*, int>)Com.Method(client, 3))(client, 0, convertFormat | convertWell | more, bufferTicks, 0, &format, null));  // 261226-110601 CLA
             return client;
         }
         catch

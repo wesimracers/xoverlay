@@ -406,6 +406,8 @@ public sealed class ChatPage : Page
     {
         using var card = ui.Card("Marks in your stream", "One press on the mark button, and you find the moment again after the race.");
         var settings = app.Settings;
+        // Whoever looks here for his replays needs no other program for them.
+        if (ui.RowButton("A film of the moment", "This app keeps the last seconds itself, and a button saves them. No other program is needed.", "Show", also: "clip replay")) ui.GoTo = "Stream and phone";
         var obs = settings.Stream.ObsAddress.Length > 0;
         if (ui.Toggle("OBS Studio", ref obs, "Saves the replay, and makes a chapter when you record as Hybrid MP4."))
         {

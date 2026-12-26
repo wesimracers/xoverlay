@@ -232,13 +232,18 @@ function draw(g, scale, c, box) {
       round(g, Math.max(1, c[8] * scale)).stroke();
       break;
     case Trace: {
-      // One value per column of the box: 0 at the bottom, 255 at the top. Without a pen everything below is filled.
-      const values = atob(c[9]), usable = c[5] - c[8];
-      for (let i = 0; i < values.length; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - values.charCodeAt(i) / 255 * usable) * scale);
+      // Two numbers of two bytes for each point: sixteenths of a pixel from 16 pixels left of the box, and the height, 0 at its bottom and 65535 at its top. Without a pen everything below is filled.
+      // const values = atob(c[9]), usable = c[5] - c[8];  // 261226-134130 CLA
+      // removed  261226-153942 CLA
+      const bytes = atob(c[9]), number = at => bytes.charCodeAt(at) + bytes.charCodeAt(at + 1) * 256, x = at => (c[2] + number(at) / 16 - 16) * scale;
+      // for (let i = 0; i < values.length; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - values.charCodeAt(i) / 255 * usable) * scale);  // 261226-134130 CLA
+      for (let i = 0; i < bytes.length; i += 4) g.lineTo(x(i), (c[3] + c[5] - c[8] / 2 - number(i + 2) / 65535 * (c[5] - c[8])) * scale);  // 261226-153942 CLA
       if (c[8]) round(g, Math.max(1, c[8] * scale)).stroke();
       else {
-        g.lineTo((c[2] + values.length - .5) * scale, bottom);
-        g.lineTo((c[2] + .5) * scale, bottom);
+        // g.lineTo((c[2] + values.length - .5) * scale, bottom);  // 261226-134130 CLA
+        g.lineTo(x(bytes.length - 4), bottom);  // 261226-153942 CLA
+        // g.lineTo((c[2] + .5) * scale, bottom);  // 261226-153942 CLA
+        g.lineTo(x(0), bottom);  // 261226-153942 CLA
         g.fill();
       }
       break;

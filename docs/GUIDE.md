@@ -11,8 +11,11 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Buttons](#buttons)
 - [Before and after a race](#before-and-after-a-race)
 - [Quiet while racing](#quiet-while-racing)
+- [Clip of the last seconds](#clip-of-the-last-seconds)
 - [Stream, phone and door](#stream-phone-and-door)
 - [Chat and heart rate](#chat-and-heart-rate)
+- [Backup](#backup)
+- [Scripts and links](#scripts-and-links)
 - [Sharing a PC](#sharing-a-pc)
 - [When something is wrong](#when-something-is-wrong)
 
@@ -32,7 +35,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
+Installed, it starts with Windows and sleeps until a game runs; *General* switches that off. The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 
@@ -83,15 +86,18 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Now | The one thing that matters in this minute |
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
+| Dashboard | RPM, Inputs and Delta in one piece, to place and to size at once |
 | RPM | When to shift, from the corner of your eye |
-| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
-| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
+| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, so it is the one on which you came out of the pits, or you drove it before the app was there |
+| Inputs | Your pedals and your steering wheel as lines, beside your best lap or a lap file, with gear, speed and the wheel itself |
 | Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
 **The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line, on an oval from 1 to 4 as everybody does, and at the Nordschleife only every fifth turn has one. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
+
+**One overlay in another.** *Dashboard* shows RPM above your pedals and the delta below them, or as you like it. *Standings* and *Relative* can have *Weather*, *Info* and *Fuel* above or below their rows, as wide as the table: choose it on their pages. What such a guest shows is set on its own page and counts in both places. Its own window goes then, because you do not need it twice.
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags, RPM and the map never wait.
 
@@ -109,7 +115,9 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
 
-**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes. The line around the middle shows where the target turns, up is left; yours is the bright one. Lap files hold no steering wheel, but they tell how quickly the car turns, and that is what both lines show.
+**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your own throttle (green), brake (red) and steering wheel (white, up is left) as thick lines, and beside them, thinner, what the other lap did at the same places. On the right its next three seconds run towards you: when the red reaches the line, that lap brakes. The number beside a braking point is the gear for the corner.
+
+On the page *Overlays*, *Inputs*, you choose which lines you want, of yourself and of the other lap, and which lap that is: the one you drive against, your best lap, the lap file for this car and track, or both. You also set how thick the lines are and how many seconds you see. There is no steering wheel in a lap file. The app learns from your own driving how far your wheel is turned when the car turns like that, and draws its line there.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
 
@@ -203,7 +211,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where the setup on your car comes from; for older ones one answer counts for a whole folder. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is, and what you could turn on it you hear in the voice of Windows.
 
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. *Without notes* leaves out what the shop has written into the notes of an iRacing setup; your download keeps them. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
 
 **On the grid** the engineer and the overlay *Now* tell you when the qualifying setup is still on the car, the one for a wet track in the dry, or one from before an update that has changed this car. They know that only from the name of the file, so they are silent when the name does not say it (a week like `261215` or a season like `26S4` is enough), or when you have changed the setup since.
 
@@ -237,15 +245,27 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
 
-**A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay, so *Fuel*, *Tyres* and *Strategy* stay away. How long the race still lasts is told once you have played it over the green flag.
+**A saved replay (iRacing):** open one, and every overlay with *Show in the garage* follows it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. All others stay away, so you see the picture. Switch it on for more of them when you want to try the app without a race, or have the overlays in a video. Fuel, tyres and flags are in no replay, so *Fuel*, *Tyres* and *Strategy* stay away. How long the race still lasts is told once you have played it over the green flag.
 
-**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
+**Pause the replay and ask (iRacing):** while you look at a replay in a running session, the screen is as in the garage: only what is set to *Show in the garage*. But the engineer knows the moment in the picture and answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 
 ## Quiet while racing
 
 Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
 
 Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
+
+## Clip of the last seconds
+
+*Stream and phone*, *Film the last seconds*. While a game has a session your graphics card films the screen, and the last 30 seconds stay in memory. Something happens, you press a button, and the film of it lies in your folder *Videos*, *wesimracers*, with the date, the time and the track in its name. The engineer does it too: "Save the clip."
+
+- **Choose the button** right there. A key works as well, also one that another program presses for you, for example F13 from JoyToKey.
+- **What it films:** everything on that screen, with your overlays, and what the PC plays. Your microphone only when you want that. 15 seconds to two minutes, 30 or 60 pictures a second.
+- **After an incident too:** in a race a clip then saves itself some seconds after your incident points went up. It shows how it came to that, and what came of it.
+- **What it costs:** a part of the graphics card that games do not use, and memory: about 200 MB for 30 seconds on a screen of 3440 x 1440, half of it for the driver of the card. The page says how much it is on yours.
+- **It does not film?** The page says why. It needs a graphics card that can make films, as nearly all of NVIDIA, AMD and Intel can, with the driver of its maker. The editions N of Windows need the *Media Feature Pack* from the optional features.
+
+You had OBS only for this? Then you do not need it any more.
 
 ## Stream, phone and door
 
@@ -266,6 +286,34 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 - **It is not in the list?** A strap talks to one device at a time. Close Pulsoid, or what else holds it on your phone. Watches and bands send their pulse only when that is switched on: with Amazfit it is "Heart rate push" in the app Zepp. Wear it, on the table it may be silent.
 - **The strap must stay with the phone?** *Another way* takes the address of a widget of Pulsoid; its free plan is enough. Whoever used Overlay Manager has one already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
+
+## Backup
+
+A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. Only its sign-ins lie locked together with those of all others, and leave with the old packages. *Add a folder* and *Add a file* take along whatever else you would miss.
+
+**Where it goes**
+
+- **Into a folder.** The one of Google Drive, OneDrive or Dropbox on your PC is found by itself, and one click takes it: then your backup lies in the cloud too. Another disk or a stick works as well.
+- **Straight into Google Drive** (*Google Drive, without its program*). You sign in at Google, and the app sees only the files that it has made there. As long as this version is not registered at Google you need a project of your own; the page shows the five steps, they cost nothing.
+
+**When.** Once a day when the PC shuts down, in a few seconds: only what has changed is packed. If that was not possible, two minutes after the next start. Never beside a game. The last seven days and one for each month of a year are kept. In a folder of OneDrive or Dropbox it lies at once, and their program sends it on when it can: often only after the next start of the PC.
+
+**Your code.** Keys and files with logins go along too, locked with a code of 25 letters that nobody but you has. *Save the page with the code* writes it down together with everything else that a new PC needs. Print it, or put it on your phone, and do that before anything happens: without the code nobody can open that part, we neither. Whoever does not want his logins there switches *Keep them too, locked* off.
+
+**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, type in your code, and choose what you want back. A folder that you had added yourself asks where it shall go. Nothing of what is there now is lost: *Take it back* brings it back, and keeps what you have changed until then in a folder of its own. What was there before is kept for three months. Buttons that can start something, scripts, add-ons and what your engineer shall always know wait for your yes once more, because somebody could have changed the backup. *Buttons* shows all of its buttons at one place, and one click is enough. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
+
+When something looks much smaller than the last time, or has lost its sign-ins, the app keeps the old one and asks you: an empty folder shall not push out a good backup. Until you have answered, that program is not kept any more, and *Home* says so.
+
+## Scripts and links
+
+The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day while nobody plays. They run one after the other, in the order of the list, and the page shows what each one said.
+
+- *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
+- Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.
+- A script starts only after you have allowed it, and again when its file has changed or a backup has brought something into its folder. No AI can add one or start one.
+- One that ends with an error or takes too long says so on *Home*.
+
+**Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed. The bin takes a link off this list for good; the link itself and your files stay as they are.
 
 ## Sharing a PC
 
@@ -290,7 +338,7 @@ Needs a key for an AI (page *Engineer*).
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. While *Debug* is on, the report says what every overlay costs.
-- **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
+- **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute for a report*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 **It happens only while you drive, and nobody can say why?** Switch on *Debug* on the page *General* before you go out. From then on every session gets a folder with all of it: what the game handed out, your voice and what was understood of it, every word of the engineer, what he held back and why, what an AI was asked, what the overlays showed, and the log. Begin with `talk.txt` in it. An hour takes about 100 MB, so *Debug* is off at first, the menu and *Home* say so as long as it is on, and when your limit is reached the oldest sessions go. Switch it off, and it asks whether to delete what was saved. The files stay on this PC. They hold your voice and the names of everybody who was there: give them only to somebody you trust.

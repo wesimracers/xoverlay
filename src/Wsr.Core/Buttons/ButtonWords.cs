@@ -70,6 +70,14 @@ public static class ButtonWords
         }
     }
 
+    /// <summary>All of it, for whoever has to say yes to it.</summary>
+    public static string InFull(ButtonAction action) => action.Kind switch
+    {
+        ActionKind.Launch => $"opens {action.Path}{(action.Arguments.Length > 0 ? $" {action.Arguments}" : "")}{(action.Folder.Length > 0 ? $", in the folder {action.Folder}" : "")}",
+        ActionKind.TypeText => $"types \"{action.Text}\"{(action.Enter ? " and presses Enter" : "")}",
+        _ => $"presses {KeysOf(action.Keys)}",
+    };
+
     /// <summary>Most drivers only ever have one layer and need not know about others.</summary>
     private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (number {action.Layer})" : "";
 
@@ -91,7 +99,9 @@ public static class ButtonWords
     /// <summary>Everything this app can do on a button.</summary>
     /// <param name="overlays">Id and title of every overlay.</param>
     /// <param name="layouts">Names of the driver's own layouts.</param>
-    public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)
+    /// <param name="scripts">Id and name of his scripts and programs.</param>
+    // public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)  // 261226-110601 CLA
+    public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts, IEnumerable<(string Id, string Name)>? scripts = null)  // 261226-110601 CLA
     {
         const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
         return
@@ -123,12 +133,15 @@ public static class ButtonWords
             new(new(CommandKind.ToggleButtons), app, "Buttons on or off"),
             new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
             new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),
-            new(new(CommandKind.SaveEvidence), app, "Save the last minute"),
+            new(new(CommandKind.SaveClip), app, "Save a clip of the last seconds"),
+            // new(new(CommandKind.SaveEvidence), app, "Save the last minute"),  // 261226-110601 CLA
+            new(new(CommandKind.SaveEvidence), app, "Save the last minute for a report"),  // 261226-110601 CLA
             new(new(CommandKind.StartRecording), app, "Start recording"),
             new(new(CommandKind.StopRecording), app, "Stop recording"),
             new(new(CommandKind.OpenSettings), app, "Open this window"),
             new(new(CommandKind.Quit), app, "Close wesimracers"),
             new(new(CommandKind.StartAgain), app, "Start wesimracers again"),
+            .. (scripts ?? []).Select(script => new AppJob(new(CommandKind.RunScript, script.Id), "Scripts", $"Run {script.Name}")),
         ];
     }
 }

@@ -2,6 +2,7 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Overlays;
@@ -108,6 +109,9 @@ public abstract class Overlay
     /// <summary>The one clock of all overlays. Each paints on a part of its steps, see <see cref="OverlaySpec.Rate"/>.</summary>
     public const int StepsPerSecond = 30;
 
+    /// <summary>A rate beyond that clock: a new picture with every one of the game, sixty times per second at most. For the few where a movement has to be as smooth as in the game itself.</summary>
+    public const int WithTheGame = 60;
+
     public abstract OverlaySpec Spec { get; }
 
     /// <summary>The size it needs. Asked again when a setting, the session (game, classes) or <see cref="OverlayContext.Garage"/> changed, and now and then in the garage. Never while driving.</summary>
@@ -118,6 +122,12 @@ public abstract class Overlay
 
     /// <summary>False hides the overlay because this game or car has no such data, for example wind in LMU.</summary>
     public virtual bool HasData(OverlayContext context) => true;
+
+    /// <summary>The ids of other overlays that it shows in itself with these settings: he does not need them once more beside it.</summary>
+    public virtual IReadOnlyList<string> Holds(OverlaySettings settings) => [];
+
+    /// <summary>For those that go with the game (<see cref="WithTheGame"/>): false while everything in it stands still, so that nobody works out the same picture sixty times a second.</summary>
+    public virtual bool Moves(OverlayContext context, OverlayStyle style) => true;
 
     /// <summary>It shows something to click with this style: its window takes clicks even when all others let them through.</summary>
     public virtual bool WantsClicks(OverlayStyle style) => false;

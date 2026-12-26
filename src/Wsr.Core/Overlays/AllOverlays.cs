@@ -18,6 +18,7 @@ public static class AllOverlays
         new NowOverlay(),
         new AlertsOverlay(),
         new RadarOverlay(),
+        new DashboardOverlay(),
         new RpmOverlay(),
         new DeltaOverlay(),
         new InputsOverlay(),

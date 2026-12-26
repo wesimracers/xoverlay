@@ -388,6 +388,44 @@ public sealed class PagesTests
         Assert.True(stage.Shows("Last lap") && stage.Shows("Heading"));
     }
 
+    /// <summary>A wide table is shown as a smaller copy, and it gets smaller with every pull. The column ran away from the pointer then, and was at its widest when he came back.</summary>
+    [Theory]
+    [InlineData(2.4f, 1180, 820)]
+    [InlineData(1.6f, 860, 560)]
+    public void A_column_that_is_pulled_in_a_smaller_picture_goes_with_the_pointer_and_comes_back_with_it(float wide, int width, int height)
+    {
+        var app = App(app => app.Settings.Overlays["relative"].Wide = wide);
+        var stage = new Stage(app, [new OverlaysPage()], width, height).Open("Overlays").Wait();
+        var last = stage.Find("LAST")!.Value;
+        var x = last.Right - 6;
+        while (stage.Move(x, last.Y + 30).Ui.Cursor != UiCursor.SizeColumn) x++;
+        float Digits() => Relative(app).Columns.Find(column => column.Id == "last")?.Digits ?? 6;
+        stage.Move(x, last.Y + 30).Press();
+        for (var way = 3; way <= 30; way += 3) stage.Move(x + way, last.Y + 30);
+        var pulled = Digits();
+        for (var i = 0; i < 5; i++) stage.Move(x + 30, last.Y + 30 + (i % 2));
+        Assert.Equal(pulled, Digits());
+        for (var way = 27; way >= 0; way -= 3) stage.Move(x + way, last.Y + 30);
+        stage.Release();
+        Assert.InRange(pulled, 7, 20);
+        Assert.Equal(6, Digits());
+    }
+
+    /// <summary>In the smallest window a row has no room for three ticks beside its name. They stood outside of their card.</summary>
+    [Fact]
+    public void In_the_smallest_window_all_ticks_of_a_row_stand_in_their_card()
+    {
+        var stage = new Stage(App(), [new OverlaysPage()], 860, 560).Open("Overlays").Wait();
+        var list = stage.Find("Relative")!.Value;
+        stage.ScrollTo("Inputs", list.X + 5, list.Y + 100).Click("Inputs");
+        var place = stage.Find("Your pedals")!.Value;
+        stage.ScrollTo("Compare with", place.X + 20, 520);
+        var ticks = stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && stage.List.TextOf(command) is "Throttle" or "Brake" or "Steering").Select(command => command.Box).ToArray();
+        Assert.True(ticks.Length >= 3);
+        // Where the card has its last column.
+        Assert.All(ticks, tick => Assert.InRange(tick.Right, place.X, stage.Width - 18));
+    }
+
     [Fact]
     public void A_column_gets_wider_at_its_edge_and_one_undo_takes_it_back()
     {
@@ -564,6 +602,7 @@ public sealed class PagesTests
             [
                 new SwitchOption("lights", "Lights", "", true), new NumberOption("rows", "Rows", "", 2, 1, 9, 1), new ChoiceOption("speed", "Speed", "", "fast", [("fast", "Fast"), ("slow", "Slow")]),
                 new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
+                new TicksOption("lines", "Lines", "", [("gas", "Gas"), ("clutch", "Clutch")]) { MeansNothingWhile = ("speed", "slow") },
             ],
         };
 
@@ -572,6 +611,48 @@ public sealed class PagesTests
         public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
         {
         }
+    }
+
+    /// <summary>Which lines of a graph he wants: a tick for each in one row. What changes nothing at the moment is not there.</summary>
+    [Fact]
+    public void Lines_of_a_graph_are_chosen_with_ticks_in_one_row()
+    {
+        var app = App();
+        app.Overlays = [new AllKinds()];
+        var spec = app.Overlays[0].Spec;
+        bool Wants(string line) => new OverlayStyle(spec, app.Settings.Overlay(spec), app.Settings.Look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), 15).Ticked("lines", line);
+        var stage = Open("Overlays", app);
+        Assert.Equal((true, true, stage.Find("Gas")!.Value.Y), (Wants("gas"), Wants("clutch"), stage.Find("Clutch")!.Value.Y));
+        stage.Click("Gas");
+        Assert.Equal((false, true, "clutch"), (Wants("gas"), Wants("clutch"), app.Settings.Overlay(spec).Options["lines"]));
+        stage.Click("Clutch");
+        Assert.Equal((false, false, ""), (Wants("gas"), Wants("clutch"), app.Settings.Overlay(spec).Options["lines"]));
+        // As it was designed again: then nothing has to stand in the file.
+        stage.Click("Clutch").Click("Gas");
+        Assert.True(Wants("gas") && Wants("clutch") && !app.Settings.Overlay(spec).Options.ContainsKey("lines"));
+        Assert.False(stage.Click("Slow").Shows("Clutch"));
+        Assert.True(stage.Click("Fast").Shows("Clutch"));
+    }
+
+    /// <summary>"Inside overlay on input shows out of the place": letters do not get smaller than eleven pixels, so the picture did not get smaller either and stuck out of its frame on both sides.</summary>
+    [Fact]
+    public void However_large_an_overlay_is_its_picture_on_the_page_stays_in_its_frame()
+    {
+        var (race, ui, look) = (SampleRace.Make(Preview.Scene.Script, Preview.Scene.Seconds), Open("Look").Ui, new LookSettings());
+        foreach (var overlay in AllOverlays.Create())
+            foreach (var (size, wide, high) in new[] { (0.8f, 2.4f, 2.1f), (0.8f, 1, 1), (1.1f, 1, 1), (3.3f, 1.5f, 1), (2, 1, 3) })
+                foreach (var (width, height) in new[] { (622, 118), (1100, 300), (260, 80), (90, 40) })
+                {
+                    var settings = new OverlaySettings { TextSize = size, Wide = wide, High = high };
+                    var (real, picture) = (Preview.Compose(ui, race, overlay, settings, look, 13.7f), Preview.ComposeToFit(ui, race, overlay, settings, look, 13.7f, width, height));
+                    var about = $"{overlay.Spec.Id}, size {size} x {wide} x {high}, in {width} x {height}: {picture.List.Width} x {picture.List.Height}";
+                    Assert.True(picture.List.Width <= width && picture.List.Height <= height, about);
+                    Assert.True(picture.Scale == (float)picture.List.Width / real.List.Width, about);
+                    // It uses the room that it has, and looks like the real one.
+                    if (real.List.Width <= width && real.List.Height <= height) Assert.Equal((1, 1), (picture.Scale, picture.Shrunk));
+                    else Assert.True(Math.Max(picture.List.Width / (float)width, picture.List.Height / (float)height) > 0.9f, about);
+                    Assert.True(Math.Abs((picture.List.Width / (float)picture.List.Height * real.List.Height / real.List.Width) - 1) < 0.2f || Math.Min(picture.List.Width, picture.List.Height) < 12, about);
+                }
     }
 
     // ---- look and race ----

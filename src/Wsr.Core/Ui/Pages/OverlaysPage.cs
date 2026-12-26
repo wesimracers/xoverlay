@@ -46,6 +46,25 @@ public sealed class OverlaysPage : Page
         public OverlaySpec Spec => spec;
         public Sim Game => game;
         public OverlaySettings Now { get; } = app.Settings.Overlay(overlay.Spec, layout, game);
+        /// <summary>How the others are set here, for an overlay that shows some of them in itself.</summary>
+        public OverlaySettings Others(OverlaySpec other) => app.Settings.Overlay(other, layout, game);
+
+        /// <summary>
+        /// Changes it, and what it shows in itself from now on goes from its own place on the screen: nobody needs it twice. All of that is one step.
+        /// </summary>
+        /// <returns>Their names, empty when there is nothing to tell.</returns>
+        public string TakeIn(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
+        {
+            var before = Now.On ? overlay.Holds(Now) : [];
+            Change(change, sameStep, isShape);
+            var after = app.Settings.Overlay(spec, layout, game);
+            if (!after.On) return "";
+            var twice = app.Overlays.Where(other => overlay.Holds(after).Except(before).Contains(other.Spec.Id) && Others(other.Spec).On).Select(static other => other.Spec).ToList();
+            foreach (var other in twice) app.Settings.Change(other, game, static now => now.On = false, layout);
+            if (twice.Count > 0) app.Save(sameStep: true);
+            return string.Join(", ", twice.Select(static other => other.Title));
+        }
+
         /// <summary>The layout has its own version of it.</summary>
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
 
@@ -169,7 +188,8 @@ public sealed class OverlaysPage : Page
         if (layout?.When.Game is Sim.None or null) DrawGames(ui, app, game);
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
         using (ui.OneStop("overlays"))
-            foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
+            // foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));  // 261226-160929 CLA
+            foreach (var overlay in app.Overlays) DrawEntry(ui, app, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));  // 261226-160929 CLA
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
         ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
@@ -179,13 +199,20 @@ public sealed class OverlaysPage : Page
         ui.ScrollTo = 0;
     }
 
-    private void DrawEntry(Ui ui, Edited it, bool chosen)
+    // private void DrawEntry(Ui ui, Edited it, bool chosen)  // 261226-160929 CLA
+    private void DrawEntry(Ui ui, IAppModel app, Edited it, bool chosen)  // 261226-160929 CLA
     {
         var (title, line, on) = (it.Spec.Title, ui.Take(ui.Px(36)), it.Now.On);
         if (ui.SurfaceAt(line, title, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (it.Spec.Id, "", false);
         ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), title, chosen ? ui.BodyBold : ui.Body, on ? UiTheme.Strong : UiTheme.Soft);
         if (it.Own) ui.List.Fill(new Box(line.X + ui.Px(3), line.Y + ui.Px(15), ui.Px(5), ui.Px(5)), UiTheme.Accent, ui.Px(3));
-        if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
+        // if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);  // 261226-160929 CLA
+        if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) TellTaken(ui, app, it, it.TakeIn(now => now.On = on));  // 261226-160929 CLA
+    }
+
+    private static void TellTaken(Ui ui, IAppModel app, Edited it, string names)
+    {
+        if (names.Length > 0) ui.Toast($"{names}: now in {it.Spec.Title}, so no more beside it", "Undo", app.Undo);
     }
 
     private const string OwnLayout = "Own layout for a car or session";
@@ -255,7 +282,8 @@ public sealed class OverlaysPage : Page
         var only = it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Only ?? Sim.None;
         var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : it.Game != Sim.None ? it.Game : Sim.IRacing);
         var look = app.Settings.Look;
-        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin));
+        // var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin));  // 261226-160929 CLA
+        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin), it.Others);  // 261226-160929 CLA
         var stage = ui.Take(Math.Clamp((picture?.List.Height ?? 0) + (2 * margin), ui.Px(120), Math.Max(ui.Px(120), most)));
         Preview.Scenery(ui.List, stage);
         var line = ui.Take(ui.Px(it.Spec.Columns.Count > 0 ? 44 : 12));
@@ -266,7 +294,11 @@ public sealed class OverlaysPage : Page
             return;
         }
         var place = new Box(_drag is { Widens: true } drag ? drag.Left : stage.X + ((stage.Width - picture.List.Width) / 2), stage.Y + ((stage.Height - picture.List.Height) / 2), picture.List.Width, picture.List.Height);
+        // While he pulls a column wider it can get as wide as it likes.
+        var before = ui.List.Clip;
+        ui.List.Clip = before.Intersect(stage);
         ui.List.Include(picture.List, place.X, place.Y);
+        ui.List.Clip = before;
         if (picture.Scale < 0.97f)
         {
             var tag = Box.FromEdges(stage.Right - ui.Px(132), stage.Bottom - ui.Px(20), stage.Right, stage.Bottom);
@@ -274,44 +306,54 @@ public sealed class OverlaysPage : Page
             ui.List.Text(tag, $"{picture.Scale * 100:F0} % of its real size", ui.Small, UiTheme.Text, TextAlign.Center);
         }
         if (it.Spec.Columns.Count == 0) return;
-        DrawChosenColumn(ui, it, line, DrawHandles(ui, it, picture.Style, place));
+        // DrawChosenColumn(ui, it, line, DrawHandles(ui, it, picture.Style, place));  // 261226-134130 CLA
+        DrawChosenColumn(ui, it, line, DrawHandles(ui, it, picture, place));  // 261226-134130 CLA
         if (ui.Happened.Kind == UiEventKind.Down && stage.Contains(ui.Pointer.X, ui.Pointer.Y) && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _column = "";
     }
 
     // ---- columns ----
 
-    /// <param name="From">Where in the picture the pointer took hold.</param>
+    /// <param name="From">Where in the window the pointer took hold.</param>
     /// <param name="Digits">Width of the column at that moment.</param>
+    /// <param name="Digit">Width of one digit in the picture at that moment. A wide table is shown smaller with every pull, and with the size of now the column would run away from the pointer.</param>
     /// <param name="Left">Where the picture stood: it must not slide away under the pointer while a column gets wider.</param>
-    private sealed record Drag(string Column, int From, float Digits, int Left, bool Widens)
+    // private sealed record Drag(string Column, int From, float Digits, int Left, bool Widens)  // 261226-153942 CLA
+    private sealed record Drag(string Column, int From, float Digits, float Digit, int Left, bool Widens)  // 261226-153942 CLA
     {
         /// <summary>More than a click.</summary>
         public bool Moves { get; set; }
     }
 
     /// <summary>Makes the columns in the picture movable. Returns the one under the pointer.</summary>
-    private string DrawHandles(Ui ui, Edited it, OverlayStyle style, Box place)
+    // private string DrawHandles(Ui ui, Edited it, OverlayStyle style, Box place)  // 261226-134130 CLA
+    private string DrawHandles(Ui ui, Edited it, OverlayPicture picture, Box place)  // 261226-134130 CLA
     {
+        var (style, shrunk) = (picture.Style, picture.Shrunk);
         var columns = style.Columns;
         var touch = ui.Interact(ui.Id("picture"), place);
         ui.Describe(ui.Id("picture"), UiRole.Table, "Columns, arrow keys choose one, with Alt they move it", place, it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Title ?? "");
-        var x = ui.Pointer.X - place.X;
+        // In pixels of the overlay itself.
+        // var x = ui.Pointer.X - place.X;  // 261226-134130 CLA
+        var x = (int)((ui.Pointer.X - place.X) / shrunk);  // 261226-134130 CLA
         int edge = -1, under = -1;
         for (var i = 0; touch.Hover && i < columns.Length; i++)
         {
-            if (Math.Abs(x - columns[i].X - columns[i].Width) <= ui.Px(5)) edge = i;
+            // if (Math.Abs(x - columns[i].X - columns[i].Width) <= ui.Px(5)) edge = i;  // 261226-134130 CLA
+            if (Math.Abs(x - columns[i].X - columns[i].Width) * shrunk <= ui.Px(5)) edge = i;  // 261226-134130 CLA
             if (x >= columns[i].X && x < columns[i].X + columns[i].Width) under = i;
         }
         if (touch.Started && Math.Max(edge, under) >= 0)
         {
             _column = columns[edge >= 0 ? edge : under].Spec.Id;
             // Its own width: in a wide table it may have got more.
-            _drag = new Drag(_column, x, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, place.X, edge >= 0);
+            // _drag = new Drag(_column, x, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, place.X, edge >= 0);  // 261226-153942 CLA
+            _drag = new Drag(_column, ui.Pointer.X, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, style.DigitWidth * shrunk, place.X, edge >= 0);  // 261226-153942 CLA
         }
         if (!touch.Held) _drag = null;
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
         if (touch.Focused) ui.FocusRing(place, ui.Px(3));
-        if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
+        // if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);  // 261226-134130 CLA
+        if (_drag is not null) DragColumn(ui, it, picture, place, x, _drag);  // 261226-134130 CLA
         if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key)
         {
             Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
@@ -322,27 +364,33 @@ public sealed class OverlaysPage : Page
         for (var i = 0; i < columns.Length; i++)
         {
             var chosen = columns[i].Spec.Id == _column;
-            if (chosen || i == under) ui.List.Stroke(new Box(place.X + columns[i].X - ui.Px(3), place.Y, columns[i].Width + ui.Px(6), place.Height), chosen ? UiTheme.Accent : UiTheme.Soft, ui.Px(chosen ? 2 : 1), ui.Px(3));
+            // if (chosen || i == under) ui.List.Stroke(new Box(place.X + columns[i].X - ui.Px(3), place.Y, columns[i].Width + ui.Px(6), place.Height), chosen ? UiTheme.Accent : UiTheme.Soft, ui.Px(chosen ? 2 : 1), ui.Px(3));  // 261226-134130 CLA
+            if (chosen || i == under) ui.List.Stroke(new Box(place.X + (int)(columns[i].X * shrunk) - ui.Px(3), place.Y, (int)(columns[i].Width * shrunk) + ui.Px(6), place.Height), chosen ? UiTheme.Accent : UiTheme.Soft, ui.Px(chosen ? 2 : 1), ui.Px(3));  // 261226-134130 CLA
         }
         return under < 0 ? "" : columns[under].Spec.Id;
     }
 
-    private static void DragColumn(Ui ui, Edited it, OverlayStyle style, Box place, int x, Drag drag)
+    // private static void DragColumn(Ui ui, Edited it, OverlayStyle style, Box place, int x, Drag drag)  // 261226-134130 CLA
+    private static void DragColumn(Ui ui, Edited it, OverlayPicture picture, Box place, int x, Drag drag)  // 261226-134130 CLA
     {
+        var (style, shrunk) = (picture.Style, picture.Shrunk);
         var columns = style.Columns;
         if (drag.Widens)
         {
             if (ui.Happened.Kind != UiEventKind.Move) return;
-            var digits = Math.Clamp(MathF.Round((drag.Digits + ((x - drag.From) / style.DigitWidth)) * 5) / 5, 1, 60);
+            // var digits = Math.Clamp(MathF.Round((drag.Digits + ((x - drag.From) / style.DigitWidth)) * 5) / 5, 1, 60);  // 261226-153942 CLA
+            var digits = Math.Clamp(MathF.Round((drag.Digits + ((ui.Pointer.X - drag.From) / drag.Digit)) * 5) / 5, 1, 60);  // 261226-153942 CLA
             it.ChangeColumn(drag.Column, column => column.Digits = digits, sameStep: drag.Moves);
             drag.Moves = true;
             return;
         }
-        drag.Moves |= Math.Abs(x - drag.From) > ui.Px(6);
+        // drag.Moves |= Math.Abs(x - drag.From) > ui.Px(6);  // 261226-134130 CLA
+        drag.Moves |= Math.Abs(ui.Pointer.X - drag.From) > ui.Px(6);  // 261226-153942 CLA
         if (!drag.Moves) return;
         var to = 0;
         while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
-        var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
+        // var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);  // 261226-134130 CLA
+        var line = to < columns.Length ? (int)(columns[to].X * shrunk) - ui.Px(3) : (int)((columns[^1].X + columns[^1].Width) * shrunk) + ui.Px(3);  // 261226-134130 CLA
         ui.List.Fill(new Box(place.X + line - ui.Px(1), place.Y - ui.Px(4), ui.Px(3), place.Height + ui.Px(8)), UiTheme.Accent, ui.Px(1));
         if (ui.Happened.Kind != UiEventKind.Up) return;
         it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
@@ -427,22 +475,30 @@ public sealed class OverlaysPage : Page
         DrawSize(ui, app, it);
         foreach (var option in spec.Options)
         {
+            if (option.MeansNothingWhile is { Option: { } other, Value: var value } && now.Options.GetValueOrDefault(other, StartOf(spec.Options.First(known => known.Id == other))) == value) continue;
             var start = StartOf(option);
             var text = now.Options.GetValueOrDefault(option.Id, start);
             if (!DrawOption(ui, option, ref text)) continue;
-            it.Change(changed =>
+            // it.Change(changed =>  // 261226-160929 CLA
+            // removed  261226-160929 CLA
+            TellTaken(ui, app, it, it.TakeIn(changed =>
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
-            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
+            // }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);  // 261226-160929 CLA
+            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option));  // 261226-160929 CLA
         }
+        var held = it.Overlay.Holds(now);
+        foreach (var other in app.Overlays)
+            if (held.Contains(other.Spec.Id) && ui.RowButton($"What {other.Spec.Title} shows", "Its own page says it, also for here.", "Open")) (_chosen, _column) = (other.Spec.Id, "");
         var clear = now.SeeThrough ?? spec.SeeThrough;
         if (ui.Toggle("See-through", ref clear, "The game stays visible behind it.")) it.Change(changed => changed.SeeThrough = clear == spec.SeeThrough ? null : clear);
         var garage = now.ShowInGarage;
         if (ui.Toggle("Show in the garage", ref garage, "Also in replays and whenever you are not driving.")) it.Change(changed => changed.ShowInGarage = garage);
         if (spec.Rate <= 1 || !ui.More()) return;
         var rate = now.Rate >= spec.Rate ? 0 : now.Rate;
-        List<(int, string)> rates = [(0, $"As designed ({Times(spec.Rate)})"), .. new[] { 15, 10, 5, 2, 1 }.Where(slower => slower < spec.Rate).Select(slower => (slower, Times(slower)))];
+        // List<(int, string)> rates = [(0, $"As designed ({Times(spec.Rate)})"), .. new[] { 15, 10, 5, 2, 1 }.Where(slower => slower < spec.Rate).Select(slower => (slower, Times(slower)))];  // 261226-134130 CLA
+        List<(int, string)> rates = [(0, $"As designed ({Times(spec.Rate)})"), .. new[] { 30, 15, 10, 5, 2, 1 }.Where(slower => slower < spec.Rate).Select(slower => (slower, Times(slower)))];  // 261226-134130 CLA
         if (ui.Choice("Refresh", ref rate, rates, "Less often is calmer and costs the game less.")) it.Change(changed => changed.Rate = rate);
     }
 
@@ -450,7 +506,8 @@ public sealed class OverlaysPage : Page
     private void DrawSize(Ui ui, IAppModel app, Edited it)
     {
         var (spec, now, screen) = (it.Spec, it.Now, ScreenOf(app, it.Now));
-        var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));
+        // var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));  // 261226-160929 CLA
+        var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look), it.Others);  // 261226-160929 CLA
         var smallest = Math.Max(50, sizing.LeastPercent);
         var percent = Math.Max(smallest, now.PercentOf(spec));
         if (ui.Slider("Size", ref percent, smallest, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
@@ -490,6 +547,7 @@ public sealed class OverlaysPage : Page
         SwitchOption o => o.Default ? "on" : "off",
         NumberOption o => o.Default.ToString("0.###"),
         ChoiceOption o => o.Default,
+        TicksOption o => string.Join(',', o.Items.Select(item => item.Value)),
         OrderOption o => string.Join(',', o.Items.Select(item => item.Value)),
         _ => "",
     };
@@ -514,9 +572,33 @@ public sealed class OverlaysPage : Page
                 if (!o.Choices.Any(choice => choice.Value == known)) text = o.Default;
                 var few = o.Choices.Count <= 3 && o.Choices.All(choice => choice.Title.Length <= 12);
                 return few ? ui.Segments(o.Title, ref text, o.Choices, o.Help) : ui.Choice(o.Title, ref text, o.Choices, o.Help);
+            case TicksOption o: return DrawTicks(ui, o, ref text);
             case OrderOption o: return DrawOrder(ui, o, ref text);
             default: return false;
         }
+    }
+
+    /// <summary>All of them in one row, so that two such rows stand below each other like a table.</summary>
+    private static bool DrawTicks(Ui ui, TicksOption option, ref string text)
+    {
+        const int tick = 28, gap = 18;
+        var widths = option.Items.Select(item => (int)MathF.Ceiling(ui.Body.Measure(item.Title)) + ui.Px(tick)).ToArray();
+        var wide = widths.Sum() + (ui.Px(gap) * (widths.Length - 1));
+        // A row gives its control half of its width. In a small window that is not enough, and they get a line of their own.
+        var fits = wide <= ui.Width / 2;
+        if (!ui.Row(option.Title, option.Help, fits ? (int)MathF.Ceiling(wide / ui.Scale) : 0, out var place, string.Join(' ', option.Items.Select(item => item.Title)))) return false;
+        if (!fits) place = ui.Take(ui.Px(36));
+        var (on, changed, x) = (text.Split(',').ToHashSet(), false, place.X);
+        using var own = ui.Scope(option.Id);
+        for (var i = 0; i < widths.Length; i++)
+        {
+            var (value, title) = option.Items[i];
+            var ticked = on.Contains(value);
+            if (ui.TickAt(new Box(x, place.Y, widths[i], place.Height), title, ref ticked)) changed = ticked ? on.Add(value) : on.Remove(value);
+            x += widths[i] + ui.Px(gap);
+        }
+        if (changed) text = string.Join(',', option.Items.Select(item => item.Value).Where(on.Contains));
+        return changed;
     }
 
     /// <summary>A list whose order means something, for example which alert wins. In the file a "-" before an id means off.</summary>

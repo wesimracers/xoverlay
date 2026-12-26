@@ -34,6 +34,7 @@ public sealed class AppSettings
     public ChatSettings Chat = new();
     public StreamSettings Stream = new();
     public RecordingSettings Recording = new();
+    public ClipSettings Clip = new();
 
     /// <summary>Variations of the normal layout, see <see cref="LayoutFor"/>.</summary>
     public List<LayoutSettings> Layouts = [];
@@ -177,6 +178,18 @@ public sealed class AppSettings
             foreach (var size in places.Values.Select(static place => (OverlaySize?)place.GetValueOrDefault(now)).Append(panel))
                 if (size is not null) size.Wide = Math.Clamp(percent, 70, 200) / 100;
         }
+    }
+
+    /// <summary>Until 0.1.0 no seconds ahead in Inputs meant: without the other lap. Now that has a choice of its own, and whoever had switched it off does not get it back.</summary>
+    internal void TakeEarlierInputs()
+    {
+        const string inputs = "inputs", ahead = "ahead";
+        foreach (var overlays in Layouts.Select(static layout => layout.Overlays).Append(Overlays))
+            if (overlays.GetValueOrDefault(inputs) is { } graph && float.TryParse(graph.Options.GetValueOrDefault(ahead), out var seconds) && seconds <= 0)
+            {
+                graph.Options.Remove(ahead);
+                graph.Options["compare"] = "none";
+            }
     }
 
     /// <summary>

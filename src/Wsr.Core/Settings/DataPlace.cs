@@ -15,6 +15,8 @@ public sealed class DataPlace
     public bool IsIn;
     /// <summary>The version that he wanted to run without installing it. Empty = he was never asked or said yes.</summary>
     public string RunsLoose = "";
+    /// <summary>An installed program starts with Windows unless he says no: only then is somebody there who makes the backup when the PC goes off. The first is true when that has been switched on without him, the second when he knows of it.</summary>
+    public bool StartsByItself, KnowsOfStart;
 
     public static DataPlace Load(string own) => SafeFile.Read(PathIn(own), bytes => JsonSerializer.Deserialize(bytes, DataPlaceJson.Default.DataPlace)) ?? new DataPlace();
 
@@ -36,7 +38,8 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
     private const string Mark = "used by ", Before = "before sharing", Arriving = "arriving";
 
     /// <summary>Beginnings of names that never go along from one folder to the other.</summary>
-    private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", Mark, Before, Arriving];
+    // private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", Mark, Before, Arriving];  // 261226-121615 CLA
+    private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", "backup", "before-restore", "changed since restore", "scripts", Mark, Before, Arriving];  // 261226-121615 CLA
 
     /// <summary>
     /// The folders for this start. Going together and going apart happens here, before any file is open, and always by copying:

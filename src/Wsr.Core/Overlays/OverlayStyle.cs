@@ -7,6 +7,9 @@ namespace Wsr.Core.Overlays;
 /// <summary>A column with its place in the overlay.</summary>
 public readonly record struct ColumnPlace(ColumnSpec Spec, string Header, int X, int Width);
 
+/// <summary>An overlay that another one shows in itself, and its size there.</summary>
+internal sealed record OverlayGuest(OverlayStyle Style, int Width, int Height);
+
 /// <summary>
 /// Fonts, colours, sizes and choices of one overlay, worked out once when a setting changes. Four text sizes only:
 /// label, value, key number (one per overlay) and hero (alerts, laps left).
@@ -18,10 +21,12 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
+    private readonly Dictionary<string, string[]> _ticks = [];
     private readonly FontSet _fonts;
     private readonly OverlaySpec _spec;
     private readonly OverlaySettings _settings;
     private readonly float _valuePixels;
+    private readonly Func<OverlaySpec, OverlaySettings>? _others;
     private (float Times, OverlayStyle Style) _scaled;
     /// <summary>Space between two columns, in heights of a value.</summary>
     private const float Designed = 0.38f;
@@ -29,12 +34,19 @@ public sealed class OverlayStyle
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
     /// <param name="textSize">See <see cref="OverlaySettings.TextSize"/>.</param>
-    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), 11, 120);
+    // public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), 11, 120);  // 261226-134130 CLA
+    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), SmallestText, 120);  // 261226-134130 CLA
+
+    /// <summary>Pixels: smaller letters nobody can read.</summary>
+    public const int SmallestText = 11;
 
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
-    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
+    /// <param name="others">How the driver has set another overlay, for one that shows others in itself. Null = as they start.</param>
+    // public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)  // 261226-160929 CLA
+    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
+        _others = others;
         (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
         (_spec, _settings, _valuePixels) = (spec, settings, valuePixels);
         Units = new Units(look.MetricUnits, look.Celsius);
@@ -87,8 +99,26 @@ public sealed class OverlayStyle
         if (_scaled.Times == times) return _scaled.Style;
         var settings = _settings.Copy();
         settings.TextSize *= times;
-        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels));
+        // _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels));  // 261226-160929 CLA
+        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels, _others));  // 261226-160929 CLA
         return _scaled.Style;
+    }
+
+    /// <summary>It belongs to an overlay that another one shows in itself: the panel behind it is that of the other one.</summary>
+    public bool IsGuest { get; private init; }
+
+    /// <summary>What it shows in itself, by the ids of those overlays. Found when its size is measured.</summary>
+    internal Dictionary<string, OverlayGuest> Guests { get; } = [];
+
+    /// <summary>The style of another overlay inside of this one: with everything that he has chosen for that one, and with the letters of this one.</summary>
+    /// <param name="shape">Gives it its room.</param>
+    internal OverlayStyle ForGuest(OverlaySpec spec, Action<OverlaySettings> shape)
+    {
+        var settings = (_others?.Invoke(spec) ?? new OverlaySettings()).Copy();
+        settings.ForgetShape();
+        (settings.TextSize, settings.SeeThrough) = (_settings.TextSize, SeeThrough);
+        shape(settings);
+        return new OverlayStyle(spec, settings, Look, Info, _fonts, _valuePixels) { IsGuest = true };
     }
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>
@@ -127,7 +157,10 @@ public sealed class OverlayStyle
     public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
-    public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
+    // public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;  // 261226-134130 CLA
+    public Rgba Background => SeeThrough || _spec.DrawsPanel ? Rgba.Transparent : Theme.Panel;  // 261226-153942 CLA
+    /// <summary>For whoever draws the panel itself, see <see cref="OverlaySpec.DrawsPanel"/>.</summary>
+    public Rgba Panel => SeeThrough ? Theme.Glass : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>
     public ReadOnlySpan<ColumnPlace> Columns => _columns;
     /// <summary>Width of all columns with the borders.</summary>
@@ -168,6 +201,9 @@ public sealed class OverlayStyle
 
     public string Choice(string id) => _choices[id];
 
+    /// <summary>He wants this one of a <see cref="TicksOption"/>.</summary>
+    public bool Ticked(string id, string item) => Array.IndexOf(_ticks[id], item) >= 0;
+
     /// <summary>The ids that are switched on, in the driver's order. In the file a "-" before an id means off.</summary>
     public IReadOnlyList<string> Order(string id) => _orders[id];
 
@@ -190,6 +226,7 @@ public sealed class OverlayStyle
             case SwitchOption s: _switches[s.Id] = text is null ? s.Default : text == "on"; break;
             case NumberOption n: _numbers[n.Id] = float.TryParse(text, out var value) ? Math.Clamp(value, n.Min, n.Max) : n.Default; break;
             case ChoiceOption c: _choices[c.Id] = text is not null && c.Choices.Any(choice => choice.Value == text) ? text : c.Default; break;
+            case TicksOption o: _ticks[o.Id] = [.. o.Items.Select(static item => item.Value).Where(item => text is null || text.Split(',').Contains(item))]; break;
             case OrderOption o:
                 var written = (text ?? "").Split(',');
                 var all = o.Items.Select(item => item.Value).ToList();

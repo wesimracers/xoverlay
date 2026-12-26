@@ -53,6 +53,41 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.Equal(["ferrari296gt3/MON/R_261222.sto"], _stage.InPlace);
     }
 
+    /// <summary>His own script for the setups of a shop did that, and nothing else of the file may change: iRacing would not open it.</summary>
+    [Theory]
+    [InlineData("Soft on the kerbs.\r\nTry one click more wing. \u041f\u0440\u0438\u0432\u0435\u0442 \U0001f3c1")]
+    [InlineData("a")]
+    [InlineData("")]
+    public void Without_notes_only_the_notes_go(string notes)
+    {
+        var (with, bare) = (ShopStage.Sto(1, notes: notes), ShopStage.Sto(1));
+        Assert.Equal(bare, Parcel.WithoutNotes(with));
+        _stage.Set(withoutNotes: true).Download("VRS_296GT3_Monza_R1.sto", with).Pass(60);
+        Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto"], _stage.InPlace);
+        Assert.Equal(bare, File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "VRS_296GT3_Monza_R1.sto")));
+        Assert.Equal(with, File.ReadAllBytes(Path.Combine(_stage.Downloads, "VRS_296GT3_Monza_R1.sto")));
+        // The same one with its notes is no other setup, and ours can be taken back.
+        _stage.Set().Download("VRS_296GT3_Monza_R1 (1).sto", with).Pass(60);
+        Assert.Single(_stage.InPlace);
+        _stage.Desk.TakeBack(Assert.Single(_stage.View.Placed).Id);
+        Assert.Empty(_stage.InPlace);
+    }
+
+    /// <summary>Another version, a length that does not fit, a file that ends too early: what we do not understand we do not touch.</summary>
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(4, 9_999_999)]
+    [InlineData(8, 0)]
+    [InlineData(8, 2241)]
+    [InlineData(12, 3)]
+    [InlineData(12, 999_999)]
+    public void A_setup_whose_head_does_not_fit_keeps_its_notes(int at, int number)
+    {
+        var odd = ShopStage.Sto(1, notes: "Soft on the kerbs.");
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(odd.AsSpan(at), number);
+        Assert.Same(odd, Parcel.WithoutNotes(odd));
+    }
+
     /// <summary>Two Windows users can share their settings. Whose downloads are looked at is still a question for each of them.</summary>
     [Fact]
     public void The_yes_of_one_windows_user_does_not_count_for_the_downloads_of_another()

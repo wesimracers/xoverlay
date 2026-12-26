@@ -158,15 +158,33 @@ public sealed class TargetPageTests : WithFolder
     public void One_switch_brings_the_overlay_and_the_target_in_it()
     {
         var inputs = new InputsOverlay().Spec;
-        var stage = Open(settings => settings.EditOverlay(inputs).Options["ahead"] = "0");
+        // var stage = Open(settings => settings.EditOverlay(inputs).Options["ahead"] = "0");  // 261226-134130 CLA
+        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "none");  // 261226-134130 CLA
         stage.Click("In the overlay Inputs");
         var settings = stage.App.Settings.Overlay(inputs);
         Assert.True(settings.On);
-        Assert.DoesNotContain("ahead", settings.Options.Keys);
-        // Off again: his pedals stay on the screen as they were before.
+        // Assert.DoesNotContain("ahead", settings.Options.Keys);  // 261226-134130 CLA
+        Assert.DoesNotContain("compare", settings.Options.Keys);  // 261226-134130 CLA
+        // Off again: his own lines stay on the screen as they were before.
         stage.Click("In the overlay Inputs");
         settings = stage.App.Settings.Overlay(inputs);
-        Assert.Equal((true, "0"), (settings.On, settings.Options["ahead"]));
+        // Assert.Equal((true, "0"), (settings.On, settings.Options["ahead"]));  // 261226-134130 CLA
+        Assert.Equal((true, "none"), (settings.On, settings.Options["compare"]));  // 261226-134130 CLA
+    }
+
+    /// <summary>With the dashboard on he sees the target there, and a second Inputs beside it would only be in his way.</summary>
+    [Fact]
+    public void The_dashboard_will_do_for_the_target_too()
+    {
+        var (inputs, dashboard) = (new InputsOverlay().Spec, new DashboardOverlay().Spec);
+        var stage = Open(settings =>
+        {
+            settings.EditOverlay(inputs).Options["compare"] = "none";
+            (settings.EditOverlay(inputs).On, settings.EditOverlay(dashboard).On) = (false, true);
+        });
+        stage.Click("In the overlay Inputs");
+        var settings = stage.App.Settings.Overlay(inputs);
+        Assert.False(settings.On || settings.Options.ContainsKey("compare"));
     }
 
     [Fact]

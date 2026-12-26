@@ -15,6 +15,7 @@ public sealed class Sizing
     private readonly LookSettings _look;
     private readonly FontSet _fonts;
     private readonly float _valuePixels;
+    private readonly Func<OverlaySpec, OverlaySettings>? _others;
     private readonly OverlaySettings _trial;
     /// <summary>What fills any size keeps its text when an edge is pulled. Everything else has as large a text as the room allows.</summary>
     private readonly bool _isFree;
@@ -27,11 +28,15 @@ public sealed class Sizing
 
     /// <param name="settings">As it is now.</param>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
-    public Sizing(Overlay overlay, OverlayContext context, OverlaySettings settings, LookSettings look, FontSet fonts, float valuePixels)
+    /// <param name="others">See <see cref="OverlayStyle"/>.</param>
+    // public Sizing(Overlay overlay, OverlayContext context, OverlaySettings settings, LookSettings look, FontSet fonts, float valuePixels)  // 261226-160929 CLA
+    public Sizing(Overlay overlay, OverlayContext context, OverlaySettings settings, LookSettings look, FontSet fonts, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
+        _others = others;
         (_overlay, _context, _look, _fonts, _valuePixels, _trial, _textSize) = (overlay, context, look, fonts, valuePixels, settings.Copy(), settings.TextSize);
         (_isFree, _size) = (overlay.Spec.FreeSize.Width > 0, OverlayStyle.SizeOf(valuePixels, settings.TextSize));
-        var style = new OverlayStyle(overlay.Spec, settings, look, context.Race.Info, fonts, valuePixels);
+        // var style = new OverlayStyle(overlay.Spec, settings, look, context.Race.Info, fonts, valuePixels);  // 261226-160929 CLA
+        var style = new OverlayStyle(overlay.Spec, settings, look, context.Race.Info, fonts, valuePixels, others);  // 261226-160929 CLA
         Now = overlay.Measure(context, style);
         (Between, _longer) = (style.Between, style.LongerNames);
         // A round picture has one shape in every room.
@@ -133,7 +138,8 @@ public sealed class Sizing
     private (int Width, int Height) Measure(int size, float wide, float high)
     {
         Try(size, wide, high);
-        return _overlay.Measure(_context, new OverlayStyle(_overlay.Spec, _trial, _look, _context.Race.Info, _fonts, _valuePixels));
+        // return _overlay.Measure(_context, new OverlayStyle(_overlay.Spec, _trial, _look, _context.Race.Info, _fonts, _valuePixels));  // 261226-160929 CLA
+        return _overlay.Measure(_context, new OverlayStyle(_overlay.Spec, _trial, _look, _context.Race.Info, _fonts, _valuePixels, _others));  // 261226-160929 CLA
     }
 
     private void Try(int size, float wide, float high)

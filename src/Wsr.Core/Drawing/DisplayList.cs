@@ -61,10 +61,15 @@ public sealed class DisplayList
 
     public ReadOnlySpan<char> TextOf(in DrawCommand command) => _text.AsSpan(command.Start, command.Length);
 
-    public ReadOnlySpan<byte> ValuesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);
+    /// <summary>From left to right.</summary>
+    // public ReadOnlySpan<byte> ValuesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);  // 261226-134130 CLA
+    public ReadOnlySpan<CurvePoint> CurveOf(in DrawCommand command) => MemoryMarshal.Cast<byte, CurvePoint>(BytesOf(command));  // 261226-153942 CLA
 
     /// <summary>x and y in turn, counted from X0 and Y0 of the command.</summary>
-    public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(ValuesOf(command));
+    // public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(ValuesOf(command));  // 261226-134130 CLA
+    public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(BytesOf(command));  // 261226-134130 CLA
+
+    private ReadOnlySpan<byte> BytesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);
 
     public void Begin(int width, int height, Rgba background)
     {
@@ -108,10 +113,21 @@ public sealed class DisplayList
     /// <summary>Puts another picture into this one.</summary>
     public void Include(DisplayList other, int x, int y)
     {
-        var frame = new Box(x, y, other.Width, other.Height);
-        Fill(frame, other.Background);
+        // var frame = new Box(x, y, other.Width, other.Height);  // 261226-160929 CLA
+        Fill(new Box(x, y, other.Width, other.Height), other.Background);  // 261226-160929 CLA
+        // Fill(frame, other.Background);  // 261226-160929 CLA
+        // removed  261226-153942 CLA
+        Include(other, x, y, 0, other.Count);
+    }
+
+    /// <summary>Only what stands still in the other one, or only what moves over that: then all of it can be the ground or the rest of this one too, see <see cref="StandStill"/>.</summary>
+    public void Include(DisplayList other, int x, int y, bool still) => Include(other, x, y, still ? 0 : other.Still, still ? other.Still : other.Count);
+
+    private void Include(DisplayList other, int x, int y, int from, int to)
+    {
         var clip = Clip;
-        foreach (ref readonly var command in other.Commands)
+        // foreach (ref readonly var command in other.Commands)  // 261226-160929 CLA
+        foreach (ref readonly var command in other.Commands[from..to])  // 261226-160929 CLA
         {
             Clip = clip.Intersect(command.Clip.Offset(x, y));
             Shift = command.IsShifted ? (command.X0, command.Y0) : default;
@@ -122,7 +138,8 @@ public sealed class DisplayList
                 case DrawKind.Stroke: Stroke(box, command.Color, command.Thickness, command.Size); break;
                 case DrawKind.Text: Text(box, other.TextOf(command), command.Resource, command.Color, command.Align); break;
                 case DrawKind.Shape: Shape(box, command.Resource, command.Color, command.Size); break;
-                case DrawKind.Trace: Trace(box, other.ValuesOf(command), command.Size, command.Color); break;
+                // case DrawKind.Trace: Trace(box, other.ValuesOf(command), command.Size, command.Color); break;  // 261226-153942 CLA
+                case DrawKind.Trace: Trace(box, other.CurveOf(command), command.Size, command.Color); break;  // 261226-153942 CLA
                 case DrawKind.Line: Line(command.X0 + x, command.Y0 + y, command.X1 + x, command.Y1 + y, command.Size, command.Color); break;
                 case DrawKind.Path: Path(other.PointsOf(command), command.Size, command.Color, command.X0 + x, command.Y0 + y); break;
             }
@@ -201,15 +218,20 @@ public sealed class DisplayList
         Seal(ref command, bytes);
     }
 
-    /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 255 the top.</summary>
+    /// <summary>A curve through these points, from left to right. What of it lies outside of the box is not seen.</summary>
     /// <param name="thickness">0 = no line, but everything below it.</param>
-    public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
+    // public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
+    public void Trace(Box box, ReadOnlySpan<CurvePoint> points, float thickness, Rgba color)  // 261226-153942 CLA
     {
-        if (box.IsEmpty || values.IsEmpty) return;
+        // if (box.IsEmpty || values.IsEmpty) return;  // 261226-153942 CLA
+        if (box.IsEmpty || points.Length < 2) return;  // 261226-153942 CLA
         ref var command = ref Add(DrawKind.Trace, box, color);
         command.Size = thickness;
-        Keep(ref command, values);
-        Seal(ref command, values);
+        var bytes = MemoryMarshal.AsBytes(points);
+        // Keep(ref command, values);  // 261226-134130 CLA
+        Keep(ref command, bytes);  // 261226-134130 CLA
+        // Seal(ref command, values);  // 261226-134130 CLA
+        Seal(ref command, bytes);  // 261226-134130 CLA
     }
 
     private void Keep(ref DrawCommand command, ReadOnlySpan<byte> values)
@@ -448,12 +470,20 @@ public static class Painter
     {
         var ground = backdrop.Of(list, fonts);
         surface.Clip = surface.Bounds;
-        var last = default(Box);
-        foreach (ref readonly var gone in before.Commands[before.Still..])
+        // var last = default(Box);  // 261226-153942 CLA
+        // removed  261226-153942 CLA
+        // foreach (ref readonly var gone in before.Commands[before.Still..])  // 261226-153942 CLA
+        // removed  261226-153942 CLA
+        // From the last one to the first: what lies on top is mostly the largest, and brings the ground of all others back.
+        Span<Box> back = stackalloc Box[8];
+        for (var (i, count) = (before.Count - 1, 0); i >= before.Still; i--)
         {
-            // Most things have a dark edge below them, which is a little larger.
+            ref readonly var gone = ref before.Commands[i];
             var box = gone.Reach.Intersect(gone.Clip);
-            if (box.Intersect(last) != box) surface.Copy(ground, last = box);
+            var isBack = box.IsEmpty;
+            foreach (var one in back) isBack |= box.Intersect(one) == box;
+            // if (box.Intersect(last) != box) surface.Copy(ground, last = box);  // 261226-153942 CLA
+            if (!isBack) surface.Copy(ground, back[count++ % back.Length] = box);  // 261226-153942 CLA
         }
         foreach (ref readonly var command in list.Commands[list.Still..])
         {
@@ -493,7 +523,8 @@ public static class Painter
             case DrawKind.Shape: surface.DrawShape(command.Box, Shapes.ById(command.Resource), command.Color, command.Size, command.X0, command.Y0); break;
             case DrawKind.Line: surface.Line(command.X0, command.Y0, command.X1, command.Y1, command.Size, command.Color); break;
             case DrawKind.Path: surface.Path(list.PointsOf(command), command.X0, command.Y0, command.Box, command.Size, command.Color); break;
-            case DrawKind.Trace: surface.Trace(command.Box, list.ValuesOf(command), command.Size, command.Color); break;
+            // case DrawKind.Trace: surface.Trace(command.Box, list.ValuesOf(command), command.Size, command.Color); break;  // 261226-153942 CLA
+            case DrawKind.Trace: surface.Trace(command.Box, list.CurveOf(command), command.Size, command.Color); break;  // 261226-153942 CLA
             case DrawKind.Text: DrawText(surface, list.TextOf(command), fonts.ById(command.Resource), command); break;
         }
     }

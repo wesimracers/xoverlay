@@ -25,6 +25,8 @@ internal sealed partial class Job : IDisposable
 {
     /// <summary>Behind whoever is at the ordinary place, and behind everybody.</summary>
     public const uint BelowNormal = 0x4000, Idle = 0x40;
+    /// <summary>The ordinary place.</summary>
+    public const uint Normal = 0x20;
     private nint _job;
 
     public Job(uint priority = BelowNormal)
@@ -43,7 +45,12 @@ internal sealed partial class Job : IDisposable
 
     public void Add(nint process)
     {
-        if (AssignProcessToJobObject(_job, process) == 0) throw new Win32Exception();
+        const uint moment = 2000;
+        // if (AssignProcessToJobObject(_job, process) == 0) throw new Win32Exception();  // 261226-110601 CLA
+        if (AssignProcessToJobObject(_job, process) != 0) return;  // 261226-110601 CLA
+        var reason = Marshal.GetLastPInvokeError();
+        // One that has said what it had to say and is about to go gets a "no" from Windows too, a little before it counts as gone. There is nothing left to hold.
+        if (Kernel32.WaitForSingleObject(process, moment) != 0) throw new Win32Exception(reason);
     }
 
     public void Dispose()

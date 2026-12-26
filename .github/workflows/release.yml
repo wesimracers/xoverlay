@@ -47,6 +47,8 @@ jobs:
     name: Build, all tests and checks
     needs: ready
     uses: ./.github/workflows/ci.yml
+    secrets:
+      GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT }}
 
   draft:
     name: Make the draft
