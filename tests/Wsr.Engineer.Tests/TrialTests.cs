@@ -131,6 +131,18 @@ public sealed class TrialTests : WithFolder
     }
 
     [Fact]
+    public async Task What_the_PC_answers_alone_comes_in_the_language_of_the_question_too()
+    {
+        List<string> told = [];
+        var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, null), limit: 1) { Scenes = Asked("Dá pra ir até o fim com esse combustível?", "Do I have enough fuel to the end?") };
+        await trial.RunAsync(_folder, RunAtOnce.Instance, told.Add, CancellationToken.None);
+        var answers = JsonElement.Parse(File.ReadAllBytes(Path.Combine(_folder, "result.json"))).GetProperty("answers").EnumerateArray().Select(answer => (By: answer.GetProperty("by").GetString(), Said: answer.GetProperty("answer").GetString()!)).ToList();
+        Assert.All(answers, answer => Assert.Equal("answer.fuel", answer.By));
+        Assert.Contains("voltas", answers[0].Said, StringComparison.Ordinal);
+        Assert.Contains("laps", answers[1].Said, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Ears_on_trial_say_what_they_wrote_and_what_was_made_of_it_and_the_words_are_counted_where_the_truth_lies_beside_the_file()
     {
         foreach (var name in (string[])["1", "2", "3"]) File.WriteAllBytes(Path.Combine(_folder, name + ".wav"), Wav.Write(new short[8000], 16_000));

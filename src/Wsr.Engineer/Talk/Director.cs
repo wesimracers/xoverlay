@@ -128,7 +128,7 @@ public sealed partial class Director
         var settings = _settings();
         _now = race.Now;
         if (!ReferenceEquals(_race, race) || _epoch != race.Epoch) Begin(race);
-        if (_words != (Languages.Parse(settings.Engineer.Language), settings.Engineer.Character, race.Epoch)) LearnWords(race, settings.Engineer);
+        LearnWords(race, settings.Engineer);
         Listen(race);
         _moment.Look(race, settings.Engineer);
         if (!_moment.InBox) _toldInBox = 0;
@@ -160,10 +160,14 @@ public sealed partial class Director
         ForgetAnswers();
     }
 
+    /// <summary>The language of what he says next: that of the question, before the settings know of it.</summary>
+    private Language LanguageOf(EngineerSettings settings) => Languages.Parse(_line.LanguageNow is { Length: > 0 } now ? now : settings.Language);
+
     /// <summary>Reading the lists of words takes a moment: on the worker. Until they are there he says nothing.</summary>
     private void LearnWords(RaceState race, EngineerSettings settings)
     {
-        var (language, character) = (Languages.Parse(settings.Language), settings.Character);
+        var (language, character) = (LanguageOf(settings), settings.Character);
+        if (_words == (language, character, race.Epoch)) return;
         var known = _phrases is not null && _words.Language == language && _words.Character == character;
         _words = (language, character, race.Epoch);
         if (known) return;

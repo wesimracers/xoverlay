@@ -127,8 +127,9 @@ public sealed partial class Director
     {
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
+        LearnWords(race, _settings().Engineer);
         Listen(race);
-        heard = CornerWords.WithNumber(heard, race.Track, Languages.Parse(_settings().Engineer.Language));
+        heard = CornerWords.WithNumber(heard, race.Track, _words.Language);
         // What he orders for the stop, and his yes to it, come before everything else that they could mean.
         if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
