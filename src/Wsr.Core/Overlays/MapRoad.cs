@@ -31,6 +31,8 @@ internal sealed class MapRoad
     private float[] _line = [], _places = [], _piece = [];
     private int _denseCount, _count;
     private readonly List<Numbered> _turns = new(32), _before = new(32);
+    /// <summary>Whose numbers stand there.</summary>
+    private IReadOnlyList<Corner>? _corners;
     /// <summary>In which order they look for room. / The piece of road around the place that is looked at.</summary>
     private readonly List<int> _order = new(32);
     private readonly List<(float X, float Y, float Place, int Turn)> _near = new(256);
@@ -207,6 +209,8 @@ internal sealed class MapRoad
     /// <param name="close">The same where two pieces of road leave no more room: only who carries his place touches it for a moment.</param>
     public void PlaceNumbers(IReadOnlyList<Corner> corners, Drawing.SizedFont font, float gap, float close)
     {
+        if (ReferenceEquals(corners, _corners) && _numbers >= 0) return;
+        _corners = corners;
         var (count, every, isSame) = (0, Every(corners), _numbers >= 0);
         for (var i = 0; i < corners.Count && isSame; i++)
         {
@@ -370,7 +374,7 @@ internal sealed class MapRoad
                         (x, y) = (foot.X + (x * far), foot.Y + (y * far));
                         if (before is { } old) cost += Math.Min(3, (MathF.Abs(old.X - x) + MathF.Abs(old.Y - y)) / (2 * halfHeight));
                         if (cost >= least || !IsFree(x, y, halfWidth, halfHeight)) continue;
-                        cost += Beside(x, y, halfWidth, halfHeight, turn, gap, close);
+                        cost += Beside(x, y, halfWidth, halfHeight, turn, gap, close, least - cost);
                         if (cost < least) (at, least) = ((x, y), cost);
                     }
                 }
@@ -381,7 +385,8 @@ internal sealed class MapRoad
     }
 
     /// <summary>What somebody finds who looks from there to the road: how near it is, and whether it is the road of the turn that is meant. <see cref="Nowhere"/> when it is too near or another road lies in between.</summary>
-    private float Beside(float x, float y, float halfWidth, float halfHeight, int turn, float gap, float close)
+    /// <param name="most">Anything worse does not matter any more.</param>
+    private float Beside(float x, float y, float halfWidth, float halfHeight, int turn, float gap, float close, float most)
     {
         const float narrow = 3;
         var points = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_near);
@@ -396,10 +401,16 @@ internal sealed class MapRoad
             if (point.Turn != turn) other = Math.Min(other, far);
             else if (far < own) (own, end) = (far, (point.X, point.Y));
         }
-        // The road goes on beside the piece that belongs to the turn: that is no other one.
-        foreach (ref readonly var point in turn < 0 ? default : points)
-            if (point.Turn != turn && Math.Abs(point.X - end.X) + Math.Abs(point.Y - end.Y) > 3 * Dense && Drawing.Surface.Distance(point.X, point.Y, x, y, end.X, end.Y) < Dense) return Nowhere;
-        return (road < gap * gap * 0.98f ? narrow : 0) + (other < own ? AtAnother : 0);
+        var cost = (road < gap * gap * 0.98f ? narrow : 0) + (other < own ? AtAnother : 0);
+        if (cost >= most || turn < 0) return cost;
+        var (left, right, top, bottom) = (Math.Min(x, end.X) - Dense, Math.Max(x, end.X) + Dense, Math.Min(y, end.Y) - Dense, Math.Max(y, end.Y) + Dense);
+        foreach (ref readonly var point in points)
+        {
+            // The road goes on beside the piece that belongs to the turn: that is no other one.
+            if (point.X < left || point.X > right || point.Y < top || point.Y > bottom || point.Turn == turn || Math.Abs(point.X - end.X) + Math.Abs(point.Y - end.Y) <= 3 * Dense) continue;
+            if (Drawing.Surface.Distance(point.X, point.Y, x, y, end.X, end.Y) < Dense) return Nowhere;
+        }
+        return cost;
     }
 
     /// <summary>It is inside of the window, and nothing else stands there.</summary>
