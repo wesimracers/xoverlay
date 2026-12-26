@@ -69,6 +69,52 @@ public sealed class ViewsMapTests
         Assert.DoesNotContain("The map comes after one lap", ViewsStage.Texts(strip));
     }
 
+    /// <summary>He starts the race anew. For six seconds the race state knows nothing, and the map turned into a strip that said "The map comes after one lap", and back.</summary>
+    [Fact]
+    public void After_a_restart_the_road_stays_where_it_is()
+    {
+        var script = ViewsStage.Script with { Sim = Sim.LeMansUltimate };
+        var (stage, clock, last) = (new ViewsStage(180, script), 180.0, 0.0);
+        var before = stage.Draw(_overlay, Style());
+        Assert.Equal(2, Lines(before).Length);
+        var again = new RaceSimulator(script with { Seed = script.Seed + 1 });
+        foreach (var other in new[] { false, true })
+        {
+            var info = other ? again.Info with { Version = 2, Track = again.Info.Track with { Key = "lmu-another", Name = "Another Ring" } } : again.Info;
+            again.RunUntil(again.Time + 3, 0.25, stage.Frame, frame =>
+            {
+                (frame.SessionId, frame.Clock, last) = (other ? 77 : frame.SessionId, clock + frame.SessionTime, frame.SessionTime);
+                stage.Race.Update(frame, other ? info with { SessionId = 77 } : info);
+            });
+            Assert.True(stage.Race.Session.Settling);
+            var now = stage.Draw(_overlay, Style());
+            // On another track there is nothing to show yet.
+            Assert.Equal(other, ViewsStage.Texts(now).Contains("The map comes after one lap"));
+            if (!other) Assert.Equal(before.StillHash, now.StillHash);
+        }
+    }
+
+    /// <summary>"Call this corner turn fifteen": the road is the same one, and the numbers beside it are others in the next picture.</summary>
+    [Fact]
+    public void The_number_that_he_gives_a_turn_stands_on_the_map_at_once()
+    {
+        // A track that is on no list: there his number counts more than ours.
+        var stage = new ViewsStage(1);
+        stage.Others = stage.Info with { Version = stage.Info.Version + 1, Track = stage.Info.Track with { Key = "another-ring", Path = "another ring", Name = "Another Ring" } };
+        stage.Run(200);
+        var track = stage.Race.Track;
+        var (road, before) = (track.Outline, Numbers());
+        Assert.True(before.Length > 3);
+        Assert.DoesNotContain("15", before);
+        track.Call(track.Turns.Last(corner => corner.Official > 0).Apex, "15");
+        Assert.Same(road, track.Outline);
+        Assert.Contains("15", Numbers());
+        Assert.Equal(before.Length, Numbers().Length);
+
+        // Only what stands still: the cars carry their places.
+        string[] Numbers() => stage.Draw(_overlay, Style()) is var list ? [.. list.Commands[..list.Still].ToArray().Where(command => command.Kind == DrawKind.Text).Select(command => list.TextOf(command).ToString())] : [];
+    }
+
     [Theory]
     [InlineData(0.00f, "0", -1, 0)]
     [InlineData(0.25f, "0", 0, -1)]
