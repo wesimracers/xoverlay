@@ -53,9 +53,12 @@ pt-BR tough Te ouço bem. Vamos nessa.
 pt-PT calm  Ouço-te bem.
 pt-PT warm  Ouço-te bem. É bom ouvir-te.
 pt-PT tough Ouço-te bem. Vamos a isto.
-es    calm  Te escucho bien.
-es    warm  Te escucho bien. Qué bueno oírte.
-es    tough Te escucho bien. Vamos.
+es-ES calm  Te oigo bien.
+es-419 calm  Te escucho bien.
+es-ES warm  Te oigo bien. Qué gusto oírte.
+es-419 warm  Te escucho bien. Qué bueno oírte.
+es-ES tough Te oigo bien. Vamos.
+es-419 tough Te escucho bien. Vamos.
 
 [radio.hello] 4
 en    calm  Radio check. If I'm quiet, all is fine.
@@ -68,7 +71,8 @@ pt-PT calm  Teste de rádio. Se eu não disser nada, está tudo bem.
 pt-PT warm  É bom estar contigo. Se eu não disser nada, está tudo bem.
 pt-PT tough Estou no rádio. Se eu não disser nada, está tudo bem.
 es    calm  Prueba de radio. Si no digo nada, todo va bien.
-es    warm  Qué bueno estar contigo. Si no digo nada, todo va bien.
+es-ES warm  Me alegro de estar contigo. Si no digo nada, todo va bien.
+es-419 warm  Qué bueno estar contigo. Si no digo nada, todo va bien.
 es    tough Estoy en la radio. Si no digo nada, todo va bien.
 
 [radio.say-again] 1
@@ -168,10 +172,10 @@ es-419 any  Corrección. Me equivoqué en eso.
 
 [radio.old-data] 2
 en    any  The game stopped sending. My numbers are old.
-pt-BR any  O jogo parou de enviar dados. Meus números estão velhos.
-pt-PT any  O jogo deixou de enviar dados. Os meus números são antigos.
-es-ES any  El juego ha dejado de enviar datos. Mis números son viejos.
-es-419 any  El juego dejó de enviar datos. Mis números son viejos.
+pt-BR any  O jogo parou de enviar dados. Meus números estão desatualizados.
+pt-PT any  O jogo parou de enviar dados. Os meus números estão desatualizados.
+es-ES any  El juego ha dejado de enviar datos. Mis números están desactualizados.
+es-419 any  El juego dejó de enviar datos. Mis números están desactualizados.
 
 [radio.offline] 2
 en    any  The AI isn't answering. I keep going with the basics.
@@ -196,7 +200,8 @@ es    any  Cambio de radio. Esta es la voz de reserva.
 en    any  I can't hear you. Check your microphone.
 pt-BR any  Não estou te ouvindo. Verifica o microfone.
 pt-PT any  Não te ouço. Verifica o microfone.
-es    any  No te escucho. Revisa el micrófono.
+es-ES any  No te oigo. Revisa el micrófono.
+es-419 any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
 en    any  I can't hear you yet. My page shows the next step.
@@ -252,7 +257,8 @@ pt-PT any  Combinado. Todas as voltas, durante {order.for_laps}.
 es    any  Recibido. Cada vuelta, durante {order.for_laps}.
 ? order.every_laps order.for_laps
 en    any  Copy. Every {order.every_laps}, for {order.for_laps}.
-pt    any  Combinado. A cada {order.every_laps}, por {order.for_laps}.
+pt-BR any  Combinado. A cada {order.every_laps}, por {order.for_laps}.
+pt-PT any  Combinado. A cada {order.every_laps}, durante {order.for_laps}.
 es    any  Recibido. Cada {order.every_laps}, durante {order.for_laps}.
 ? order.every_laps=1
 en    any  Copy. Every lap.
@@ -364,7 +370,7 @@ es    any  Todavía no conozco esta pista. Dímelo otra vez después de unas vue
 en    any  Which corner? Say it right after that corner, or with its number.
 pt-BR any  Qual curva? Fala logo depois dela, ou com o número.
 pt-PT any  Que curva? Diz logo depois dela, ou com o número.
-es    any  ¿Qué curva? Dilo justo después de ella, o con su número.
+es    any  ¿Qué curva? Dilo justo después de pasarla, o con su número.
 
 # ---- The forecast he has read aloud: what was noted, so that he can say no
 
@@ -373,7 +379,7 @@ es    any  ¿Qué curva? Dilo justo después de ella, o con su número.
 en    any  Noted. Rain in {weather.rain_in_min}. | Noted. Rain in {weather.rain_in_min}. I plan with it.
 pt-BR any  Anotado. Chuva em {weather.rain_in_min}. | Anotado. Chuva em {weather.rain_in_min}. Conto com isso no plano.
 pt-PT any  Anotado. Chuva dentro de {weather.rain_in_min}. | Anotado. Chuva dentro de {weather.rain_in_min}. Conto com isso no plano.
-es    any  Anotado. Lluvia en {weather.rain_in_min}. | Anotado. Lluvia en {weather.rain_in_min}. Cuento con ello en el plan.
+es    any  Anotado. Lluvia en {weather.rain_in_min}. | Anotado. Lluvia en {weather.rain_in_min}. Lo tengo en cuenta en el plan.
 ? weather.rain_in_min
 en    any  Noted. Rain in {weather.rain_in_min}, {weather.rain_chance_pct}. | Noted. Rain in {weather.rain_in_min}. Chance is {weather.rain_chance_pct}.
 pt-BR any  Anotado. Chuva em {weather.rain_in_min}. A chance é de {weather.rain_chance_pct}.
@@ -383,7 +389,8 @@ es    any  Anotado. Lluvia en {weather.rain_in_min}. La probabilidad es del {wea
 en    any  Noted. No rain in the forecast.
 pt-BR any  Anotado. Sem chuva na previsão.
 pt-PT any  Anotado. Sem chuva na previsão.
-es    any  Anotado. Sin lluvia en la previsión.
+es-ES any  Anotado. Sin lluvia en la previsión.
+es-419 any  Anotado. Sin lluvia en el pronóstico.
 ?
 en    any  Noted.
 pt    any  Anotado.
@@ -398,91 +405,93 @@ en    any  For the stop: {pit.row}. Yes?
 en    any  At the stop {pit.row}. Shall I do it?
 en    any  I'd take {pit.row}. Go ahead?
 en    any  Your stop: {pit.row}. Correct?
-pt-BR any  Para a parada: {pit.row}. Confirma?
+pt-BR any  Na parada: {pit.row}. Confirma?
 pt-BR any  Na parada eu faria {pit.row}. Pode ser?
-pt-BR any  Pra parada, {pit.row}. Tá bom assim?
+pt-BR any  Nessa parada, {pit.row}. Tá bom assim?
 pt-BR any  Sua parada: {pit.row}. É isso?
-pt-PT any  Para a paragem: {pit.row}. Confirmas?
+pt-PT any  Na paragem: {pit.row}. Confirmas?
 pt-PT any  Na paragem eu fazia {pit.row}. Pode ser?
-pt-PT any  Para a paragem, {pit.row}. É isso?
+pt-PT any  Nesta paragem, {pit.row}. É isso?
 pt-PT any  A tua paragem: {pit.row}. Está certo?
-es    any  Para la parada: {pit.row}. ¿Confirmas?
+es    any  En la parada: {pit.row}. ¿Confirmas?
 es    any  En la parada yo haría {pit.row}. ¿Correcto?
-es    any  Para la parada, {pit.row}. ¿De acuerdo?
+es    any  En esta parada, {pit.row}. ¿De acuerdo?
 es    any  Tu parada: {pit.row}. ¿Está bien?
 ? pit.add_l pit.tyres=keep
 en    any  {pit.add_l}, no tyres. Press confirm. | For the stop: {pit.add_l}, no tyres. Press confirm and I'll set it.
-pt-BR any  {pit.add_l}, sem trocar pneus. Aperta confirmar. | Para a parada: {pit.add_l}, sem trocar pneus. Aperta confirmar que eu ajusto.
-pt-PT any  {pit.add_l}, sem trocar pneus. Carrega em confirmar. | Para a paragem: {pit.add_l}, sem trocar pneus. Carrega em confirmar e eu trato disso.
-es-ES any  {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar. | Para la parada: {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar y lo preparo.
-es-419 any  {pit.add_l}, sin cambiar llantas. Pulsa confirmar. | Para la parada: {pit.add_l}, sin cambiar llantas. Pulsa confirmar y lo preparo.
+pt-BR any  {pit.add_l}, sem trocar pneus. Aperta confirmar. | Na parada: {pit.add_l}, sem trocar pneus. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l}, sem trocar pneus. Carrega em confirmar. | Na paragem: {pit.add_l}, sem trocar pneus. Carrega em confirmar e eu trato disso.
+es-ES any  {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar. | En la parada: {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar y lo preparo.
+es-419 any  {pit.add_l}, sin cambiar llantas. Pulsa confirmar. | En la parada: {pit.add_l}, sin cambiar llantas. Pulsa confirmar y lo preparo.
 ? pit.add_l pit.tyres
 en    any  {pit.add_l} and {pit.tyres}. Press confirm. | For the stop: {pit.add_l} and {pit.tyres}. Press confirm and I'll set it.
-pt-BR any  {pit.add_l} e {pit.tyres}. Aperta confirmar. | Para a parada: {pit.add_l} e {pit.tyres}. Aperta confirmar que eu ajusto.
-pt-PT any  {pit.add_l} e {pit.tyres}. Carrega em confirmar. | Para a paragem: {pit.add_l} e {pit.tyres}. Carrega em confirmar e eu trato disso.
-es    any  {pit.add_l} y {pit.tyres}. Pulsa confirmar. | Para la parada: {pit.add_l} y {pit.tyres}. Pulsa confirmar y lo preparo.
+pt-BR any  {pit.add_l} e {pit.tyres}. Aperta confirmar. | Na parada: {pit.add_l} e {pit.tyres}. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l} e {pit.tyres}. Carrega em confirmar. | Na paragem: {pit.add_l} e {pit.tyres}. Carrega em confirmar e eu trato disso.
+es    any  {pit.add_l} y {pit.tyres}. Pulsa confirmar. | En la parada: {pit.add_l} y {pit.tyres}. Pulsa confirmar y lo preparo.
 ? pit.add_l
 en    any  {pit.add_l}. Press confirm. | For the stop: {pit.add_l}. Press confirm and I'll set it.
-pt-BR any  {pit.add_l}. Aperta confirmar. | Para a parada: {pit.add_l}. Aperta confirmar que eu ajusto.
-pt-PT any  {pit.add_l}. Carrega em confirmar. | Para a paragem: {pit.add_l}. Carrega em confirmar e eu trato disso.
-es    any  {pit.add_l}. Pulsa confirmar. | Para la parada: {pit.add_l}. Pulsa confirmar y lo preparo.
+pt-BR any  {pit.add_l}. Aperta confirmar. | Na parada: {pit.add_l}. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l}. Carrega em confirmar. | Na paragem: {pit.add_l}. Carrega em confirmar e eu trato disso.
+es    any  {pit.add_l}. Pulsa confirmar. | En la parada: {pit.add_l}. Pulsa confirmar y lo preparo.
 ? pit.tyres !pit.tyres=keep
 en    any  Only {pit.tyres}, no fuel. Press confirm. | For the stop: only {pit.tyres}, no fuel. Press confirm and I'll set it.
-pt-BR any  Só {pit.tyres}, sem abastecer. Aperta confirmar. | Para a parada: só {pit.tyres}, sem abastecer. Aperta confirmar que eu ajusto.
-pt-PT any  Só {pit.tyres}, sem abastecer. Carrega em confirmar. | Para a paragem: só {pit.tyres}, sem abastecer. Carrega em confirmar e eu trato disso.
-es    any  Solo {pit.tyres}, sin repostar. Pulsa confirmar. | Para la parada: solo {pit.tyres}, sin repostar. Pulsa confirmar y lo preparo.
+pt-BR any  Só {pit.tyres}, sem abastecer. Aperta confirmar. | Na parada: só {pit.tyres}, sem abastecer. Aperta confirmar que eu ajusto.
+pt-PT any  Só {pit.tyres}, sem abastecer. Carrega em confirmar. | Na paragem: só {pit.tyres}, sem abastecer. Carrega em confirmar e eu trato disso.
+es-ES any  Solo {pit.tyres}, sin repostar. Pulsa confirmar. | En la parada: solo {pit.tyres}, sin repostar. Pulsa confirmar y lo preparo.
+es-419 any  Solo {pit.tyres}, sin cargar combustible. Pulsa confirmar. | En la parada: solo {pit.tyres}, sin cargar combustible. Pulsa confirmar y lo preparo.
 
 # The same for games in which the driver sets it himself. LMU asks what shall be in the car after the stop, rFactor 2 what to add.
 [pit.tell] 2
 ? pit.fill_to_pct pit.fuel_ratio pit.tyres=keep
 en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres.
-pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Para a parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
-pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Para a paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
-es-ES any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, sin neumáticos. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismos neumáticos.
-es-419 any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, mismas llantas. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismas llantas.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Na parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Na paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, sin neumáticos. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismos neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, mismas llantas. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismas llantas.
 ? pit.fill_to_pct pit.fuel_ratio pit.tyres
 en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}.
-pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Para a parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
-pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Para a paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
-es    any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, y {pit.tyres}. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, y {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Na parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Na paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, y {pit.tyres}. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, y {pit.tyres}.
 ? pit.fill_to_pct pit.tyres=keep
 en    any  Energy to {pit.fill_to_pct}, no tyres. | For the stop: energy to {pit.fill_to_pct}, no tyres.
-pt-BR any  Energia em {pit.fill_to_pct}, sem trocar pneus. | Para a parada: energia em {pit.fill_to_pct}, sem trocar pneus.
-pt-PT any  Energia a {pit.fill_to_pct}, sem trocar pneus. | Para a paragem: energia a {pit.fill_to_pct}, sem trocar pneus.
-es-ES any  Energía al {pit.fill_to_pct}, sin cambiar neumáticos. | Para la parada: energía al {pit.fill_to_pct}, sin cambiar neumáticos.
-es-419 any  Energía al {pit.fill_to_pct}, sin cambiar llantas. | Para la parada: energía al {pit.fill_to_pct}, sin cambiar llantas.
+pt-BR any  Energia em {pit.fill_to_pct}, sem trocar pneus. | Na parada: energia em {pit.fill_to_pct}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, sem trocar pneus. | Na paragem: energia a {pit.fill_to_pct}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, sin cambiar neumáticos. | En la parada: energía al {pit.fill_to_pct}, sin cambiar neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, sin cambiar llantas. | En la parada: energía al {pit.fill_to_pct}, sin cambiar llantas.
 ? pit.fill_to_pct pit.tyres
 en    any  Energy to {pit.fill_to_pct} and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct} and {pit.tyres}.
-pt-BR any  Energia em {pit.fill_to_pct} e {pit.tyres}. | Para a parada: energia em {pit.fill_to_pct} e {pit.tyres}.
-pt-PT any  Energia a {pit.fill_to_pct} e {pit.tyres}. | Para a paragem: energia a {pit.fill_to_pct} e {pit.tyres}.
-es    any  Energía al {pit.fill_to_pct} y {pit.tyres}. | Para la parada: energía al {pit.fill_to_pct} y {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct} e {pit.tyres}. | Na parada: energia em {pit.fill_to_pct} e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct} e {pit.tyres}. | Na paragem: energia a {pit.fill_to_pct} e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct} y {pit.tyres}. | En la parada: energía al {pit.fill_to_pct} y {pit.tyres}.
 ? pit.fill_to_l pit.tyres=keep
 en    any  Fuel to {pit.fill_to_l}, no tyres. | For the stop: fuel to {pit.fill_to_l}, no tyres.
-pt-BR any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Para a parada: combustível até {pit.fill_to_l}, sem trocar pneus.
-pt-PT any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Para a paragem: combustível até {pit.fill_to_l}, sem trocar pneus.
-es-ES any  Combustible hasta {pit.fill_to_l}, sin cambiar neumáticos. | Para la parada: combustible hasta {pit.fill_to_l}, sin cambiar neumáticos.
-es-419 any  Combustible hasta {pit.fill_to_l}, sin cambiar llantas. | Para la parada: combustible hasta {pit.fill_to_l}, sin cambiar llantas.
+pt-BR any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Na parada: combustível até {pit.fill_to_l}, sem trocar pneus.
+pt-PT any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Na paragem: combustível até {pit.fill_to_l}, sem trocar pneus.
+es-ES any  Combustible hasta {pit.fill_to_l}, sin cambiar neumáticos. | En la parada: combustible hasta {pit.fill_to_l}, sin cambiar neumáticos.
+es-419 any  Combustible hasta {pit.fill_to_l}, sin cambiar llantas. | En la parada: combustible hasta {pit.fill_to_l}, sin cambiar llantas.
 ? pit.fill_to_l pit.tyres
 en    any  Fuel to {pit.fill_to_l} and {pit.tyres}. | For the stop: fuel to {pit.fill_to_l} and {pit.tyres}.
-pt-BR any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Para a parada: combustível até {pit.fill_to_l} e {pit.tyres}.
-pt-PT any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Para a paragem: combustível até {pit.fill_to_l} e {pit.tyres}.
-es    any  Combustible hasta {pit.fill_to_l} y {pit.tyres}. | Para la parada: combustible hasta {pit.fill_to_l} y {pit.tyres}.
+pt-BR any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Na parada: combustível até {pit.fill_to_l} e {pit.tyres}.
+pt-PT any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Na paragem: combustível até {pit.fill_to_l} e {pit.tyres}.
+es    any  Combustible hasta {pit.fill_to_l} y {pit.tyres}. | En la parada: combustible hasta {pit.fill_to_l} y {pit.tyres}.
 ? pit.add_l pit.tyres=keep
 en    any  {pit.add_l}, no tyres. | For the stop: {pit.add_l}, no tyres.
-pt-BR any  {pit.add_l}, sem trocar pneus. | Para a parada: {pit.add_l}, sem trocar pneus.
-pt-PT any  {pit.add_l}, sem trocar pneus. | Para a paragem: {pit.add_l}, sem trocar pneus.
-es-ES any  {pit.add_l}, sin cambiar neumáticos. | Para la parada: {pit.add_l}, sin cambiar neumáticos.
-es-419 any  {pit.add_l}, sin cambiar llantas. | Para la parada: {pit.add_l}, sin cambiar llantas.
+pt-BR any  {pit.add_l}, sem trocar pneus. | Na parada: {pit.add_l}, sem trocar pneus.
+pt-PT any  {pit.add_l}, sem trocar pneus. | Na paragem: {pit.add_l}, sem trocar pneus.
+es-ES any  {pit.add_l}, sin cambiar neumáticos. | En la parada: {pit.add_l}, sin cambiar neumáticos.
+es-419 any  {pit.add_l}, sin cambiar llantas. | En la parada: {pit.add_l}, sin cambiar llantas.
 ? pit.add_l pit.tyres
 en    any  {pit.add_l} and {pit.tyres}. | For the stop: {pit.add_l} and {pit.tyres}.
-pt-BR any  {pit.add_l} e {pit.tyres}. | Para a parada: {pit.add_l} e {pit.tyres}.
-pt-PT any  {pit.add_l} e {pit.tyres}. | Para a paragem: {pit.add_l} e {pit.tyres}.
-es    any  {pit.add_l} y {pit.tyres}. | Para la parada: {pit.add_l} y {pit.tyres}.
+pt-BR any  {pit.add_l} e {pit.tyres}. | Na parada: {pit.add_l} e {pit.tyres}.
+pt-PT any  {pit.add_l} e {pit.tyres}. | Na paragem: {pit.add_l} e {pit.tyres}.
+es    any  {pit.add_l} y {pit.tyres}. | En la parada: {pit.add_l} y {pit.tyres}.
 ? pit.tyres !pit.tyres=keep
 en    any  Only {pit.tyres}, no fuel. | For the stop: only {pit.tyres}, no fuel.
-pt-BR any  Só {pit.tyres}, sem abastecer. | Para a parada: só {pit.tyres}, sem abastecer.
-pt-PT any  Só {pit.tyres}, sem abastecer. | Para a paragem: só {pit.tyres}, sem abastecer.
-es    any  Solo {pit.tyres}, sin repostar. | Para la parada: solo {pit.tyres}, sin repostar.
+pt-BR any  Só {pit.tyres}, sem abastecer. | Na parada: só {pit.tyres}, sem abastecer.
+pt-PT any  Só {pit.tyres}, sem abastecer. | Na paragem: só {pit.tyres}, sem abastecer.
+es-ES any  Solo {pit.tyres}, sin repostar. | En la parada: solo {pit.tyres}, sin repostar.
+es-419 any  Solo {pit.tyres}, sin cargar combustible. | En la parada: solo {pit.tyres}, sin cargar combustible.
 
 # "How much do I add?" Without a plan it is what it takes to the finish.
 [answer.refill] 1
@@ -560,7 +569,7 @@ es    any  Parada preparada.
 en    any  Auto fuel keeps its own amount. Switch it off. | Auto fuel keeps its own amount. Raise its margin, or switch it off.
 pt-BR any  O auto fuel mantém o valor dele. Desliga. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga.
 pt-PT any  O auto fuel mantém o valor dele. Desliga-o. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga-o.
-es    any  El auto fuel mantiene su cantidad. Apágalo. | El auto fuel mantiene su cantidad. Sube el margen, o apágalo.
+es    any  El combustible automático mantiene su cantidad. Apágalo. | El combustible automático mantiene su cantidad. Sube el margen, o apágalo.
 ?
 en    any  The game didn't take it. Set it yourself, please.
 pt-BR any  O jogo não aceitou. Ajusta você, por favor.
@@ -615,10 +624,10 @@ pt-PT  any Assim [falta/faltam] {pit.fuel_short_laps} de combustível. Mesmo ass
 es     any Así [falta/faltan] {pit.fuel_short_laps} de combustible. ¿Aun así {pit.row}?
 ? pit.limit=far pit.enough=no pit.row
 en     any A full tank is not enough. {pit.row}. Yes? | Even a full tank won't get you to the end. {pit.row}. Yes?
-pt-BR  any O tanque cheio não dá pra chegar no fim. {pit.row}. Confirma?
-pt-PT  any O depósito cheio não chega até ao fim. {pit.row}. Confirmas?
-es-ES  any El depósito lleno no te alcanza para llegar al final. {pit.row}. ¿Confirmas?
-es-419 any El tanque lleno no te alcanza para llegar al final. {pit.row}. ¿Confirmas?
+pt-BR  any Mesmo com o tanque cheio não dá pra chegar no fim. {pit.row}. Confirma?
+pt-PT  any Mesmo com o depósito cheio não chegas ao fim. {pit.row}. Confirmas?
+es-ES  any Aun con el depósito lleno no llegas al final. {pit.row}. ¿Confirmas?
+es-419 any Aun con el tanque lleno no llegas al final. {pit.row}. ¿Confirmas?
 ? pit.row
 en     any {pit.row}. Yes?
 en     any {pit.row}. Shall I do it?
@@ -796,5 +805,5 @@ es    any  Ya es tarde para esta parada.
 en    any  This car can't change those alone. All four, or none?
 pt-BR any  Este carro não troca só esses. Os quatro ou nenhum?
 pt-PT any  Este carro não troca só esses. Os quatro ou nenhum?
-es-ES any  En este coche esos solos no se puede. ¿Los cuatro o ninguno?
-es-419 any  En este auto esas solas no se puede. ¿Las cuatro o ninguna?
+es-ES any  En este coche no se pueden cambiar solo esos. ¿Los cuatro o ninguno?
+es-419 any  En este auto no se pueden cambiar solo esas. ¿Las cuatro o ninguna?
