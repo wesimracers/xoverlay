@@ -14,6 +14,7 @@ namespace Wsr.Engineer.Proof;
 internal sealed class TalkSheet(string folder, decimal limit, string missing, Action<string> tell)
 {
     private readonly DateTime _began = DateTime.Now;
+    private bool _hasTold;
 
     /// <summary>After every question: whoever ends it early has all that came until then.</summary>
     /// <param name="end">How it has ended. Empty = it goes on.</param>
@@ -32,7 +33,8 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            tell($"{name} cannot be replaced now, another program may have it open. The newest state is in {name}.new.");
+            if (!_hasTold) tell($"{name} cannot be replaced now, another program may have it open. The newest state is in {name}.new.");
+            _hasTold = true;
         }
     }
 
@@ -50,12 +52,12 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
         var fates = answers.SelectMany(answer => answer.Fates).ToList();
         Line();
         Line($"- {answers.Count} questions: {byAi.Count} answered by the AI, {answers.Count(answer => answer is { IsEmpty: false, IsByAi: false })} by the PC, {answers.Count(answer => answer.IsEmpty)} without an answer");
-        foreach (var how in answers.SelectMany(answer => answer.Runs).GroupBy(run => run.How)) Line($"- asked: {how.Key}, {how.Count()} times");
-        foreach (var why in faults.GroupBy(fault => fault.Message)) Line($"- **{why.Count()} times the AI gave no whole answer:** {why.Key}");
+        foreach (var how in answers.SelectMany(answer => answer.Runs).GroupBy(run => run.How)) Line($"- asked: {how.Key}, {Times(how.Count())}");
+        foreach (var why in faults.GroupBy(fault => fault.Message)) Line($"- **no whole answer of the AI, {Times(why.Count())}:** {why.Key}");
         if (byAi.Count > 0) Line($"- of the AI: the first sentence is ready after {Middle(byAi, answer => answer.Ready)}, all of it after {Middle(byAi, answer => answer.Last)}. He speaks after {Middle(byAi, answer => answer.First)}: in a corner he waits for its end. The time for hearing the driver and for the first sound of the voice comes on top");
         Line($"- the check: {fates.Count} sentences written, {fates.Count(fate => fate is { IsStopped: false, IsChanged: false })} spoken as they were, {fates.Count(fate => fate.IsChanged)} put right, {fates.Count(fate => fate.IsStopped)} not spoken");
         Line($"- {Cents(cost)} of {limit * 100:0.##}{(byAi.Count > 0 ? $", {answers.Where(answer => answer.Runs.Count > 0).Average(answer => answer.Cost.Usd) * 100:0.00} a question that the AI got" : "")}; {Tokens([.. answers.SelectMany(answer => answer.Used)])}. The costs in the app do not have them");
-        if (cost.About) Line("- \"about\": the service has not counted all of it, or the price of this model is not known. Then the dearest one of this service counts");
+        if (IsAbout(cost)) Line("- \"about\": the service has not counted all of it, or the price of this model is not known. Then the dearest one of this service counts");
         Line();
         Line("| | question | by | ready | complete | he speaks | put right | not spoken | cents |");
         Line("|---|---|---|---|---|---|---|---|---|");
@@ -91,7 +93,7 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
         json.WriteString("end", end);
         json.WriteString("missing", missing);
         json.WriteNumber("cents", Math.Round(cost.Usd * 100, 3));
-        json.WriteBoolean("cents_are_estimated", cost.About);
+        json.WriteBoolean("cents_are_estimated", IsAbout(cost));
         json.WriteNumber("most_cents", limit * 100);
         json.WriteStartArray("answers");
         foreach (var answer in answers)
@@ -160,6 +162,8 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
         }
     }
 
+    private static string Times(int count) => count == 1 ? "once" : $"{count} times";
+
     private static string NameOf(TalkAnswer answer) => $"{answer.Scene.Name}, {answer.Moment.Name}, minute {answer.Moment.At / 60:0}";
 
     private static string ValueOf(in Fact fact) => fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : float.IsNaN(fact.Value) ? fact.Text : fact.Value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -170,7 +174,10 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
 
     private static string Seconds(double value) => double.IsNaN(value) ? "-" : value.ToString("0.0", CultureInfo.InvariantCulture);
 
-    private static string Cents(Money cost) => string.Create(CultureInfo.InvariantCulture, $"{(cost.About ? "about " : "")}{cost.Usd * 100:0.00} cents");
+    /// <summary>What is paid with a plan has no price, and nothing is estimated about that.</summary>
+    private static bool IsAbout(Money cost) => cost is { About: true, Usd: > 0 };
+
+    private static string Cents(Money cost) => string.Create(CultureInfo.InvariantCulture, $"{(IsAbout(cost) ? "about " : "")}{cost.Usd * 100:0.00} cents");
 
     private static string Tokens(IReadOnlyList<AiUsage> used) =>
         $"tokens: {used.Sum(use => use.FreshTokens + use.CacheWriteTokens)} new, {used.Sum(use => use.CachedTokens)} from the cache, {used.Sum(use => use.OutputTokens)} written";
