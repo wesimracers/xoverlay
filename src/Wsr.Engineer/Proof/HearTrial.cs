@@ -18,6 +18,8 @@ internal sealed record HeardFile(string Name, double Sound, string Raw, string R
 {
     /// <summary>What it may have been instead. Empty = there is no other guess.</summary>
     public string Other { get; init; } = "";
+    /// <summary>The file is good, but the ears did not work.</summary>
+    public bool IsDeaf { get; init; }
     public (int Words, int Wrong) RawCount { get; init; }
     public (int Words, int Wrong) RepairedCount { get; init; }
 }
@@ -25,11 +27,15 @@ internal sealed record HeardFile(string Name, double Sound, string Raw, string R
 /// <summary>Lets the ears that are set up on this PC listen to sound files, those that the switch "Debug" has kept, for example, and writes down what they hear and how sure they are.</summary>
 public static class HearTrial
 {
+    /// <summary>Ears that have not worked for so many files in a row hear none of the others either, and each may take them half a minute.</summary>
+    private const int MostDeaf = 3;
+
     /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. </param>
     /// <param name="settings">Those of the driver. Only read.</param>
     /// <param name="page">What it is written into, as *.md and as *.json.</param>
+    /// <param name="who">What the page calls these ears. Empty = the service and its model.</param>
     /// <returns>False when nobody can listen, there is nothing to listen to, or not one file could be heard.</returns>
-    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop, string page = "heard")
+    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop, string page = "heard", string who = "")
     {
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.wav").Order(StringComparer.Ordinal).ToList() : [];
         if (ears.Part is not { } listener || files.Count == 0)
@@ -38,14 +44,18 @@ public static class HearTrial
             return false;
         }
         var home = Languages.Parse(settings.Language);
+        if (who.Length == 0) who = ears.Model.Length > 0 ? $"{listener.Provider}, {ears.Model}" : listener.Provider;
         List<HeardFile> all = [];
         // The first one also wakes them up, so it is heard twice, and only the second time counts.
         await HearAsync(files[0]).ConfigureAwait(false);
         foreach (var file in files)
         {
             all.Add(await HearAsync(file).ConfigureAwait(false));
-            Save(Path.Combine(folder, page), listener.Provider, all, tell);
+            Save(Path.Combine(folder, page), who, all, tell);
             tell($"{all.Count} of {files.Count}: {all[^1].Name} -> {(all[^1].Fault.Length > 0 ? all[^1].Fault : Heard(all[^1]))}");
+            if (all.Count < MostDeaf || !all.TakeLast(MostDeaf).All(static one => one.IsDeaf)) continue;
+            if (all.Count < files.Count) tell("The other files were not tried.");
+            break;
         }
         return all.Exists(one => one.Fault.Length == 0);
 
@@ -78,7 +88,7 @@ public static class HearTrial
             }
             catch (Exception error) when (error is AiException or InvalidDataException)
             {
-                return new HeardFile(name, seconds, "", "", float.NaN, 0, "", said, error.Message);
+                return new HeardFile(name, seconds, "", "", float.NaN, 0, "", said, error.Message) { IsDeaf = error is AiException };
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

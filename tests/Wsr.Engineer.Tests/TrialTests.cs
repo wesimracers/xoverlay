@@ -48,8 +48,10 @@ public sealed class TrialTests : WithFolder
         var truth = Assert.Single(result.GetProperty("truth").EnumerateArray()).GetProperty("data");
         Assert.InRange(truth.GetProperty("ahead").GetProperty("gap_s").GetDouble(), 0.1, 90);
         Assert.Contains("\n- ahead: car ", page[page.IndexOf("## What was true", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        // The setup is invented too, so nobody keeps its numbers from him.
+        // The setup is invented too, so nobody keeps its numbers from him, and whoever judges what he says about it has to know them.
         Assert.Contains("230 N/mm", brain.Background, StringComparison.Ordinal);
+        Assert.Contains("- values: ", page, StringComparison.Ordinal);
+        Assert.Contains("front_spring 230 N/mm", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -137,14 +139,16 @@ public sealed class TrialTests : WithFolder
         File.WriteAllText(Path.Combine(_folder, "3.wav"), "no sound");
         var ears = new Writers(("How many labs can I do with five litres?", "How many laps can I do with five litres?"), ("Quantas voltas faltam?", "Quantas voltas faltam?"));
 
-        Assert.True(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(ears, "", ""), static _ => { }, CancellationToken.None));
+        Assert.True(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(ears, "nano", ""), static _ => { }, CancellationToken.None));
 
         var heard = JsonElement.Parse(File.ReadAllBytes(Path.Combine(_folder, "heard.json"))).EnumerateArray().ToList();
         Assert.Equal((9, 1, 0), (heard[0].GetProperty("words").GetInt32(), heard[0].GetProperty("wrong").GetInt32(), heard[0].GetProperty("wrong_after_repair").GetInt32()));
         Assert.Equal("How many labs can I do with five litres?", heard[0].GetProperty("heard").GetString());
         Assert.Equal("question laps", heard[1].GetProperty("understood_by_the_pc").GetString());
         Assert.Equal("This is not a sound file.", heard[2].GetProperty("fault").GetString());
-        Assert.Contains("91.7 % of 12 words right, 100.0 % after our repair", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
+        var page = File.ReadAllText(Path.Combine(_folder, "heard.md"));
+        Assert.Contains("91.7 % of 12 words right, 100.0 % after our repair", page, StringComparison.Ordinal);
+        Assert.Contains(", ears: pc, nano\n", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,11 +161,28 @@ public sealed class TrialTests : WithFolder
         Assert.Contains("| 2 | 0.5 s | 0.00 s | - | (nothing) |", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Ears_that_do_not_work_are_not_tried_with_every_file()
+    {
+        for (var i = 1; i <= 9; i++) File.WriteAllBytes(Path.Combine(_folder, $"{i}.wav"), Wav.Write(new short[8000], 16_000));
+        List<string> told = [];
+        Assert.False(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(new Deaf(), "", ""), told.Add, CancellationToken.None));
+        Assert.Equal((4, "The other files were not tried."), (told.Count, told[^1]));
+    }
+
     [Theory]
     [InlineData("O carro tá na curva cinco.", "O carro está na curva 5.", 6, 0)]
     [InlineData("Paro agora?", "Para agora.", 2, 1)]
     [InlineData("Fico na pista?", "", 3, 3)]
     public void A_number_in_digits_and_a_short_form_are_no_mistakes(string said, string heard, int words, int wrong) => Assert.Equal((words, wrong), WordCount.Of(said, heard, Engineer.Words.Language.Brazil));
+
+    /// <summary>A service that never answers.</summary>
+    private sealed class Deaf : ISpeechToText
+    {
+        public string Provider => "openai";
+        public int SampleRate => 16_000;
+        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => throw AiFaults.New(AiErrorKind.Timeout, Provider, "");
+    }
 
     /// <summary>Ears that write down one text after the other. The first question comes twice, because it also wakes them up.</summary>
     private sealed class Writers(params (string Raw, string Repaired)[] texts) : ISpeechToText

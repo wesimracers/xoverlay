@@ -113,7 +113,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
                 talk.Rest();
                 await race.GoToAsync(moment.At, moment.IsOut, stop).ConfigureAwait(false);
                 talk.Begin();
-                var truth = await talk.SeeAsync(stop).ConfigureAwait(false);
+                var truth = await talk.SeeAsync(moment == scene.Moments[0], stop).ConfigureAwait(false);
                 foreach (var question in moment.Questions)
                 {
                     if (WhyNoMore(answers) is { Length: > 0 } why)
@@ -193,6 +193,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     private sealed class Seat : IAsyncDisposable
     {
         private readonly PlayedRace _race;
+        private readonly Knowledge _knows;
         private readonly PictureRules _rules;
         private readonly PitDesk _pits;
         private readonly Director _director;
@@ -202,7 +203,8 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             _race = race;
             var garage = new GarageDesk(lab, () => settings) { Hears = true };
             _rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, BoughtSetups: true, lab.Shelf) { BoughtLaps = true };
-            Radio = new Radio(sound, sound, race, new RadioSetup(parts, sound, settings.Engineer, _rules) { Knows = garage.Knows }) { Book = book, Judged = judged };
+            _knows = garage.Knows;
+            Radio = new Radio(sound, sound, race, new RadioSetup(parts, sound, settings.Engineer, _rules) { Knows = _knows }) { Book = book, Judged = judged };
             _pits = new PitDesk(new Obedient(), () => race.Clock);
             _director = new Director(Radio, _pits, () => settings, garage) { Shelf = lab.Shelf, CanThink = parts.Quick.Part is not null || parts.Deep.Part is not null, Hears = true };
             Radio.Direct = _director.Handle;
@@ -211,7 +213,13 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         public Radio Radio { get; }
 
         /// <summary>The race as the data shows it now: what an AI gets with every question.</summary>
-        public Task<FactSheet> SeeAsync(CancellationToken stop) => _race.AskAsync(race => RacePicture.Whole(race, _rules), stop);
+        /// <param name="alsoSeldom">Also what hardly changes: the track, and the setup on the car.</param>
+        public Task<FactSheet> SeeAsync(bool alsoSeldom, CancellationToken stop) => _race.AskAsync(race =>
+        {
+            var seen = _knows.Picture(race, _rules);
+            if (alsoSeldom && _knows.Background(race, _rules) is { } seldom) foreach (var fact in seldom.Facts) seen.Take(fact);
+            return seen;
+        }, stop);
 
         /// <summary>He takes no part in the laps that are only played to get to a moment.</summary>
         public void Rest() => _race.Follow(null);

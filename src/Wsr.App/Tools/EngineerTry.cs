@@ -23,9 +23,11 @@ internal static class EngineerTry
     /// <returns>0 when an AI has got all the questions.</returns>
     public static int Talk<T>(string folder, string ownFolder, string[] more, Func<T> open) where T : IWeb, IDisposable => Write(folder, async tell =>
     {
-        if (LimitIn(more) is not { } limit)
+        // "--data" and its folder may stand behind it.
+        var said = string.Join(' ', more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)));
+        if (LimitIn(said) is not { } limit)
         {
-            tell($"Nothing was asked: \"{string.Join(' ', more)}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar.");
+            tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar.");
             return false;
         }
         // Both are needed until the last answer: they may only be closed when the trial is over.
@@ -37,17 +39,8 @@ internal static class EngineerTry
     });
 
     /// <summary>In dollars. Null when somebody has said something that is no limit: it is about his money, so nobody guesses what he meant.</summary>
-    private static decimal? LimitIn(string[] more)
-    {
-        // "--data" and its folder may stand behind it.
-        var said = more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)).ToList();
-        return said switch
-        {
-            [] => 1,
-            [var one] when one.StartsWith(Most, StringComparison.OrdinalIgnoreCase) && decimal.TryParse(one[Most.Length..].Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var cents) && cents > 0 => cents / 100,
-            _ => null,
-        };
-    }
+    private static decimal? LimitIn(string said) => said.Length == 0 ? 1
+        : said.StartsWith(Most, StringComparison.OrdinalIgnoreCase) && decimal.TryParse(said[Most.Length..].Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var cents) && cents > 0 ? cents / 100 : null;
 
     /// <summary>Started with --hear and a folder with sound files, see <see cref="HearTrial"/>.</summary>
     /// <returns>0 when somebody has listened to all of them.</returns>
@@ -61,13 +54,13 @@ internal static class EngineerTry
         // Ears of a service cost a little.
         using var costs = new CostBook(folder, static () => new EngineerSettings { SessionLimit = 1 });
         var ears = SetUpHere.Services(web, ownFolder, costs, new Silence(), here).Make(engineer).Ears;
-        var isHeard = await HearTrial.RunAsync(folder, engineer, ears, tell, CancellationToken.None);
+        var isHeard = await HearTrial.RunAsync(folder, engineer, ears, tell, CancellationToken.None, who: ears.Part != here ? "" : store.IsReady ? "his free ears on this PC, the better ones" : "his free ears on this PC, the former ones");
         // Whoever has both can see which ones understand him better.
         if (!isHeard || ears.Part != here || !store.IsReady || !former.IsReady) return isHeard;
         here.Sleep();
         tell("And now the former ears.");
         using var before = new LocalEars(former, static files => new EarsProcess(files), static () => "", TimeProvider.System);
-        return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former");
+        return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former", "his free ears on this PC, the former ones");
     });
 
     /// <summary>How far it is stands in progress.txt, and in the console that this was started from.</summary>
@@ -86,7 +79,7 @@ internal static class EngineerTry
             return 2;
         }
         var gate = new Lock();
-        // What goes wrong inside the engineer only stands in his diary.
+        // What goes wrong inside the engineer only stands in the diary of the app, and here nobody keeps one.
         Log.Written += Repeat;
         try
         {
@@ -105,7 +98,7 @@ internal static class EngineerTry
 
         void Repeat(string line)
         {
-            if (line.Contains(" error ", StringComparison.Ordinal)) Tell(line.Split('\n')[0]);
+            if (line.Contains(" error ", StringComparison.Ordinal) || line.Contains(" warn ", StringComparison.Ordinal)) Tell(line.Split('\n')[0]);
         }
 
         void Tell(string what)
