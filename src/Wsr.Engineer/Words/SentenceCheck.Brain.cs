@@ -90,7 +90,7 @@ public sealed partial class SentenceCheck
         new("says.box-on", static (entry, whose) => !whose.IsHis && entry.Fact.Kind == FactKind.LapNumber && entry.Subject.HasFlag(Subject.Stop)),
         new("says.tread", static (entry, whose) => entry.Fact.Kind == FactKind.Share && entry.Subject.HasFlag(Subject.Tyres) && entry.Cars == 0 && ((whose.About | whose.Asked) & Meaning.Topic) is Subject.None or Subject.Tyres
             && ((whose.Own & Meaning.Wheel) == 0 || (whose.Own & entry.Subject & Meaning.Wheel) != 0), 3),
-        new("says.tyre-age", static (entry, whose) => whose is { IsHis: true, Cars: not Subject.None } ? IsOf(entry, whose, "stint_laps") || IsOf(entry, whose, "tyre_used_laps") : (whose.Said & (Subject.Fuel | Subject.Energy)) == 0 && entry.Fact.Path is "tyres.used_laps" or "me.stint_laps", 1),
+        new("says.tyre-age", static (entry, whose) => whose is { IsHis: true, Cars: not Subject.None } ? IsOf(entry, whose, "stint_laps") || IsOf(entry, whose, "tyre_used_laps") : ((whose.Said & (Subject.Fuel | Subject.Energy)) == 0 || whose.Own.HasFlag(Subject.Tyres)) && entry.Fact.Path is "tyres.used_laps" or "me.stint_laps", 1),
         new("says.stop-costs", static (entry, _) => entry.Fact.Path == "stop.loss_s", 4, 0.25),
         new("says.corner", static (entry, whose) => whose.Corner > 0 && whose.Corner == entry.Turn && entry.Fact.Kind == FactKind.Seconds, 0.1, 0.35),
         new("says.target", static (entry, _) => entry.Fact.Path is "against_target.lost_s" or "against_target.won_s", 0.2),
@@ -329,7 +329,9 @@ public sealed partial class SentenceCheck
         Whose WhoseIs(List<Item> items)
         {
             var (corners, laps) = (items.FindAll(IsCorner), items.FindAll(item => item.Number?.Can(FactKind.LapNumber) == true));
-            return new Whose(items != clause && CarsIn(items) is not Subject.None and var cars ? cars : view.OwnCars != 0 ? view.OwnCars : view.Cars, FirstActor(items) == Actor.Other, items == clause ? view.Own : view.Own | SubjectsOf(items), view.About,
+            // "How is Moreau doing?" "P3, eighteen seconds up the road."
+            var isAsked = _answers && _askedActor == Actor.Other && AskedCar != 0 && FirstActor(items) == Actor.Nobody && Find(items, "me") is null;
+            return new Whose(isAsked && (view.OwnCars & ~_facts.Same(AskedCar)) == 0 ? AskedCar : items != clause && CarsIn(items) is not Subject.None and var cars ? cars : view.OwnCars != 0 ? view.OwnCars : view.Cars, isAsked || FirstActor(items) == Actor.Other, items == clause ? view.Own : view.Own | SubjectsOf(items), view.About,
                 corners is [{ Number: { } corner }] ? (int)corner.Meanings[0].Value : 0, laps is [{ Number: { } lap }] ? (int)lap.Meanings[0].Value : 0, _answers ? _question : Subject.None,
                 _answers ? SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Aggregate(view.Own, (all, part) => all | SubjectsOf(part.Items)) : view.About);
         }
@@ -342,7 +344,8 @@ public sealed partial class SentenceCheck
     {
         var topic = ((_answers ? _question : Subject.None) | view.About) & Meaning.Topic;
         var tank = topic & (Subject.Fuel | Subject.Energy);
-        if ((topic != 0 && tank == 0) || (view.Own & (Subject.Tyres | Subject.Stop)) != 0 || !Stands(clause, index, "says.spare")) return null;
+        // With a stop to come it is the margin of the plan.
+        if (_facts.ValueOf("stop.stops_left") > 0 || (topic != 0 && tank == 0) || (view.Own & (Subject.Tyres | Subject.Stop)) != 0 || !Stands(clause, index, "says.spare")) return null;
         // "You've got three laps in hand" when the next one is three laps down.
         if (_facts.Entries.Exists(entry => entry.Fact.Path.EndsWith("apart_laps", StringComparison.Ordinal) && Is(entry.Fact.Value))) return null;
         var spare = _facts.ValueOf(tank == Subject.Energy ? "energy.left_laps" : "fuel.left_laps") - _facts.ValueOf("session.to_go_laps");
@@ -360,16 +363,24 @@ public sealed partial class SentenceCheck
         if (named != 0 && Stands(clause, index, "says.apart-him"))
         {
             // "Who is behind Popescu?" "Dubois, 1.7 behind him", and "Larsen leads, with Müller three seconds behind him". And "another car is seven tenths behind them": who they are, nobody can tell.
-            var him = SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Select(part => CarsIn(part.Items) & ~named).LastOrDefault(cars => cars != 0);
-            if (him == 0) him = (_before | _facts.CarsIn(_spokenOf)) & Meaning.Who;
+            var him = CarBefore(read, at, named);
             return IsOneCar(him) && (_facts.Same(him) & named) == 0 ? Math.Abs(From(named) - From(him)) : float.NaN;
         }
         if (!Stands(clause, index, "says.apart")) return null;
         var (one, other) = (named, CarsIn(clause[(index + 1)..]));
         // "Larsen and Müller fight for P8, three seconds in front of García."
         if (one == 0 && at > 0 && !read.Clauses[at].Starts && FirstActor(clause[..index]) == Actor.Nobody && FirstActor(read.Clauses[at - 1].Items) != Actor.Me) one = CarsIn(read.Clauses[at - 1].Items);
-        if (one == 0 && FirstActor(clause[..index]) == Actor.Other) one = view.About & Meaning.Who & ~_facts.Same(other);
+        if (one == 0 && FirstActor(clause[..index]) == Actor.Other) one = CarBefore(read, at, _facts.Same(other));
+        // "Tá 13 atrás do Keller": he, or the driver himself.
+        if (one == 0 && index > 0 && _lexicon["his-verb"].Contains(clause[0].Word) && !clause[index].Number!.Meanings.Any(meaning => Math.Abs(meaning.Value - Math.Abs(From(other))) < 0.25)) one = CarBefore(read, at, _facts.Same(other));
         return one == 0 || other == 0 || (_facts.Same(one) & other) != 0 ? null : Math.Abs(From(one) - From(other));
+    }
+
+    /// <summary>Who was spoken of last, in this sentence or before it.</summary>
+    private Subject CarBefore(Sentence read, int at, Subject except)
+    {
+        var here = SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Select(part => CarsIn(part.Items) & ~except).LastOrDefault(cars => cars != 0);
+        return here != 0 ? here : (_before | _facts.CarsIn(_spokenOf)) & Meaning.Who & ~except;
     }
 
     /// <summary>The seconds from the driver to a car. Those behind him count below nothing.</summary>

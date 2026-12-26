@@ -223,7 +223,7 @@ steady = estavel | estabiliz~ | se mantem | se mantem em | mantem a #sec | mante
   | esta igual | pista * igual | a mesma coisa | continua a #sec | segue a #sec | continua em #sec | segue em #sec | continua nos #sec | sem novidade~ | nao ha novidade~ | nao ha mudanca~ | nao ha alteraco~ | nada de novo | nao tem mudanca~ | nao tem novidade~
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = sem combustivel | melhor que @ | melhor do que @ | melhor que voce | melhor do que voce | melhor que tu | melhor do que tu | esta melhor | ir ate o fim | ir ate ao fim | tens o carro mais rapido | voce tem o carro mais rapido | daqui para frente | daqui para a frente | por volta de | perto da volta # | cerca da volta # | por volta da volta #
-no-claim = =perder a frente | =perder a dianteira | a mesma coisa de | a mesma coisa que | encosta no carro | encosta no | cola no | jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
+no-claim = quase da ate o fim | quase da para chegar | quase chega ate o fim | quase o suficiente | =perder a frente | =perder a dianteira | a mesma coisa de | a mesma coisa que | encosta no carro | encosta no | cola no | jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
   | foge da zebra | foge das zebras | foge da sujeira | foge da linha | =tirar o pe | =perder a traseira | =perder aderencia | =chegar ao fim | =chegar a janela | =chegar no fim | perde igual | perdendo igual | perde o mesmo | perdendo o mesmo | perde a mesma coisa | ao seco | no seco | com o seco | que o seco
 gaining = =tirar | tem te ganho | =ganhar | =recuperar
 losing = =perder | =deixar # | =ceder
@@ -406,7 +406,7 @@ says.gap = ^ a .. #sec de voce | ^ a .. #sec de ti | @ tem .. #sec sobre voce | 
 on-pace = de ritmo | no ritmo | em ritmo | por ritmo
 came-from = de #place | do #place | da #place
 says.apart = #sec para @ | #sec para o @ | #sec sobre @ | #sec de vantagem * @ | #sec de folga * @ | #sec na frente do @ | #sec na frente de @ | #sec a frente do @ | #sec a frente de @ | #sec atras do @ | #sec atras de @ | #sec do @
-says.apart-him = #sec atras dele | #sec atras deles | #sec na frente dele | #sec na frente deles | #sec a frente dele | #sec a frente deles | #sec dele | #sec deles
+says.apart-him = #sec sobre ele | #sec atras dele | #sec atras deles | #sec na frente dele | #sec na frente deles | #sec a frente dele | #sec a frente deles | #sec dele | #sec deles
 relative = da .. #sec | dando .. #sec | deu .. #sec | custa * #sec | economiza * #sec | mais # | outros # | outras # | # a mais | # entre eles | # entre os dois | # cada
 says.net = posicao real é .. #place | lugar real é .. #place | posicao liquida é .. #place
 says.comes-out = volta .. #place | voltaria .. #place | voltas .. #place | voltarias .. #place | sai .. #place | sairia .. #place | sais .. #place | sairias .. #place | cai .. #place | cairia .. #place | cais .. #place | cairias .. #place | fica .. #place | ficaria .. #place | ficas .. #place | ficarias .. #place | te deixa .. #place | voce esta .. #place | ^ .. #place $
@@ -441,7 +441,7 @@ says.best-lap = melhor é .. #time | melhor foi .. #time | melhor volta é .. #t
 says.did = virou .. #time | vira .. #time | fez .. #time | @ com .. #time
 says.lap = #lap ** #time | #time ** #lap
 says.pace = ritmo é .. #time | ritmo medio é .. #time | media é .. #time
-says.start = voce largou .. #place | largaste .. #place | arrancaste .. #place | partiste .. #place | voce saiu .. #place
+says.start = #place no grid | #place na grelha | voce largou .. #place | largaste .. #place | arrancaste .. #place | partiste .. #place | voce saiu .. #place
 says.track = pista esta .. #deg | temperatura da pista é .. #deg | temperatura da pista esta .. #deg | #deg na pista | pista a .. #deg | asfalto esta .. #deg | ^ pista .. #deg
 says.degrees = ^ .. # $ | ^ .. #deg $ | ^ .. # na pista | ^ esta .. # $
 says.air = ar esta .. #deg | temperatura do ar é .. #deg | temperatura do ar esta .. #deg | #deg no ar | ar a .. #deg | ^ ar .. #deg

@@ -208,7 +208,7 @@ steady = steady | stable | static | holding at | holding steady | holding statio
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = #stops behind
-no-claim = lose the front | loses the front | losing the front | lose the rear | loses the rear | losing the rear | same thing as | the same as | close up to | close up on | stay out-of | game has stopped | game stopped | stopped sending | data has stopped | since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
+no-claim = almost enough | almost enough fuel | almost enough ** the end | nearly enough | nearly enough fuel | nearly enough ** the end | lose the front | loses the front | losing the front | lose the rear | loses the rear | losing the rear | same thing as | the same as | close up to | close up on | stay out-of | game has stopped | game stopped | stopped sending | data has stopped | since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
   | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the | losing the same | loses the same | lose the same | losing as much | loses as much | losing just as much | boxed in | boxed you in | boxes you in | box you in | boxing you in
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping
@@ -394,7 +394,7 @@ says.gap = @ has .. #sec on you | @ has .. #sec over you | you have .. #sec over
 on-pace = on pace | by pace | on merit | pace wise
 came-from = from #place
 says.apart = #sec over @ | #sec up on @ | #sec down on @ | #sec adrift of @ | #sec ahead of @ | #sec behind @ | #sec in front of @ | #sec clear of @ | #sec back from @ | #sec off @ | #sec from @ | #sec to @
-says.apart-him = #sec behind him | #sec behind them | #sec ahead of him | #sec ahead of them | #sec in front of him | #sec in front of them | #sec off him | #sec off them | #sec from him | #sec from them | #sec clear of him | #sec clear of them
+says.apart-him = #sec on him | #sec over him | #sec behind him | #sec behind them | #sec ahead of him | #sec ahead of them | #sec in front of him | #sec in front of them | #sec off him | #sec off them | #sec from him | #sec from them | #sec clear of him | #sec clear of them
 relative = gives * #sec | give * #sec | gave * #sec | giving * #sec | costs * #sec | cost * #sec | saves * #sec | another # | # more | # further | # on top | # extra | further # | # apart | # between them | # between the two | # each
 says.net = net place is .. #place | net position is .. #place | net you are .. #place
 says.comes-out = come out .. #place | comes out .. #place | coming out .. #place | you would be .. #place | you will be .. #place | you would drop .. #place | you will drop .. #place | you drop .. #place | puts you .. #place | drops you .. #place | put you .. #place | drop you .. #place | rejoin~ .. #place | you would return .. #place | slot in .. #place | you are .. #place | ^ .. #place $
@@ -429,7 +429,7 @@ says.best-lap = best is .. #time | best was .. #time | best lap is .. #time | be
 says.did = did .. #time | done .. #time | does .. #time | @ with .. #time
 says.lap = #lap ** #time | #time ** #lap
 says.pace = averaging .. #time | pace is .. #time | average is .. #time
-says.start = you started .. #place | you qualified .. #place | you started from .. #place | starting place was .. #place
+says.start = #place on the grid | you started .. #place | you qualified .. #place | you started from .. #place | starting place was .. #place
 says.track = track is .. #deg | track temperature is .. #deg | #deg on track | #deg on the track | #deg track temperature | track at .. #deg | asphalt is .. #deg | ^ track .. #deg
 says.degrees = ^ .. # $ | ^ .. #deg $ | ^ .. # on track | ^ .. # on the track | ^ it is .. # $
 says.air = air is .. #deg | air temperature is .. #deg | #deg outside | #deg in the air | #deg air temperature | air at .. #deg | ^ air .. #deg
@@ -447,7 +447,7 @@ says.closes = window closes .. #lap | window closes * .. #lap | it closes .. #la
 says.on-lap = ^ on .. #lap $
 says.box-on = you stop on .. #lap | we stop on .. #lap | you box on .. #lap | we box on .. #lap | ^ box on .. #lap | ^ stop on .. #lap | window is .. #lap | window runs .. #lap | window goes .. #lap | #stops on .. #lap | #stops .. #lap | stopping on .. #lap
 says.tread = ^ at .. #pct | they are .. #pct | mediums are .. #pct | softs are .. #pct | hards are .. #pct | slicks are .. #pct | wets are .. #pct | tyres are .. #pct | fronts are .. #pct | rears are .. #pct | front left .. #pct | front right .. #pct | rear left .. #pct | rear right .. #pct | left front .. #pct | right front .. #pct | left rear .. #pct | right rear .. #pct | front left is .. #pct | front right is .. #pct | rear left is .. #pct | rear right is .. #pct | left front is .. #pct | right front is .. #pct | left rear is .. #pct | right rear is .. #pct | worst is .. #pct | worst one is .. #pct | #pct left | #pct of tread | #pct rubber | #pct tread | yours are .. #pct | yours is .. #pct
-says.tyre-age = #laps old | #laps on these | #laps on them | #laps on this set | #laps on your tyres | #laps on the tyres | #laps on those | tyres have .. #laps | have .. #laps on them | has .. #laps on them | #laps on his tyres | #laps into his stint | #laps into your stint | #laps into the stint
+says.tyre-age = they have .. done .. #laps | #laps old | #laps on these | #laps on them | #laps on this set | #laps on your tyres | #laps on the tyres | #laps on those | tyres have .. #laps | have .. #laps on them | has .. #laps on them | #laps on his tyres | #laps into his stint | #laps into your stint | #laps into the stint
 says.stop-costs = stop costs .. #sec | stop costs you .. #sec | stop costs us .. #sec
 says.pit-speed = #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed
 says.speed = ^ .. #speed .. $ | ^ it is .. #speed | ^ .. # $ | ^ it is .. # $
