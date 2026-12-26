@@ -288,11 +288,12 @@ public sealed class SetupLab : ITestBench
     /// <param name="setups">True = the setups he has, false = changes.</param>
     /// <param name="most">So many of them at most, the most promising first: one alone gets all the time, and that proves the most.</param>
     /// <param name="byFeel">One after the other for some laps each, with no way back in between: see <see cref="TestForAi.IsByFeel"/>.</param>
-    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue, bool byFeel = false)
+    /// <param name="speed">How fast the corners are in which it bothers him, null when he has not said it.</param>
+    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue, bool byFeel = false, CornerSpeed? speed = null)
     {
         var view = _view;
         if (view.IsFixed || Proposals.First(view) is not { } first) return null;
-        var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where);
+        var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where, speed);
         // By feel one thing from every part of the car comes first: three kinds of wing are one and the same try, and after them nobody can say that it is not the car.
         if (byFeel) others = [.. others.GroupBy(other => other.Changes[0].Area).SelectMany(part => part.Index()).Where(one => !view.Refused.Contains((complaint, one.Item.SettingId, one.Item.Up))).OrderBy(one => one.Index).Select(one => one.Item)];
         IReadOnlyList<Contender> chosen = [.. others.Take(most)];

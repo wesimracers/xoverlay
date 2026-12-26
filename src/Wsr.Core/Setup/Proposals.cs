@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 
 namespace Wsr.Core.Setup;
 
@@ -23,7 +24,7 @@ internal static class Proposals
     }).Select(Whole)];
 
     /// <summary>Changes against a complaint, or in the order that is worth trying when nothing bothers him.</summary>
-    public static IReadOnlyList<Contender> Changes(LabView view, ShelfEntry first, Feeling complaint, FeelingPhase where) => Recipes.Propose(first.Setup.Sheet, view.Facts, complaint, where, StepsOf(view));
+    public static IReadOnlyList<Contender> Changes(LabView view, ShelfEntry first, Feeling complaint, FeelingPhase where, CornerSpeed? speed = null) => Recipes.Propose(first.Setup.Sheet, view.Facts, complaint, where, StepsOf(view), speed);
 
     /// <summary>One change of his own.</summary>
     public static Contender? Change(LabView view, SetupSheet first, string id, int up) => Recipes.Make(first, id, up, view.Facts, StepsOf(view));

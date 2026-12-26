@@ -34,6 +34,7 @@ internal sealed partial class SetupTalk
     private const float Turning = 90;
 
     private static readonly (Feeling What, FeelingPhase Where) NoComplaint = (Feeling.Good, FeelingPhase.Everywhere);
+    private static readonly (Feeling What, FeelingPhase Where, CornerSpeed? Speed) Nothing = (Feeling.Good, FeelingPhase.Everywhere, null);
     private int _asked, _lapsSeen, _cleanLaps, _leftAlone;
     private double _askAfter;
     /// <summary>He has asked how much time there is.</summary>
@@ -53,13 +54,13 @@ internal sealed partial class SetupTalk
     /// <summary>When the engineer has said something of this last.</summary>
     private double _saidLast = double.NegativeInfinity;
     /// <summary>What they work on, or have worked on last.</summary>
-    private (Feeling What, FeelingPhase Where) _against = NoComplaint;
+    private (Feeling What, FeelingPhase Where, CornerSpeed? Speed) _against = Nothing;
     /// <summary>The event and the car for which he has said that the setup is fixed: not again in qualifying and in the race.</summary>
     private (string Event, string Car, string Track) _fixedFor = ("", "", "");
 
     private void ForgetLead()
     {
-        (_asked, _lapsSeen, _cleanLaps, _leftAlone, _askAfter, _hasSpoken, _inSince, _seen, _against, _comesOff) = (0, 0, 0, 0, 0, false, double.NaN, NoComplaint, NoComplaint, false);
+        (_asked, _lapsSeen, _cleanLaps, _leftAlone, _askAfter, _hasSpoken, _inSince, _seen, _against, _comesOff) = (0, 0, 0, 0, 0, false, double.NaN, NoComplaint, Nothing, false);
         (_opened, _until) = (false, double.NaN);
     }
 
@@ -186,9 +187,9 @@ internal sealed partial class SetupTalk
     }
 
     /// <param name="said">In his words, null when he has only pressed or said yes.</param>
-    private void Take(Feeling complaint, FeelingPhase where, RaceState race, GarageWords? said = null)
+    private void Take(Feeling complaint, FeelingPhase where, RaceState race, GarageWords? said = null, CornerSpeed? speed = null)
     {
-        _plan = new Plan { IsLed = true, Complaint = complaint, Where = where };
+        _plan = new Plan { IsLed = true, Complaint = complaint, Where = where, Speed = said is null ? speed : SpeedIn(said, race) };
         lab.Feel(NoteOf(complaint, said ?? new GarageWords { Where = where }, race));
         GoOn(race);
     }
@@ -245,9 +246,9 @@ internal sealed partial class SetupTalk
     {
         _isPlanning = true;
         var plan = _plan;
-        var (complaint, where) = _against = (plan.Complaint!.Value, plan.Where);
+        var (complaint, where, speed) = _against = (plan.Complaint!.Value, plan.Where, plan.Speed);
         var most = ThingsThatFit(race);
-        race.InBackground(() => lab.Propose(setups: false, MostMinutes, thorough: false, complaint, where, most, byFeel: true), ideas =>
+        race.InBackground(() => lab.Propose(setups: false, MostMinutes, thorough: false, complaint, where, most, byFeel: true, speed), ideas =>
         {
             _isPlanning = false;
             if (plan != _plan) return;
@@ -433,7 +434,7 @@ internal sealed partial class SetupTalk
     private bool GoesOn(GarageWords words, RaceState race)
     {
         if (_against.What == Feeling.Good || _test is not { IsByFeel: true, Phase: TestPhase.Done } || !(words.Any(Says.Next) || words.WantsOther) || words.HasComplaint || words.Any(Says.Question | Says.No)) return false;
-        Take(_against.What, _against.Where, race);
+        Take(_against.What, _against.Where, race, speed: _against.Speed);
         return true;
     }
 

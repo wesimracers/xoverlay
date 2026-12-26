@@ -3,6 +3,7 @@ using Wsr.App.Host;
 using Wsr.App.Net;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ears;
@@ -38,7 +39,7 @@ internal static class EngineerTry
         // Both are needed until the last answer: they may only be closed when the trial is over.
         using var web = open();
         using var worker = new Worker();
-        var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit);
+        var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit) { Cars = new CarLibrary(Path.Combine(SetUpHere.DataOf(ownFolder), "my-cars.json")) };
         return await trial.RunAsync(folder, worker, tell, CancellationToken.None).ConfigureAwait(false);
     });
 

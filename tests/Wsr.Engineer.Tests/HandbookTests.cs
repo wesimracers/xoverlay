@@ -1,0 +1,142 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Wsr.Core.Model;
+using Wsr.Core.Settings;
+using Wsr.Core.Setup;
+using Wsr.Core.Setup.Cars;
+using Wsr.Engineer.Garage;
+using Wsr.Engineer.Handbook;
+using Wsr.Engineer.Talk;
+using Wsr.Engineer.Tests.GarageTests;
+
+namespace Wsr.Engineer.Tests;
+
+/// <summary>What the AI is taught about setups must be what the app does itself, or he hears "softer" from the one and "stiffer" from the other.</summary>
+public sealed partial class HandbookTests
+{
+    private static readonly CarLibrary Library = new();
+
+    [Fact]
+    public void The_handbook_goes_along_with_every_talk_and_stays_short_enough_to_be_read()
+    {
+        Assert.InRange(EngineerHandbook.Text.Length, 8_000, 17_000);
+        foreach (var language in new[] { "en", "pt-BR", "es-ES" })
+            foreach (var character in Enum.GetValues<Character>())
+                Assert.EndsWith(EngineerHandbook.Text, Rules.For(new EngineerSettings { Language = language, Character = character }), StringComparison.Ordinal);
+    }
+
+    /// <summary>His own wish: they hardly matter in these simulators now.</summary>
+    [Fact]
+    public void It_says_nothing_about_tyre_pressures() => Assert.DoesNotContain("pressure", EngineerHandbook.Text.Replace("brake pressure", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<string, (Feeling Feeling, FeelingPhase Phase)> Complaints = new()
+    {
+        ["pushes on the way in"] = (Feeling.Understeer, FeelingPhase.Entry), ["pushes in the middle of slow corners"] = (Feeling.Understeer, FeelingPhase.Middle),
+        ["pushes in the middle of fast corners"] = (Feeling.Understeer, FeelingPhase.Middle), ["pushes on the way out"] = (Feeling.Understeer, FeelingPhase.Exit),
+        ["steps out while braking or on the way in"] = (Feeling.Oversteer, FeelingPhase.Entry), ["steps out in the middle of slow corners"] = (Feeling.Oversteer, FeelingPhase.Middle),
+        ["steps out in the middle of fast corners"] = (Feeling.Oversteer, FeelingPhase.Middle), ["steps out on the throttle"] = (Feeling.Oversteer, FeelingPhase.Exit),
+        ["no traction"] = (Feeling.NoTraction, FeelingPhase.Exit), ["moves around under braking"] = (Feeling.UnstableBraking, FeelingPhase.Braking), ["locks the front"] = (Feeling.LocksFront, FeelingPhase.Braking),
+        ["locks the rear"] = (Feeling.LocksRear, FeelingPhase.Braking), ["slow to react"] = (Feeling.SlowToReact, FeelingPhase.Entry), ["jumps on kerbs"] = (Feeling.Snappy, FeelingPhase.Kerbs),
+        ["hits the ground"] = (Feeling.Bottoms, FeelingPhase.Everywhere), ["bounces on bumps or on the straight"] = (Feeling.Bouncy, FeelingPhase.Everywhere),
+    };
+
+    [Fact]
+    public void Every_change_in_it_helps_against_what_it_stands_beside_in_the_recipes_of_the_app_too()
+    {
+        var (seen, wrong) = (new HashSet<string>(), new List<string>());
+        foreach (Match row in TableRow().Matches(EngineerHandbook.Text))
+        {
+            var (feels, changes) = (row.Groups[1].Value, row.Groups[2].Value.Replace("at the end that jumps:", "", StringComparison.Ordinal).Replace(", then a ", ";", StringComparison.Ordinal).Replace(", then ", ";", StringComparison.Ordinal));
+            if (feels is "what he feels") continue;
+            Assert.True(Complaints.TryGetValue(feels, out var complaint), $"Nobody knows \"{feels}\".");
+            seen.Add(feels);
+            foreach (var change in changes.Split(';', StringSplitOptions.TrimEntries))
+            {
+                var turns = TurnsOf(change);
+                Assert.True(turns.Count > 0, $"Nobody knows what \"{change}\" turns.");
+                foreach (var (id, more) in turns)
+                    if (Helps(id, complaint.Feeling, complaint.Phase) != more) wrong.Add($"{feels}: {change} ({id}) helps {Helps(id, complaint.Feeling, complaint.Phase)}, not {more}");
+            }
+        }
+        Assert.Empty(wrong);
+        Assert.Equal(Complaints.Keys.Order(), seen.Order());
+    }
+
+    /// <summary>As the recipes have it, and where they leave it to the car as the library has it for all cars alike.</summary>
+    private static int Helps(string id, Feeling feeling, FeelingPhase phase)
+    {
+        if (Recipes.Helps(id, feeling, phase) is var known and not 0) return known;
+        if (feeling is not (Feeling.Understeer or Feeling.Oversteer)) return 0;
+        var effects = Library.All.SelectMany(car => car.Settings).Where(setting => setting.Id == id && setting.Amount != Direction.Unknown)
+            .Select(setting => (int)setting.Amount * (int)(phase switch { FeelingPhase.Entry => setting.MoreOversteer.Entry, FeelingPhase.Middle => setting.MoreOversteer.Middle, _ => setting.MoreOversteer.Exit })).Where(effect => effect != 0).Distinct().ToList();
+        return effects is [var same] ? same * (feeling == Feeling.Understeer ? 1 : -1) : 0;
+    }
+
+    /// <summary>"Softer front bar" is less of "front-bar". Camber is told as it is spoken of: more of it is a lower number.</summary>
+    private static List<(string Id, int More)> TurnsOf(string change)
+    {
+        if (change.StartsWith("brake bias to the ", StringComparison.Ordinal)) return [("brake-bias", change.EndsWith("front", StringComparison.Ordinal) ? 1 : -1)];
+        if (change == "higher at that end") return [("front-ride-height", 1), ("rear-ride-height", 1)];
+        var (how, what) = change.Split(' ', 2) is [var first, var rest] ? (first, rest) : ("", "");
+        var more = how switch { "more" or "stiffer" or "higher" => 1, "less" or "softer" or "lower" => -1, _ => 0 };
+        if (more == 0) return [];
+        string[] ends = what.StartsWith("front", StringComparison.Ordinal) ? ["front"] : what.StartsWith("rear", StringComparison.Ordinal) ? ["rear"] : ["front", "rear"];
+        var part = what.Replace("front", "", StringComparison.Ordinal).Replace("rear", "", StringComparison.Ordinal).Trim();
+        return part switch
+        {
+            "" => [($"{ends[0]}-ride-height", more)], "wing" => [("rear-wing", more)], "differential preload" => [("diff-preload", more)], "traction control" => [("traction-control", more)], "brake pressure" => [("brake-pressure", more)],
+            "camber" => [($"{ends[0]}-camber", -more)], "toe-in" => [($"{ends[0]}-toe", more)],
+            "bar" or "springs" or "slow bump" or "slow rebound" or "fast bump" or "heave springs" => [.. ends.Select(end => ($"{end}-{part.TrimEnd('s').Replace(' ', '-')}", more))],
+            _ => [],
+        };
+    }
+
+    [GeneratedRegex(@"^\| (.+?) \| (.+?) \|$", RegexOptions.Multiline)]
+    private static partial Regex TableRow();
+
+    // ---- the sheet of his car ----
+
+    [Fact]
+    public void Every_car_has_a_sheet_that_is_whole_and_says_which_way_a_number_goes_only_where_that_is_known()
+    {
+        foreach (var car in Library.All)
+        {
+            var text = CarSheet.Of(car);
+            Assert.InRange(text.Length, 50, 13_000);
+            var sheet = JsonElement.Parse(text).GetProperty("car_sheet");
+            var columns = sheet.GetProperty("columns").EnumerateArray().Select(column => column.GetString()).ToList();
+            var rows = sheet.GetProperty("rows").EnumerateArray().Select(row => row.EnumerateArray().ToList()).ToList();
+            Assert.Equal(car.Settings.Count, rows.Count);
+            Assert.All(rows, row => Assert.Equal(columns.Count, row.Count));
+            foreach (var setting in car.Settings)
+            {
+                var row = rows.Single(row => row[0].GetString() == setting.Id.Replace('-', '_'));
+                Assert.Equal(setting.Amount switch { Direction.HigherIsMore => "more", Direction.HigherIsLess => "less", _ => "not known" }, row[columns.IndexOf("higher_number_is")].GetString());
+                Assert.Equal(setting.MoreOversteer.Exit switch { Direction.HigherIsMore => "oversteer", Direction.HigherIsLess => "understeer", _ => null }, row[columns.IndexOf("it_makes_exit")].GetString());
+            }
+        }
+    }
+
+    [Fact]
+    public void The_sheet_of_a_real_car_tells_what_a_good_answer_needs()
+    {
+        var sheet = CarSheet.Of(Library.Find("bmwm4gt3")!);
+        Assert.Contains("\"car\":\"BMW M4 GT3 Evo\",\"class\":\"GT3\",\"has_abs\":true", sheet, StringComparison.Ordinal);
+        Assert.Contains("One more of wing keeps the balance with about the front 1.5 mm lower or the rear 4.5 mm higher.", sheet, StringComparison.Ordinal);
+        // Which way the clicks of its bars count nobody knows, and that is said.
+        Assert.Contains("[\"front_bar\",\"not known\",null,null,null,\"1\"", sheet, StringComparison.Ordinal);
+        Assert.Contains("[\"brake_bias\",\"more\",\"understeer\",null,null,\"0.25 %\",null,null,\"from the seat\"", sheet, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void It_goes_to_the_AI_beside_a_setup_that_may_not_leave_this_PC_and_holds_nothing_of_it()
+    {
+        var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: Library);
+        var sheet = stage.Desk.Knows.CarSheet(stage.Race);
+        Assert.Equal(CarSheet.Of(Library.Find("bmwm4gt3")!), sheet);
+        // With every question the same text, or the services could not keep it.
+        Assert.Same(sheet, stage.Desk.Knows.CarSheet(stage.Race));
+        var unknown = new GarageStage(GarageSetups.Gt3(), cars: Library);
+        Assert.Equal("", unknown.Desk.Knows.CarSheet(unknown.Race));
+    }
+}

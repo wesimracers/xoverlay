@@ -38,7 +38,7 @@ public sealed class GarageDesk
         _settings = settings;
         Knows = Knowledge.Everything with
         {
-            Picture = Picture, Background = Background, LookUps = [.. Lookups.All, .. GarageLookups.All],
+            Picture = Picture, Background = Background, CarSheet = race => _lookups.CarSheetOf(race.Info), LookUps = [.. Lookups.All, .. GarageLookups.All],
             LookUpAsync = LookUpAsync, HasGarage = true, Words = () => lab.Words,
         };
     }

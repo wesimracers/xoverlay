@@ -21,7 +21,7 @@ internal sealed class PlayedRace : IRaceAccess, IDisposable
     /// <summary>In one corner the target lap is so much faster than he is, so there is something to find.</summary>
     private const float Better = 0.1f, AroundIt = 0.03f;
     /// <summary>What is on his car, in the words of iRacing.</summary>
-    private const string Setup = "TiresAero/TireType/TireType=Dry|TiresAero/AeroBalanceCalc/FrontDownforce=38.92%|Chassis/FrontBrakes/ArbBlades=4|Chassis/FrontBrakes/TotalToeIn=-1.2 mm|Chassis/FrontBrakes/BrakePads=Medium"
+    internal const string Setup = "TiresAero/TireType/TireType=Dry|TiresAero/AeroBalanceCalc/FrontDownforce=38.92%|Chassis/FrontBrakes/ArbBlades=4|Chassis/FrontBrakes/TotalToeIn=-1.2 mm|Chassis/FrontBrakes/BrakePads=Medium"
         + "|Chassis/LeftFront/RideHeight=50.0 mm|Chassis/LeftFront/SpringRate=230 N/mm|Chassis/LeftFront/Camber=-3.5 deg|Chassis/RightFront/RideHeight=50.0 mm|Chassis/RightFront/SpringRate=230 N/mm|Chassis/RightFront/Camber=-3.5 deg"
         + "|Chassis/LeftRear/RideHeight=66.0 mm|Chassis/LeftRear/SpringRate=200 N/mm|Chassis/LeftRear/Camber=-2.8 deg|Chassis/RightRear/RideHeight=66.0 mm|Chassis/RightRear/SpringRate=200 N/mm|Chassis/RightRear/Camber=-2.8 deg"
         + "|Chassis/Rear/FuelLevel=50.0 L|Chassis/Rear/ArbBlades=3|Chassis/Rear/RearWingAngle=7 degrees|Chassis/InCarAdjustments/BrakePressureBias=52.50%|Chassis/InCarAdjustments/AbsSetting=5 (ABS)|Chassis/InCarAdjustments/TcSetting=4 (TC)"
@@ -40,14 +40,15 @@ internal sealed class PlayedRace : IRaceAccess, IDisposable
     private double _clock;
 
     /// <param name="always">Sees every picture of it, also those on the way to a moment.</param>
-    public PlayedRace(DemoScript script, bool isPractice, Action<RaceState> always)
+    /// <param name="real">Null = the invented car.</param>
+    public PlayedRace(DemoScript script, bool isPractice, Action<RaceState> always, TalkCar? real = null)
     {
         (_truth, _always) = (new RaceSimulator(script), always);
-        var car = _truth.Info.PlayerCar;
+        var car = real is null ? _truth.Info.PlayerCar : _truth.Info.PlayerCar with { Path = real.Path, Name = real.Name };
         _info = _truth.Info with
         {
             Sessions = isPractice ? [new SessionItem(0, SessionKind.Practice, "Practice", script.RaceSeconds, -1)] : _truth.Info.Sessions,
-            PlayerCar = car with { SetupName = "my_race.sto" }, Setup = new SetupSheet(car.Path, "my_race", 1, Setup.Split('|').Select(line => line.Split('=')).ToDictionary(line => line[0], line => line[1])),
+            PlayerCar = car with { SetupName = "my_race.sto" }, Setup = new SetupSheet(car.Path, "my_race", 1, (real?.Setup ?? Setup).Split('|').Select(line => line.Split('=')).ToDictionary(line => line[0], line => line[1])),
         };
         _thread = new Thread(Run) { Name = "played race", IsBackground = true };
         _thread.Start();

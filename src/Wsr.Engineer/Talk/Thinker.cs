@@ -103,10 +103,13 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     {
         if (!CanThink || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
         _used = clock.GetTimestamp();
-        var (driving, background) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules)?.ForTalk() ?? ""), stop);
+        var (driving, background) = await race.AskAsync(race => (IsDriving(race), AsText(setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race))), stop);
         var brain = Brains(driving).First();
         await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, background, OneSentence, story.Key, mayLookUp: true), stop);
     }
+
+    /// <summary>What seldom changes, for the AI: a line for the facts of here and today, and one for what is known about his car.</summary>
+    private static string AsText(FactSheet? facts, string carSheet) => string.Join('\n', ((string[])[facts?.ForTalk() ?? "", carSheet]).Where(part => part.Length > 0));
 
     private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
         new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting, IsWaitedFor = true };
@@ -114,7 +117,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <exception cref="AiException">The services do not work. Sentences may have been given out before.</exception>
     public async Task<Outcome> AnswerAsync(Inquiry inquiry)
     {
-        var (known, background, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), IsDriving(race)), inquiry.Stop);
+        var (known, background, carSheet, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race), IsDriving(race)), inquiry.Stop);
         var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
         if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);
         if (inquiry.AsHeard.Length > 0 && inquiry.AsHeard != inquiry.Question) picture.Read("app_reads_it_as", inquiry.Question, 400);

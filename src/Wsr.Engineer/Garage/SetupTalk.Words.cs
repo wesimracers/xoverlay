@@ -165,7 +165,7 @@ internal sealed partial class SetupTalk
             // What he has told about the time meanwhile stays.
             if (isCorrected && _asks != Asks.Nothing && _plan.Complaint is not null)
             {
-                (_plan.Complaint, _plan.Where, _plan.KnowsWhere) = (clear.Complaint, clear.Where, false);
+                (_plan.Complaint, _plan.Where, _plan.Speed, _plan.KnowsWhere) = (clear.Complaint, clear.Where, SpeedIn(clear, race), false);
                 lab.Feel(NoteOf(clear.Complaint, clear, race));
                 GoOn(race);
             }

@@ -163,11 +163,15 @@ public sealed partial class Director
     /// <summary>The language of what he says next: that of the question, before the settings know of it.</summary>
     private Language LanguageOf(EngineerSettings settings) => Languages.Parse(_line.LanguageNow is { Length: > 0 } now ? now : settings.Language);
 
-    /// <summary>Reading the lists of words takes a moment: on the worker. Until they are there he says nothing.</summary>
+    /// <summary>With every frame, so nothing is made here.</summary>
     private void LearnWords(RaceState race, EngineerSettings settings)
     {
-        var (language, character) = (LanguageOf(settings), settings.Character);
-        if (_words == (language, character, race.Epoch)) return;
+        if (_words != (LanguageOf(settings), settings.Character, race.Epoch)) Learn(race, LanguageOf(settings), settings.Character);
+    }
+
+    /// <summary>Reading the lists of words takes a moment: on the worker. Until they are there he says nothing.</summary>
+    private void Learn(RaceState race, Language language, Character character)
+    {
         var known = _phrases is not null && _words.Language == language && _words.Character == character;
         _words = (language, character, race.Epoch);
         if (known) return;

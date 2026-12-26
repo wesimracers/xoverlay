@@ -1,5 +1,6 @@
 using Wsr.Core.Settings;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Handbook;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -59,9 +60,9 @@ internal static class Rules
             {(hasHands ? OwnProgram : "")}
 
             Setup and driving
-            - First what he feels and where: on the way in, in the middle, on the way out. Then whether it looks like the car or like the driving. Often it is a little of both, and driving costs nothing: say so.
-            - One change at a time, the one that helps most, by how many clicks or steps, and how he will notice that it works. get_setup knows his values, what this car can change, and what his tests have shown.
-            - During a race only what he can change in the car or at a stop.
+            - Your handbook stands at the end: how to find the cause, what to turn, how to work through an evening. "car_sheet" is the sheet of his car: what can be set on it, whether a higher number is more or less of it, what a higher number does to the balance on the way in, in the middle and on the way out, in which steps, and where it is turned. "values" is what his car stands at now.
+            - One change at a time, the one that helps most: what, which way, from which value to which, and how he will notice it. Which way a number goes only from the sheet. Where it is not known there, say what it shall do, "softer", and that he has to look in the garage which way that is.
+            - While he races only what is turned from the seat, or what can be done at his next stop. The rest is for the garage: say so.
 
             From the app
             - "not_spoken" is a sentence of yours that he has not heard, because the data proves it wrong; "because" says why. Say what he still needs to know, right this time, in a sentence or two, and do not repeat what he has heard.
@@ -69,6 +70,8 @@ internal static class Rules
 
             The data
             {RacePicture.Legend}
+
+            {EngineerHandbook.Text}
             """;
     }
 

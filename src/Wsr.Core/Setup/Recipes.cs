@@ -1,5 +1,6 @@
 using System.Globalization;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 
 namespace Wsr.Core.Setup;
 
@@ -59,16 +60,17 @@ internal static class Recipes
     }
 
     /// <summary>What is worth trying, the most promising first. Without a complaint: the car's settings in the recommended order.</summary>
-    public static IReadOnlyList<Contender> Propose(SetupSheet sheet, CarFacts? car, Feeling complaint, FeelingPhase phase, Func<string, float>? learned = null)
+    /// <param name="speed">How fast the corners are in which it bothers him, null when he has not said it.</param>
+    public static IReadOnlyList<Contender> Propose(SetupSheet sheet, CarFacts? car, Feeling complaint, FeelingPhase phase, Func<string, float>? learned = null, CornerSpeed? speed = null)
     {
         var lines = Offered(sheet);
         IEnumerable<(SetupLine Line, int Up)> wanted;
         if (phase == FeelingPhase.Kerbs && complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy && Softer(complaint == Feeling.Understeer ? "front" : "rear") is { Count: > 0 } softer)
             wanted = softer;
         else if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
-            wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car));
+            wanted = ForSpeed(lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car)), speed);
         else if (Cures.TryGetValue(complaint, out var cures))
-            wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
+            wanted = ForSpeed(cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More))), complaint == Feeling.NoGrip ? speed : null);
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
         return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && MayGo(sheet, pair.Line.Meaning.Id, -1, car))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
@@ -76,6 +78,18 @@ internal static class Recipes
         // The end that jumps on them. A lower car or another wing would only change how it drives everywhere else.
         List<(SetupLine Line, int Up)> Softer(string end) =>
             [.. OverKerbs.SelectMany(part => lines.Where(line => line.Meaning.Id == end + part)).Select(line => (line, Up: -UpForMore(line, SetupDifference.FactsOf(line, car)))).Where(pair => pair.Up != 0)];
+    }
+
+    /// <summary>In a slow corner there is hardly any downforce: whoever takes off wing against a push there has the push and less grip everywhere else. In fast ones wing and heights come first.</summary>
+    private static IEnumerable<(SetupLine Line, int Up)> ForSpeed(IEnumerable<(SetupLine Line, int Up)> wanted, CornerSpeed? speed) => speed is not (CornerSpeed.Slow or CornerSpeed.Fast) ? wanted
+        : wanted.OrderBy(pair => pair.Line.Meaning.Area is Area.Wing or Area.RideHeight == (speed == CornerSpeed.Slow));
+
+    /// <summary>Which way a setting helps: 1 = more of it, -1 = less, 0 = it does not belong to that, or it differs from car to car.</summary>
+    internal static int Helps(string id, Feeling complaint, FeelingPhase phase)
+    {
+        if (phase == FeelingPhase.Kerbs) return OverKerbs.Any(part => id.EndsWith(part, StringComparison.Ordinal)) ? -1 : 0;
+        if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy) return Balance.TryGetValue(id, out var balance) ? InPhase(phase, balance.Entry, balance.Middle, balance.Exit) * (complaint == Feeling.Understeer ? 1 : -1) : 0;
+        return Cures.TryGetValue(complaint, out var cures) && Array.Find(cures, cure => cure.Id == id) is { Id: not null } known ? known.More : 0;
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>

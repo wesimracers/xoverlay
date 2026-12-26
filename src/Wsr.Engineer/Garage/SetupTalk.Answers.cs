@@ -164,7 +164,7 @@ internal sealed partial class SetupTalk
         var hasTold = minutes > 0;
         if (hasTold) _plan.Minutes = (int)Math.Clamp(MathF.Round(minutes), 1, MostMinutes);
         if (!words.HasComplaint) return hasTold;
-        (_plan.Complaint, _plan.Where, _plan.KnowsWhere) = (words.Complaint, words.Where, false);
+        (_plan.Complaint, _plan.Where, _plan.Speed, _plan.KnowsWhere) = (words.Complaint, words.Where, SpeedIn(words, race), false);
         lab.Feel(NoteOf(words.Complaint, words, race));
         return true;
     }
@@ -182,6 +182,14 @@ internal sealed partial class SetupTalk
         foreach (var corner in race.Track.Corners)
             if (words.Turn > 0 && corner.Official == words.Turn) return corner.Number;
         return CornerWords.Find(words.Text, race.Track)?.Corner.Number ?? 0;
+    }
+
+    /// <summary>How fast the corners are that he speaks of: in his words, or of the one that he has named. Null when nobody can say.</summary>
+    private static CornerSpeed? SpeedIn(GarageWords words, RaceState race)
+    {
+        if (words.Speed is { } said) return said;
+        var named = CornerIn(words, race);
+        return named > 0 && race.Track.Corners.FirstOrDefault(corner => corner.Number == named) is { Slows: true } corner ? corner.Speed : null;
     }
 
     /// <summary>To a question of the plan.</summary>
@@ -394,7 +402,7 @@ internal sealed partial class SetupTalk
         {
             // "I have half an hour, and it pushes on exit" asks for a test. Who only says how it feels gets one thing to try.
             var hasTime = !float.IsNaN(words.Minutes);
-            _plan = new Plan { IsLed = !hasTime || _lab.IsFixed, Complaint = words.Complaint, Where = words.Where, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
+            _plan = new Plan { IsLed = !hasTime || _lab.IsFixed, Complaint = words.Complaint, Where = words.Where, Speed = SpeedIn(words, race), Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
             GoOn(race, isNew: true);
         }
         return true;

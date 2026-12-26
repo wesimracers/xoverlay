@@ -33,6 +33,7 @@ internal sealed partial class SetupTalk
         public int Minutes;
         public Feeling? Complaint;
         public FeelingPhase Where = FeelingPhase.Everywhere;
+        public CornerSpeed? Speed;
         /// <summary>He was asked where it is, and that is all he can say.</summary>
         public bool KnowsWhere, KnowsOrigin;
         /// <summary>He has heard that his time is too short.</summary>
@@ -102,13 +103,13 @@ internal sealed partial class SetupTalk
         Close();
         _isPlanning = true;
         var plan = _plan;
-        var (minutes, complaint, where) = (plan.Minutes, plan.Complaint ?? Feeling.Good, plan.Where);
+        var (minutes, complaint, where, speed) = (plan.Minutes, plan.Complaint ?? Feeling.Good, plan.Where, plan.Speed);
         race.InBackground(() =>
         {
-            var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where);
-            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where, most: 1);
+            var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where, speed: speed);
+            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where, most: 1, speed: speed);
             // The list on the card holds more than fits into the evening.
-            var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where);
+            var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where, speed: speed);
             return (quick, sure, Ideas: most is null ? [] : (IReadOnlyList<CardStep>)[.. SetupLab.StepsOf(most).Take(MostIdeas)]);
         }, found =>
         {

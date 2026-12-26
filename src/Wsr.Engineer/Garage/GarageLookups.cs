@@ -34,12 +34,15 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         FeelingPhase.Braking, FeelingPhase.Entry, FeelingPhase.Middle, FeelingPhase.Exit, FeelingPhase.Kerbs, FeelingPhase.Straight,
     }.Select(phase => (GarageFacts.NameOf(phase), phase))];
 
+    private static readonly (string Name, CornerSpeed? Speed)[] Speeds = [("all", null), ("slow", CornerSpeed.Slow), ("medium", CornerSpeed.Medium), ("fast", CornerSpeed.Fast)];
+
     /// <summary>Always the same list in the same order, so the services can cache it.</summary>
     public static IReadOnlyList<ToolSpec> All { get; } =
     [
         Lookups.Tool(SetupName, "The setup: what is on the car, what is worth changing against a complaint and why, what the tests of all evenings have shown, what he felt and whether the data shows it too.",
             Lookups.Choice("about", "", "setup_on_the_car", "what_to_change", "test_results", "what_he_felt"),
-            Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)])),
+            Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)]),
+            Lookups.Choice("corners", "How fast the corners are in which it bothers him, his turn in \"turn\" says it too. In slow ones other things help than in fast ones.", [.. Speeds.Select(one => one.Name)])),
         Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.",
             Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
         PastRaceTalk.PartOfIt,
@@ -53,6 +56,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public static IEnumerable<string> PhaseNames => Phases.Select(one => one.Name);
 
     private static string Plain(string name) => name.Trim().Replace(' ', '_').Replace('-', '_').ToLowerInvariant();
+
+    private (CarFacts? Car, string Text) _sheet;
 
     /// <summary>He has asked for the manual, on the steady clock.</summary>
     public double AskedForManual { get; set; } = double.NegativeInfinity;
@@ -90,6 +95,14 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         return found.Task;
     }
 
+    /// <summary>What is known about his car, empty when that is nothing. It is written once and then only given out: with every question the same, or the services could not keep it.</summary>
+    public string CarSheetOf(RaceInfo info)
+    {
+        if (cars.Find(info.PlayerCar.Path) is not { } car) return "";
+        if (!ReferenceEquals(_sheet.Car, car)) _sheet = (car, CarSheet.Of(car));
+        return _sheet.Text;
+    }
+
     private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Answer from what you have and what you know yourself.");
 
     /// <summary>The setup that is on the car, with its values where they may be told.</summary>
@@ -117,7 +130,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         else sheet.Word("numbers", "the game does not show them");
         switch (asked.Text("about"))
         {
-            case "what_to_change": Ideas(sheet, info, known, FeelingOf(asked.Text("complaint")), PhaseOf(asked.Text("where"))); break;
+            case "what_to_change": Ideas(sheet, info, known, FeelingOf(asked.Text("complaint")), PhaseOf(asked.Text("where")), Array.Find(Speeds, one => one.Name == Plain(asked.Text("corners"))).Speed); break;
             case "test_results": Results(sheet, known); break;
             case "what_he_felt": Felt(sheet, known); break;
             default:
@@ -136,10 +149,10 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     private static string Key(string id) => id.Replace('-', '_');
 
     /// <summary>The same list that the engineer proposes himself, with what each of it does on this car: so that he can say why.</summary>
-    private void Ideas(FactSheet sheet, RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where)
+    private void Ideas(FactSheet sheet, RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where, CornerSpeed? speed)
     {
         sheet.Feel(complaint, where);
-        if (lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where) is not { } plan)
+        if (lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where, speed: speed) is not { } plan)
         {
             sheet.Block("change").Word("known", "none that helps against that on this car");
             return;

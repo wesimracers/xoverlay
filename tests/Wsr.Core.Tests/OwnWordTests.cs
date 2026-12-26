@@ -1,4 +1,5 @@
 using Wsr.Core.Knowledge;
+using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Tests;
@@ -96,6 +97,28 @@ public sealed class OwnWordTests : WithFolder
         // Where nobody knows which way the clicks count, they are left out. And everywhere else it is the balance, as before.
         Assert.Equal([$"{end}-bar", $"{end}-spring"], Recipes.Propose(sheet, Facts, complaint, FeelingPhase.Kerbs).Select(idea => idea.SettingId));
         Assert.DoesNotContain("fast-bump", Recipes.Propose(sheet, car, complaint, FeelingPhase.Exit)[0].SettingId, StringComparison.Ordinal);
+    }
+
+    /// <summary>"It pushes in the slow corners" had led to less wing first: there is hardly any downforce there that could be moved.</summary>
+    [Theory]
+    [InlineData(Feeling.Understeer)]
+    [InlineData(Feeling.Oversteer)]
+    [InlineData(Feeling.NoGrip)]
+    public void In_slow_corners_bars_and_springs_come_first_and_in_fast_ones_wing_and_heights(Feeling complaint)
+    {
+        var all = Ideas(null);
+        foreach (var speed in new[] { CornerSpeed.Slow, CornerSpeed.Fast })
+        {
+            var ideas = Ideas(speed);
+            Assert.Equal(speed == CornerSpeed.Fast, IsAir(ideas[0]));
+            Assert.Equal(speed == CornerSpeed.Slow, IsAir(ideas[^1]));
+            // The same things in another order, and among their like as before.
+            Assert.Equal([.. all.Where(IsAir), .. all.Where(id => !IsAir(id))], (string[])[.. ideas.Where(IsAir), .. ideas.Where(id => !IsAir(id))]);
+        }
+        Assert.Equal(all, Ideas(CornerSpeed.Medium));
+
+        string[] Ideas(CornerSpeed? speed) => [.. Recipes.Propose(Gt3(), Facts, complaint, FeelingPhase.Middle, speed: speed).Select(idea => idea.SettingId)];
+        static bool IsAir(string id) => id.EndsWith("-wing", StringComparison.Ordinal) || id.EndsWith("ride-height", StringComparison.Ordinal);
     }
 
     // ---- the page ----
