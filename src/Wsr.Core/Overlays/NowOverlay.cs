@@ -103,7 +103,7 @@ public sealed class NowOverlay : Overlay
 
         if (goesOn)
         {
-            var left = Words(style, list, room, words, font, ink, RowsOf(words, style.Label, room, tap) > 0 ? tap : 0);
+            var left = Words(style, list, room, words, font, ink, style.Label.RowsFor(words, room.Width, MostRows(style.Label, room), tap) > 0 ? tap : 0);
             if (tap > 0 && left.Width >= tap) Tap(style, list, left);
             return;
         }
@@ -413,11 +413,11 @@ public sealed class NowOverlay : Overlay
     private static Box Words(OverlayStyle style, DisplayList list, Box room, ReadOnlySpan<char> words, SizedFont font, Rgba ink, int less)
     {
         const int smallest = 11;
-        var rows = RowsOf(words, font, room, less);
+        var rows = font.RowsFor(words, room.Width, MostRows(font, room), less);
         for (var size = style.Label.Size; rows == 0 && size >= smallest; size--)
         {
             font = style.Sized(size);
-            rows = RowsOf(words, font, room, less);
+            rows = font.RowsFor(words, room.Width, MostRows(font, room), less);
         }
         if (rows == 0) font = style.Label;
         Span<int> ends = stackalloc int[MostRows(font, room)];
@@ -434,14 +434,6 @@ public sealed class NowOverlay : Overlay
     }
 
     private static int MostRows(SizedFont font, Box room) => Math.Clamp(room.Height / font.LineHeight, 2, 6);
-
-    /// <summary>In how many rows the words fit into the room. 0 = they do not.</summary>
-    private static int RowsOf(ReadOnlySpan<char> words, SizedFont font, Box room, int less)
-    {
-        Span<int> ends = stackalloc int[MostRows(font, room)];
-        var rows = font.Rows(words, room.Width, ends);
-        return font.Measure(words[(rows < 2 ? 0 : ends[rows - 2])..]) <= room.Width - less ? rows : 0;
-    }
 
     private int ProofWidth(OverlayStyle style)
     {
