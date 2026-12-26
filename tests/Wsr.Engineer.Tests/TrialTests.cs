@@ -48,8 +48,10 @@ public sealed class TrialTests : WithFolder
         var truth = Assert.Single(result.GetProperty("truth").EnumerateArray()).GetProperty("data");
         Assert.InRange(truth.GetProperty("ahead").GetProperty("gap_s").GetDouble(), 0.1, 90);
         Assert.Contains("\n- ahead: car ", page[page.IndexOf("## What was true", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        // The setup is invented too, so nobody keeps its numbers from him.
+        // The setup is invented too, so nobody keeps its numbers from him, and whoever judges what he says about it has to know them.
         Assert.Contains("230 N/mm", brain.Background, StringComparison.Ordinal);
+        Assert.Contains("- values: ", page, StringComparison.Ordinal);
+        Assert.Contains("front_spring 230 N/mm", page, StringComparison.Ordinal);
     }
 
     [Fact]

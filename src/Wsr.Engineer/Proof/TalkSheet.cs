@@ -43,7 +43,7 @@ internal sealed class TalkSheet(string folder, decimal limit, string missing, Ac
         var page = new StringBuilder();
         Line("# The engineer on trial");
         Line();
-        Line($"{_began.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture)}, wesimracers {typeof(TalkSheet).Assembly.GetName().Version?.ToString(3)}. An invented race and a practice; nobody has heard a word of it. What was true at each moment stands at the end of this page.");
+        Line($"{_began.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture)}, wesimracers {typeof(TalkSheet).Assembly.GetName().Version?.ToString(3)}. An invented race and a practice; nobody has heard a word of it. What was true at each moment stands at the end of this page, and what the AI got to see and looked up for every question in the folder debug, in ai.txt.");
         var (byAi, faults) = (answers.Where(answer => answer.IsByAi).ToList(), answers.Select(answer => answer.Fault).OfType<AiError>().ToList());
         if (missing.Length > 0) Line($"\n**No AI took part: there is no login for one on this PC.** {missing} What stands here is what the PC answers alone.");
         else if (byAi.Count == 0 && faults.Count > 0) Line($"\n**The AI has not answered once. {faults[^1].Message}** What stands here is what the PC says then, and tells nothing about the AI.");
