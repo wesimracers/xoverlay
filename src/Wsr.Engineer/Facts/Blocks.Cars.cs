@@ -45,6 +45,12 @@ internal sealed partial class Blocks
         Word("status", StatusOf(Leader));
     }
 
+    private void LeaderFor(string call)
+    {
+        TheLeader();
+        if (call == "answer.stops-leader" && HasMe && Leader >= 0 && Leader != race.Me) Stint(Leader);
+    }
+
     private void Neighbour(string block, int car)
     {
         Sheet.Block(block);

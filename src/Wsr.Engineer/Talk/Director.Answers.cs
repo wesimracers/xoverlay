@@ -245,7 +245,8 @@ public sealed partial class Director
     /// <param name="corner">The corner it is about, else unknown.</param>
     private bool Ask(RaceState race, string topic, Place corner = default)
     {
-        if (!Phrases.Calls.Contains("answer." + topic)) return false;
+        var known = NearAnswers.For(topic, race, Him);
+        if (known.Count == 0) return false;
         if (!race.Live) Answer(race, "radio.old-data");
         else switch (topic)
         {
@@ -257,12 +258,24 @@ public sealed partial class Director
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
             // First he feels, then he hears times.
-            case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
+            case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" or "pace" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             // "Last lap, thirty-five two" would sound like a yes.
             case "last-lap" when race.Session.IsRace && race.Finish.LapsToGo is > 0 and < NearlyOver: Answer(race, [("answer.laps", new CallSubject(-1)), ("answer.last-lap", new CallSubject(-1))]); break;
-            default: Answer(race, "answer." + topic, corner.Kind != PlaceKind.Unknown ? new CallSubject(-1, corner) : null); break;
+            default: Answer(race, [.. known.Select(answer => (answer.Call, corner.Kind != PlaceKind.Unknown ? new CallSubject(-1, corner) : new CallSubject(answer.Car)))]); break;
         }
         return true;
+    }
+
+    /// <summary>Whom he means with "he": the car that was spoken of last, "ahead", "behind" or "leader". Empty when there was none.</summary>
+    private string Him
+    {
+        get
+        {
+            if (JustHeard is not { Length: > 0 } heard) return "";
+            string[] sides = ["ahead", "behind", "leader"];
+            return sides.FirstOrDefault(side => heard.Contains(side, StringComparison.Ordinal))
+                ?? sides.FirstOrDefault(side => _last!.Facts.Any(fact => fact.Path.StartsWith(side + ".", StringComparison.Ordinal))) ?? "";
+        }
     }
 
     private bool AskDesk(CommandKind command, RaceState race)

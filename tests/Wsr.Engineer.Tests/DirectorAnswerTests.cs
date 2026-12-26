@@ -207,6 +207,36 @@ public sealed class DirectorAnswerTests
         Assert.False(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "the-meaning-of-life"), race.Race));
     }
 
+    /// <summary>Nobody can think: what he knows by heart has to do, one after the other, and "he" is the one that was spoken of last.</summary>
+    [Fact]
+    public void Ordinary_questions_are_answered_with_what_he_knows_by_heart()
+    {
+        var race = OnTrack();
+        race.Run(5);
+        Assert.Equal(["answer.position", "answer.gaps", "answer.pit"], Calls("update", 3));
+        Assert.Equal(["answer.last-lap", "answer.losing-time"], Calls("pace", 2));
+        Assert.Equal(["answer.gaps", "answer.fuel"], Calls("goal", 2));
+        race.Goal = new PaceGoal(GoalKind.Push, GoalReason.CarBehindIsAThreat, -1, 3, 2, float.NaN, race.Race.Frame.PlayerCar.Lap);
+        race.Run(1);
+        Assert.Equal(["goal.push"], Calls("goal", 1));
+        Assert.Equal(["answer.no-traffic"], Calls("traffic", 1));
+        // "Who is behind me?" "Is he faster than me?" "Has he stopped?"
+        Assert.Equal(["answer.who-behind"], Calls("who-behind", 1));
+        Assert.Equal(["answer.gap-behind"], Calls("gap-" + Hearing.Him, 1));
+        Assert.Equal(["answer.stops-behind"], Calls("stops-" + Hearing.Him, 1));
+        Assert.Equal("The car behind hasn't stopped yet.", race.Line.Heard[^1].Text);
+        Assert.Equal(["answer.gap-leader"], Calls("gap-leader", 1));
+        Assert.Equal(["answer.stops-leader"], Calls("stops-" + Hearing.Him, 1));
+
+        string[] Calls(string topic, int count)
+        {
+            var before = race.Line.Heard.Count;
+            Assert.True(race.Director.Handle(new Heard(HeardKind.Question, topic) { IsLast = true }, race.Race), topic);
+            race.Until(() => race.Line.Heard.Count >= before + count, 60);
+            return [.. race.Line.Heard.Skip(before).Take(count).Select(heard => heard.Call.Name)];
+        }
+    }
+
     /// <summary>What he says to that question.</summary>
     private static string Answer(DirectorRace race, string topic)
     {

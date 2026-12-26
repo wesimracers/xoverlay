@@ -38,7 +38,7 @@ internal sealed partial class Blocks
         ["me"] = static (blocks, _, call, in _) => blocks.MeFor(call),
         ["ahead"] = static (blocks, _, _, in _) => blocks.Ahead(),
         ["behind"] = static (blocks, _, _, in _) => blocks.Behind(),
-        ["leader"] = static (blocks, _, _, in _) => blocks.TheLeader(),
+        ["leader"] = static (blocks, _, call, in _) => blocks.LeaderFor(call),
         ["road_behind"] = static (blocks, _, _, in subject) => blocks.RoadBehind(subject),
         ["hazard"] = static (blocks, _, _, in subject) => blocks.Hazard(subject),
         ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
@@ -113,7 +113,7 @@ internal sealed partial class Blocks
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
         // "He is in the pits" holds for the whole visit.
-        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" or "answer.gaps" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
+        if ((call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" or "answer.gaps" || call.StartsWith("answer.stops-", StringComparison.Ordinal)) && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
             Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 

@@ -655,6 +655,22 @@ hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | por
   | coche en la pista | coche en pista | auto en la pista | auto en pista | estoy en la pista | estoy en pista | tiempo del lider | tiempo hace el lider | ritmo del lider
 hear.asks = sera
 
+# ---- What he asks in ordinary words, for when no AI can be asked: then the nearest thing that is known by heart helps him more than "I didn't get that". "asks" begins a question that has
+# no question mark; "stopped" and "faster" need another car, and "him" is one that is not named. The first list that fits counts, in the order of Hearing.InOtherWords.
+near.asks = cuanto | cuantos | cuanta | cuantas | cuando | cual | cuales | que | donde | como | quien | sera | puedo | podemos | debo | deberia | tengo | tenemos | voy | vamos | va | estoy | estamos | hay | necesito | dame | dime | ponme | ya | alguien
+near.him = que yo | me alcanza | me pilla | me pasa | se acerca | se aleja | se escapa
+near.stopped = ya ** paro | ya ** pararon | ya ha parado | ya han parado | ha parado | han parado | paro ya | ya ha entrado | ya entro a | ya hizo su parada | ya ha hecho su parada | tiene que parar | va a parar | le falta parar | le queda parar | cuantas paradas lleva | cuantas veces ha parado | cuantas veces paro | en boxes | en el box | sigue fuera
+near.rejoin = despues de la parada | despues de mi parada | despues de parar | tras la parada | tras parar | luego de parar | despues de boxes | cuando salga de boxes | cuando salga | saldre
+near.goal = debo apretar | debo atacar | debo empujar | debo ahorrar | debo defender | debo forzar | deberia apretar | deberia atacar | deberia ahorrar | deberia empujar | puedo apretar | puedo atacar | puedo empujar | puedo forzar | aprieto | ataco | ahorro | empujo | fuerzo | defiendo | que apretar | que atacar | que ahorrar | que empujar | que forzar
+  | necesito ahorrar | que hago | que debo hacer | que deberia hacer | que tengo que hacer | y ahora
+near.update = como voy | como vamos | como estoy | como estamos | como va la carrera | como va mi carrera | como va todo | como esta la cosa | como pinta | ponme al dia | actualizacion | resumen | la situacion | que esta pasando | status
+near.pace = mi ritmo | nuestro ritmo | el ritmo | voy rapido | voy lento | estoy rapido | estoy lento | mis tiempos | los tiempos | mi velocidad | mis vueltas
+near.traffic = clase mas rapida | clase rapida | clases mas rapidas | coches mas rapidos | autos mas rapidos | trafico | viene alguien | vienen coches | vienen autos | alguien viene | prototipo | prototipos | hypercar | hypercars
+near.pit = debo parar | deberia parar | debo entrar | deberia entrar | que parar | que entrar | necesito parar | paro ahora | paro ya | paro o | paro despues | paramos ahora | entro ahora | entro o | me quedo fuera | me quedo en pista | sigo fuera | sigo en pista | sigo o | parar ahora | parar o | parar antes | parar despues | parar mas tarde | mi parada
+  | proxima parada
+near.faster = mas rapido | mas rapidos | mas lento | mas lentos | alcanzo | alcanzar | alcanza | alcanzarlo | alcanzarle | pillo | pillar | pillarlo | pilla | cazarlo | cazar | paso | pasar | pasarlo | adelanto | adelantar | adelantarlo | acerca | acercando | acercandose | escapa | aleja | alejando
+near.laps = hasta el final | hasta el fin | hasta la bandera | para acabar | para terminar | cuando acaba | cuando termina | acaba cuando | termina cuando | falta mucho
+
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = sí | si | claro | vale | dale | venga | vamos | de acuerdo | perfecto | hazlo | adelante | por supuesto | como no | esta bien | me parece bien | correcto | me parece | bueno | quiero | por mi | vamos con eso | sí por favor | ^ bien $ | ^ muy bien $ | ^ genial $ | ^ listo $ | orale | andale | ^ va $

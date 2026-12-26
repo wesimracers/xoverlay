@@ -662,6 +662,23 @@ hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | p
   | carro na pista | carro em pista | estou na pista | estou em pista | tempo do lider | tempo dele | ritmo do lider
 hear.asks = sera
 
+# ---- What he asks in ordinary words, for when no AI can be asked: then the nearest thing that is known by heart helps him more than "I didn't get that". "asks" begins a question that has
+# no question mark; "stopped" and "faster" need another car, and "him" is one that is not named. The first list that fits counts, in the order of Hearing.InOtherWords.
+near.asks = quanto | quantos | quanta | quantas | quando | qual | quais | que | onde | como | quem | sera | posso | devo | da | tem | tenho | temos | estou | estamos | esta | vou | vamos | vai | preciso | me | diz | diga | fala | ja | alguem | é
+near.him = que eu $ | do que eu | me alcanca | me pega | me apanha | me passa
+near.stopped = ja ** parou | ja ** pararam | parou ja | ja ** entrou | ja fez a parada | ja fez a paragem | ja fez parada | parou | pararam | vai parar | vai ter que parar | vai ter de parar | tem que parar | tem de parar | ainda para | falta parar | precisa parar | precisa de parar | quantas paradas ele | quantas paragens ele | nos boxes | nas boxes | no box | na box | na pista ainda
+near.rejoin = depois da parada | depois da paragem | depois da minha parada | depois da minha paragem | depois do box | depois de parar | apos a parada | apos a paragem | quando eu sair do box | quando sair do box | quando sair das boxes | vou sair em | vou voltar em | volto em que
+near.goal = devo acelerar | devo atacar | devo forcar | devo puxar | devo poupar | devo economizar | devo defender | devo apertar | posso acelerar | posso atacar | posso forcar | posso puxar | posso apertar | acelero | ataco | forco | puxo | poupo | economizo | aperto | defendo | que acelerar | que atacar | que forcar | que puxar | que poupar
+  | que economizar | de acelerar | de atacar | de forcar | de puxar | de poupar | preciso acelerar | preciso economizar | preciso poupar | preciso forcar | que eu faco | que faco | que devo fazer | que eu devo fazer | que é que faco | o que fazer | e agora
+near.update = como estou | como eu estou | como estamos | como é que estou | como é que estamos | como vou | como vamos | como é que vou | como estou indo | como estou a ir | como estamos indo | como esta a corrida | como esta a minha corrida | como vai a corrida | como vai a minha corrida | como estao as coisas | me atualiza | atualizacao | resumo
+  | a situacao | ponto da situacao | que esta acontecendo | que esta a acontecer | que se passa | status
+near.pace = meu ritmo | nosso ritmo | o ritmo | estou rapido | eu estou rapido | estou lento | eu estou lento | meus tempos | os meus tempos | minha velocidade | minhas voltas | as minhas voltas
+near.traffic = classe mais rapida | classe rapida | classes mais rapidas | carros mais rapidos | trafego | transito | vem alguem | vem gente | alguem vindo | alguem chegando | alguem a chegar | prototipo | prototipos | hypercar | hypercars
+near.pit = devo parar | devo entrar | que parar | de parar | que entrar | de entrar | preciso parar | paro agora | paro ou | paro depois | paramos agora | entro agora | entro ou | fico na pista | fico mais | fico fora | continuo na pista | parar agora | parar ou | parar antes | parar depois | parar mais tarde | minha parada | minha paragem | proxima parada
+  | proxima paragem
+near.faster = mais rapido | mais rapidos | mais lento | mais lentos | alcanco | alcancar | alcanca | pego | pegar | pega | apanho | apanhar | apanha | passo | passar | ultrapasso | ultrapassar | chegando | a chegar | aproximando | a aproximar | encostando | fugindo | a fugir | abrindo | a abrir
+near.laps = ate o fim | ate ao fim | ate o final | ate ao final | ate acabar | ate a bandeirada | para acabar | para o fim | quando acaba | quando termina | acaba quando | termina quando | falta muito
+
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = sim | claro | pode ser | vamos | bora | vamos nessa | vamos la | ok | beleza | fechado | combinado | por mim | manda ver | pode | certo | perfeito | boa | esta bem | esta certo | com-certeza | quero | faz isso | faca isso | vamos a isso | é isso | bora la | pode mandar | va la | com-toda-certeza | ^ bom $

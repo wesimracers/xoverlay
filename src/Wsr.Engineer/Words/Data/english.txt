@@ -631,6 +631,23 @@ hear.other = what lap are | which lap are | what lap is | laps have i done | lap
   | on my lap | on the same lap | on the lead lap | on a good lap | time do i need | lap time do i need | lap times do i need | leader is time | leader is times | leader is lap | leader is lap time | leader is pace | leader is best | time is the leader | car on the track | car on track | i am on the track | i am on track | back on track | off track
 hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
+# ---- What he asks in ordinary words, for when no AI can be asked: then the nearest thing that is known by heart helps him more than "I didn't get that". "asks" begins a question that has
+# no question mark; "stopped" and "faster" need another car, and "him" is one that is not named. The first list that fits counts, in the order of Hearing.InOtherWords.
+near.asks = am | are | is | was | do | does | did | have | has | can | could | should | shall | will | would | how | what | when | where | which | who | any | anybody | anyone | give | tell | talk
+near.him = than me
+near.stopped = has ** stopped | have ** stopped | did ** stop | does ** stop | will ** stop | has ** pitted | have ** pitted | did ** pit | will ** pit | did ** box | stopped yet | pitted yet | already stopped | been in the pits | made his stop | made his pit stop | made their stop | still has to stop | still have to stop
+  | still has to pit | still to stop | stop again | how many stops has | how many stops did | how many stops have | in the pits | in the pit lane | still out
+near.rejoin = after the stop | after my stop | after our stop | after the pit stop | after my pit stop | after i stop | after i pit | after i box | after stopping | after pitting | will i be when i come out | when i come out | when i come back out | when i rejoin
+near.goal = should i push | should we push | can i push | do i push | do i need to push | do i have to push | shall i push | push or | push now | push harder | go full push | flat out | should i save | do i save | save or | should i attack | do i attack | attack or | should i defend | defend or | what should i do | what do i do
+  | what shall i do | what can i do now | what now | how hard should i | how hard do i | do you want me to | take it easy | hold the pace
+near.update = how am i doing | how are we doing | how is it going | how is it looking | how are things | how are we looking | how do we look | how does it look | how is my race | how is our race | how is the race | update | status | summary | overview | where do we stand | where do i stand | what is going on | what is happening
+  | what is the situation | the situation | talk me through | am i ok | are we ok | are we good
+near.pace = my pace | our pace | the pace | am i fast | am i quick | am i slow | how fast am i | how quick am i | how slow am i | my times | my laps | my speed
+near.traffic = faster class | faster classes | faster cars | traffic | class coming | lapping me | being lapped | anybody coming | anyone coming | somebody coming | prototype | prototypes | hypercar | hypercars
+near.pit = should i stop | should we stop | should i pit | should we pit | should i box | should we box | do i stop | do we stop | when to stop | when to pit | when to box | must i stop | have to stop | need to stop | want me to stop | stop now | stop later | stop or | pit or | box or | stay out | next stop | my stop | our stop | the stop
+near.faster = faster | quicker | slower | catch | catching | reach | closing in | gaining on | pulling away | getting away | closer | drop | beat | pass | overtake | get past
+near.laps = until the end | till the end | to the end | until the finish | till the finish | until the flag | till the flag | to the flag | race over | race end | race finish | when is it over | when does it end | how much longer
+
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct | ^ good $ | ^ great $ | ^ perfect $ | ^ ready $ | of course | please do
