@@ -187,8 +187,9 @@ public sealed class WorkshopDeskTests : WorkshopEvening
         _brain.Says(Call("ask", "\"question\":\"Three or four?\""));
         desk.Order("More rows", withReport: false);
         await desk.Work;
-        desk.Answer("Three");
+        // Before his answer: the work goes on in that moment, on a thread of its own.
         _spent = 5.2m;
+        desk.Answer("Three");
         await desk.Work;
         Assert.Equal((WorkshopStep.Rests, "$5.20"), (desk.State.Step, desk.State.Cost));
         // "Never ask" counts from now on, not from the next order on.
