@@ -100,7 +100,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var (mouth, silent) = ChooseMouth(settings);
         var ears = ChooseEars(settings.Ears, mouth?.Provider);
         var deep = ChooseBrain(settings.DeepBrain, quick: false);
-        var quick = settings.QuickBrain.Provider is "" or "none" ? new(null, "", "") : ChooseBrain(settings.QuickBrain, quick: true);
+        var quick = settings.HasAnother(deep.Part?.Provider ?? "") ? ChooseBrain(settings.QuickBrain, quick: true) : new(null, "", "");
         if (mouth is null) return new(quick, deep, new(null, "", silent), new(null, "", silent), ears, "");
 
         var model = mouth.Provider == settings.Voice.Provider ? settings.Voice.Model : "";
@@ -151,7 +151,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
         var model = choice is { Provider.Length: > 0, Model.Length: > 0 } ? choice.Model : brain.Recommended(quick) is [var best, ..] ? best : "";
-        return new(brain, model, "") { Manner = new Manner(choice.Effort, choice.Still, choice.Fast) };
+        // An old file names only a company for the car, and says elsewhere that it has to be quick.
+        return new(brain, model, "") { Manner = quick && choice.Model.Length == 0 ? Manner.Quick : new Manner(choice.Effort, choice.Still, choice.Fast) };
     }
 
     /// <summary>Automatic = the service that also speaks: one key and one bill. Then this PC, because it is free and keeps the voice of the driver to itself.</summary>

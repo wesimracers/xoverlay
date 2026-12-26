@@ -53,7 +53,7 @@ internal static class OpenAiErrors
     {
         var code = said.Code.Length > 0 ? said.Code : said.Type is "" or "error" ? $"http_{status}" : said.Type;
         var known = said.Param.EndsWith("voice", StringComparison.Ordinal) ? NoVoice : ByWord(said.Code) ?? ByWord(said.Type) ?? ByStatus(status, plan);
-        return new AiError(known.Kind, said.Param.Length > 0 ? $"{code} {said.Param}" : code, known.Text, known.Retryable ? wait : null, known.Retryable);
+        return new AiError(known.Kind, said.Param.Length > 0 ? $"{code} {said.Param}" : code, known.Text, known.Retryable ? wait : null, known.Retryable) { NoModel = known == NoModel };
     }
 
     public static AiError From(IOException error, bool plan = false) => error is not WebFault fault ? CutOff : fault.Kind switch

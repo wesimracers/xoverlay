@@ -27,34 +27,45 @@ internal static class BrainPicker
     public static bool Draw(Ui ui, IAppModel app, string title, string help, BrainChoice choice, BrainNow now, string like = "", bool quick = false)
     {
         using var scope = ui.Scope(title);
-        var service = choice.Provider.Length > 0 || like.Length > 0 ? choice.Provider : now.Service;
+        // An old file names only a company for the car.
+        var at = quick && choice is { Provider.Length: > 0, Model.Length: 0 } ? ForTheCar(app, choice.Provider)
+            : new BrainChoice { Provider = choice.Provider, Model = choice.Model, Effort = choice.Effort, Still = choice.Still, Fast = choice.Fast };
+        var changed = Draw(ui, app, title, help, ref at, now, like, quick);
+        if (changed) (choice.Provider, choice.Model, choice.Effort, choice.Still, choice.Fast) = (at.Provider, at.Model, at.Effort, at.Still, at.Fast);
+        return changed;
+    }
+
+    private static bool Draw(Ui ui, IAppModel app, string title, string help, ref BrainChoice at, BrainNow now, string like, bool quick)
+    {
+        var service = at.Provider.Length > 0 || like.Length > 0 ? at.Provider : now.Service;
         var changed = ui.Choice(title, ref service, Services(app, like, now.Service.Length == 0), help);
-        if (changed)
-        {
-            // Another company has other models, and the start is the same with all of them.
-            (choice.Provider, choice.Model, choice.Effort, choice.Still, choice.Fast) = (service, "", Effort.Medium, false, false);
-        }
+        // Another company has other models, and the start is the same with all of them.
+        if (changed) at = quick ? ForTheCar(app, service) : new BrainChoice { Provider = service };
         var models = service is "" or Nobody ? [] : app.Service<IEngineerDesk>().Models(service, quick);
         if (models.Count == 0) return changed;
-        var id = choice.Model.Length > 0 ? choice.Model : models[0].Id;
+        var id = at.Model.Length > 0 ? at.Model : models[0].Id;
         if (ui.Choice("Model", ref id, [.. models.Select(model => (model.Id, model.Name)), .. models.Any(model => model.Id == id) ? [] : new[] { (id, id) }]))
         {
-            (choice.Provider, choice.Model) = (service, id);
+            (at.Provider, at.Model) = (service, id);
             changed = true;
         }
         var chosen = models.FirstOrDefault(model => model.Id == id) ?? new BrainModel(id, id, Effort.High, null, 0);
-        if (choice.Effort > chosen.Most) choice.Effort = chosen.Most;
-        var effort = choice.Effort.ToString();
+        if (at.Effort > chosen.Most) at.Effort = chosen.Most;
+        var effort = at.Effort.ToString();
         if (ui.Choice("Effort", ref effort, [.. Efforts.Where(one => one.Effort <= chosen.Most).Select(one => (one.Effort.ToString(), one.Name))], "How hard it thinks. More is better and takes longer, and it costs more."))
         {
-            choice.Effort = Enum.Parse<Effort>(effort);
+            at.Effort = Enum.Parse<Effort>(effort);
             changed = true;
         }
-        if (chosen.StillUpTo >= choice.Effort) changed |= ui.Segments("Thinking", ref choice.Still, [(false, "Automatic"), (true, "Off")], "Off: it answers at once, and overlooks more.");
+        if (chosen.StillUpTo >= at.Effort) changed |= ui.Segments("Thinking", ref at.Still, [(false, "Automatic"), (true, "Off")], "Off: it answers at once, and overlooks more.");
         else ui.Value("Thinking", "Always on");
-        if (chosen.FastTimes > 0) changed |= ui.Segments("Speed", ref choice.Fast, [(false, "Normal"), (true, "Fast")], $"Fast: the same answers sooner, for {chosen.FastTimes:0.#} times the price.");
+        if (chosen.FastTimes > 0) changed |= ui.Segments("Speed", ref at.Fast, [(false, "Normal"), (true, "Fast")], $"Fast: the same answers sooner, for {chosen.FastTimes:0.#} times the price.");
         return changed;
     }
+
+    /// <summary>The start of another AI while he drives: the quickest model of this company, and it answers without thinking first where it can.</summary>
+    public static BrainChoice ForTheCar(IAppModel app, string service) => service is not ("" or Nobody) && app.Service<IEngineerDesk>().Models(service, quick: true) is [var first, ..]
+        ? new BrainChoice { Provider = service, Model = first.Id, Effort = Effort.Low, Still = first.StillUpTo >= Effort.Low } : new BrainChoice { Provider = service };
 
     /// <summary>What it really takes, or how to find out.</summary>
     public static void DrawMeasured(Ui ui, BrainNow now)

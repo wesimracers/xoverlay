@@ -690,6 +690,22 @@ public sealed class PagesTests
         Assert.False(stage.Shows("Whose key is this?"));
     }
 
+    /// <summary>Whoever wants another AI in the car wants his answer at once. And what an old file says is shown as it is meant.</summary>
+    [Fact]
+    public void Another_AI_for_the_car_begins_as_a_quick_one_and_goes_again()
+    {
+        var app = App(app => (app.Secrets["anthropic"], app.Crew) = ("x", app.Crew with { Brain = new BrainNow("anthropic", "claude-sonnet-5-6") }));
+        app.Settings.Engineer.QuickBrain = new BrainChoice { Provider = "anthropic" };
+        var stage = Open("Engineer", app).ScrollTo("Another AI while I drive", 700, 500);
+        Assert.False(stage.Shows("Who answers while you drive"));
+        stage.Click("Another AI while I drive");
+        var car = app.Settings.Engineer.QuickBrain;
+        Assert.Equal(("anthropic", "claude-haiku-5-5", Effort.Low, true), (car.Provider, car.Model, car.Effort, car.Still));
+        Assert.True(stage.Shows("Who answers while you drive"));
+        stage.Click("Another AI while I drive");
+        Assert.Equal("", app.Settings.Engineer.QuickBrain.Provider);
+    }
+
     [Fact]
     public void A_key_goes_only_with_a_second_click()
     {

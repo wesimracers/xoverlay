@@ -202,10 +202,11 @@ public sealed class EngineerPage : Page
         var now = app.Service<IEngineerDesk>().Crew.Brain;
         var changed = BrainPicker.Draw(ui, app, "Who thinks", "", engineer.DeepBrain, now);
         BrainPicker.DrawMeasured(ui, now);
-        var other = engineer.QuickBrain.Provider is not ("" or "none");
+        var other = engineer.HasAnother(now.Service);
         if (ui.Toggle("Another AI while I drive", ref other, "For a quicker one. Off: the same AI answers you everywhere."))
         {
-            engineer.QuickBrain = new BrainChoice { Provider = !other ? "" : now.Service.Length > 0 ? now.Service : AiService.All.FirstOrDefault(service => app.Service<ISecretStore>().Has(service.Id))?.Id ?? "openai-plan" };
+            var service = now.Service.Length > 0 ? now.Service : AiService.All.FirstOrDefault(service => app.Service<ISecretStore>().Has(service.Id))?.Id ?? "openai-plan";
+            engineer.QuickBrain = other ? BrainPicker.ForTheCar(app, service) : new BrainChoice();
             changed = true;
         }
         return other ? changed | BrainPicker.Draw(ui, app, "Who answers while you drive", "", engineer.QuickBrain, now, quick: true) : changed;

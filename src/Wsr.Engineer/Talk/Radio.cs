@@ -111,6 +111,9 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
     public AiError? VoiceFault { get; private set; }
 
+    /// <summary>What he should know about the AI that answers. Empty = it is the one he has chosen.</summary>
+    public string BrainNote => _thinker.Note;
+
     /// <summary>Somebody else shall listen, think or speak, or in another way. Whatever he is doing ends.</summary>
     public void Use(RadioSetup setup) => Post(() =>
     {

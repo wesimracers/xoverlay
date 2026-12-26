@@ -9,6 +9,9 @@ namespace Wsr.Engineer.Ai;
 public readonly record struct Manner(Effort Effort, bool Still = false, bool Fast = false)
 {
     public static readonly Manner Usual = new(Effort.Medium);
+
+    /// <summary>For another AI while he drives: whoever wants one wants his answer at once.</summary>
+    public static readonly Manner Quick = new(Effort.Low, Still: true);
 }
 
 public enum AiErrorKind : byte
@@ -16,7 +19,11 @@ public enum AiErrorKind : byte
     BadKey, SignInNeeded, NoCredit, LimitReached, RateLimited, Overloaded, BadRequest, Refused, Timeout, Network, Unknown,
 }
 
-public sealed record AiError(AiErrorKind Kind, string Code, string Message, TimeSpan? RetryAfter, bool Retryable);
+public sealed record AiError(AiErrorKind Kind, string Code, string Message, TimeSpan? RetryAfter, bool Retryable)
+{
+    /// <summary>The service has no such model, or not any more, or not for this account.</summary>
+    public bool NoModel { get; init; }
+}
 
 public sealed class AiException(AiError error) : Exception(error.Message)
 {

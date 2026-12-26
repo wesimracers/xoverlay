@@ -57,7 +57,7 @@ public sealed class EngineerSettings
     public ProviderChoice Ears = new();
     /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
     public string VoiceName = "";
-    /// <summary>Another AI that answers while he drives. Empty or "none" = nobody, then his brain does.</summary>
+    /// <summary>Another AI that answers while he drives. Empty or "none" = nobody, then his brain does. See <see cref="HasAnother"/>.</summary>
     public BrainChoice QuickBrain = new();
     /// <summary>His brain, for everything he is asked. The name is as old as the file.</summary>
     public BrainChoice DeepBrain = new();
@@ -95,6 +95,13 @@ public sealed class EngineerSettings
     public string Microphone = "";
     /// <summary>LMU's own race director already reads out flags and penalties: leave those to it.</summary>
     public bool LeaveFlagsToGame = true;
+
+    /// <summary>
+    /// Another AI answers while he drives. Before there was one AI for everything, he could name a company for each of two jobs: the same one twice, and no model, was
+    /// never the wish for a weaker one in the car.
+    /// </summary>
+    /// <param name="brain">The service that thinks for him otherwise.</param>
+    public bool HasAnother(string brain) => QuickBrain.Provider is not ("" or "none") && (QuickBrain.Model.Length > 0 || QuickBrain.Provider != brain);
 
     /// <summary>The same in another language. Only to read from: the lists in it are those of this one.</summary>
     public EngineerSettings In(string language)

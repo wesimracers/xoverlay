@@ -41,6 +41,24 @@ public sealed class OpenAiBrainTests
 
     private static async Task<AiError> Fails(IAsyncEnumerable<BrainEvent> events) => (await Assert.ThrowsAsync<AiException>(() => All(events))).Error;
 
+    /// <summary>A model of next year may not know one of our words. He gets his answer, and it goes on without them; when it was something else, they hold again.</summary>
+    [Fact]
+    public async Task What_a_new_model_refuses_is_asked_once_more_without_our_wishes()
+    {
+        const string no = """{"error":{"message":"Unsupported parameter","type":"invalid_request_error","code":"unsupported_parameter","param":"text.verbosity"}}""";
+        _web.On(Answers, 400, no);
+        for (var i = 0; i < 2; i++) _web.On(Answers, 200, Entries(Words("Fuel is fine."), Message, Done));
+        var brain = Brain();
+        for (var i = 0; i < 2; i++) await All(brain.RunAsync(Ask("How is my fuel?", "gpt-7", Manner.Usual), default));
+        Assert.Equal([(true, true), (false, false), (false, false)], Enumerable.Range(0, 3).Select(call => (Sent(call).TryGetProperty("reasoning", out _), Sent(call).TryGetProperty("text", out _))));
+
+        for (var i = 0; i < 2; i++) _web.On(Answers, 400, no);
+        _web.On(Answers, 200, Entries(Words("Fuel is fine."), Message, Done));
+        Assert.Equal(AiErrorKind.BadRequest, (await Fails(brain.RunAsync(Ask("How is my fuel?", "gpt-6.2-sol", Manner.Usual), default))).Kind);
+        await All(brain.RunAsync(Ask("How is my fuel?", "gpt-6.2-sol", Manner.Usual), default));
+        Assert.True(Sent(5).TryGetProperty("reasoning", out _));
+    }
+
     [Fact]
     public async Task A_question_is_answered_word_by_word_and_counted_once()
     {
@@ -153,7 +171,8 @@ public sealed class OpenAiBrainTests
     [InlineData("""{"error":{"code":"you asked: how is my fuel","type":"x y","message":"sk-proj-abcdef"}}""")]
     public async Task A_sentence_of_the_service_never_becomes_a_code(string answer)
     {
-        _web.On(Answers, 400, answer);
+        // It is asked once more, without our wishes.
+        _web.On(Answers, 400, answer).On(Answers, 400, answer);
         Assert.Equal((AiErrorKind.BadRequest, "http_400"), await Fails(Brain().RunAsync(Ask("Fuel?"), default)) is var error ? (error.Kind, error.Code) : default);
     }
 

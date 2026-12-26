@@ -52,7 +52,12 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     private readonly Language _language = Languages.Parse(setup.Settings.Language);
     private readonly string _aside = Guid.NewGuid().ToString("N");
+    /// <summary>For a model that its service does not have any more another one of the same service.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Provider, string Model), string> _instead = new();
     private long _used;
+
+    /// <summary>What the driver should know about his AI. Empty = it is the one he has chosen.</summary>
+    public string Note { get; private set; } = "";
 
     public bool CanThink => setup.Parts.Deep.Part is not null || setup.Parts.Quick.Part is not null;
 
@@ -61,7 +66,27 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     /// <summary>Who answers, and who when that one cannot: his brain, or the other one while he drives.</summary>
     private IEnumerable<Chosen<IBrain>> Brains(bool driving) =>
-        (driving ? new[] { setup.Parts.Quick, setup.Parts.Deep } : [setup.Parts.Deep, setup.Parts.Quick]).Where(brain => brain.Part is not null);
+        (driving ? new[] { setup.Parts.Quick, setup.Parts.Deep } : [setup.Parts.Deep, setup.Parts.Quick]).Where(brain => brain.Part is not null)
+        .Select(brain => _instead.TryGetValue((brain.Part!.Provider, brain.Model), out var other) ? brain with { Model = other } : brain);
+
+    /// <summary>The usual model of the same service, when it does not have the chosen one any more. Null when there is none.</summary>
+    private async Task<Chosen<IBrain>?> InsteadOfAsync(Chosen<IBrain> gone, CancellationToken stop)
+    {
+        var (part, offered) = (gone.Part!, (IReadOnlyList<string>)[]);
+        try
+        {
+            offered = await part.ListModelsAsync(stop);
+        }
+        catch (AiException)
+        {
+            // Then those the app knows have to do.
+        }
+        var known = part.Recommended(quick: false);
+        if ((offered.Count > 0 ? known.Where(offered.Contains).Concat(offered) : known).FirstOrDefault(model => model != gone.Model) is not { } other) return null;
+        _instead[(part.Provider, gone.Model)] = other;
+        Note = $"{AiFaults.NameOf(part.Provider)} does not have {ModelTraits.Of(part.Provider, gone.Model).Name} any more. {ModelTraits.Of(part.Provider, other).Name} answers until you choose another model on his page.";
+        return gone with { Model = other };
+    }
 
     private static bool IsDriving(RaceState race) => race is { Live: true, Frame.Player.Driving: true };
 
@@ -103,11 +128,18 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             },
         };
         var brains = Brains(driving).ToList();
+        var isReplaced = false;
         for (var turn = 0; ; turn++)
         {
             try
             {
                 return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ForTalk() ?? "", known, driving);
+            }
+            catch (AiException error) when (!said && error.Error.NoModel && !isReplaced)
+            {
+                isReplaced = true;
+                if (await InsteadOfAsync(brains[turn], inquiry.Stop) is { } other) brains.Insert(turn + 1, other);
+                else if (turn + 1 == brains.Count) throw;
             }
             // Another company may still work. The same one has the same trouble.
             catch (AiException) when (!said && turn + 1 < brains.Count && brains[turn + 1].Part!.Provider != brains[turn].Part!.Provider)

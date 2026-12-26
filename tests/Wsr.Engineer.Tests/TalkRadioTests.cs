@@ -244,6 +244,49 @@ public sealed class TalkRadioTests
         Assert.Contains(stage.Cards, card => card.Text == stage.Brain.Error.Message);
     }
 
+    /// <summary>400, 401, 402, 429, 529, too slow, no internet: whatever it is, he says that the AI does not answer, then what he knows himself, and the reason stands on his card.</summary>
+    [Theory]
+    [InlineData(AiErrorKind.BadRequest)]
+    [InlineData(AiErrorKind.BadKey)]
+    [InlineData(AiErrorKind.NoCredit)]
+    [InlineData(AiErrorKind.LimitReached)]
+    [InlineData(AiErrorKind.RateLimited)]
+    [InlineData(AiErrorKind.Overloaded)]
+    [InlineData(AiErrorKind.Timeout)]
+    [InlineData(AiErrorKind.Network)]
+    [InlineData(AiErrorKind.Unknown)]
+    public void Whatever_happens_to_the_AI_he_says_something_useful(object kind)
+    {
+        var stage = new TalkStage();
+        (stage.Brain.OnRun, stage.Brain.Error) = (() => Trouble.Fails, AiFaults.New((AiErrorKind)kind, "anthropic", "test").Error);
+        stage.Direct = (heard, _) =>
+        {
+            if (heard.Topic != "fuel") return false;
+            stage.Radio.Say(new Call("answer.fuel", stage.Facts));
+            return true;
+        };
+        stage.Ask("Would you lift a bit to save some fuel, or push on?").UntilSilent();
+        Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[0]);
+        Assert.StartsWith("Fuel for eleven", stage.Speaker.Said[1], StringComparison.Ordinal);
+        Assert.Contains(stage.Cards, card => card.Text == stage.Brain.Error.Message);
+    }
+
+    /// <summary>The model that he chose last year is gone, and he finds out in the middle of a race.</summary>
+    [Fact]
+    public void For_a_model_that_is_gone_the_usual_one_answers_and_he_is_told()
+    {
+        var stage = new TalkStage();
+        stage.Brain.Error = new AiError(AiErrorKind.BadRequest, "not_found_error", "Gone.", null, false) { NoModel = true };
+        stage.Brain.OnRun = () => stage.Brain.Requests[^1].Model == "brain-model" ? Trouble.Fails : Trouble.None;
+        Assert.Equal("", stage.Radio.BrainNote);
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal([Fuel], stage.Speaker.Said);
+        // The next question goes to the other one at once.
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["brain-model", "brain", "brain"], stage.Brain.Requests.Select(request => request.Model));
+        Assert.Equal("brain does not have Brain Model any more. Brain answers until you choose another model on his page.", stage.Radio.BrainNote);
+    }
+
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
     [InlineData("test", "The AI isn't answering. I keep going with the basics.")]
