@@ -136,6 +136,7 @@ internal sealed partial class Blocks
                 Put("by_saving", option.BySaving, FactKind.Seconds, 0, Trust.Estimated);
                 Put(race.Energy.Limiting ? "has_to_save_per_lap" : "has_to_save", option.Save, race.Energy.Limiting ? FactKind.Percent : FactKind.LitresPerLap, 2, Trust.Estimated);
             }
+            else Sheet.Word("has_to_save", "nothing");
             Put("chance_it_is_best", option.Chance, FactKind.Share, 0, Trust.Estimated);
             if (option.Position > 0) Put("finishing_place", MathF.Round(option.Position), FactKind.Place, 0, Trust.Estimated);
         }

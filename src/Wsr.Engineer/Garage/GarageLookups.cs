@@ -154,9 +154,14 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         sheet.Feel(complaint, where);
         var plan = lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where, speed: speed);
         List<TestStep> steps = [.. (plan?.Plan.Steps ?? []).Where(step => step.Number % 2 == 0).DistinctBy(step => step.Setup).Take(MostIdeas)];
-        var others = OnTheOtherHand(info, known, complaint, where, [.. steps.SelectMany(step => step.Changes).Select(change => change.SettingId)]);
-        if (others.Length > 0) sheet.Block("also").Word("helps", others).Word("but", "which way their numbers go nobody knows on this car: he has to look or to try");
-        if (steps.Count == 0 && others.Length == 0) sheet.Block("change").Word("known", "none that helps against that on this car");
+        var car = cars.Find(info.PlayerCar.Path);
+        var others = OnTheOtherHand(car, known, complaint, where, [.. steps.SelectMany(step => step.Changes).Select(change => change.SettingId)]);
+        if (others.Count > 0)
+        {
+            sheet.Block("also").Word("helps", string.Join(", ", others.Select(one => $"{(one.More > 0 ? "stiffer" : "softer")} {Key(one.Id)}"))).Word("but", "which way their numbers go nobody knows on this car: he has to look or to try");
+            if (steps is [{ Changes: [var first, ..] }, ..] && IsBetterFirst(car, others[0].Id, first, speed)) sheet.Word("is", "the better first try, before change_1");
+        }
+        if (steps.Count == 0 && others.Count == 0) sheet.Block("change").Word("known", "none that helps against that on this car");
         foreach (var (number, step) in steps.Index())
         {
             sheet.Block($"change_{number + 1}");
@@ -178,16 +183,25 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     /// What would help as well, but which way its number goes on this car nobody has written down: the clicks of a bar, for example. The app itself never proposes such a thing. A brain may
     /// say what it shall do, and that he has to find the way.
     /// </summary>
-    private string OnTheOtherHand(RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where, HashSet<string> offered)
+    private static List<(string Id, int More)> OnTheOtherHand(CarFacts? car, LabForAi known, Feeling complaint, FeelingPhase where, HashSet<string> offered)
     {
-        var car = cars.Find(info.PlayerCar.Path);
         var facts = car?.Settings ?? [];
         var there = (known.OnCar?.Settings ?? []).Where(setting => setting.Id.Length > 0 && !setting.IsReading).Select(setting => setting.Id).Concat(facts.Select(setting => setting.Id)).Distinct();
-        return string.Join(", ", there.Where(id => !offered.Contains(id) && (facts.FirstOrDefault(setting => setting.Id == id)?.Amount ?? Direction.Unknown) == Direction.Unknown && IsInClicks(id))
-            .Select(id => (Id: id, More: SetupLab.Helps(id, complaint, where, car))).Where(one => one.More != 0).Select(one => $"{(one.More > 0 ? "stiffer" : "softer")} {Key(one.Id)}"));
+        return [.. there.Where(id => !offered.Contains(id) && (facts.FirstOrDefault(setting => setting.Id == id)?.Amount ?? Direction.Unknown) == Direction.Unknown && IsInClicks(id))
+            .Select(id => (Id: id, More: SetupLab.Helps(id, complaint, where, car))).Where(one => one.More != 0).OrderBy(one => PlaceOf(car, one.Id))];
 
         // What has a real unit is no riddle: N/mm, millimetres and degrees go the same way on every car.
         static bool IsInClicks(string id) => id.EndsWith("-bar", StringComparison.Ordinal) || id.EndsWith("-bump", StringComparison.Ordinal) || id.EndsWith("-rebound", StringComparison.Ordinal);
+    }
+
+    /// <summary>Bars before springs, as the car wants to be tried, and in slow corners before wing and heights.</summary>
+    private static bool IsBetterFirst(CarFacts? car, string id, SettingChange first, CornerSpeed? speed) =>
+        first.Area is Area.Wing or Area.RideHeight && speed is CornerSpeed.Slow or CornerSpeed.Fast ? speed == CornerSpeed.Slow : PlaceOf(car, id) < PlaceOf(car, first.SettingId);
+
+    private static int PlaceOf(CarFacts? car, string id)
+    {
+        for (var place = 0; place < car?.TestOrder.Count; place++) if (car.TestOrder[place] == id) return place;
+        return int.MaxValue;
     }
 
     private static void Results(FactSheet sheet, LabForAi known)

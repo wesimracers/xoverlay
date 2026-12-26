@@ -722,3 +722,12 @@ pt-PT | no | Trava mais cedo e baixa as pressões atrás.
 es-ES | yes | Con el pie: un poco menos de presión al final, y deja de bloquear.
 es-ES | no | Frena antes y baja las presiones una libra.
 es-419 | yes | Es la presión del aire, que empuja el auto hacia abajo.
+# The same pace is no gap that stays, and lap times that come down are no car that comes nearer.
+en | yes | His pace is about the same as yours, and the gap keeps growing. | Who's behind me, and is he quicker?
+en | yes | You began the session bringing your times down, and you're still coming down.
+pt-BR | yes | O ritmo dele tá igual ao seu, e a diferença vem abrindo. | Quem está atrás de mim, e ele é mais rápido?
+pt-BR | yes | Começou a sessão baixando tempo e ainda tá baixando.
+es-419 | yes | El ritmo de él es igual al tuyo, y la distancia va creciendo. | ¿Quién viene detrás, y es más rápido?
+es-ES | yes | Empezaste la sesión bajando tiempos y sigues bajando.
+en | no | Ruiz is behind you, and he's coming down on you.
+pt-BR | no | O Ruiz tá atrás e vem baixando a diferença.

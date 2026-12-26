@@ -349,6 +349,7 @@ internal sealed partial class Blocks
             At("slower_than_me_where", (best + 0.5f) / lost.Count);
             Put("slower_than_me_there", -lost[best], FactKind.SecondsPerLap, 1);
         }
+        if (worst < 0 && best < 0) Sheet.Word("quicker_where_on_the_lap", lost.Count == 0 ? "not measured yet" : "nowhere more than elsewhere");
         Bill(car);
     }
 

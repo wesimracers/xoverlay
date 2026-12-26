@@ -625,8 +625,10 @@ public sealed partial class SentenceCheck
     private bool IsOfHisTimes(Sentence read, int at, Subject own, int from, int to)
     {
         var clause = read.Clauses[at].Items;
-        return ActorOf(clause, from, to) != Actor.Other && Find(clause, "gaps") is null && Find(clause, "you-object") is null && Find(clause, "him-object") is null
-            && ((own & Meaning.WhichLap) != 0 || SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.LapTime))));
+        var isOfTimes = SentenceAround(read, at).Exists(part => Find(part.Items, "own-times") is not null);
+        // "Você começou baixando tempo, e ainda tá baixando": the verb alone does not say who.
+        return (ActorOf(clause, from, to) != Actor.Other || (isOfTimes && FirstActor(clause) == Actor.Nobody)) && Find(clause, "gaps") is null && Find(clause, "you-object") is null && Find(clause, "him-object") is null
+            && (isOfTimes || (own & Meaning.WhichLap) != 0 || SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.LapTime))));
     }
 
     /// <summary>"Moreau is behind you" when he is ahead, "he still has to stop" when he has not.</summary>

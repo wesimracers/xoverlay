@@ -22,8 +22,8 @@ internal sealed class PlayedRace : IRaceAccess, IDisposable
     private const float Better = 0.1f, AroundIt = 0.03f;
     /// <summary>What is on his car, in the words of iRacing.</summary>
     internal const string Setup = "TiresAero/TireType/TireType=Dry|TiresAero/AeroBalanceCalc/FrontDownforce=38.92%|Chassis/FrontBrakes/ArbBlades=4|Chassis/FrontBrakes/TotalToeIn=-1.2 mm|Chassis/FrontBrakes/BrakePads=Medium"
-        + "|Chassis/LeftFront/RideHeight=50.0 mm|Chassis/LeftFront/SpringRate=230 N/mm|Chassis/LeftFront/Camber=-3.5 deg|Chassis/RightFront/RideHeight=50.0 mm|Chassis/RightFront/SpringRate=230 N/mm|Chassis/RightFront/Camber=-3.5 deg"
-        + "|Chassis/LeftRear/RideHeight=66.0 mm|Chassis/LeftRear/SpringRate=200 N/mm|Chassis/LeftRear/Camber=-2.8 deg|Chassis/RightRear/RideHeight=66.0 mm|Chassis/RightRear/SpringRate=200 N/mm|Chassis/RightRear/Camber=-2.8 deg"
+        + "|Chassis/LeftFront/RideHeight=50.0 mm|Chassis/LeftFront/BumpRubberGap=15 mm|Chassis/LeftFront/SpringRate=230 N/mm|Chassis/LeftFront/Camber=-3.5 deg|Chassis/RightFront/RideHeight=50.0 mm|Chassis/RightFront/BumpRubberGap=15 mm|Chassis/RightFront/SpringRate=230 N/mm|Chassis/RightFront/Camber=-3.5 deg"
+        + "|Chassis/LeftRear/RideHeight=66.0 mm|Chassis/LeftRear/BumpRubberGap=20 mm|Chassis/LeftRear/SpringRate=200 N/mm|Chassis/LeftRear/Camber=-2.8 deg|Chassis/RightRear/RideHeight=66.0 mm|Chassis/RightRear/BumpRubberGap=20 mm|Chassis/RightRear/SpringRate=200 N/mm|Chassis/RightRear/Camber=-2.8 deg"
         + "|Chassis/Rear/FuelLevel=50.0 L|Chassis/Rear/ArbBlades=3|Chassis/Rear/RearWingAngle=7 degrees|Chassis/InCarAdjustments/BrakePressureBias=52.50%|Chassis/InCarAdjustments/AbsSetting=5 (ABS)|Chassis/InCarAdjustments/TcSetting=4 (TC)"
         + "|Chassis/GearsDifferential/FrictionFaces=8|Chassis/GearsDifferential/DiffPreload=100 Nm|Dampers/FrontDampers/LowSpeedCompressionDamping=6 clicks|Dampers/RearDampers/LowSpeedReboundDamping=7 clicks";
     private readonly RaceSimulator _truth;

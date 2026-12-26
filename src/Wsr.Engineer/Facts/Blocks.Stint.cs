@@ -168,6 +168,7 @@ internal sealed partial class Blocks
         ToSet(stop);
         Word("tyres", TyresOf(stop));
         Put("standing", race.Strategy.StandOf(stop), FactKind.Seconds, 0, Trust.Estimated);
+        Put("planned_loss", race.Strategy.LossOf(stop), FactKind.Seconds, 0, Trust.Estimated);
     }
 
     private void ToSet(in PlannedStop stop)
