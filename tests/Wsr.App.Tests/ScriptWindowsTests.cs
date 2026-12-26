@@ -18,7 +18,7 @@ public sealed class ScriptWindowsTests : WithFolder
     private string Put(string name, string text)
     {
         var file = Path.Combine(_folder, name);
-        // As the editor of Windows writes it: else PowerShell reads "não" as something else.
+        // As the editor of Windows writes it: else PowerShell reads "café" as something else.
         File.WriteAllText(file, text, new System.Text.UTF8Encoding(name.EndsWith(".ps1", StringComparison.Ordinal)));
         return file;
     }
@@ -28,9 +28,9 @@ public sealed class ScriptWindowsTests : WithFolder
     [Fact]
     public async Task Every_kind_of_script_runs_with_its_words_and_says_what_came_of_it()
     {
-        var end = await Run(Put("a b.ps1", "param([string]$what)\nWrite-Output \"$what não\"\nWrite-Error 'broken'\nexit 3"), "-what \"two words\"");
+        var end = await Run(Put("a b.ps1", "param([string]$what)\nWrite-Output \"$what café\"\nWrite-Error 'broken'\nexit 3"), "-what \"two words\"");
         Assert.Equal(3, end.Code);
-        Assert.Contains("two words não", end.Said, StringComparison.Ordinal);
+        Assert.Contains("two words café", end.Said, StringComparison.Ordinal);
         Assert.Contains("broken", end.Said, StringComparison.Ordinal);
         end = await Run(Put("c d.cmd", "@echo off\r\necho got %~1 and %~2\r\nexit /b 4\r\n"), "\"two words\" more");
         Assert.Equal((4, "got two words and more"), (end.Code, end.Said));
@@ -106,7 +106,7 @@ public sealed class ScriptWindowsTests : WithFolder
     {
         var plays = false;
         var desk = new ScriptDesk(Path.Combine(_folder, "own"), _runner, new FolderLinks(new BackupPlaces(new UserFolders(_folder), new Folders(_folder, _folder), _folder), Junction.Make), TimeProvider.System, static () => { });
-        using var service = new ScriptService(desk, () => plays) { Steady = 100, Quiet = 300 };
+        using var service = new ScriptService(desk, () => plays) { Steady = 100, Quiet = int.MaxValue };
         Assert.Equal("", service.State.Text);
         foreach (var (name, when) in ((string, ScriptWhen)[])[("windows", ScriptWhen.WindowsStarts), ("start", ScriptWhen.GameStarts), ("end", ScriptWhen.GameEnds), ("day", ScriptWhen.OnceADay), ("hand", ScriptWhen.ByHand)])
         {
@@ -122,6 +122,8 @@ public sealed class ScriptWindowsTests : WithFolder
         plays = true;
         await Reaches("windows start");
         plays = false;
+        await Reaches("windows start end");
+        service.Quiet = 300;
         await Reaches("windows start end day");
         Assert.True(service.Handle(new AppCommand(CommandKind.RunScript, desk.Rows[^1].Entry.Id)));
         await Reaches("windows start end day hand");

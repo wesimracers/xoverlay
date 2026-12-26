@@ -25,6 +25,8 @@ internal sealed partial class Job : IDisposable
 {
     /// <summary>Behind whoever is at the ordinary place, and behind everybody.</summary>
     public const uint BelowNormal = 0x4000, Idle = 0x40;
+    /// <summary>The ordinary place.</summary>
+    public const uint Normal = 0x20;
     private nint _job;
 
     public Job(uint priority = BelowNormal)

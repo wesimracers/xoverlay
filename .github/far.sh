@@ -1,7 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E 'error|rror.s.' | sort -u | head -5
-dotnet test tests/Wsr.App.Tests -c Release --no-build --logger 'console;verbosity=minimal' --filter 'FullyQualifiedName~BackupService|FullyQualifiedName~ScriptWindows' 2>&1 | tail -60
-dotnet test tests/Wsr.Core.Tests -c Release --logger 'console;verbosity=minimal' --filter 'FullyQualifiedName~Backup|FullyQualifiedName~Script' 2>&1 | tail -30
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|warn|->' | tail -5
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/shuts-down.ps1 -App out/app/wesimracers.exe -Out ../end; echo "the script ended with $?"; rm -rf out/app
+dotnet test tests/Wsr.App.Tests -c Release --nologo --filter 'FullyQualifiedName~ClipServiceTests|FullyQualifiedName~ScriptWindows|FullyQualifiedName~BackupService' 2>&1 | grep -vE 'warn|->|Restored|Determining' | tail -40; dotnet publish src/Wsr.App -c Release -p:SourceRevisionId=2f94aefd865d2fc2fe6c16d66ec52ff10a9e001f -o out/app 2>&1 | grep -E 'error|warn' | tail -8; mkdir -p out/film; powershell -NoProfile -Command 'Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion,CurrentHorizontalResolution,CurrentVerticalResolution'; ( sleep 6; echo "save D:\\a\\clip-try.mp4"; sleep 3 ) | timeout 40 ./out/app/wesimracers.exe --clip '5|30|0|1|0|' ; echo "clip ended with $?"; ./out/app/wesimracers.exe --check out/film > /dev/null 2>&1; echo "check ended with $?"; grep -E 'Film|PROBLEM|Overlays|Memory' out/film/check.txt; ls -la out/film; rm -rf out/app; exit 0

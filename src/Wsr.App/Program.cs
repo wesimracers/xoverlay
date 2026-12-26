@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
+using Wsr.App.Clips;
 using Wsr.App.Host;
 using Wsr.App.Native;
 using Wsr.App.Sound;
@@ -58,11 +59,12 @@ internal static class Program
         // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it, whatever this was started for.
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
-        // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
-        if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
+        // The helpers that hear and film stay for hours without ever asking for messages, so they must not have a window, not even one of Windows' own.
+        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);
         var result = args switch
         {
             [EarsHelper.Command] => EarsHelper.Run(),
+            [ClipHelper.Command, var order] => ClipHelper.Run(order),
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),

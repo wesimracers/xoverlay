@@ -18,6 +18,8 @@ internal sealed unsafe partial class UserFolders(string test)
 
     public string SavedGames => test.Length > 0 ? Path.Combine(test, "Saved Games") : Known(SavedGamesId) is { Length: > 0 } place ? place : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games");
 
+    public string Videos => test.Length > 0 ? Path.Combine(test, "Videos") : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos) is { Length: > 0 } place ? place : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
+
     /// <summary>LMU's folder "UserData".</summary>
     /// <param name="found">Where it really is.</param>
     public string Lmu(string found) => test.Length > 0 ? Path.Combine(test, "UserData") : found;

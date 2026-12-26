@@ -14,7 +14,7 @@ internal sealed class ScriptService(ScriptDesk desk, Func<bool> gameRuns) : IApp
     /// <summary>Milliseconds. Between two sessions some games are gone for a moment, and that is no end.</summary>
     internal int Steady { get; init; } = 5000;
     /// <summary>Milliseconds without a game before what belongs to a day begins.</summary>
-    internal int Quiet { get; init; } = 120_000;
+    internal int Quiet { get; set; } = 120_000;
     private bool _hasStarted, _plays, _playsNow;
     private long _changedAt = Environment.TickCount64;
 
