@@ -761,7 +761,7 @@ pt-BR any  Dano grande na carroceria.
 pt-PT any  Danos graves na carroçaria.
 es    any  Daño grande en la carrocería.
 ? damage.body=yes
-en    any  There is some damage to the body.
+en    any  There's some damage to the body.
 pt-BR any  Tem algum dano na carroceria.
 pt-PT any  Há alguns danos na carroçaria.
 es    any  Hay algo de daño en la carrocería.

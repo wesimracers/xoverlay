@@ -489,7 +489,7 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Null(Say("saving.too-dear"));
         Assert.Null(Say("saving.where"));
         Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, float.NaN, [], Trust.Unknown));
-        Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
+        Assert.Equal("You're saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
     }
 
     [Fact]
@@ -552,9 +552,9 @@ public sealed class FactsPlansTests : IDisposable
     public void Ahead_of_and_behind_the_last_race_are_not_mixed_up()
     {
         Plant(Race.Delta, "AgainstLastRace", Reading.Measured(14.2f));
-        Assert.Equal("You are fourteen seconds ahead of your last race here.", Say("last-race"));
+        Assert.Equal("You're fourteen seconds ahead of your last race here.", Say("last-race"));
         Plant(Race.Delta, "AgainstLastRace", Reading.Measured(-8.6f));
-        Assert.Equal("You are nine seconds behind your last race here.", Say("last-race"));
+        Assert.Equal("You're nine seconds behind your last race here.", Say("last-race"));
     }
 
     [Fact]

@@ -39,7 +39,7 @@ internal sealed class PlaceWords(Lexicon lexicon, string[] articles, Func<Place,
     {
         var name = named(place);
         var first = Token.Fold(name.Split(' ')[0]);
-        var form = place.Kind is not (PlaceKind.Turn or PlaceKind.StraightAfterTurn) || (place.Turn == 0 && place.Name.Length == 0) ? Share
+        var form = place.Kind is PlaceKind.FirstCorner or PlaceKind.LastCorner ? 0 : place.Kind is not (PlaceKind.Turn or PlaceKind.StraightAfterTurn) || (place.Turn == 0 && place.Name.Length == 0) ? Share
             : lexicon["feminine-place"].Contains(first) ? 0 : lexicon["masculine-place"].Contains(first) ? 1 : lexicon["plural-place"].Contains(first) ? 2 : 3;
         return $"{_articles[family][form]} {name}".TrimStart();
     }

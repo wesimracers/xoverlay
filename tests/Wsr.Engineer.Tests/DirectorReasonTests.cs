@@ -702,6 +702,7 @@ public sealed class DirectorReasonTests
         race.Modules = state =>
         {
             Plant(race, "where");
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Saving), state.Strategy.Saving! with { LiftAt = [4, 7] });
             if (!named) Planted.Set(state.Track, nameof(TrackModel.Corners), state.Track.Corners.Select(corner => corner with { Official = 0, Name = "" }).ToArray());
         };
         race.Run(200);
@@ -840,7 +841,7 @@ public sealed class DirectorReasonTests
     }
 
     /// <summary>This car drives just in front of him.</summary>
-    private static void Follow(Frame frame, int car, int lapsAhead = 1, float by = 0.007f)
+    internal static void Follow(Frame frame, int car, int lapsAhead = 1, float by = 0.007f)
     {
         ref var me = ref frame.PlayerCar;
         var place = me.LapFraction + by;

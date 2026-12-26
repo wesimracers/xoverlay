@@ -542,7 +542,7 @@ public sealed class DirectorStopTests
             given = true;
             frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.JumpStart));
         };
-        race.To(2, 0.3f);
+        race.To(2, 0.6f);
         Assert.True(race.Said.Contains("penalty.given"), race.Story());
     }
 

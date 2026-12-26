@@ -51,6 +51,8 @@ public sealed partial class Director
     private readonly StopNotice _stops = new();
     private readonly WeatherNotice _weather = new();
     private readonly TipNotice _tips = new();
+    private readonly GapNotice _gaps = new();
+    private readonly PlaceNotice _place = new();
     private readonly GarageNotice _garage = new();
     private readonly PitCardNotice _card;
     /// <summary>The talk about the setup, and about the race that is over. Null when nobody keeps the setups.</summary>
@@ -88,7 +90,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), _tips, new GapNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), _place, new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), _tips, _gaps, new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -380,7 +382,7 @@ public sealed partial class Director
     /// <summary>Its place comes later. When it comes soon, nothing else is said before.</summary>
     private bool Await(RaceState race, AppSettings settings, Notice notice, Remark remark)
     {
-        var next = _moment.Next(remark.Needs + _lead);
+        var next = _moment.Next(remark.Urgency, remark.Needs + _lead);
         if (!(next.StartsIn < SoonIs)) return false;
         if (next.StartsIn > 1) Announce(race, settings, notice, remark, next.Seconds - _lead - 0.5f, next.StartsIn);
         return true;
@@ -534,8 +536,13 @@ public sealed partial class Director
 
     private void End(RaceState race, Fate fate, string text, string why)
     {
-        var (notice, remark) = (_for, _remark);
+        var (call, notice, remark) = (_call, _for, _remark);
         (_call, _for, _remark) = (null, null, null);
+        if (fate == Fate.Said && call is not null)
+        {
+            _gaps.Heard(race, call);
+            _place.Heard(call);
+        }
         if (notice is null || remark is null) return;
         notice.Close(race, remark, fate, text, why);
         if (fate != Fate.Said) return;

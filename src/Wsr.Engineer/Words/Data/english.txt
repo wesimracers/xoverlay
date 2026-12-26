@@ -109,7 +109,8 @@ him = he | him | his | they | them | one after | one after that | following car 
   | next car | next one | rival~ | leader | leaders | lead car | leading car | car up ahead | next one up | the other car | first place | p one
 feminine-place = turn
 masculine-place = straight
-plural-place =
+# Last words of names that take the article: "the Outer Loop", "the Esses".
+plural-place = loop | hairpin | esses | chicane | stop | boot | corkscrew | curves | horseshoe | triangle | kink | arena | carousel | keyhole | snake | coaster | museum | champions | s
 
 ahead = behind @ | ahead | clear of you | #sec clear of you | out front | has * #sec on you | is got #sec on you | in front | up the road | next car | next one up | next in class | you are * #sec behind | you are * #sec back | you are * #sec down | you are * #sec off | you are behind | #sec behind @ | #sec off @ | #sec back from @ | ahead of you | in front of you | chasing @ | hunting @
   | you are chasing | next place up
@@ -354,7 +355,7 @@ the = the | another | your | his | those | these | last | next | other | all
 
 # The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
 # lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
-place-article = in on_the - at at | - the - - - | at at_the at at at
+place-article = in on_the at at at | - the - - - | at at_the at at at
 place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
