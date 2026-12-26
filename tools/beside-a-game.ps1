@@ -92,7 +92,11 @@ Start-Sleep 4
 $its = [Windows.Automation.AutomationElement]
 function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
 $window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
-$window.FindFirst('Descendants', (Having $its::NameProperty 'Overlays')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+# The lap stands on the page of Inputs.
+foreach ($name in 'Overlays', 'Inputs') {
+    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep 2
+}
 Start-Sleep 3
 Shot 'coach-page'
 $page = @($window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })

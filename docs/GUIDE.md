@@ -241,7 +241,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **Ask about any race**, also weeks later: type your question under *Race*, *All races* or *After*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
-***All races*** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
+**All races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
 **The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
 
