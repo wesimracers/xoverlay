@@ -39,7 +39,8 @@ public sealed class EngineerOverlay : Overlay
         room = Box.FromEdges(room.X, room.Bottom + (style.Unit / 2), room.Right, list.Height - style.Unit);
         if (large) Garage(card, age, context.Tap, style, list, room);
         else if (card.Proof.Count > 0) Proof(card, style, list, room);
-        else if (card.Proposal.Length > 0) Proposal(card.Proposal, context.Tap, style, list, room with { Height = list.Height - room.Y });
+        else if (card.Proposal.Length > 0) Proposal(card, context.Tap, style, list, room with { Height = list.Height - room.Y });
+        else if (card.InCar) Said(card, age, stays: false, style, list, room with { Height = room.Height - Dials(card, style, list, room) });
         else Said(card, age, stays: false, style, list, room);
     }
 
@@ -109,27 +110,46 @@ public sealed class EngineerOverlay : Overlay
             list.Text(new Box(room.X, room.Y + (i * height), room.Width, height), card.Proof[i], style.Value, card.Proof[i].EndsWith(')') ? style.Theme.Off : style.Theme.Text);
     }
 
+    /// <summary>What he still has to turn in the cockpit, at the bottom of the small card: the sentence with the numbers is long gone when he gets to it. Returns how high it is.</summary>
+    private static int Dials(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
+    {
+        var (open, line) = (0, LineHeight(style.Value));
+        for (var i = 0; i < card.Steps.Count; i++)
+            if (card.Steps[i].Done != true) open++;
+        // One row of his sentence always stays.
+        var high = Math.Clamp((room.Height / line) - 1, 0, open) * line;
+        var row = room with { Y = room.Bottom - high, Height = line };
+        for (var i = 0; row.Y < room.Bottom; i++)
+        {
+            if (card.Steps[i].Done == true) continue;
+            Step(card.Steps[i], isToDo: true, HasRoomForNow(card, style, row), style, list, row);
+            row = row.Offset(0, row.Height);
+        }
+        return high;
+    }
+
     /// <summary>What is too long for one large row gets two ordinary ones.</summary>
     private static bool IsShort(string proposal, OverlayStyle style, int width) => style.Key.Measure(proposal) <= width;
 
     /// <summary>Waits for the driver's button: a mark at the left edge, as for a chat message that is meant for him.</summary>
-    private static void Proposal(string text, string tap, OverlayStyle style, DisplayList list, Box room)
+    private static void Proposal(EngineerCard card, string tap, OverlayStyle style, DisplayList list, Box room)
     {
-        var (theme, unit, small) = (style.Theme, style.Unit, LineHeight(style.Label));
+        var (theme, unit, small, text) = (style.Theme, style.Unit, LineHeight(style.Label), card.Proposal);
+        var (sign, does) = card.Hint(tap);
         var block = Box.FromEdges(0, room.Y, list.Width, room.Bottom);
         list.Fill(block, theme.Mine);
         list.Fill(block with { Width = style.BarWidth }, theme.Caution);
         var end = Rows(text, IsShort(text, style, room.Width) ? style.Key : style.ValueBold, theme.Key, list, room.Inset(0, unit) with { Height = room.Height - small - (2 * unit) });
         var row = new Box(room.X, end, room.Width, small);
-        if (tap.Length > 0)
+        if (does.Length > 0)
         {
             // The same sign as on the Now panel.
-            var plate = row with { Width = (int)MathF.Ceiling(style.Label.Measure("TAP")) + (2 * unit) };
+            var plate = row with { Width = (int)MathF.Ceiling(style.Label.Measure(sign)) + (2 * unit) };
             list.Stroke(plate, theme.Label, style.Hair, unit * 0.6f);
-            list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
+            list.Text(plate, sign, style.Label, theme.Label, TextAlign.Center);
             row = Box.FromEdges(plate.Right + unit, row.Y, row.Right, row.Bottom);
         }
-        list.Text(row, tap.Length > 0 ? tap : "Press your confirm button", style.Label, theme.Text);
+        list.Text(row, does.Length > 0 ? does : "Press your confirm button", style.Label, theme.Text);
     }
 
     // ---- in the garage ----
@@ -155,7 +175,7 @@ public sealed class EngineerOverlay : Overlay
             Proof(card, style, list, new Box(room.X, y + style.HeaderHeight, room.Width, proof - style.HeaderHeight));
         }
         y += proof;
-        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y, room.Width, proposal));
+        if (proposal > 0) Proposal(card, tap, style, list, new Box(room.X, y, room.Width, proposal));
         y += proposal;
         if (keys > 0) _ = Keys(card, style, list, new Box(room.X, y + unit, room.Width, keys));
         y += keys;

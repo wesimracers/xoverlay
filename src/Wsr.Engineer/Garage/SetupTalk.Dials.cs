@@ -167,7 +167,7 @@ internal sealed partial class SetupTalk
         return true;
     }
 
-    /// <summary>For the garage: what goes where, and what his buttons mean now.</summary>
+    /// <summary>What goes where, and what his buttons mean now.</summary>
     private GarageCard CardOf(DialTrial dial)
     {
         List<CardStep> steps = [StepOf(dial.Turn, dial.Turn.From, dial.Turn.To, dial.State > DialState.Told ? true : null)];
@@ -177,7 +177,7 @@ internal sealed partial class SetupTalk
             DialState.Asked => Keys((CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse")),
             DialState.Liked => Keys((CommandKind.BetterThanBefore, "One more thing"), (CommandKind.SameAsBefore, "It is fine now"), (CommandKind.WorseThanBefore, "Take it off again")),
             _ => [],
-        });
+        }) { InCar = true };
 
         static CardStep StepOf(DialTurn turn, float from, float to, bool? isDone) => float.IsNaN(turn.To) ? new CardStep(turn.Change.Name, "", turn.Change.Words, isDone) : new CardStep(turn.Change.Name, GarageFacts.OnTheDial(from), GarageFacts.OnTheDial(to), isDone);
     }

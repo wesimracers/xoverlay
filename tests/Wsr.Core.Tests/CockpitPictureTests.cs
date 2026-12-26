@@ -281,6 +281,9 @@ public sealed class CockpitPictureTests
         var stage = new CockpitStage().Calm().Topic(fight);
         Assert.Equal("P4 | ahead | 0.8 s | you are quicker in T5", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | 62 L and new dry tyres? | TAP | set it", CockpitStage.TextsOf(stage.Says(proposal: "62 L and new dry tyres?", tap: "set it").Draw(panel)));
+        // What he has ordered himself waits for his word, not for a button.
+        (stage.Context.Card, stage.Context.Tap) = (stage.Context.Card with { Proposal = "30 L, no tyres", ByVoice = true }, "say again");
+        Assert.Equal("P4 | ahead | 0.8 s | 30 L, no tyres | SAY | yes", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | listening", CockpitStage.TextsOf(stage.Says("He stops first.", listens: true).Draw(panel)));
         // What proves a sentence stands there instead of the sentence, which he has just heard.
         var proof = stage.Run(0.1).Topic(fight).Says("He stops first.", proof: ["gap 6.4 s", "tread 62% (3 laps)"]).Draw(panel);

@@ -53,6 +53,9 @@ internal static class ViewSheet
         yield return Draw("Thinking", said with { Thinking = true, Clock = now - 34 });
         yield return Draw("Proposes something", said with { Proposal = "62 L and four new tyres" });
         yield return Draw("Proposes something, one button", said with { Proposal = "62 L, four new tyres and the windscreen, no repair" }, tap: "set it");
+        yield return Draw("He has ordered it with his voice", said with { Text = "Thirty litres, no tyres. Yes?", Proposal = "30 L, no tyres", ByVoice = true }, tap: "say again");
+        yield return Draw("A dial to turn", said with { Text = "That's for a calmer rear. Two laps, then tell me.", InCar = true, Steps = [new("Brake bias", "52.5", "53.5", null)] });
+        yield return Draw("A dial to turn, and one back", said with { Text = "Then this one comes off again. I'd increase the traction control. From four to five.", InCar = true, Steps = [new("Traction control", "4", "5", null), new("Brake bias", "53.5", "52.5", null)] });
         yield return Draw("Prove it", said with { Proof = ["gap ahead 6.4 s", "~pace trend \u22120.3 s a lap", "tyres tread 82% (3 min old)"] });
         yield return Draw("Garage, long answer", said with { Text = answer, Clock = now - 90 }, garage: true);
         yield return Draw("Garage, a list", said with { Text = "Two clicks more wing. Then four clean laps.", Steps = steps, Clock = now - 400 }, garage: true);

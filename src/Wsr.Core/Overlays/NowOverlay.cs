@@ -27,7 +27,7 @@ public sealed class NowOverlay : Overlay
     private Voice _voice;
     private EngineerCard _card = EngineerCard.Empty;
     private double _cardAt;
-    private string _tap = "";
+    private string _tap = "", _sign = "TAP";
     private PaceGoal _goal = PaceGoal.None;
     private NextMark _next;
 
@@ -461,17 +461,17 @@ public sealed class NowOverlay : Overlay
         }
     }
 
-    private int TapWidth(OverlayStyle style) => _tap.Length == 0 ? 0 : Wide(style.Label, "TAP") + Wide(style.Label, _tap) + (5 * style.Unit);
+    private int TapWidth(OverlayStyle style) => _tap.Length == 0 ? 0 : Wide(style.Label, _sign) + Wide(style.Label, _tap) + (5 * style.Unit);
 
-    /// <summary>At the end of the line: what a short press of the talk button does.</summary>
+    /// <summary>At the end of the line: what a short press of the talk button does, or what he has to say.</summary>
     private void Tap(OverlayStyle style, DisplayList list, Box line)
     {
         var theme = style.Theme;
-        var (key, text) = (Wide(style.Label, "TAP") + (2 * style.Unit), Wide(style.Label, _tap));
+        var (key, text) = (Wide(style.Label, _sign) + (2 * style.Unit), Wide(style.Label, _tap));
         list.Text(line, _tap, style.Label, theme.Text, TextAlign.Right);
         var plate = OverlayStyle.Middle(line, style.LabelHeight) with { X = line.Right - text - style.Unit - key, Width = key };
         list.Stroke(plate, theme.Label, style.Hair, style.Unit * 0.6f);
-        list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
+        list.Text(plate, _sign, style.Label, theme.Label, TextAlign.Center);
     }
 
     // ---- bottom line ----
@@ -549,7 +549,8 @@ public sealed class NowOverlay : Overlay
         if (context.Card.Clock != _card.Clock || !ReferenceEquals(race, _race)) _cardAt = race.Now;
         // He asks something: a sentence from before that would look like the answer.
         if (context.Card.Listening && !_card.Listening) _cardAt = double.NegativeInfinity;
-        (_race, _card, _tap, _goal) = (race, context.Card, context.Tap, race.Strategy.Goal);
+        (_race, _card, _goal) = (race, context.Card, race.Strategy.Goal);
+        (_sign, _tap) = _card.Hint(context.Tap);
         var fresh = race.Now - _cardAt < SentenceFor && race.Now - _card.Clock < StillNews;
         _voice = _card.Listening ? Voice.Listening : _card.Proposal.Length > 0 ? Voice.Proposal : fresh && _card.Proof.Count > 0 ? Voice.Proof : fresh && _card.Text.Length > 0 ? Voice.Sentence
             : _card.Thinking ? Voice.Thinking : Voice.Silent;

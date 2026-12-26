@@ -88,6 +88,14 @@ public sealed record EngineerCard(string Text, string Speaker, bool Listening, b
     public IReadOnlyList<(string Button, string Meaning)> Keys { get; init; } = [];
     /// <summary>A passage to read in the garage, for example from the manual of the car.</summary>
     public string Passage { get; init; } = "";
+    /// <summary>The proposal is an order that he has spoken himself: his word makes it valid, and a short press only brings the question again.</summary>
+    public bool ByVoice { get; init; }
+    /// <summary>The list is something to turn in the cockpit: it is needed on the track.</summary>
+    public bool InCar { get; init; }
+
+    /// <summary>What he can do now, as a sign and what stands behind it.</summary>
+    /// <param name="tap">What a short press of the talk button does, see <see cref="OverlayContext.Tap"/>.</param>
+    public (string Sign, string Does) Hint(string tap) => ByVoice && Proposal.Length > 0 ? ("SAY", "yes") : ("TAP", tap);
 }
 
 /// <summary>

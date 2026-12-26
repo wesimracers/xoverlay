@@ -295,7 +295,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _with.Screen.Card = said with
         {
             Proof = proof, Proposal = proposal is null ? beside.Proposal : PitDesk.Describe(proposal.Order, race.Info.PlayerCar.TyreMarks, new Units(look.MetricUnits, look.Celsius)),
-            Steps = beside.Steps, Title = beside.Title, Keys = beside.Keys, Passage = beside.Passage,
+            Steps = beside.Steps, Title = beside.Title, Keys = beside.Keys, Passage = beside.Passage, ByVoice = proposal is { ByVoice: true }, InCar = beside.InCar,
         };
     }
 

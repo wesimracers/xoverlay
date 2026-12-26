@@ -87,6 +87,31 @@ public sealed class ViewsEngineerTests
         Assert.Equal(["ENGINEER|now", _said.Text, "BASED ON", "Gap 6.4 s", asked.Proposal, "Press your confirm button"], Rows(asked with { Proof = ["Gap 6.4 s"] }, garage: true));
     }
 
+    /// <summary>A short press brings the question again, and whoever has no button to confirm looks for one that he does not have.</summary>
+    [Fact]
+    public void An_order_that_he_has_spoken_waits_for_his_word()
+    {
+        var ordered = _said with { Proposal = "30 L, no tyres", ByVoice = true };
+        Assert.Equal(["ENGINEER|now", ordered.Proposal, "SAY|yes"], Rows(ordered));
+        Assert.Equal("SAY|yes", Rows(ordered, tap: "say again")[^1]);
+        Assert.Contains("SAY|yes", Rows(ordered, garage: true, tap: "say again"));
+        Assert.Equal(("TAP", "stop"), (ordered with { Proposal = "" }).Hint("stop"));
+    }
+
+    /// <summary>In the cockpit he turns it, often long after the sentence with the numbers. In the garage the list is there, and what is turned needs no row any more.</summary>
+    [Fact]
+    public void What_he_has_to_turn_in_the_cockpit_stands_on_the_small_card()
+    {
+        CardStep bias = new("Brake bias", "52.5", "53.5", null), back = new("Traction control", "5", "4", null);
+        var card = _said with { Steps = [bias, back], InCar = true };
+        Assert.Equal(["ENGINEER|now", _said.Text, "Brake bias|52.5|53.5", "Traction control|5|4"], Rows(card));
+        Assert.Equal((360, 86), Draw(card) is var small ? (small.Width, small.Height) : default);
+        Assert.Equal(["ENGINEER|now", _said.Text, "Traction control|5|4"], Rows(card with { Steps = [bias with { Done = true }, back] }));
+        Assert.Equal(["ENGINEER|now", _said.Text], Rows(card with { Steps = [bias with { Done = true }] }));
+        // A list for the garage has no place on the track.
+        Assert.Equal(["ENGINEER|now", _said.Text], Rows(card with { InCar = false }));
+    }
+
     [Fact]
     public void An_old_number_in_the_proof_is_grey_and_says_its_age()
     {

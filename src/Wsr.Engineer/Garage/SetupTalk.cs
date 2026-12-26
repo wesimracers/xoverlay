@@ -502,4 +502,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 public sealed record GarageCard(IReadOnlyList<CardStep> Steps, string Title, string Proposal, IReadOnlyList<(string Button, string Meaning)> Keys, string Passage = "")
 {
     public static readonly GarageCard Empty = new([], "", "", []);
+    /// <summary>The list is something to turn in the cockpit, while he drives.</summary>
+    public bool InCar { get; init; }
 }
