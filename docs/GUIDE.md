@@ -173,7 +173,7 @@ He answers in the language you speak to him and goes on in it, when he has a voi
 
 A Windows in English has only English voices, and one of those reads Portuguese with a foreign accent. On the page *Engineer*, below *How he talks*, the button *Install* lets Windows put in Microsoft's free voices, all in one go. Windows asks once whether it may.
 
-**iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. He never drives, presses buttons or changes the car. Nobody has an official answer, so the choice is yours, and the app asks you once before he speaks. Car numbers instead of names are the careful choice: the switch is on the same page.
+**iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. He never drives and never touches the controls of your car; iRacing's pit menu he sets only after your yes. Nobody has an official answer, so the choice is yours, and the app asks you once before he speaks. Car numbers instead of names are the careful choice: the switch is on the same page.
 
 ## Setups
 
