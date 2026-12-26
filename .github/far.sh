@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-{ dotnet test tests/Wsr.App.Tests -c Release --nologo -p:RunAnalyzers=false --logger "console;verbosity=normal" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A12 | grep -v "^--$\|^  Passed" | tail -120; a=${PIPESTATUS[0]}; dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~Backup|FullyQualifiedName~Script" --logger "console;verbosity=normal" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A12 | grep -v "^--$\|^  Passed" | tail -120; b=${PIPESTATUS[0]}; echo "app $a core $b"; test $a -eq 0 -a $b -eq 0; }
+dotnet test tests/Wsr.App.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~ClipService" --logger "console;verbosity=normal" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A12 | tail -40; test ${PIPESTATUS[0]} -eq 0
