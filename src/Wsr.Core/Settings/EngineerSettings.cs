@@ -11,6 +11,9 @@ public enum TalkLevel : byte
 
 public enum Character : byte { CalmPro, Motivator, ToughCoach }
 
+/// <summary>Who changes the program when the driver wants it: the AI with his key, or his own Claude Code on this PC.</summary>
+public enum WorkshopWorker : byte { Key, ClaudeCode }
+
 public enum SpeakPlace : byte
 {
     /// <summary>Right after a corner plus the chosen delay.</summary>
@@ -20,8 +23,11 @@ public enum SpeakPlace : byte
     Anywhere,
 }
 
+/// <summary>How hard an AI thinks before it answers. More takes longer and costs more.</summary>
+public enum Effort : byte { Low, Medium, High, ExtraHigh, Max }
+
 /// <summary>One AI service in one role.</summary>
-public sealed class ProviderChoice
+public class ProviderChoice
 {
     /// <summary>
     /// "openai", "openai-plan", "anthropic", "google", "xai", "windows" (voice only), "none", or empty = automatic: the best
@@ -30,6 +36,16 @@ public sealed class ProviderChoice
     public string Provider = "";
     /// <summary>Empty = the recommended model of that provider.</summary>
     public string Model = "";
+}
+
+/// <summary>An AI that thinks, and how it does. What a model does not know is left out when it is asked.</summary>
+public sealed class BrainChoice : ProviderChoice
+{
+    public Effort Effort = Effort.Medium;
+    /// <summary>It answers without thinking first.</summary>
+    public bool Still;
+    /// <summary>The same model on faster machines, for more money.</summary>
+    public bool Fast;
 }
 
 public sealed class EngineerSettings
@@ -44,13 +60,17 @@ public sealed class EngineerSettings
     public ProviderChoice Ears = new();
     /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
     public string VoiceName = "";
-    /// <summary>Thinks while driving: must be fast.</summary>
-    public ProviderChoice QuickBrain = new();
-    /// <summary>Thinks about strategy, setup and the debrief: may take longer.</summary>
-    public ProviderChoice DeepBrain = new();
+    /// <summary>Another AI that answers while he drives. Empty or "none" = nobody, then his brain does.</summary>
+    public BrainChoice QuickBrain = new();
+    /// <summary>His brain, for everything he is asked. The name is as old as the file.</summary>
+    public BrainChoice DeepBrain = new();
+    /// <summary>The AI of the workshop. Empty = the same as his brain.</summary>
+    public BrainChoice WorkshopBrain = new();
 
     /// <summary>"en", "pt-BR", "pt-PT", "es-ES" or "es-419". Never without the country: voices, recognisers and number words differ.</summary>
     public string Language = "en";
+    /// <summary>Whoever speaks Portuguese to him gets his answer in Portuguese, and it goes on in that language.</summary>
+    public bool FollowsLanguage = true;
     public Character Character = Character.CalmPro;
     public TalkLevel TalkLevel = TalkLevel.Normal;
     /// <summary>Kinds of calls the driver has switched off, by their name.</summary>
@@ -68,6 +88,7 @@ public sealed class EngineerSettings
     public float SessionLimit;
     /// <summary>US dollars for one order to the workshop, after which it asks whether to go on. 0 = it never asks.</summary>
     public float WorkshopLimit = 5;
+    public WorkshopWorker WorkshopWorker = WorkshopWorker.Key;
     public bool RadioSound = true;
     /// <summary>0..1.</summary>
     public float Volume = 0.9f;
@@ -78,6 +99,14 @@ public sealed class EngineerSettings
     public string Microphone = "";
     /// <summary>LMU's own race director already reads out flags and penalties: leave those to it.</summary>
     public bool LeaveFlagsToGame = true;
+
+    /// <summary>The same in another language. Only to read from: the lists in it are those of this one.</summary>
+    public EngineerSettings In(string language)
+    {
+        var other = (EngineerSettings)MemberwiseClone();
+        other.Language = language;
+        return other;
+    }
 }
 
 public enum RecordWhen : byte { Never, Ask, TestingAndPractice, Always }

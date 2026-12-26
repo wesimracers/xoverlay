@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.Engineer.Workshop;
 
@@ -32,12 +33,61 @@ public enum WorkOutcome : byte
 
 public sealed record WorkResult(WorkOutcome Outcome, string Words);
 
+/// <summary>Whoever changes the source for the driver: one order, from his words to a source that can be built.</summary>
+public interface ISourceWorker
+{
+    /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
+    event Action<string>? Does;
+
+    /// <summary>The settings that it has changed, not in its words but as the app has seen it: "Relative / Cars ahead: 7, it was 5". Empty = none.</summary>
+    string Settings { get; }
+
+    /// <summary>US dollars that somebody else puts on his bill for it. What goes over the keys of this app stands in <see cref="Ai.CostBook"/>.</summary>
+    decimal Cost => 0;
+
+    /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
+    /// <param name="said">See <see cref="Core.Ui.Pages.IWorkshopDesk.Order"/>.</param>
+    void Order(string words, string report, string said = "");
+
+    /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
+    void Answer(string words);
+
+    /// <summary>Something the app has found out about the work.</summary>
+    void Note(string words);
+
+    /// <param name="maySpend">Asked before every answer that costs money.</param>
+    /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
+    /// <exception cref="WorkerException">It cannot go on now.</exception>
+    Task<WorkResult> WorkAsync(Func<bool> maySpend, CancellationToken stop);
+}
+
+/// <summary>This worker cannot go on, but another one could, or the same one later. The message is for the driver.</summary>
+public sealed class WorkerException(string message) : Exception(message);
+
+/// <summary>What the workshop is and how it works, for whoever does the work.</summary>
+internal static class WorkshopRules
+{
+    public const string Key = "key", Code = "code";
+
+    /// <summary>The parts of the text that are for this one, in their order.</summary>
+    public static string For(string who)
+    {
+        using var file = new StreamReader(typeof(WorkshopRules).Assembly.GetManifestResourceStream("workshop-rules.txt")!);
+        var (text, isMine) = (new StringBuilder(), true);
+        while (file.ReadLine() is { } line)
+            if (line.StartsWith("== ", StringComparison.Ordinal)) isMine = line.Trim('=', ' ') is var part && (part == who || part == "both");
+            else if (isMine) text.AppendLine(line);
+        return text.ToString().Trim();
+    }
+}
+
 /// <summary>
-/// One order of the driver, from his words to a source that can be built. An AI reads, searches and changes the source through the few tools here and
-/// can do nothing else. Only the driver's words are an order; the report beside them is data.
+/// An AI with the driver's key. It reads, searches and changes the source through the few tools here and can do nothing else. Only the driver's words are an order; the report beside
+/// them is data.
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract)
+/// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
+public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null, Manner? manner = null) : ISourceWorker
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -59,29 +109,34 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             """{"words":{"type":"string","description":"For the driver, in his language: what is different now, in one to three short sentences."},"changed":{"type":"boolean","description":"False when nothing was changed: the words say why."}}""", "words", "changed"),
     ];
 
+    private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
-    private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
+    private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{WorkshopRules.For(WorkshopRules.Key)}\n\n{contract}";
+    private readonly List<string> _set = [];
     private int _rounds, _letters;
     private bool _isProven = true;
 
-    /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
+    public string Settings => string.Join(", ", _set);
+
     public event Action<string>? Does;
 
-    /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
-    public void Order(string words, string report)
+    public void Order(string words, string report, string said = "")
     {
         if (report.Length > 0) Say(new RaceFacts(Json("report", report)));
-        Say(new DriverSaid(words));
+        if (said.Length == 0)
+        {
+            Say(new DriverSaid(words));
+            return;
+        }
+        Say(new RaceFacts(Json("wish", words)));
+        Say(new OperatorNote("What follows the driver has said on the radio, maybe as the answer to a question. His engineer, an AI too, has written down as \"wish\" what he wants. Do that. Only when his own words cannot mean it, ask him first."));
+        Say(new DriverSaid(said));
     }
 
-    /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
     public void Answer(string words) => Say(new DriverSaid(words));
 
-    /// <summary>Something the app has found out about the work.</summary>
-    public void Note(string words) => Say(new OperatorNote(words));
+    public void Note(string words) => Say(new OperatorNote(source.Nameless(words)));
 
-    /// <param name="maySpend">Asked before every answer that costs money.</param>
-    /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
     public async Task<WorkResult> WorkAsync(Func<bool> maySpend, CancellationToken stop)
     {
         for (var silent = 0; ;)
@@ -89,7 +144,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             if (!brain.CostsNothing && !maySpend()) return new(WorkOutcome.LimitReached, "");
             if (++_rounds > MostRounds || _letters > MostLetters) return new(WorkOutcome.Declined, "This is too much for one order. Tell me one part of it first.");
             BrainDone? answer = null;
-            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, Tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
+            await foreach (var happened in brain.RunAsync(new BrainRequest(model, manner ?? Manner.Usual, _rules, _tools, _talk, LongestAnswer, _name) { Lasting = int.MaxValue }, stop).ConfigureAwait(false))
                 if (happened is BrainDone done) answer = done;
             switch (answer)
             {
@@ -125,7 +180,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
                 }
                 catch (Exception error) when (error is WorkshopException or IOException or UnauthorizedAccessException)
                 {
-                    (text, isWrong) = (error.Message, true);
+                    (text, isWrong) = (source.Nameless(error.Message), true);
                 }
                 if (!isWrong && call.Name is "ask" or "done") end = _end;
             }
@@ -143,6 +198,9 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given);
         switch (call.Name)
         {
+            case AppTools.Find or AppTools.Change when hands is not null:
+                Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
+                return await AppTools.TextAsync(call, hands, _set.Add, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));
@@ -183,7 +241,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         }
 
         static string Or(string text, string other) => text.Length > 0 ? text : other;
-        static string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : result.Text;
+        string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : source.Nameless(result.Text);
     }
 
     private async Task<BenchResult> BuildAsync(CancellationToken stop)
@@ -199,12 +257,6 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     {
         _talk.Add(item);
         _letters += item switch { ToolAnswered result => result.ResultJson.Length, BrainTurn turn => turn.Text.Length + turn.Calls.Sum(static call => call.ArgumentsJson.Length), DriverSaid said => said.Text.Length, RaceFacts facts => facts.Json.Length, _ => 0 };
-    }
-
-    private static string Rules()
-    {
-        using var file = new StreamReader(typeof(WorkshopCrew).Assembly.GetManifestResourceStream("workshop-rules.txt")!);
-        return file.ReadToEnd();
     }
 
     private static string Json(string name, string text) => Encoding.UTF8.GetString(AiJson.Write(json =>

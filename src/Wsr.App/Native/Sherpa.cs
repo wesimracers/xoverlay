@@ -6,10 +6,10 @@ using Wsr.Engineer.Ears;
 namespace Wsr.App.Native;
 
 /// <summary>
-/// One recogniser of sherpa-onnx through its C interface, as much of it as we need. The places of the numbers in its structures belong to
+/// The recogniser of the former ears: sherpa-onnx through its C interface, as much of it as we need. The places of the numbers in its structures belong to
 /// version 2.0.4 and to no other. Only in the helper: when something is wrong with a file, the library ends its whole program.
 /// </summary>
-internal sealed unsafe partial class Sherpa
+internal sealed unsafe partial class Sherpa : IRecogniser
 {
     /// <summary>What we do not set stays zero, and the library takes its usual value.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 640)]
@@ -68,8 +68,8 @@ internal sealed unsafe partial class Sherpa
         if (_recogniser == 0) throw new InvalidOperationException("The recogniser does not take its files.");
     }
 
-    /// <summary>What was said, and how likely each piece of it is, 0 to 1.</summary>
-    public (string Text, float[] Likely) Hear(ReadOnlySpan<float> sound)
+    /// <summary>It finds the language by itself, and never says what else it may have been.</summary>
+    public (string Text, float[] Likely, string Other) Hear(ReadOnlySpan<float> sound, string language)
     {
         var stream = _open(_recogniser);
         fixed (float* samples = sound) _give(stream, LocalEars.Rate, samples, sound.Length);
@@ -80,7 +80,7 @@ internal sealed unsafe partial class Sherpa
         for (var i = 0; i < likely.Length; i++) likely[i] = MathF.Exp(answer->Likely[i]);
         _forget(answer);
         _close(stream);
-        return (text, likely);
+        return (text, likely, "");
     }
 
     private static nint Load(string library)

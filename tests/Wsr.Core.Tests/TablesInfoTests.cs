@@ -60,14 +60,43 @@ public sealed class TablesInfoTests
         Assert.StartsWith(expected, Draw(context).Lines[^1], StringComparison.Ordinal);
     }
 
+    /// <summary>"Some widgets keep a chunk of space on the right." Whoever drives an hour gets no place for the last lap of 24 hours, and in a race of more than a hundred laps nothing is written smaller.</summary>
     [Fact]
-    public void Races_of_more_than_a_hundred_laps_are_written_as_large_as_the_others()
+    public void Only_a_long_race_has_room_for_laps_of_three_digits()
     {
-        var context = TablesStage.Alone(show: frame => frame.Cars[0].Lap = 88);
-        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 104);
-        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalOther), 105);
-        var picture = Draw(context);
-        Assert.Equal((picture.Style.ValueBold, picture.Style.Value), (picture.Find("88").Font, picture.Find("/104-105").Font));
+        var hour = Draw(TablesStage.Alone());
+        var (byLaps, byClock) = (Long(3600, 105), Long(24 * 3600, -1));
+        Assert.Equal(byLaps.Width, Draw(byLaps.Context).Width);
+        Assert.True(hour.Width < byLaps.Width && byLaps.Width < byClock.Width, $"{hour.Width}, {byLaps.Width} and {byClock.Width}");
+        foreach (var (context, _) in new[] { byLaps, byClock })
+        {
+            context.Race.Frame.Cars[0].Lap = 88;
+            TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 104);
+            TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalOther), 105);
+            var picture = Draw(context);
+            Assert.Equal((picture.Style.ValueBold, picture.Style.Value), (picture.Find("88").Font, picture.Find("/104-105").Font));
+        }
+
+        static (OverlayContext Context, int Width) Long(double seconds, int laps)
+        {
+            var context = TablesStage.Alone();
+            context.Race.Update(context.Race.Frame, context.Race.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "", seconds, laps)] });
+            return (context, Draw(context).Width);
+        }
+    }
+
+    /// <summary>Right beside each other: nothing is free at the right, and both edges are the same, whatever stands there.</summary>
+    [Theory]
+    [InlineData(5, 25, 0.4f)]
+    [InlineData(14, 25, 0.7f)]
+    [InlineData(24, 25, 0.7f)]
+    [InlineData(-1, 25, 0)]
+    public void The_last_number_stands_at_the_right_edge(int points, int next, float chance)
+    {
+        var picture = Points(points, next, chance, 80.4f);
+        var edge = 2 * picture.Style.Unit;
+        Assert.InRange(picture.Width - picture.Texts.Max(text => text.Left + (int)text.Font.Measure(text.Text)), edge - 1, edge + 1);
+        Assert.Equal(edge, picture.Texts.Min(text => text.Left));
     }
 
     [Fact]
@@ -114,12 +143,40 @@ public sealed class TablesInfoTests
     }
 
     [Theory]
-    [InlineData(14, 25, 0.4f, "14 /25")]
-    [InlineData(14, 25, 0.7f, "14 /25 ~L80")]
-    [InlineData(5, -1, 0.7f, "5")]
-    [InlineData(-1, 25, 0.7f, "--")]
-    public void Points_stand_beside_their_limit_and_the_lap_on_which_they_are_gone(int points, int next, float chance, string expected) =>
-        Assert.EndsWith("21:07 " + expected, Points(points, next, chance, 80.4f).Lines[^1], StringComparison.Ordinal);
+    [InlineData(14, 25, 0.4f, "14 /25", "INC")]
+    [InlineData(14, 25, 0.7f, "14 /25", "FULL ~L80")]
+    [InlineData(121, 125, 0.9f, "121/125", "FULL ~L80")]
+    [InlineData(5, -1, 0.4f, "5", "INC")]
+    [InlineData(-1, 25, 0, "--", "INC")]
+    public void Points_stand_beside_their_limit_and_above_them_the_lap_on_which_they_will_be_full(int points, int next, float chance, string expected, string heading)
+    {
+        var picture = Points(points, next, chance, 80.4f);
+        Assert.EndsWith("21:07 " + expected, picture.Lines[^1], StringComparison.Ordinal);
+        Assert.EndsWith("PC " + heading, picture.Lines[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>"FULL ~L..." stood there at both sizes that the driver has on his own screen: small letters do not shrink as much as their columns.</summary>
+    [Theory]
+    [InlineData(3600, 27.4f, "FULL ~L27")]
+    [InlineData(24 * 3600, 127.4f, "FULL ~L127")]
+    public void The_lap_on_which_his_points_are_full_can_be_read_in_every_size(double seconds, float lap, string heading)
+    {
+        var context = TablesStage.Alone();
+        context.Race.Update(context.Race.Frame, context.Race.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "", seconds, -1)] });
+        foreach (var (name, value) in new (string, object)[] { (nameof(IncidentBook.Points), 18), (nameof(IncidentBook.NextPenaltyAt), 25), (nameof(IncidentBook.PenaltyChance), 0.7f), (nameof(IncidentBook.GoneAtLap), Reading.Estimated(lap)) })
+            TablesStage.Put(context.Race.Incidents, name, value);
+        for (var pixels = 11; pixels < 60; pixels++)
+        {
+            var picture = TablesStage.Draw(new InfoOverlay(SevenPastNine), context, pixels: pixels);
+            var full = picture.Find(heading);
+            Assert.True(full.Font.Measure(heading) <= full.Box.Width, $"at {pixels}: needs {full.Font.Measure(heading)} and has {full.Box.Width}");
+            Assert.True(picture.Texts.TrueForAll(text => !text.Covers(full)) && full.Box.Right <= picture.Width, $"at {pixels}");
+            // The bar below the points leaves them a pixel of air, and one below itself.
+            var bar = picture.List.Commands.ToArray().First(command => command.Kind == DrawKind.Fill && command.Color == picture.Style.Theme.Line).Box;
+            var points = picture.Find("18");
+            Assert.True(bar.Y > points.Box.Y + ((points.Box.Height + points.Font.CapHeight) / 2) && bar.Bottom < picture.Height, $"at {pixels}: {bar} below {points.Box}");
+        }
+    }
 
     [Fact]
     public void Amber_from_seventy_percent_on_and_filled_when_one_contact_is_a_penalty()
@@ -133,15 +190,6 @@ public sealed class TablesInfoTests
         Assert.Equal((1, 0), (last.Count(DrawKind.Fill, theme.Critical), last.Count(DrawKind.Fill, theme.Line)));     // the plate says it all, without a bar
         // After the drive-through at 25 the next one comes at 35.
         Assert.Equal(theme.Caution, Points(27, 35).Find("27").Color);
-    }
-
-    /// <summary>In the last hours of a long race both can have three digits. What he has got is certain, the lap is a guess.</summary>
-    [Fact]
-    public void The_lap_on_which_the_points_are_gone_never_covers_them()
-    {
-        Assert.EndsWith(" 21/25 ~L127", Points(21, 25, 0.9f, 127).Lines[^1], StringComparison.Ordinal);
-        Assert.EndsWith(" 121/125", Points(121, 125, 0.9f, 527).Lines[^1], StringComparison.Ordinal);
-        Assert.EndsWith(" 112 /125", Points(112, 125, 0.9f, 527).Lines[^1], StringComparison.Ordinal);
     }
 
     [Theory]

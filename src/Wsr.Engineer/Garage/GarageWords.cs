@@ -46,8 +46,6 @@ internal enum Says : ulong
     NotNow = 0x2000_0000_0000_0000,
     /// <summary>"I'm coming in."</summary>
     Coming = 0x4000_0000_0000_0000,
-    /// <summary>"Take it off": an order, where <see cref="Back"/> alone may only speak of the one before. What is ordered off is always Back too.</summary>
-    Undo = 0x8000_0000_0000_0000,
 }
 
 /// <summary>
@@ -115,8 +113,6 @@ public sealed partial record GarageWords
     internal Feeling? Compares(bool isOldOnCar)
     {
         var feels = (Has & (Says.Better | Says.Same | Says.Worse | Says.Unsure)) switch { Says.Better => Feeling.Better, Says.Same => Feeling.Same, Says.Worse => Feeling.Worse, _ => (Feeling?)null };
-        // "Worse, take it off": that is about what he has just driven. Only "the old one was worse" says that the new one is better.
-        if (feels is Feeling.Better or Feeling.Worse && Any(Says.Undo) && !isOldOnCar) return Feeling.Worse;
         var isAboutOld = Any(Says.Back | Says.Before);
         if (feels is null or Feeling.Same || isAboutOld == Any(Says.Keep) || isAboutOld == isOldOnCar) return feels;
         return feels == Feeling.Better ? Feeling.Worse : Feeling.Better;
@@ -223,7 +219,6 @@ public sealed partial record GarageWords
                 continue;
             }
             var (says, length) = Longest(items, at, lexicon);
-            if ((says & Says.Undo) != 0) says |= Says.Back;
             if (lexicon.Numbers.Ordinals.TryGetValue(items[at].Word, out var ordinal) && ordinal < 9) words = words with { OtherGear = ordinal };
             else if (length == 0 && !lexicon["garage.filler"].Contains(items[at].Word)) part = part with { Unknown = part.Unknown + 1 };
             var last = isDenied ? Denied(says) : says;

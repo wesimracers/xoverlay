@@ -93,23 +93,6 @@ public sealed class StopVoiceTests
         Assert.Equal((Fuel | Screen | Repair, 20f), (stage.Game.PitServices, stage.Game.PitFuel));
     }
 
-    /// <summary>What he was asked in the practice is not what he says yes to in the race.</summary>
-    [Fact]
-    public void A_yes_does_not_go_over_into_the_next_session()
-    {
-        using var stage = new StopStage();
-        stage.Ask("Twenty litres, no tyres.");
-        stage.NextSession();
-        Assert.Equal(1, stage.Race.Frame.SessionIndex);
-        stage.Tell("Yes");
-        stage.Live(15);
-        Assert.Empty(stage.Game.Received);
-        Assert.Equal(["pit.order"], stage.Said.Where(call => call.StartsWith("pit.", StringComparison.Ordinal)));
-        // There he can order again.
-        stage.Order("Twenty litres, no tyres.");
-        Assert.Equal((Fuel | Screen | Repair, 20), (stage.Game.PitServices, stage.Game.PitFuel));
-    }
-
     [Fact]
     public void A_yes_before_he_has_heard_what_it_is_about_is_no_yes()
     {

@@ -18,7 +18,8 @@ public sealed class LmuReader : EngineReader
 
     // Where the tables lie in the block.
     private const int Size = 324_824, Version = 64 /* int */, UserFolder = 332 /* text 260 */, SessionStart = 1632, TextLength = 2184 /* int */, TimingStart = 2192;
-    private const int TextStart = 62_928, TextBytes = 65_536, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
+    internal const int TextBytes = 65_536;
+    private const int TextStart = 62_928, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
     private const double StuckSeconds = 1;
     private readonly IGameMemory _memory, _gate;
     private readonly LmuPage? _page;
@@ -35,7 +36,7 @@ public sealed class LmuReader : EngineReader
     /// <param name="names">Remembers which entry drives which car.</param>
     public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page, CarNames? names, ICarLibrary? library = null) : base(now, library)
     {
-        (_memory, _gate, _page, _names) = (memory, gate, page, names);
+        (_memory, _gate, _page, _names, Blocks) = (memory, gate, page, names, [(MemoryName, memory)]);
         _results = new ResultsText(Grid, Report);
         _setup = new SetupOnCar(worker, now);
     }
@@ -43,6 +44,8 @@ public sealed class LmuReader : EngineReader
     public override Sim Sim => Sim.LeMansUltimate;
 
     public override IReadOnlyList<string> ProcessNames { get; } = ["Le Mans Ultimate"];
+
+    public override IReadOnlyList<(string Name, IGameMemory Memory)> Blocks { get; }
 
     /// <summary>The game has events of its own, but they are always on. Whoever maps the memory may offer a better alarm, wanted only while driving.</summary>
     public override nint NewsEvent => Driving ? _memory.NewsEvent : 0;
@@ -186,6 +189,18 @@ public sealed class LmuReader : EngineReader
         if (!sameCar) _setup.Forget();
     }
 
+    /// <summary>The lines that came with the newest table, and how many tables there were: whoever looks less often than the game writes finds here what he has missed.</summary>
+    internal ReadOnlySpan<byte> Told => _text.AsSpan(0, _textLength);
+    internal int Tables { get; private set; }
+
+    /// <summary>Puts such lines into a copy of the memory, as the game would have written them.</summary>
+    internal static void Tell(Span<byte> memory, ReadOnlySpan<byte> lines)
+    {
+        BinaryPrimitives.WriteInt64LittleEndian(memory[TextLength..], lines.Length);
+        memory.Slice(TextStart, TextBytes).Clear();
+        lines.CopyTo(memory[TextStart..]);
+    }
+
     /// <summary>The text of events stands in the memory for one update only.</summary>
     private protected override bool TryCopyMore()
     {
@@ -195,7 +210,8 @@ public sealed class LmuReader : EngineReader
 
     private protected override void TakeMore(bool standing)
     {
-        _results.Read(_text.AsSpan(0, _textLength));
+        Tables++;
+        _results.Read(Told);
         var rules = (SessionCopy[SessionAt.FixedSetup] << 16) | (SessionCopy[SessionAt.StepsPerPenalty] << 8) | SessionCopy[SessionAt.StepsPerPoint];
         if (rules != _rules) FactsChanged();
         _rules = rules;

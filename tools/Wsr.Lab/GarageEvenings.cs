@@ -57,7 +57,9 @@ internal static class GarageEvenings
                 var story = RaceStory.Of(session, numbers, new Units(Metric: true, Celsius: true));
                 foreach (var call in new[] { "debrief.result", "race.bill", "debrief.next" })
                     if (phrases.Say(call, story) is { } line) Console.WriteLine($"He says: {line.Text}");
-                Console.WriteLine();
+                // The small file for the next race here, with the words that need no AI.
+                if (writer.RaceTextAsync(session, numbers, settings, new(null, "", ""), default).GetAwaiter().GetResult() is { } words) memory.KeepRaceText(session, words);
+                Console.WriteLine($"\n{memory.RaceOf(session)}\n");
             }
         }
         finally
