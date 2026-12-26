@@ -8,7 +8,7 @@ The app shows these lines to everybody before an update. One line for each thing
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
 - Quiet while racing covers all monitors now: nothing opens by itself while you drive, no window, no dialog and no notification, and Windows' own "Do not disturb" goes on with the game.
 - New: one press starts your stream: garage cover, camera programs, OBS with the profile in which your stream is set up.
-- Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. You choose the lines and how thick they are, and compare with your best lap or your optimum of the session, your best lap ever or a lap file. The page Target lap is gone: all of it stands there.
+- Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. With both feet off the pedals you see both lines, the brake right above the throttle. You choose the lines and how thick they are, and compare with your best lap or your optimum of the session, your best lap ever or a lap file. The page Target lap is gone: all of it stands there.
 - Strategy ends where it has nothing more to say. The dark empty rows below are gone.
 - The app starts with Windows when it is installed. General switches that off.
 - In a replay only those overlays stay that you want in the garage.

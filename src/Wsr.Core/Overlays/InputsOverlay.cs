@@ -345,7 +345,8 @@ public sealed class InputsOverlay : Overlay
     /// <param name="Columns">Of the whole graph; the past ends before <paramref name="Now"/>.</param>
     /// <param name="PerColumn">Seconds.</param>
     /// <param name="Behind">How many samples the moment of this picture is older than the newest one.</param>
-    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, float Behind)
+    /// <param name="Lift">Pixels between the ground of the throttle and that of the brake: as much as his own line is thick.</param>
+    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, float Behind, int Lift)
     {
         // for (var from = 0; Next(values, ref from, out var to); from = to)  // 261226-134130 CLA
         // removed  261226-134130 CLA
@@ -355,6 +356,8 @@ public sealed class InputsOverlay : Overlay
         public int Oldest => (int)MathF.Ceiling(Behind + (Now / Step) + Math.Min(CurvePoint.Beside / Step, Beside)) + 1;
         /// <summary>The "now", counted from the oldest sample.</summary>
         public float Last => Oldest - Behind;
+        /// <summary>Where a line runs. That of the brake lies on the one of the throttle: with both feet off the pedals he sees two lines and not one.</summary>
+        public Box Of(Line line) => line == Line.Brake ? Field with { Height = Field.Height - Lift } : Field;
     }
 
     private static Clockwork ClockFor(OverlayContext context, OverlayStyle style, Box graph, bool compares)
@@ -363,7 +366,8 @@ public sealed class InputsOverlay : Overlay
         var (behind, ahead) = (style.Number("seconds"), compares ? style.Number("ahead") : 0);
         var now = Math.Max(1, (int)MathF.Round(columns * behind / (behind + ahead)));
         // One sample late: so it lies between two that are known, and nothing has to be guessed. When the game has no news the newest one counts.
-        return new Clockwork(race, graph.Inset(0, 1), columns, now, behind / now, Math.Clamp((float)((race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond), 0, 2));
+        var field = graph.Inset(0, 1);
+        return new Clockwork(race, field, columns, now, behind / now, Math.Clamp((float)((race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond), 0, 2), (int)MathF.Round(Pen(style, "line", field)));
     }
 
     private void DrawGraph(TargetLap? line, TargetLap? area, in Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
@@ -381,13 +385,13 @@ public sealed class InputsOverlay : Overlay
             DrawLaps(line, area, here, past, clock, style, list, graph);
             if (goesOn && !float.IsNaN(here)) DrawBrakings(line is null ? _area : _line, lap, here, clock, style, list, graph);
         }
-        var pen = Pen(style, "line", clock);
+        var pen = Pen(style, "line", clock.Field);
         if (style.Ticked(Yours, Steering)) DrawYours(Line.Steering, pen * 0.75f, theme.Key, goesOn, clock, past, theme, list);
         if (style.Ticked(Yours, Throttle)) DrawYours(Line.Throttle, pen, theme.Throttle, goesOn, clock, past, theme, list);
         if (style.Ticked(Yours, Brake)) DrawYours(Line.Brake, pen, theme.Brake, goesOn, clock, past, theme, list);
     }
 
-    private static float Pen(OverlayStyle style, string option, in Clockwork clock) => Math.Min(style.Number(option), clock.Field.Height / 5f);
+    private static float Pen(OverlayStyle style, string option, Box field) => Math.Min(style.Number(option), field.Height / 5f);
 
     /// <summary>What his lines are compared with: as lines, and for a second one as an area behind them. A lap that was bought is not for viewers.</summary>
     private static (TargetLap? Line, TargetLap? Area) LapsFor(OverlayContext context, OverlayStyle style)
@@ -443,11 +447,11 @@ public sealed class InputsOverlay : Overlay
         }
         for (var i = 0; i < past; i++) _values[i] = SmoothCurve.At(samples, _when[i]);
         if (line == Line.Brake) DrawAbs(pen, clock, past, theme.Caution, list);
-        DrawShown(list, clock.Field, past, 0, clock.Now, line, pen, color);
-        var tip = _values[past - 1];
-        if (!hasTip || !Shows(line, tip)) return;
+        DrawShown(list, clock, past, 0, clock.Now, line, pen, color);
+        var (tip, field) = (_values[past - 1], clock.Of(line));
+        if (!hasTip || float.IsNaN(tip)) return;
         var side = (int)MathF.Ceiling(pen * 2.4f);
-        var (left, top) = (clock.Field.X + clock.Now - (side / 2f), clock.Field.Bottom - (pen / 2) - (tip * (clock.Field.Height - pen)) - (side / 2f));
+        var (left, top) = (clock.Field.X + clock.Now - (side / 2f), field.Bottom - (pen / 2) - (tip * (field.Height - pen)) - (side / 2f));
         list.Shift = (left - MathF.Floor(left), top - MathF.Floor(top));
         list.Shape(new Box((int)MathF.Floor(left), (int)MathF.Floor(top), side, side), Tip, color);
         list.Shift = default;
@@ -505,7 +509,7 @@ public sealed class InputsOverlay : Overlay
     /// <param name="here">Where he is now, NaN in the pits: then nothing comes.</param>
     private void DrawLaps(TargetLap? line, TargetLap? area, float here, int past, Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
     {
-        var (theme, pen, count) = (style.Theme, Pen(style, "its-line", clock), 0);
+        var (theme, pen, count) = (style.Theme, Pen(style, "its-line", clock.Field), 0);
         if (area is not null)
         {
             var lines = _area.Of(area, clock.Race);
@@ -542,8 +546,8 @@ public sealed class InputsOverlay : Overlay
 
         void Both(Line line, float pen, Rgba color, float before, float after)
         {
-            DrawShown(list, clock.Field, count, 0, clock.Now, line, pen, Quiet(style, color, before));
-            DrawShown(list, clock.Field, count, clock.Now, clock.Columns, line, pen, Quiet(style, color, after));
+            DrawShown(list, clock, count, 0, clock.Now, line, pen, Quiet(style, color, before));
+            DrawShown(list, clock, count, clock.Now, clock.Columns, line, pen, Quiet(style, color, after));
         }
     }
 
@@ -595,23 +599,23 @@ public sealed class InputsOverlay : Overlay
     /// <summary>Straight on is the middle, up is to the left.</summary>
     private static float InGraph(float degrees) => Math.Clamp(0.5f + (MathF.Asinh(degrees / Quick) / Ends / 2), 0, 1);
 
-    /// <summary>The brake is only there where it is pressed, or it would run along the ground with the throttle.</summary>
-    private static bool Shows(Line line, float value) => line == Line.Brake ? value > Touch : !float.IsNaN(value);
+    /// <summary>A line is there wherever something is known. The red below a braking zone only where it is braked.</summary>
+    private static bool Shows(Line line, float pen, float value) => line == Line.Brake && pen == 0 ? value > Touch : !float.IsNaN(value);
 
-    /// <summary>The line between two columns, wherever there is one. That of the brake has one point more at both ends, so that it comes from the ground and goes back there.</summary>
-    private void DrawShown(DisplayList list, Box field, int count, int from, int to, Line line, float pen, Rgba color)
+    /// <summary>The line between two columns, wherever there is one. The red of a braking zone has one point more at both ends, so that it comes from the ground and goes back there.</summary>
+    private void DrawShown(DisplayList list, in Clockwork clock, int count, int from, int to, Line line, float pen, Rgba color)
     {
         // while (from < columns.Length && !columns[from]) from++;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // to = from;  // 261226-134130 CLA
         // removed  261226-134130 CLA
-        var more = line == Line.Brake ? 1 : 0;
+        var (more, field) = (line == Line.Brake && pen == 0 ? 1 : 0, clock.Of(line));
         for (var first = 0; first < count; first++)
         {
-            if (!Shows(line, _values[first])) continue;
+            if (!Shows(line, pen, _values[first])) continue;
             var end = first + 1;
         // while (to < columns.Length && columns[to]) to++;  // 261226-134130 CLA
-            while (end < count && Shows(line, _values[end])) end++;  // 261226-153942 CLA
+            while (end < count && Shows(line, pen, _values[end])) end++;  // 261226-205238 CLA
         // return from < to;  // 261226-134130 CLA
         // removed  261226-134130 CLA
             DrawPiece(list, field, from, to, Math.Max(0, first - more), Math.Min(count, end + more), pen, color);
@@ -638,11 +642,12 @@ public sealed class InputsOverlay : Overlay
     {
         // As much more room above and below as the pen is thicker, so that both lines have the same middle.
         var edge = Math.Max(1, (int)MathF.Round(pen / 2));
-        var field = Box.FromEdges(clock.Field.X, clock.Field.Y - edge, clock.Field.Right, clock.Field.Bottom + edge);
+        var brake = clock.Of(Line.Brake);
+        var field = Box.FromEdges(brake.X, brake.Y - edge, brake.Right, brake.Bottom + edge);
         var (from, last) = (-1, -1);
         for (var i = 0; i <= past; i++)
         {
-            var isThere = i < past && Shows(Line.Brake, _values[i]);
+            var isThere = i < past && _values[i] > Touch;
             if (isThere && clock.Race.Pedals.At(clock.Oldest - (int)_when[i]).Abs)
             {
                 if (from < 0) from = i;

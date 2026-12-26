@@ -564,12 +564,47 @@ public sealed class CockpitSignsTests
         // The brake comes up from the ground within a sample or two, and goes back there. The edge lies under its line, thicker and with the same middle.
         // Assert.Equal(2, brakes.Count);  // 261226-134130 CLA
         // removed  261226-134130 CLA
+        var pressed = CockpitStage.Columns(list, brake).Index().Where(static column => column.Item > ushort.MaxValue * 0.002f).Select(column => brake.Box.X + column.Index).ToArray();
+        // As far as its thicker pen reaches, and one sample.
+        var reach = (abs.Size / 2) + 5;
         // Assert.All(brakes, brake => Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}"));  // 261226-134130 CLA
-        Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}");  // 261226-134130 CLA
+        Assert.True(Math.Abs(abs.Box.X - pressed[0]) <= reach && Math.Abs(abs.Box.Right - pressed[^1]) <= reach, $"{abs.Box} and from {pressed[0]} to {pressed[^1]}");  // 261226-205238 CLA
         // Assert.True(abs.Box.Bottom <= brakes[0].Box.Y);  // 261226-134130 CLA
         // removed  261226-134130 CLA
         Assert.True(Array.IndexOf(curves, abs) < Array.IndexOf(curves, brake) && abs.Size >= brake.Size + 2);
         Assert.Equal((brake.Box.Height - brake.Size, brake.Box.Y + (brake.Size / 2)), (abs.Box.Height - abs.Size, abs.Box.Y + (abs.Size / 2)));
+    }
+
+    /// <summary>"I can see the throttle all the time, even not pressing, but not the brake": with both feet off the pedals both lines are there, from one end of the graph to the other, and none hides the other.</summary>
+    [Theory]
+    [InlineData("inputs", 900, 120, 2)]
+    [InlineData("inputs", 420, 76, 3)]
+    [InlineData("inputs", 850, 101, 1)]
+    [InlineData("dashboard", 856, 125, 3)]
+    [InlineData("dashboard", 420, 104, 6)]
+    public void Both_pedals_have_a_line_also_when_no_foot_is_on_them(string id, int width, int height, int pen)
+    {
+        var stage = new CockpitStage(seconds: 90);
+        stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake) = (0, 0);
+        Overlay overlay = id == "inputs" ? new InputsOverlay() : new DashboardOverlay();
+        // Dashboard takes the lines from the settings of Inputs.
+        var settings = new OverlaySettings { Width = width, Height = height, Options = { ["line"] = pen.ToString(System.Globalization.CultureInfo.InvariantCulture), ["lines"] = "throttle,brake", ["compare"] = "none" } };
+        stage.Run(20, step: 1 / 30.0);
+        var list = stage.Draw(overlay, new OverlayStyle(overlay.Spec, settings, new LookSettings(), stage.Info, CockpitStage.Fonts, 15, _ => settings), new DisplayList());
+        using var surface = new Surface(width, height);
+        Painter.PaintAll(surface, list, CockpitStage.Fonts);
+        var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).ToArray();
+        var throttle = Assert.Single(curves, command => command.Color == Colors.Throttle);
+        var brake = Assert.Single(curves, command => command.Color == Colors.Brake);
+        Assert.Equal((throttle.Box.X, throttle.Box.Width), (brake.Box.X, brake.Box.Width));
+        // On the glass, in the middle of the graph: red right above green, each as thick as he has set it, and nothing of them is cut off below.
+        var x = throttle.Box.X + (throttle.Box.Width / 2) + 3;
+        var column = Enumerable.Range(0, height).Select(y => new Rgba(surface.Row(y)[x])).ToArray();
+        var (green, red) = (Rows(Colors.Throttle), Rows(Colors.Brake));
+        Assert.True(green.Length >= Math.Max(1, pen - 1) && red.Length >= Math.Max(1, pen - 1), $"green {string.Join(",", green)} red {string.Join(",", red)} of {height}");
+        Assert.True(red.Max() < green.Min() && green.Max() < throttle.Box.Bottom, $"green {string.Join(",", green)} red {string.Join(",", red)}");
+
+        int[] Rows(Rgba color) => [.. column.Index().Where(one => Math.Abs(one.Item.R - color.R) + Math.Abs(one.Item.G - color.G) + Math.Abs(one.Item.B - color.B) < 60).Select(static one => one.Index)];
     }
 
     // ---- all of them ----

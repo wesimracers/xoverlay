@@ -173,15 +173,19 @@ public sealed class TargetOverlayTests
         // At(560, () =>  // 261226-134130 CLA
         At(600, () =>  // 261226-134130 CLA
         {
+            var (list, second) = (new DisplayList(), Frame(Style()).Second);
             // var all = Draw(Style());  // 261226-134130 CLA
-            var (all, second) = (Draw(Style()), Frame(Style()).Second);  // 261226-134130 CLA
+            var all = Draw(Style(), list);  // 261226-205238 CLA
             // var his = all.Single(command => command.Kind == DrawKind.Trace && command.Color == Edge);  // 261226-134130 CLA
             // removed  261226-134130 CLA
             // var its = all.Single(command => command.Kind == DrawKind.Trace && command.Color == IsOver);  // 261226-134130 CLA
             // removed  261226-134130 CLA
             // Twenty metres at 75 m/s are 27 hundredths of a second.
             // Assert.InRange(its.Box.X - his.Box.X, 22, 34);  // 261226-134130 CLA
-            Assert.InRange((Curves(all, Over)[0].Box.X - Curves(all, Ink.Brake)[0].Box.X) / second, 0.22f, 0.32f);  // 261226-134130 CLA
+            Assert.InRange((Rises(Over) - Rises(Ink.Brake)) / second, 0.22f, 0.32f);  // 261226-205238 CLA
+
+            // Where the line leaves the ground.
+            float Rises(Rgba color) => Curves(all, color)[0] is var curve ? curve.Box.X + Array.FindIndex(CockpitStage.Columns(list, curve), static height => height > ushort.MaxValue * 0.05f) : 0;
         }, TargetStage.Lap(early));
     }
 

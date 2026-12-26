@@ -340,6 +340,28 @@ public sealed class GarageBrainTests
         foreach (var secret in new[] { "\"7\"", "7 degrees", "230", "RearWingAngle", "rear_wing", "52.5", "138", "100 Nm" }) Assert.DoesNotContain(secret, brain.LastRequest, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>"I was loading setup per setup of ringmeister in each car to know what cars have TC=3." He asks before a race, in any car.</summary>
+    [Fact]
+    public async Task Which_cars_have_it_in_a_setup_of_the_game_is_looked_up_and_what_is_not_known_is_said()
+    {
+        var stage = Garage();
+        var evening = new DateTimeOffset(2026, 12, 26, 19, 0, 0, TimeSpan.Zero);
+        foreach (var (path, name, tc) in new[] { ("bmwm4gt3", "BMW M4 GT3 EVO", 3), ("acuransxevo22gt3", "Acura NSX GT3 EVO 22", 4) })
+            stage.Lab.FromTheGame.Keep(new Wsr.Core.Model.RaceInfo
+            {
+                Sim = Sim.IRacing, GameBuild = "2026.12.16.02", PlayerCar = new PlayerCarInfo { Path = path, Name = name },
+                Setup = new SetupSheet(path, "ringmeister.sto", 1, new Dictionary<string, string> { ["Chassis/InCarAdjustments/TcSetting"] = $"{tc} (TC)", ["TiresAero/AeroBalanceCalc/WingSetting"] = "7 degrees" }) { Origin = SetupOrigin.Game },
+            }, evening);
+        var (_, said, brain) = await Ask(stage, "Which cars have TC 3 in ringmeister?", """tool:compare_game_setups {"setup":"ringmeister","setting":"TC","car":""}""", "The BMW. The Acura has four.");
+        Assert.Equal("The BMW. The Acura has four.", said);
+        Assert.True(brain.LastRequest.Contains("BMW", StringComparison.Ordinal), brain.LastRequest[Math.Max(0, brain.LastRequest.Length - 1500)..]);
+        foreach (var known in new[] { "BMW M4 GT3 EVO", "Acura NSX GT3 EVO 22", "traction_control", "all_other_cars" }) Assert.Contains(known, brain.LastRequest, StringComparison.OrdinalIgnoreCase);
+        // One that he has never loaded: then he hears how it gets known, and which ones are.
+        (_, _, brain) = await Ask(stage, "And in monster?", """tool:compare_game_setups {"setup":"monster","setting":"TC","car":""}""", "I don't have that one yet. Load it once.");
+        Assert.Contains("how_to_get_one", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("ringmeister in 2 cars", brain.LastRequest, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task His_pressures_reach_nobody()
     {
