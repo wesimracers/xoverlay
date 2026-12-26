@@ -29,6 +29,27 @@ public sealed class TrackTests
         }
     }
 
+    /// <summary>
+    /// A straight of twenty seconds, with a flat bend three seconds before he brakes. There is time for a word before the bend, and it can only be about the corner that comes. When he has to
+    /// slow down in that bend, the word would be taken for it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_word_about_a_corner_may_come_before_a_flat_bend_but_not_before_another_corner(bool slows, bool hasRoom)
+    {
+        const int steps = 1000;
+        var work = Enumerable.Range(0, steps).Select(step => (byte)(step is (>= 470 and < 480) or (>= 500 and < 560) || step < 300 ? 3 : 0)).ToArray();
+        var pace = new TrackPace(new TrackLap(5, [.. Enumerable.Repeat(0.1f, steps)], work), [Taken(0.47f, slows), Taken(0.5f, slows: true)]);
+        var calm = pace.LastCalm(0.32f, before: 0.5f, seconds: 3, busy: false, slower: 1, earlier: 0);
+        Assert.Equal(hasRoom, calm.Seconds >= 3);
+        if (!hasRoom) return;
+        // From now on, and it ends a second and a half before the bend.
+        Assert.Equal((0, 13.5f), (calm.StartsIn, MathF.Round(calm.Seconds, 1)));
+
+        static Corner Taken(float brakes, bool slows) => new() { BrakingStart = brakes, Entry = brakes + 0.005f, Apex = brakes + 0.008f, Exit = brakes + 0.01f, Slows = slows };
+    }
+
     [Fact]
     public void Every_corner_is_found_where_it_is_and_the_first_lap_is_only_a_draft()
     {

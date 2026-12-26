@@ -23,10 +23,7 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
-    /// <summary>Why he stops himself for a new answer.</summary>
-    private const string MakesRoom = "the driver has asked something";
-
-    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack or AsksAgain;
+    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle;
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
@@ -83,7 +80,6 @@ public sealed partial class Director
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
         (_orderedAt, _quietUntil, _spokeAt, _spokenPlace) = (double.NegativeInfinity, double.NegativeInfinity, float.NaN, (float.NaN, double.NegativeInfinity));
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
-        ForgetOrder();
     }
 
     // ---- buttons ----
@@ -120,8 +116,6 @@ public sealed partial class Director
         _now = race.Now;
         Listen(race);
         heard = CornerWords.WithNumber(heard, race.Track, Languages.Parse(_settings().Engineer.Language));
-        // What he orders for the stop, and his yes to it, come before everything else that they could mean.
-        if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
@@ -179,7 +173,7 @@ public sealed partial class Director
     {
         switch (reply)
         {
-            // He was asked long ago, or something else since: he hears the same once more.
+            // Only his button sends it: he hears the same once more.
             case "confirm" when _pits.State == PitDeskState.Waiting: Answer(race, AsksToConfirm); return true;
             case "no" when IsAsked: Refuse(race); break;
             case "no" when JustHeard == "order.set" && race.Orders.Newest is { } order:
@@ -203,7 +197,6 @@ public sealed partial class Director
     public void BeginsToSpeak(RaceState race)
     {
         _spokeAt = race.Frame.Player is { Driving: true, InPitStall: false } ? race.Frame.PlayerCar.LapFraction : float.NaN;
-        _spokeSince = race.Now;
         _desk?.BeginsToSpeak(race);
     }
 
@@ -276,7 +269,7 @@ public sealed partial class Director
         _answers.Clear();
         foreach (var answer in answers) _answers.Enqueue(answer);
         _askedAt = _now;
-        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop(MakesRoom);
+        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
         if (_phrases is not null) SpeakAnswer(race, _settings());
     }
 
@@ -295,7 +288,7 @@ public sealed partial class Director
             Say(race, _again!);
             return false;
         }
-        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
+        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1, 1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race, and so does his target lap.
         var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.target" or "answer.target-corner";
         var shown = name.StartsWith("answer.", StringComparison.Ordinal) && !isOfToday ? race.OnScreen : race;
@@ -328,16 +321,12 @@ public sealed partial class Director
     /// <summary>The same words once more, also those of the AI. No new thought and no cost.</summary>
     private void SayAgain(RaceState race)
     {
-        if (_call is not null) return;
-        // The question about the stop, and by now it is about something else.
-        if (AsksForPress(_again?.Name) && _pits.State == PitDeskState.Waiting && !ReferenceEquals(_asked.Proposal, _pits.Proposal)) ReadBack(race);
-        else Answer(race, _again is null ? "radio.nothing-said" : SayItAgain);
+        if (_call is null) Answer(race, _again is null ? "radio.nothing-said" : SayItAgain);
     }
 
     private void BeQuiet(RaceState race, bool quiet)
     {
         (_quiet, _quietUntil) = (quiet, double.NegativeInfinity);
-        if (quiet) _desk?.LeaveAlone();
         Answer(race, quiet ? "radio.quiet" : "radio.talk");
     }
 
@@ -345,7 +334,6 @@ public sealed partial class Director
     {
         if (_pits.State != PitDeskState.Waiting) return false;
         _stops.Answer();
-        if (HasMyOrder || _card.IsAgreedAloud) _agreed = _pits.Proposal;
         _pits.Confirm();
         return true;
     }
@@ -353,13 +341,7 @@ public sealed partial class Director
     /// <summary>A proposal, his own voice that is being played, or an order.</summary>
     private bool Refuse(RaceState race)
     {
-        if (HasMyOrder)
-        {
-            _order = null;
-            _pits.Dismiss();
-            Answer(race, "pit.dropped");
-        }
-        else if (_pits.State == PitDeskState.Waiting)
+        if (_pits.State == PitDeskState.Waiting)
         {
             _pits.Dismiss();
             _card.Refuse(race);
@@ -432,7 +414,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
     };
 
     // ---- one touch ----
@@ -451,12 +433,6 @@ public sealed partial class Director
         }
         // An answer that he has silenced.
         if (cut.Remark is null && _last is { Whole: false } && _now - _silentSince < JustCut) return true;
-        // A press that has slipped off was to become a "no" as well as a yes. What he orders by voice is set by a word or by Confirm: he hears the question once more.
-        if (HasMyOrder)
-        {
-            ReadBack(race, isAgain: true);
-            return true;
-        }
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
@@ -475,7 +451,7 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark)) Mute(race, notice.Kind);
+        if (!notice.Forget(remark)) Mute(race, notice.KindOf(remark));
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
     }
@@ -492,8 +468,7 @@ public sealed partial class Director
     {
         if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
         if (race.Track.Busy && !_moment.Free) return;
-        var meaning = HasMyOrder ? TapMeaning.SayAgain
-            : _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
+        var meaning = _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss

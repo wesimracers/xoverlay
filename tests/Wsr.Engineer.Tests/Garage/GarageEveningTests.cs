@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
@@ -28,8 +27,8 @@ public sealed class GarageEveningTests
         return new CarTruth(0.3f * away, 0.4f * away, Where: FeelingPhase.Exit);
     }
 
-    private static GarageStage Garage(Func<IReadOnlyDictionary<string, string>, CarTruth> truth, string language = "en", Sim sim = Sim.IRacing) =>
-        new(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary()) { Truth = truth };
+    private static GarageStage Garage(Func<IReadOnlyDictionary<string, string>, CarTruth> truth, string language = "en", Sim sim = Sim.IRacing, bool hears = true) =>
+        new(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), hears: hears) { Truth = truth };
 
     /// <summary>What was said while a run was asked for, driven or not felt yet.</summary>
     private static List<Fact> FactsBeforeTheFeeling(GarageStage stage, List<(double At, TestPhase? Phase)> phases) =>
@@ -56,19 +55,21 @@ public sealed class GarageEveningTests
     // ---- from the first question to the last word ----
 
     [Theory]
-    [InlineData("en", Sim.IRacing)]
-    [InlineData("pt-BR", Sim.IRacing)]
-    [InlineData("pt-PT", Sim.LeMansUltimate)]
-    [InlineData("es-ES", Sim.IRacing)]
-    [InlineData("es-419", Sim.LeMansUltimate)]
-    public void An_evening_ends_with_a_better_car_in_every_language(string language, Sim sim)
+    [InlineData("en", true, Sim.IRacing)]
+    [InlineData("en", false, Sim.IRacing)]
+    [InlineData("pt-BR", true, Sim.IRacing)]
+    [InlineData("pt-PT", true, Sim.LeMansUltimate)]
+    [InlineData("es-ES", true, Sim.IRacing)]
+    [InlineData("es-419", true, Sim.LeMansUltimate)]
+    [InlineData("pt-BR", false, Sim.LeMansUltimate)]
+    public void An_evening_ends_with_a_better_car_in_every_language_with_words_or_buttons_alone(string language, bool speaks, Sim sim)
     {
-        var stage = Garage(WantsLessWing, language, sim);
+        var stage = Garage(WantsLessWing, language, sim, speaks);
         var phases = Follow(stage);
-        var driver = new GarageDriver(stage) { Minutes = 60, Wrong = 0 };
+        var driver = new GarageDriver(stage) { ByButtons = !speaks, Minutes = 60, Wrong = 0 };
         driver.Evening(100);
-        var calls = driver.Calls.Where(call => call != "need.first").ToList();
-        Assert.Equal(["setup.time", "setup.complaint", "test.when", "setup.origin", "setup.first", "setup.offer", "test.first-run"], calls.Take(7));
+        var calls = driver.Calls.ToList();
+        Assert.Equal(["setup.open", "setup.complaint", "test.when", "setup.origin", "setup.first", "setup.offer", "test.first-run"], calls.Take(7));
         AssertOver(stage, driver);
         Assert.Equal("test.save", calls[^1]);
         Assert.True(GarageStage.NumberOf(stage.Values[Wing]) < 7, driver.Talk);
@@ -168,7 +169,7 @@ public sealed class GarageEveningTests
     public void Who_says_no_is_asked_what_he_wants_instead_and_who_says_later_is_left_alone()
     {
         var stage = Garage(WantsSoftBar);
-        stage.WantsTest();
+        stage.Until(() => stage.Said.Contains("setup.open"), 60);
         stage.Live(3);
         Assert.True(stage.Tell("Not today."));
         stage.Live(8);
@@ -190,7 +191,7 @@ public sealed class GarageEveningTests
     public void The_rear_is_an_answer_when_he_was_asked_and_else_the_car_behind(string language, string question, string answer)
     {
         var stage = Garage(WantsSoftBar, language);
-        stage.WantsTest();
+        stage.Until(() => stage.Said.Contains("setup.open"), 60);
         stage.Live(4);
         Assert.True(stage.Tell(question));
         stage.Live(6);
@@ -307,36 +308,29 @@ public sealed class GarageEveningTests
         }
     }
 
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_found")]
-    private static extern ref TargetComparison FoundOf(TargetBoard board);
-
-    /// <summary>In a test the car is on trial and not the driver: what he loses against his target lap is a time like any other.</summary>
+    /// <summary>In a test the car is on trial and not the driver: the time of a lap and what one corner has cost him have to wait.</summary>
     [Fact]
-    public void As_long_as_he_tests_a_setup_nobody_tells_him_by_himself_what_he_loses_against_his_target_lap()
+    public void As_long_as_he_tests_a_setup_nobody_tells_him_by_himself_what_a_lap_or_a_corner_has_cost()
     {
         var stage = Garage(WantsSoftBar);
-        // What stands out after every lap, whatever he does. The other notices have less to say then.
-        List<TargetCorner>? found = null;
         var lap = -1;
         var phases = new List<(double At, TestPhase? Phase)> { (0, null) };
         stage.Modules = race =>
         {
             var now = stage.Lab.ForAi().Test?.Phase;
             if (now != phases[^1].Phase) phases.Add((race.Now, now));
-            if (race.Track.Corners.Count == 0 || race.Me < 0) return;
-            if (race.Frame.PlayerCar.LapsCompleted != lap)
-            {
-                lap = race.Frame.PlayerCar.LapsCompleted;
-                found = [.. race.Track.Corners.Take(3).Select(corner => new TargetCorner(corner, 0.4f, 0.4f, 15, 0, 0, 3, 3, TargetCause.BrakesLater, 8) { Clear = true })];
-            }
+            if (race.Track.Corners.Count == 0 || race.Me < 0 || race.Target.Own is not { } own || race.Laps[race.Me].All is not [.., { Number: var ended }]) return;
             Planted.Set(race.Track, nameof(TrackModel.Corners), (IReadOnlyList<Corner>)[.. race.Track.Corners.Select(corner => corner with { Official = corner.Number })]);
-            race.Target.Choose(race.Target.Own);
-            FoundOf(race.Target) = new TargetComparison(found!, found!, [], 0, null);
+            if (ended == lap) return;
+            // One corner stands out after every lap, whatever he does.
+            lap = ended;
+            var corner = new TargetCorner(race.Track.Corners[1], 0.4f, 0.4f, 15, 0, 0, 3, 3, TargetCause.BrakesLater, 3);
+            Planted.Set(race.Target, nameof(TargetBoard.Newest), new TargetLosses(ended, [new TargetLoss(corner, 0.4f, own, own, Spoiled: false)]));
         };
         new GarageDriver(stage) { Minutes = 60 }.Evening(100);
-        var told = stage.Director.Calls.All.Where(note => note.Call == "target.corner").ToList();
-        Assert.Contains(told, note => note.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
-        Assert.DoesNotContain(stage.Line.Heard, heard => heard.Call.Name == "target.corner" && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
+        Assert.Contains(stage.Director.Calls.All, note => note.Call.StartsWith("lap.", StringComparison.Ordinal) && note.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
+        Assert.DoesNotContain(stage.Line.Heard, heard => (heard.Call.Name.StartsWith("lap.", StringComparison.Ordinal) || heard.Call.Name.StartsWith("tip.", StringComparison.Ordinal))
+            && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
     }
 
     [Fact]
@@ -406,7 +400,7 @@ public sealed class GarageEveningTests
                         Assert.DoesNotContain(stage.Line.Heard.Skip(from).SelectMany(heard => heard.Call.Line!.Facts), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
                 }
                 Assert.True(faults.Count == 0, $"{string.Join('\n', faults)}\n{string.Join('\n', story)}");
-                if (!story.Contains("(The next session begins.)")) Assert.False(stage.Said.SkipWhile(call => call is not ("setup.later" or "lead.fine")).Contains("lead.ask"), string.Join('\n', story));
+                if (!story.Contains("(The next session begins.)")) Assert.False(stage.Said.SkipWhile(call => call != "setup.later").Contains("setup.open"), string.Join('\n', story));
                 if (kind == SessionKind.Race || sim == Sim.RFactor2) continue;
                 // And now he comes to his senses.
                 if (stage.Drives) stage.ComeIn();
@@ -442,17 +436,17 @@ public sealed class GarageEveningTests
                 var random = new Random(seed);
                 T One<T>(params T[] all) => all[random.Next(all.Length)];
                 var truth = One<Func<IReadOnlyDictionary<string, string>, CarTruth>>(WantsSoftBar, WantsLessWing, static _ => new CarTruth(0.2f, 0.5f), static _ => new CarTruth(0, 0, 0.03f, FeelingPhase.Entry), static _ => default);
-                var (language, sim, minutes) = (One("en", "pt-BR", "pt-PT", "es-ES", "es-419"), One(Sim.IRacing, Sim.LeMansUltimate), One(15, 30, 45, 60, 90, 120, 200));
-                var stage = Garage(truth, language, sim);
+                var (language, sim, speaks, minutes) = (One("en", "pt-BR", "pt-PT", "es-ES", "es-419"), One(Sim.IRacing, Sim.LeMansUltimate), random.Next(3) > 0, One(15, 30, 45, 60, 90, 120, 200));
+                var stage = Garage(truth, language, sim, speaks);
                 var phases = Follow(stage);
                 var driver = new GarageDriver(stage)
                 {
-                    Minutes = minutes, Offer = One("Quick.", "One, properly."), Origin = One("It's my own.", "I bought it.", "I can't tell."), Complaint = One("It pushes.", "The rear steps out."), IsBefore = One<bool?>(true, false, null),
+                    ByButtons = !speaks, Minutes = minutes, Offer = One("Quick.", "One, properly."), Origin = One("It's my own.", "I bought it.", "I can't tell."), Complaint = One("It pushes.", "The rear steps out."), IsBefore = One<bool?>(true, false, null),
                     Wrong = 0.3f, Trouble = Enumerable.Range(1, 12).Where(_ => random.Next(4) == 0).ToDictionary(at => at, _ => One("slow lap", "forgets", "more")),
                     Decisions = Enumerable.Range(1, 12).ToDictionary(at => at, _ => One("Yes.", "Yes.", "Keep it.", "Once more.", "Go back.")),
                 };
                 driver.Evening(minutes + 100);
-                var what = $"evening {seed}: {language} {sim} {minutes} minutes\n{driver.Talk}";
+                var what = $"evening {seed}: {language} {sim} {(speaks ? "words" : "buttons")} {minutes} minutes\n{driver.Talk}";
                 if (driver.Calls.LastOrDefault() is not ("setup.later" or "setup.none" or "setup.no-time")) AssertOver(stage, driver, what);
                 Assert.DoesNotContain(FactsBeforeTheFeeling(stage, phases), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
                 foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1)))

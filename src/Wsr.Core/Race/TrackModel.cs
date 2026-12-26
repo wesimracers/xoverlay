@@ -43,15 +43,15 @@ public sealed record Corner
     internal static CornerSpeed SpeedOf(float metresPerSecond) => metresPerSecond < 30.5f ? CornerSpeed.Slow : metresPerSecond < 47.2f ? CornerSpeed.Medium : CornerSpeed.Fast;
 }
 
-public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
+public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share, FirstCorner, LastCorner }
 
 /// <summary>A place on the lap without any language: each language makes its own words from it.</summary>
 /// <param name="Turn">Official turn number, 0 when none is certain: then it has a name, or the place is only a share of the lap.</param>
 /// <param name="Name">What the driver calls it himself, or without a number the name everybody uses. Empty when there is neither.</param>
 public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction)
 {
-    /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
-    public bool HasName() => Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
+    /// <summary>It has a number or a name, or everybody knows which one it is. "At sixty percent of the lap" helps nobody at the wheel.</summary>
+    public bool HasName() => Kind is not (PlaceKind.Unknown or PlaceKind.Share);
 }
 
 /// <summary>A stretch where speech disturbs least: load 0 or 1, after a corner, ending 1.5 s before the driver brakes.</summary>
@@ -119,6 +119,9 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     /// <summary>The next stretch, on this lap or the next, in which speech of this length fits. Learned from clean laps.</summary>
     public QuietStretch NextQuiet(float seconds) => LooksAhead(out var pace, out var slower, out var earlier) ? pace.NextCalm(Here, seconds, Busy, slower, earlier) : QuietStretch.Unknown;
 
+    /// <summary>The stretch right before this place, when speech of this length fits in it, see <see cref="NextQuiet"/>.</summary>
+    public QuietStretch LastQuiet(float before, float seconds) => LooksAhead(out var pace, out var slower, out var earlier) ? pace.LastCalm(Here, before, seconds, Busy, slower, earlier) : QuietStretch.Unknown;
+
     /// <summary>Lap fractions where cars leave the track for the pit lane and come back, seen from any car; NaN until then.</summary>
     public float PitEntry => _lane.Entry;
     public float PitExit => _lane.Exit;
@@ -175,11 +178,18 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         return null;
     }
 
-    /// <summary>What to call this corner of our own count.</summary>
+    /// <summary>What to call this corner of our own count. Without number and name it can still be the first or the last one of the lap: when no bend at all lies between it and the line.</summary>
     public Place PlaceOfCorner(int number)
     {
-        foreach (var corner in Corners)
-            if (corner.Number == number) return PlaceAt(corner.Apex);
+        // Metres from the braking to the slowest point: longer, and several corners were taken for one.
+        const float one = 400;
+        for (var i = 0; i < Corners.Count; i++)
+        {
+            if (Corners[i] is not { } corner || corner.Number != number) continue;
+            var place = PlaceAt(corner.Apex);
+            if (place.HasName() || !corner.Slows || !(LapPlace.Ahead(corner.BrakingStart, corner.Apex) * Length < one)) return place;
+            return i == Corners.Count - 1 ? place with { Kind = PlaceKind.LastCorner } : i == 0 ? place with { Kind = PlaceKind.FirstCorner } : place;
+        }
         return default;
     }
 

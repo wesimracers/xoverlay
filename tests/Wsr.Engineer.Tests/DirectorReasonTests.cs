@@ -321,20 +321,54 @@ public sealed class DirectorReasonTests
         Assert.Equal(1, race.Times("cockpit.forgotten"));
     }
 
-    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet.</summary>
+    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet, and it is about the place and not about a car.</summary>
     [Theory]
     [InlineData(TalkLevel.Normal, 1)]
     [InlineData(TalkLevel.Quiet, 0)]
     public void In_a_race_he_says_where_the_leaders_are_quicker(TalkLevel level, int times)
     {
         const float slow = 0.6f, length = 0.05f;
-        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => settings.Engineer.TalkLevel = level);
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => (settings.Engineer.TalkLevel, settings.Engineer.SilentKinds) = (level, ["gaps"]));
+        var pointed = new List<int>();
+        race.Then = _ => { if (race.Director.Pointed.Car >= 0 && race.Said.LastOrDefault() == "coach.leaders") pointed.Add(race.Director.Pointed.Car); };
         race.Run(1500);
         Assert.True(race.Times("coach.leaders") == times, race.Story());
+        Assert.Empty(pointed);
         if (times == 0) return;
         var said = race.Line.Heard.First(heard => heard.Call.Name == "coach.leaders");
-        Assert.StartsWith("You lose ", said.Text, StringComparison.Ordinal);
+        Assert.Contains("leaders", said.Text, StringComparison.Ordinal);
         Assert.Equal(slow + (length / 2), said.Call.Facts.Facts.First(fact => fact.Path == "leaders_1.where").Where.Fraction, 0.001f);
+    }
+
+    /// <summary>Measured against what has really happened: when the one ahead passed the place where the other one is now. It is always the next car, and nobody hears the same twice while nothing changes.</summary>
+    [Fact]
+    public void The_gaps_he_tells_are_those_of_the_road()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Player = 9 }, settings => settings.Engineer.SilentKinds = ["coaching"]);
+        var road = new List<(double At, double[] Distances)>();
+        race.Then = state => road.Add((state.Now, [.. Enumerable.Range(0, state.Frame.CarCount).Select(car => state.Frame.Cars[car].RaceDistance)]));
+        race.Run(1500);
+        var (me, laps) = (race.Race.Me, Notice.LapTime(race.Race));
+        var told = race.Line.Heard.Where(heard => heard.Call.Name is "gap.ahead" or "gap.behind").ToList();
+        Assert.True(told.Count >= 5, race.Story());
+        foreach (var (from, _, text, call) in told)
+        {
+            var (now, side) = (road.FindLast(look => look.At <= from), call.Name == "gap.ahead" ? "ahead" : "behind");
+            var (first, second) = side == "ahead" ? (call.Car, me) : (me, call.Car);
+            Assert.True(now.Distances[first] > now.Distances[second], text);
+            Assert.DoesNotContain(Enumerable.Range(0, now.Distances.Length), car => race.Race.SameClass(car, me) && now.Distances[car] < now.Distances[first] && now.Distances[car] > now.Distances[second]);
+            Assert.Equal(Gap(now), Fact("gap_s").Value, 0.7);
+            // What it does is said of the last laps, not of this one alone: the straight line through them goes the same way.
+            double[] last = [.. Enumerable.Range(0, 6).Select(back => from - (back * laps)).Where(at => at > road[0].At + laps).Select(at => Gap(road.FindLast(look => look.At <= at)))];
+            var perLap = last.Select((gap, back) => (last.Length - 1 - (2.0 * back)) * gap).Sum();
+            if (Fact("gap_trend").Text is "closing") Assert.True(perLap < 0.1, $"{text} {string.Join(" ", last)}");
+            if (Fact("gap_trend").Text is "growing") Assert.True(perLap > -0.1, $"{text} {string.Join(" ", last)}");
+
+            Fact Fact(string key) => call.Facts.Facts.FirstOrDefault(fact => fact.Path == $"{side}.{key}");
+            double Gap((double At, double[] Distances) look) => look.At - road.First(earlier => earlier.Distances[first] >= look.Distances[second]).At;
+        }
+        foreach (var side in told.GroupBy(heard => heard.Call.Name))
+            foreach (var (one, next) in side.Zip(side.Skip(1))) Assert.True(next.From - one.From > laps * 1.2f && next.Text != one.Text, race.Story());
     }
 
     /// <summary>In the three hours of a real race others were on slicks two laps before the driver, and nobody told him.</summary>
@@ -379,24 +413,6 @@ public sealed class DirectorReasonTests
             var (_, _, answer, call) = race.Line.Heard.Last(heard => heard.Call.Name == "answer.their-tyres");
             return (answer, call);
         }
-    }
-
-    [Fact]
-    public void A_word_about_a_corner_points_at_no_car()
-    {
-        var race = new DirectorRace(set: settings => settings.Engineer.TalkLevel = TalkLevel.Talkative);
-        race.To(6, 0.05f);
-        var pointed = new List<int>();
-        race.Then = _ => { if (race.Director.Pointed.Car >= 0) pointed.Add(race.Director.Pointed.Car); };
-        race.Modules = state =>
-        {
-            var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
-            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.3f, 2, 0, 0) });
-        };
-        race.Until(() => race.Times("coach") > 0, 400);
-        race.Run(5);
-        Assert.Contains("coach", race.Said);
-        Assert.Empty(pointed);
     }
 
     [Theory]
@@ -686,6 +702,7 @@ public sealed class DirectorReasonTests
         race.Modules = state =>
         {
             Plant(race, "where");
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Saving), state.Strategy.Saving! with { LiftAt = [4, 7] });
             if (!named) Planted.Set(state.Track, nameof(TrackModel.Corners), state.Track.Corners.Select(corner => corner with { Official = 0, Name = "" }).ToArray());
         };
         race.Run(200);
@@ -824,7 +841,7 @@ public sealed class DirectorReasonTests
     }
 
     /// <summary>This car drives just in front of him.</summary>
-    private static void Follow(Frame frame, int car, int lapsAhead = 1, float by = 0.007f)
+    internal static void Follow(Frame frame, int car, int lapsAhead = 1, float by = 0.007f)
     {
         ref var me = ref frame.PlayerCar;
         var place = me.LapFraction + by;
