@@ -166,6 +166,7 @@
         "{}-camber {}-toe": { "step": 0.1 }, "abs traction-control": { "step": 1 }
       },
       "cockpit": ["brake-bias", "abs", "traction-control"],
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": [
         "Since June 2026 the range of the traction control depends on the tyre: dry and wet tyres each have their own numbers, and the garage shows which ones are there.",
         "Since December 2025 the ride height stays the same when a spring is changed.",
@@ -197,7 +198,7 @@
       "settings": {
         "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound diff-preload": {}, "{}-spring": { "unit": "" },
         "front-toe": { "unit": "degrees", "higher": "unknown" }, "rear-toe": { "unit": "degrees" },
-        "traction-control": { "step": 1, "effect": "How much slip it allows before it steps in. The highest settings cost top speed." },
+        "traction-control": { "step": 1, "effect": "How early it steps in: a higher number allows less slip. The highest settings cost top speed." },
         "traction-control-gain": { "name": "Power cut", "step": 1, "higher": "unknown", "effect": "How much power it takes away once it steps in." },
         "{}-brake-duct oil-radiator water-radiator": { "unit": "%" },
         "traction-control-slip": { "name": "Slip angle", "step": 1, "higher": "unknown", "effect": "How far the car may slide sideways before it steps in." },
@@ -611,10 +612,12 @@
         "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
       },
       "cockpit": ["abs", "traction-control", "throttle-shape"],
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": ["The rear wing and the anti-roll bars can be changed at a pit stop."]
     },
     "Porsche 911 GT3 Cup (992.1)": {
       "class": "CUP", "paths": ["porsche992cup"], "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-911-GT3-Cup-992_Manual.pdf",
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": [
         "The size and weight in the official manual belong to the GT3 R, so they are not used.",
         "The rear wing and the anti-roll bars can be changed at a pit stop."
@@ -681,6 +684,7 @@
     },
     "BMW M8 GTE": {
       "class": "GTE", "paths": ["bmwm8gte"], "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
+      "pits": ["front-bar", "rear-bar"], "notes": ["The anti-roll bars can be changed at a pit stop."],
       "settings": {
         "traction-control": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true },
         "traction-control-slip": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true, "effect": "Works when the car slides sideways. More help reacts sooner." },
@@ -788,7 +792,8 @@
     },
     "Supercars Gen 3": {
       "class": "V8SC", "paths": ["supercars fordmustanggen3", "supercars chevycamarogen3"], "wheelbase": 2767, "kg": 1340, "checked": true,
-      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf",
+      "pits": ["front-bar", "rear-bar"], "notes": ["The anti-roll bars can be changed at a pit stop."]
     },
     "NASCAR Cup Next Gen": {
       "class": "CUP", "paths": ["stockcars chevycamarozl12022", "stockcars fordmustang2022", "stockcars toyotacamry2022"], "wheelbase": 2794, "kg": 1456, "checked": true,
@@ -849,7 +854,7 @@
     "Porsche 963 (LMU)": { "kind": "lmu-hybrid", "names": ["Porsche 963"], "wheelbase": 3148 },
     "Toyota GR010 (LMU)": {
       "kind": "lmu-hybrid", "names": ["Toyota GR010", "Toyota TR010"],
-      "notes": ["The electric motor drives the front wheels, but only above 190 km/h."]
+      "notes": ["The electric motor drives the front wheels, but only above 190 km/h. With a full battery it is the rear wheels that lock."]
     },
     "Vanwall Vandervell 680 (LMU)": { "kind": "lmu-hypercar", "names": ["Vanwall Vandervell 680", "Vanwall 680"], "notes": ["This car has no hybrid system."] },
     "Oreca 07 (LMU)": { "kind": "lmu-lmp2", "names": ["Oreca 07"], "wheelbase": 3005 },

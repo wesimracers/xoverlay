@@ -1,3 +1,4 @@
+using Wsr.Core.Knowledge;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Talk;
@@ -5,10 +6,10 @@ using Wsr.Engineer.Talk;
 namespace Wsr.App.Host;
 
 /// <summary>
-/// The settings and the workshop, for a brain that does what the driver has asked it for. Everything happens on the window's thread, as if he had clicked. The hands are
+/// The settings, his notes and the workshop, for a brain that does what the driver has asked it for. Everything happens on the window's thread, as if he had clicked. The hands are
 /// made when somebody needs them for the first time.
 /// </summary>
-internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorkshopDesk> workshop) : IAppHands
+internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorkshopDesk> workshop, DriverBook notes) : IAppHands
 {
     private const int MostFound = 14;
     private Hands? _hands;
@@ -34,6 +35,8 @@ internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorksho
             default: return $"The workshop is still at work on his last wish: {desk.State.Text}";
         }
     }, stop);
+
+    public Task<string> RememberAsync(string note, string instead, CancellationToken stop) => OnWindow(() => notes.Write(note, instead), stop);
 
     private Task<T> OnWindow<T>(Func<T> work, CancellationToken stop)
     {

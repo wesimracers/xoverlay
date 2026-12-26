@@ -1,3 +1,4 @@
+using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
@@ -74,6 +75,10 @@ public sealed partial record GarageWords
     /// <summary>What bothers him, <see cref="Feeling.Good"/> when he has named nothing.</summary>
     internal Feeling Complaint { get; init; } = Feeling.Good;
     internal FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
+    /// <summary>"In the slow corners", "in the fast stuff". Null when he has not said it, or both.</summary>
+    internal CornerSpeed? Speed { get; init; }
+    /// <summary>What a brain has told him to change and he wants to try, more of it or less.</summary>
+    internal (string Setting, int More)? Chosen { get; init; }
     /// <summary>1 a little, 2, 3 a lot.</summary>
     internal int Strength { get; init; } = 2;
     /// <summary>He says that something is not so, or not any more: "it does not push there".</summary>
@@ -186,6 +191,10 @@ public sealed partial record GarageWords
         var whole = new Sentence(ours, lexicon, whole: true);
         if (AnyOf("garage.both", whole, lexicon)) has |= Says.Both;
         if (AnyOf("garage.else", whole, lexicon)) words = words with { WantsOther = true };
+        var (isSlow, isFast) = (AnyOf("garage.slow-corners", whole, lexicon), AnyOf("garage.fast-corners", whole, lexicon));
+        if (isSlow != isFast) words = words with { Speed = isSlow ? CornerSpeed.Slow : CornerSpeed.Fast };
+        // "In the quick corners" asks for no quick test.
+        if (isFast) has &= ~Says.Quick;
         if (isOpen) complaint = At(complaint, sides);
         if ((has & Says.Both) != 0 && complaint is Feeling.Understeer or Feeling.Oversteer) complaint = Feeling.NoGrip;
         if (words.Own is { } his && where == FeelingPhase.Everywhere && complaint != Feeling.Good) where = his.Where;

@@ -63,6 +63,14 @@ public sealed record StopOption
     public Hinge Hinge { get; init; }
     /// <summary>What has to be saved on every lap for this plan: litres, or percent of energy when that is the scarcer one. 0 = drive normally.</summary>
     public float Save { get; init; }
+    /// <summary>
+    /// Why it costs what it does, in seconds of the race that is most likely: at all its stops together, on tyres that get older, by the fuel that is carried along, and by driving slower
+    /// to save some. Put beside the same numbers of another plan they say what is won and what is lost. NaN when nobody has worked it out.
+    /// </summary>
+    public float InPits { get; init; } = float.NaN;
+    public float OnOldTyres { get; init; } = float.NaN;
+    public float ByWeight { get; init; } = float.NaN;
+    public float BySaving { get; init; } = float.NaN;
 }
 
 /// <summary>A plan the driver asks about. Null = the strategist chooses.</summary>
@@ -211,6 +219,8 @@ public sealed partial class StrategyDesk : RaceModule
     public int FreeTyres { get; private set; }
     /// <summary>New tyres go on at this stop: the plan wants them, or they cost no time. For the order on the card and for the words about it.</summary>
     public bool TakesTyres(in PlannedStop stop) => stop.Tyres != Model.TyreMark.Unknown || FreeTyres == 4;
+    /// <summary>Seconds that the car stands for a stop of the plan. The way through the lane comes on top.</summary>
+    public float StandOf(in PlannedStop stop) => _pits.Stand(new Model.StopWork(stop.Fuel, stop.Energy > 0 ? stop.Energy / 100 : 0, TakesTyres(stop) ? 4 : 0));
     /// <summary>Push, hold or save.</summary>
     public PaceGoal Goal { get; private set; } = PaceGoal.None;
     /// <summary>

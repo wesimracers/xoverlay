@@ -45,6 +45,7 @@ return args switch
     ["garage", .. var more] when more.Any(File.Exists) => GarageEvenings.Write([.. more.Where(File.Exists)], Option(more, "lang", "en")),
     ["garage", .. var more] => GarageEvenings.Run(Option(more, "evening", ""), Option(more, "lang", "en")),
     ["downloads", var folder] => Downloads(folder),
+    ["sheet", .. { Length: > 0 } cars] => CarSheets.Run(cars),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };

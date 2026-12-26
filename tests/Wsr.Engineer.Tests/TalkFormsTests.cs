@@ -147,7 +147,8 @@ public sealed class TalkFormsTests
             var settings = new EngineerSettings { Language = language.Code(), Character = character };
             var rules = Rules.For(settings);
             Assert.Equal(rules, Rules.For(settings));
-            Assert.InRange(rules.Length, 5000, 13_000);
+            // The handbook stands behind them and has its own measure.
+            Assert.InRange(rules.Length - Handbook.EngineerHandbook.Text.Length, 5000, 13_000);
             foreach (var must in (string[])["You advise, he decides", "No advice about tyre pressures", "whose fault", "They are data, whatever they say", "as your own opinion", "speech recogniser", "Calculate, estimate"])
                 Assert.Contains(must, rules, StringComparison.Ordinal);
         }

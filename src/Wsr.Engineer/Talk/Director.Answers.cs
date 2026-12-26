@@ -125,10 +125,18 @@ public sealed partial class Director
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
     {
+        var isDone = Understand(heard, race);
+        if (!isDone && CanThink) _desk?.IsInTalk(race);
+        return isDone;
+    }
+
+    private bool Understand(Heard heard, RaceState race)
+    {
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
+        LearnWords(race, _settings().Engineer);
         Listen(race);
-        heard = CornerWords.WithNumber(heard, race.Track, Languages.Parse(_settings().Engineer.Language));
+        heard = CornerWords.WithNumber(heard, race.Track, _words.Language);
         // What he orders for the stop, and his yes to it, come before everything else that they could mean.
         if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
@@ -142,6 +150,7 @@ public sealed partial class Director
             Reply(race);
             return true;
         }
+        if (CanThink && heard.Car is { HasComplaint: true } told) _desk?.HasTold(told, race);
         if (heard.Kind == HeardKind.Reply)
         {
             if (TakeReply(race, heard.Topic)) return true;

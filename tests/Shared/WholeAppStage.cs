@@ -32,7 +32,9 @@ internal static class WholeApp
     {
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
-        app.Extras.InsertRange(0, [cars, Tested(cars), StandInTelemetry.Evening()]);
+        var notes = new DriverBook(Path.Combine(folder, DriverBook.FileName));
+        foreach (var line in (string[])["I brake with the left foot", "In the first laps of a race only what I must know, and never a word about the car behind me before the second stint"]) notes.Write(line);
+        app.Extras.InsertRange(0, [cars, Tested(cars), StandInTelemetry.Evening(), notes]);
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals")), Compared, TargetPages.Found(Compared, TargetPages.Coach, TargetPages.Other, TargetPages.Own), new StandInCues()]);
         ShopStage.InUse(app, Path.Combine(folder, "shops"));
     }

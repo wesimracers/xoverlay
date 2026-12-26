@@ -103,10 +103,22 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     {
         if (!CanThink || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
         _used = clock.GetTimestamp();
-        var (driving, background) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules)?.ForTalk() ?? ""), stop);
+        var (driving, background, carSheet) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race)), stop);
         var brain = Brains(driving).First();
-        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, background, OneSentence, story.Key, mayLookUp: true), stop);
+        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, AsText(background, carSheet), OneSentence, story.Key, mayLookUp: true), stop);
     }
+
+    /// <summary>What seldom changes, for the AI: a line for the facts of here and today, one for what is known about his car, and one for what he wants him to know.</summary>
+    private string AsText(FactSheet? facts, string carSheet) => string.Join('\n', ((string[])[facts?.ForTalk() ?? "", carSheet, AsJson(setup.Knows.Notes())]).Where(part => part.Length > 0));
+
+    private static string AsJson(IReadOnlyList<string> notes) => notes.Count == 0 ? "" : Encoding.UTF8.GetString(AiJson.Write(json =>
+    {
+        json.WriteStartObject();
+        json.WriteStartArray("his_notes");
+        foreach (var note in notes) json.WriteStringValue(note);
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }).Span);
 
     private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
         new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting, IsWaitedFor = true };
@@ -114,7 +126,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <exception cref="AiException">The services do not work. Sentences may have been given out before.</exception>
     public async Task<Outcome> AnswerAsync(Inquiry inquiry)
     {
-        var (known, background, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), IsDriving(race)), inquiry.Stop);
+        var (known, background, carSheet, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), setup.Knows.CarSheet(race), IsDriving(race)), inquiry.Stop);
         var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
         if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);
         if (inquiry.AsHeard.Length > 0 && inquiry.AsHeard != inquiry.Question) picture.Read("app_reads_it_as", inquiry.Question, 400);
@@ -142,7 +154,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         {
             try
             {
-                return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ForTalk() ?? "", known, driving);
+                return await RunAsync(brains[turn], watched, history, earlier.Count, AsText(background, carSheet), known, driving);
             }
             catch (AiException error) when (!said && error.Error.NoModel && !isReplaced)
             {

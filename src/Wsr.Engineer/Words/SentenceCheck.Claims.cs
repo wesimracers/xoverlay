@@ -233,8 +233,9 @@ public sealed partial class SentenceCheck
         {
             if (starts) words = "";
             var isAdvice = words.Length > 0 && Find(clause, "change-it") is not null;
-            // "Put pressure on him" is allowed, "put pressure in the tyres" is not.
-            if (Find(clause, "pressure") is var (from, to) && (Find(clause, "other-pressure") is null || SubjectsOf(clause).HasFlag(Subject.Tyres)))
+            // "Put pressure on him" is allowed, "put pressure in the tyres" is not. "With the foot: a little less pressure" is about the pedal, but more than one pressure, or bar and psi, are those of the tyres.
+            if (Find(clause, "pressure") is var (from, to) && (Find(clause, "other-pressure") is null || SubjectsOf(clause).HasFlag(Subject.Tyres))
+                && !(Find(clause, "one-pressure") is not null && read.Clauses.Exists(other => Find(other.Items, "foot-or-air") is not null) && !SubjectsOf(clause).HasFlag(Subject.Tyres)))
             {
                 words = read.Text[clause[from].Start..clause[to - 1].End];
                 isAdvice |= Find(clause, "pressure-change") is not null;

@@ -283,7 +283,12 @@ internal sealed partial class Blocks
     {
         if (!HasMe || !Frame.Player.Driving)
         {
-            Problem("not_driving", "In-car settings are known only while he sits in the car.");
+            // What he mostly has there is known all the same.
+            Sheet.Block("settings");
+            if (HasMe && MayTellSetup)
+                foreach (var (control, name) in Controls)
+                    if (race.Cockpit.Usual(control, race.Tyres.Kind(race.Me)) is { IsKnown: true } known) Sheet.Setting(name + "_usually", known.Value.ToString("0.##"));
+            Problem("not_driving", "What they are now is known only while he sits in the car.");
             return;
         }
         if (!MayTellSetup)

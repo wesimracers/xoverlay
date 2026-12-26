@@ -38,7 +38,7 @@ public sealed class GarageDesk
         _settings = settings;
         Knows = Knowledge.Everything with
         {
-            Picture = Picture, Background = Background, LookUps = [.. Lookups.All, .. GarageLookups.All],
+            Picture = Picture, Background = Background, CarSheet = race => _lookups.CarSheetOf(race.Info), LookUps = [.. Lookups.All, .. GarageLookups.All],
             LookUpAsync = LookUpAsync, HasGarage = true, Words = () => lab.Words,
         };
     }
@@ -122,6 +122,12 @@ public sealed class GarageDesk
         if (isAsked && (words.HasComplaint || _setup.AsksForWord)) _race.TellNow(race);
         return true;
     }
+
+    /// <summary>He has said how his car feels, and a brain answers him.</summary>
+    internal void HasTold(GarageWords words, RaceState race) => _setup.HasTold(words, race);
+
+    /// <summary>He has asked something that a brain answers.</summary>
+    internal void IsInTalk(RaceState race) => _setup.IsInTalk(race);
 
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>
     internal bool TakeAnything(Heard heard, RaceState race, bool canThink)

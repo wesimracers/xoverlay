@@ -43,7 +43,8 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
     /// <summary>Without a brain. The manual is a file: on the worker.</summary>
     public void Answer(string said, RaceState race)
     {
-        var (language, player) = (Languages.Parse(settings().Engineer.Language), race.Info.PlayerCar);
+        var (his, player) = (Languages.Parse(settings().Engineer.Language), race.Info.PlayerCar);
+        var language = SpokenLanguage.Of(said, his).FirstOrDefault(his);
         if (language != Language.English && !NamedIn(said, language).Any())
         {
             // The manual may well say something about it, but we do not know what he means.

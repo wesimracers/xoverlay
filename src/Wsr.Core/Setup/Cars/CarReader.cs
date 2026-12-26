@@ -124,7 +124,8 @@ internal sealed class CarReader
             TestOrder = [.. List(key, [new Layer(_ours, false), .. layers], "order").Where(id => Has(key, settings, id))],
             ManualOrder = [.. List(key, layers, "manualOrder").Where(id => Has(key, settings, id))],
             InCockpit = [.. List(key, layers, "cockpit").Where(id => Has(key, settings, id))],
-            InPits = [.. List(key, layers, "pits").Where(id => Has(key, settings, id))],
+            // Also what the garage shows and nobody has written down anything else about.
+            InPits = [.. List(key, layers, "pits").Where(id => Has(key, settings, id) || IsKnown(id))],
             ControlNames = Map(key, layers, "controls").Where(pair => IsControl(key, pair.Value)).ToDictionary(pair => pair.Key, pair => Enum.Parse<InCarControl>(pair.Value)),
             Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
             Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],
@@ -139,9 +140,11 @@ internal sealed class CarReader
     private bool Has(string car, List<SettingFacts> settings, string id)
     {
         var has = settings.Exists(setting => setting.Id == id);
-        if (!has && !_ours.GetProperty("settings").TryGetProperty(id, out _)) Tell($"{car}: there is no setting \"{id}\". Skipped.");
+        if (!has && !IsKnown(id)) Tell($"{car}: there is no setting \"{id}\". Skipped.");
         return has;
     }
+
+    private bool IsKnown(string setting) => _ours.GetProperty("settings").TryGetProperty(setting, out _);
 
     /// <summary>A number, or the end of the list, would lie behind the arrays in which the readers keep the values.</summary>
     private bool IsControl(string car, string name)

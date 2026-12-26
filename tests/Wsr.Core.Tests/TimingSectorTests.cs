@@ -55,6 +55,24 @@ public sealed class TimingSectorTests
         }
     }
 
+    /// <summary>"Where did I lose it against the lap before?" needs two laps side by side, each by its own number.</summary>
+    [Fact]
+    public void The_sectors_of_his_newest_laps_stay_known_by_the_number_of_the_lap()
+    {
+        var stage = With(0, 0.25f, 0.6f);
+        stage.RunTo(13.1);
+        stage.Cars[0].LapTime = 80;
+        stage.RunTo(14.1);
+        stage.Cars[0].LapTime = 60;
+        var board = stage.Race.Sectors;
+        Assert.Equal([15, 21, 24], Lap((car, sector) => board.OfLap(car, 13, sector), 0), new Near(0.1));
+        Assert.Equal([20, 28, 32], Lap((car, sector) => board.OfLap(car, 14, sector), 0), new Near(2.2));
+        Assert.Equal(stage.Laps(0).All[13].Time, Lap((car, sector) => board.OfLap(car, 14, sector), 0).Sum(), 0.06);
+        // The oldest ones make room, and what is not driven yet has no time.
+        foreach (var lap in new[] { 2, 15, 26, 0, -1 }) Assert.All(Lap((car, sector) => board.OfLap(car, lap, sector), 0), time => Assert.True(float.IsNaN(time)));
+        Assert.True(float.IsNaN(board.OfLap(0, 13, 3)));
+    }
+
     [Fact]
     public void A_lap_with_a_missed_border_has_no_sectors_and_no_older_lap_takes_its_place()
     {

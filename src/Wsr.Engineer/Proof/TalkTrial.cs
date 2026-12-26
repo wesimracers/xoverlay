@@ -79,6 +79,9 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
 
     internal IReadOnlyList<TalkScene> Scenes { get; init; } = TalkPaper.Scenes;
 
+    /// <summary>Where the engineer has the sheet of a car from.</summary>
+    public ICarLibrary Cars { get; init; } = NoCars.Instance;
+
     /// <param name="folder">Gets result.md and result.json, renewed after every question, and what the switch "Debug" keeps of a talk.</param>
     /// <param name="worker">Writes down what "Debug" keeps, so it has to live until this is over.</param>
     /// <param name="tell">How far it is.</param>
@@ -104,10 +107,10 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         foreach (var scene in Scenes)
         {
             var own = Own(scene.Language);
-            var lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance);
+            var lab = new SetupLab(NoKnowledge.Instance, Cars, RunAtOnce.Instance);
             lab.Apply(own.SetupLab);
-            using var race = new PlayedRace(scene.Script, scene.IsPractice, lab.Follow);
-            await using var talk = new Seat(race, lab, parts, mouth, own, book, (written, result) => fates.Add(new SentenceFate(written, result.Text, result.Complaint)));
+            using var race = new PlayedRace(scene.Script, scene.IsPractice, lab.Follow, scene.Car);
+            await using var talk = new Seat(race, lab, Cars, parts, mouth, own, book, (written, result) => fates.Add(new SentenceFate(written, result.Text, result.Complaint)));
             foreach (var moment in scene.Moments)
             {
                 talk.Rest();
@@ -186,6 +189,8 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             }
             silent = radio.State == LineState.Silent ? silent + Look : 0;
         }
+        // The box counts down, or it is time to ask how the car feels: what he says of himself in between is no part of an answer.
+        if (said.Exists(static spoken => spoken.Call is null)) said.RemoveAll(static spoken => spoken.Call is not null);
         return (string.Join(' ', said.Select(spoken => spoken.Text)), said is [{ Call: { } call }, ..] ? call.Name : "", ready, first, last);
     }
 
@@ -198,10 +203,10 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         private readonly PitDesk _pits;
         private readonly Director _director;
 
-        public Seat(PlayedRace race, SetupLab lab, EngineerParts parts, Nowhere sound, AppSettings settings, DebugBook book, Action<string, Checked> judged)
+        public Seat(PlayedRace race, SetupLab lab, ICarLibrary cars, EngineerParts parts, Nowhere sound, AppSettings settings, DebugBook book, Action<string, Checked> judged)
         {
             _race = race;
-            var garage = new GarageDesk(lab, () => settings) { Hears = true };
+            var garage = new GarageDesk(lab, () => settings, cars) { Hears = true };
             _rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, BoughtSetups: true, lab.Shelf) { BoughtLaps = true };
             _knows = garage.Knows;
             Radio = new Radio(sound, sound, race, new RadioSetup(parts, sound, settings.Engineer, _rules) { Knows = _knows }) { Book = book, Judged = judged };

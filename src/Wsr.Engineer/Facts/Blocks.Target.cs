@@ -39,11 +39,11 @@ internal sealed partial class Blocks
             WholeLap();
             if (corner.Length == 0)
             {
-                for (var i = 0; i < race.Target.Worst.Count; i++) Compared(race.Target.Worst[i], $"{InCorner}_{i + 1}");
+                for (var i = 0; i < race.Target.Worst.Count; i++) Whole(race.Target.Worst[i], $"{InCorner}_{i + 1}");
                 if (race.Target.Worst.Count == 0) Sheet.Block(InCorner).Word("is", "no corner stands out");
             }
             else if (CornerWords.Of(corner, race.Track) is not { } asked) UnknownCorner();
-            else if (race.Target.Corners.FirstOrDefault(one => one.Corner.Number == asked.Number) is { } found) Compared(found, InCorner);
+            else if (race.Target.Corners.FirstOrDefault(one => one.Corner.Number == asked.Number) is { } found) Whole(found, InCorner);
             else Problem("not_compared", "Both take this bend flat out, so there is nothing to compare: its time belongs to the corner before.");
         }
     }
@@ -97,6 +97,17 @@ internal sealed partial class Blocks
         var asked = float.IsNaN(subject.Place.Fraction) ? race.Track.CornerWith(subject.Place.Turn) : race.Track.CornerAt(subject.Place.Fraction);
         if (asked is null || race.Target.Corners.FirstOrDefault(corner => corner.Corner.Number == asked.Number) is not { } found) Sheet.Word("compared", "no");
         else Compared(found, block);
+    }
+
+    /// <summary>The same for somebody who has asked for this corner: also what both do alike, because that says where it cannot come from, and the speeds themselves.</summary>
+    private void Whole(TargetCorner corner, string block)
+    {
+        Compared(corner, block);
+        if (MathF.Abs(corner.BrakesLater) < FeltMetres) Sheet.Word("brakes", "at the same place");
+        if (MathF.Abs(corner.ThrottleEarlier) < FeltMetres) Sheet.Word("throttle", "at the same place");
+        if (race.Driving.BestAndUsual(corner.Corner.Number) is not var (_, usual) || !float.IsFinite(corner.SlowestFaster)) return;
+        Put("my_slowest", usual.ApexSpeed, FactKind.Speed);
+        Put("target_slowest", usual.ApexSpeed + corner.SlowestFaster, FactKind.Speed);
     }
 
     /// <summary>One corner. Every difference says what the target does. Nobody brakes to the metre: metres come in steps of five.</summary>

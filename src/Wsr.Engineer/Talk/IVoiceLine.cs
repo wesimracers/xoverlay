@@ -38,6 +38,9 @@ public interface IVoiceLine
     /// <summary>The last thing that was said, replaced as a whole.</summary>
     Spoken? Last { get; }
 
+    /// <summary>The language he speaks now, "pt-BR": whoever is asked in another one is ahead of his settings. Empty = that of the settings. Any thread.</summary>
+    string LanguageNow => "";
+
     /// <summary>Will probably be said in some seconds: sentence and sound can be made now, a clip in the AI's voice takes a moment. A newer one takes its place.</summary>
     void Prepare(Call call);
 

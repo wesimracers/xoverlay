@@ -23,6 +23,16 @@ public sealed class CarsTests : WithFolder
 
     // ---- our own data ----
 
+    /// <summary>iRacing lets the crew change more than fuel and tyres. Of some of these settings nothing else is written down, and the garage shows them all the same.</summary>
+    [Theory]
+    [InlineData("ferrari296gt3", "rear-wing front-bar rear-bar")]
+    [InlineData("porsche992cup", "rear-wing front-bar rear-bar")]
+    [InlineData("porsche9922cup", "rear-wing front-bar rear-bar")]
+    [InlineData("bmwm8gte", "front-bar rear-bar")]
+    [InlineData("dallarap217", "rear-wing dive-planes")]
+    [InlineData("bmwm4gt4", "")]
+    public void What_the_crew_can_change_at_a_stop_is_known(string car, string settings) => Assert.Equal(settings, string.Join(' ', new CarLibrary().Find(car)!.InPits));
+
     [Fact]
     public void Our_own_facts_have_no_mistake_in_their_form()
     {

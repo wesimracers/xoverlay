@@ -36,6 +36,7 @@ public sealed class SpeechTests
     [InlineData(Language.Brazil, "Você está em 11º, na 21ª volta, e Um 1:49,6 basta.", "Você está em décimo primeiro, na vigésima primeira volta, e Um quarenta e nove seis basta.")]
     [InlineData(Language.Spain, "Vas 23º y él 35º.", "Vas vigésimo tercero y él treinta y cinco.")]
     [InlineData(Language.Brazil, "Para 1 ou 2 voltas antes, em 1ª.", "Para uma ou duas voltas antes, em primeira.")]
+    [InlineData(Language.Spain, "El MX-5 no lleva alerón.", "El MX cinco no lleva alerón.")]
     [InlineData(Language.English, "", "")]
     [InlineData(Language.English, "** - **", "")]
     public void Any_text_becomes_something_a_voice_can_say(Language language, string written, string spoken) => Assert.Equal(spoken, SpeechText.Clean(written, language));

@@ -6,6 +6,8 @@ namespace Wsr.Core.Race;
 public sealed class SectorBoard(RaceState race) : RaceModule(race)
 {
     public const int MaxSectors = 20;
+    /// <summary>As many laps of a car as anybody can ask for at once.</summary>
+    private const int LapsKept = 12;
     /// <summary>Sectors worth showing, and good laps of the player's class after which the choice is final: columns that change places while driving help nobody.</summary>
     private const int MostShown = 3, LapsToChoose = 10;
     /// <summary>Seconds: how far the sectors may be off the lap time, and how long a lap waits for its time.</summary>
@@ -27,6 +29,9 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     /// the running lap where it is known.
     /// </summary>
     public float Last(int car, int sector) => At(_cars[car]?.Last, sector);
+    /// <summary>Time of a sector on one of the car's newest laps, by the number of the lap: so that two of them can be put side by side. NaN when a border was missed, or when it is too long ago.</summary>
+    public float OfLap(int car, int lap, int sector) =>
+        lap >= 0 && sector >= 0 && sector < Count && _cars[car] is { } sectors && sectors.KeptLaps[lap % LapsKept] == lap ? sectors.Kept[(lap % LapsKept * MaxSectors) + sector] : float.NaN;
     /// <summary>Time of a sector on the car's best lap. NaN when unknown. A lap counts only when its sectors add up to the game's lap time within one second.</summary>
     public float OnBestLap(int car, int sector) => At(_cars[car]?.OnBest, sector);
     /// <summary>The car's fastest time ever in this sector.</summary>
@@ -135,6 +140,12 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
             Array.Fill(sectors.Last, float.NaN);
             return;
         }
+        if (lap.Number >= 0)
+        {
+            var row = lap.Number % LapsKept;
+            sectors.Last.CopyTo(sectors.Kept, row * MaxSectors);
+            sectors.KeptLaps[row] = lap.Number;
+        }
         if ((lap.Marks & LapMarks.Invalid) != 0) return;
         for (var i = 0; i < Count; i++)
             // Through the pits a piece of the track can be shorter.
@@ -207,6 +218,9 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
         public float[] Running = new float[MaxSectors], Done = new float[MaxSectors], Last = new float[MaxSectors];
         public readonly float[] OnBest = new float[MaxSectors], Best = new float[MaxSectors];
         public float BestLap;
+        /// <summary>The sectors of its newest laps, one row for each, and which lap that is.</summary>
+        public readonly float[] Kept = new float[LapsKept * MaxSectors];
+        public readonly int[] KeptLaps = new int[LapsKept];
         /// <summary>The running sector and when it began. / When the car was measured last.</summary>
         public int Sector;
         public double Since, SeenAt;
@@ -224,6 +238,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
         {
             foreach (var times in (ReadOnlySpan<float[]>)[Running, Done, Last, OnBest, Best]) Array.Fill(times, float.NaN);
             BestLap = float.PositiveInfinity;
+            Array.Fill(KeptLaps, -1);
             (Sector, Since, SeenAt, Pits, DonePits, Waiting, EndedAt, Laps) = (-1, double.NaN, double.NaN, 0, 0, false, double.NaN, 0);
         }
     }

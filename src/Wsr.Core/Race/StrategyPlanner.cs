@@ -102,6 +102,24 @@ internal sealed record StintProblem
         return (laps, least);
     }
 
+    /// <summary>What <see cref="CostOf"/> adds up on the road, taken apart: for somebody who wants to know why one plan is dearer than another.</summary>
+    public (float OldTyres, float Weight) OldTyresAndWeight(ReadOnlySpan<Stop> stops, int laps)
+    {
+        var (old, weight, range, age, isNew, next) = (0f, 0f, Range, Age, false, 0);
+        for (var lap = 0; lap < Math.Min(laps, Horizon); lap++)
+        {
+            for (; next < stops.Length && stops[next].After == lap; next++)
+            {
+                range = Math.Max(range, stops[next].Range);
+                if (stops[next].Tyres >= 0) (age, isNew) = (0, true);
+            }
+            if (range == 0) break;
+            (old, weight) = (old + AgeCost(age, isNew), weight + (Weight * (range - 0.5f)));
+            (range, age) = (range - 1, age + 1);
+        }
+        return (old, weight);
+    }
+
     /// <summary>Seconds of the whole plan; infinite when the tank runs dry on the way.</summary>
     public float CostOf(ReadOnlySpan<Stop> stops, int laps)
     {

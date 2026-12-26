@@ -1,5 +1,6 @@
 using System.Globalization;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 
 namespace Wsr.Core.Setup;
 
@@ -37,11 +38,24 @@ internal static class Recipes
         [Feeling.LocksFront] = [("brake-bias", -1), ("brake-pressure", -1)],
         [Feeling.LocksRear] = [("brake-bias", 1), ("brake-pressure", -1)],
         [Feeling.NoTraction] = [("traction-control", 1), ("traction-control-slip", 1), ("traction-control-gain", 1), ("rear-spring", -1), ("rear-bar", -1), ("rear-wing", 1)],
-        [Feeling.Bottoms] = [("front-ride-height", 1), ("rear-ride-height", 1), ("front-heave-spring", 1), ("rear-heave-spring", 1), ("front-packer", 1)],
-        [Feeling.Bouncy] = [("front-fast-bump", -1), ("rear-fast-bump", -1), ("front-heave-spring", 1), ("rear-heave-spring", 1)],
+        [Feeling.Bottoms] = [("front-ride-height", 1), ("rear-ride-height", 1), ("front-heave-spring", 1), ("rear-heave-spring", 1), ("front-packer", 1), ("rear-packer", 1), ("front-bump-gap", -1), ("rear-bump-gap", -1)],
+        [Feeling.Bouncy] = [("front-fast-bump", -1), ("rear-fast-bump", -1), ("front-heave-spring", -1), ("rear-heave-spring", -1)],
         [Feeling.SlowToReact] = [("front-bar", 1), ("front-slow-bump", 1), ("front-toe", -1)],
         // More load, and bars and springs that let the tyres follow the road. The rear first: that is the safe side.
         [Feeling.NoGrip] = [("rear-wing", 1), ("rear-bar", -1), ("front-bar", -1), ("rear-spring", -1), ("front-spring", -1)],
+    };
+
+    /// <summary>Bouncing on the straight comes from the air that sucks the car down and lets go of it again: there it needs height and stiffness. On bumps the same would make it worse.</summary>
+    private static readonly (string Id, int More)[] AgainstTheAir = [("front-ride-height", 1), ("rear-ride-height", 1), ("front-heave-spring", 1), ("rear-heave-spring", 1)];
+
+    /// <summary>With front-wheel drive the wheels that slip are the front ones, and a stiff rear keeps them on the ground.</summary>
+    private static readonly (string Id, int More)[] TractionInFront = [("traction-control", 1), ("front-bar", -1), ("rear-bar", 1), ("front-spring", -1)];
+
+    private static (string Id, int More)[]? CuresOf(Feeling complaint, FeelingPhase phase, CarFacts? car) => complaint switch
+    {
+        Feeling.Bouncy when phase == FeelingPhase.Straight => AgainstTheAir,
+        Feeling.NoTraction when car?.Class == "TCR" => TractionInFront,
+        _ => Cures.GetValueOrDefault(complaint),
     };
 
     /// <summary>What lets a wheel follow a kerb when there is less of it: the damping of quick moves, as iRacing's manuals say, then the bar that ties it to the other wheel, then the spring.</summary>
@@ -59,16 +73,19 @@ internal static class Recipes
     }
 
     /// <summary>What is worth trying, the most promising first. Without a complaint: the car's settings in the recommended order.</summary>
-    public static IReadOnlyList<Contender> Propose(SetupSheet sheet, CarFacts? car, Feeling complaint, FeelingPhase phase, Func<string, float>? learned = null)
+    /// <param name="speed">How fast the corners are in which it bothers him, null when he has not said it.</param>
+    public static IReadOnlyList<Contender> Propose(SetupSheet sheet, CarFacts? car, Feeling complaint, FeelingPhase phase, Func<string, float>? learned = null, CornerSpeed? speed = null)
     {
         var lines = Offered(sheet);
         IEnumerable<(SetupLine Line, int Up)> wanted;
         if (phase == FeelingPhase.Kerbs && complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy && Softer(complaint == Feeling.Understeer ? "front" : "rear") is { Count: > 0 } softer)
             wanted = softer;
         else if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
-            wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car));
-        else if (Cures.TryGetValue(complaint, out var cures))
-            wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
+            // While he brakes nothing is as quick and as sure as the bias, and he can turn it back from the seat.
+            wanted = ForSpeed(lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car)), speed)
+                .OrderBy(pair => phase is not (FeelingPhase.Braking or FeelingPhase.Entry) || pair.Line.Meaning.Id != "brake-bias");
+        else if (CuresOf(complaint, phase, car) is { } cures)
+            wanted = ForSpeed(cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More))), complaint == Feeling.NoGrip ? speed : null);
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
         return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && MayGo(sheet, pair.Line.Meaning.Id, -1, car))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
@@ -76,6 +93,18 @@ internal static class Recipes
         // The end that jumps on them. A lower car or another wing would only change how it drives everywhere else.
         List<(SetupLine Line, int Up)> Softer(string end) =>
             [.. OverKerbs.SelectMany(part => lines.Where(line => line.Meaning.Id == end + part)).Select(line => (line, Up: -UpForMore(line, SetupDifference.FactsOf(line, car)))).Where(pair => pair.Up != 0)];
+    }
+
+    /// <summary>In a slow corner there is hardly any downforce: whoever takes off wing against a push there has the push and less grip everywhere else. In fast ones wing and heights come first.</summary>
+    private static IEnumerable<(SetupLine Line, int Up)> ForSpeed(IEnumerable<(SetupLine Line, int Up)> wanted, CornerSpeed? speed) => speed is not (CornerSpeed.Slow or CornerSpeed.Fast) ? wanted
+        : wanted.OrderBy(pair => pair.Line.Meaning.Area is Area.Wing or Area.RideHeight == (speed == CornerSpeed.Slow));
+
+    /// <summary>Which way a setting helps: 1 = more of it, -1 = less, 0 = it does not belong to that, or it differs from car to car.</summary>
+    internal static int Helps(string id, Feeling complaint, FeelingPhase phase, CarFacts? car = null)
+    {
+        if (phase == FeelingPhase.Kerbs) return OverKerbs.Any(part => id.EndsWith(part, StringComparison.Ordinal)) ? -1 : 0;
+        if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy) return Balance.TryGetValue(id, out var balance) ? InPhase(phase, balance.Entry, balance.Middle, balance.Exit) * (complaint == Feeling.Understeer ? 1 : -1) : 0;
+        return CuresOf(complaint, phase, car) is { } cures && Array.Find(cures, cure => cure.Id == id) is { Id: not null } known ? known.More : 0;
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
@@ -277,6 +306,10 @@ internal static class Recipes
         }
         return Balance.TryGetValue(line.Meaning.Id, out var balance) ? InPhase(phase, balance.Entry, balance.Middle, balance.Exit) * oversteer * (line.HasRealUnit ? 1 : (int)(facts?.Amount ?? Direction.Unknown)) : 0;
     }
+
+    /// <summary>1 when more of this setting is a higher number on this car, -1 when it is a lower one, 0 when nobody knows, or when the car has no such thing.</summary>
+    public static int WayOf(SetupSheet sheet, string id, CarFacts? car) =>
+        Offered(sheet).FirstOrDefault(line => line.Meaning.Id == id) is not { } line ? 0 : id.EndsWith("-camber", StringComparison.Ordinal) ? -1 : UpForMore(line, SetupDifference.FactsOf(line, car));
 
     /// <summary>For the whole corner a setting counts only when it does the same in all phases where it does anything.</summary>
     private static int InPhase(FeelingPhase phase, int entry, int middle, int exit) => phase switch

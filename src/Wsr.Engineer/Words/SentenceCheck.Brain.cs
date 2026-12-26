@@ -550,6 +550,7 @@ public sealed partial class SentenceCheck
             if (isOrder ? Find(clause, "maybe") is not null || IsCondition(clause) || FirstActor(clause[..from]) == Actor.Other || SentenceAround(read, at).Exists(part => Find(part.Items, "my-view") is not null)
                 : IsSupposed(read, at, from) || ((word & WouldBeKnown) == 0 && Find(clause, "past") is not null)) continue;
             if (word is Claim.Closing or Claim.Growing or Claim.Steady or Claim.Gaining or Claim.Losing && IsAdvice(clause, from)) continue;
+            if (word is Claim.Closing or Claim.Growing or Claim.Steady && view.Names == 0 && IsOfHisTimes(read, at, view.Own, from, to)) continue;
             if (word is Claim.FasterNow or Claim.SlowerNow && Find(clause, "the-target") is not null)
             {
                 // The target lap is no car. Where he loses time to it, it is the quicker one.
@@ -619,6 +620,14 @@ public sealed partial class SentenceCheck
 
     /// <summary>"Close the gap", "cola nele", "abre um pouco": that says what to do, and not how it is. "Closing, three tenths a lap" does.</summary>
     private bool IsAdvice(List<Item> clause, int from) => from == 0 && _lexicon["tells"].Contains(clause[0].Word) && !clause.Exists(item => IsKind(item, FactKind.SecondsPerLap));
+
+    /// <summary>"Best lap 1:33.8, and coming down all evening": his lap times go down there, and no gap, as long as neither a gap nor anybody else is named.</summary>
+    private bool IsOfHisTimes(Sentence read, int at, Subject own, int from, int to)
+    {
+        var clause = read.Clauses[at].Items;
+        return ActorOf(clause, from, to) != Actor.Other && Find(clause, "gaps") is null && Find(clause, "you-object") is null && Find(clause, "him-object") is null
+            && ((own & Meaning.WhichLap) != 0 || SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.LapTime))));
+    }
 
     /// <summary>"Moreau is behind you" when he is ahead, "he still has to stop" when he has not.</summary>
     private void CheckWhere(Sentence read, int at, Subject about, Actor before, List<Problem> problems)

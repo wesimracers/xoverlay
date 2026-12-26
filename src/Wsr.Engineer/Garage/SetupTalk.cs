@@ -259,7 +259,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             return;
         }
         // Whoever tests already is not asked how the car feels.
-        _hasSpoken |= now.Phase != TestPhase.Done;
+        if (now.Phase != TestPhase.Done) (_hasSpoken, _advised) = (true, null);
         if (now is { Run: > 1, IsWayBack: false }) _onTrial = now.Setup;
         _hasAgreed = before?.Phase == TestPhase.Choose;
         var isOtherRun = before is null || before.Number != now.Number || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);

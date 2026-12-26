@@ -1,5 +1,6 @@
 using Wsr.Core.Doctor;
 using Wsr.Core.History;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -44,6 +45,8 @@ internal sealed record EngineerSurroundings
     public Action Shown { get; init; } = static () => { };
     /// <summary>For what he asks to be different in the program itself. Null = the engineer cannot do that.</summary>
     public IAppHands? Hands { get; init; }
+    /// <summary>What he wants his engineer to know in every talk.</summary>
+    public DriverBook Notes { get; init; } = new();
     /// <summary>For a driver who sits before no game and would see nothing on a card: one sentence, and a click on it opens his page. Any thread.</summary>
     public Action<string> Tell { get; init; } = static _ => { };
 }
@@ -105,7 +108,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         Tell(setup);
     }
 
-    private Knowledge Knows => _with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows;
+    private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines };
 
     public LineState State => _radio.State;
 

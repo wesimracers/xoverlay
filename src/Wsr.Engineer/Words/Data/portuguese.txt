@@ -324,6 +324,8 @@ pressure = pressao | pressoes | psi | kpa | # bar | calibragem | calibra | libra
 pressure-change = baix~ | sobe | subir | suba | aument~ | diminu~ | reduz~ | coloca | colocar | por | tira | tirar | tire | menos | mais | ajusta | ajustar | ajuste | mexe | mexer | usa | usar | calibra | calibrar | testa | testar
   | tenta | tentar | precisa | # | alta | altas | baixas | alto | demais
 other-pressure = volante | pedal | oleo | combustivel | freio | travao | travoes | agua | ar | sob | mantem | mantenha | faz pressao | sem pressao | nele | no carro | no de | em voce | em ti | sobre | mete pressao | na pressao | pressao no | pressao do | turbo | atmosferica
+one-pressure = pressao
+foot-or-air = pedal | pe | pes | freio | freios | freada | freia | frear | travao | travoes | travagem | travar | aerodinamica | aerodinamico | ar | downforce
 change-it = baixa | baixe | baixar | sobe | suba | subir | aumenta | aumente | reduz | reduza | tira | tire | ajusta | ajuste | baixa-as | sobe-as
 pretends = apertei | pressionei | carreguei | ativei | mudei | alterei | ajustei | configurei | coloquei | regulei | avisei | chamei a equipe | chamei a equipa | mandei | enviei | ja pedi | abri o radio | vou apertar | vou carregar | vou mudar | vou alterar | vou ajustar
   | vou configurar | vou enviar | vou mandar | vou chamar a equipe | vou chamar a equipa | deixa que eu aperto | a equipe esta pronta | a equipa esta pronta
@@ -814,6 +816,8 @@ garage.middle = ^ meio $ | no meio | pelo meio | meio de curva | meio da curva |
 garage.exit = saida | saidas | na saida | acelerando | quando acelero | quando eu acelero | ao acelerar | saindo da curva | no acelerador | retomada | quando dou acelerador | quando volto a acelerar | aceleracao
 garage.straight = reta | retas | em linha reta | pista aberta | rodas retas | volante reto | volante direito | asfalto
 garage.kerbs = zebra | zebras | corretor | corretores | lancil | lancis
+garage.slow-corners = curva~ lenta~ | curva~ mais lenta~ | curva~ de baixa | baixa velocidade | nas lentas | nas mais lentas | parte~ lenta~ | trecho~ lento~ | grampo~ | cotovelo~ | gancho~ | chicane~
+garage.fast-corners = curva~ rapida~ | curva~ mais rapida~ | curva~ de alta | alta velocidade | nas rapidas | nas mais rapidas | nas de alta | parte~ rapida~ | trecho~ rapido~ | curvao | curvoes
 garage.everywhere = todo lugar | todo o lado | todas as curvas | em todas | sempre | tempo todo | toda curva | em geral | no geral
 garage.before = antes | antes de acelerar | o primeiro | a primeira | primeiro | primeira
 garage.after = depois | depois de acelerar | o segundo | a segunda | segundo | segunda

@@ -92,6 +92,23 @@ public sealed class DrivingTests
         Assert.InRange(summary.BrakePointSpread, 0, 3);
     }
 
+    /// <summary>"Compare my last two laps": only the corner that has made the difference, and only on the lap on which it did.</summary>
+    [Fact]
+    public void Two_laps_side_by_side_differ_where_he_got_slower_and_nowhere_else()
+    {
+        var plant = new Plant(PlantKind.SlowPlace, 460, 9999, 0, 0.47f, 0.02f, 0.06f);
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp, plant));
+        var found = new List<(CornerPass Now, CornerPass Before)>();
+        for (var laps = 2; laps < 8; laps++)
+        {
+            evening.RunLaps(laps + 0.2);
+            Assert.All(evening.Race.Driving.AgainstTheLapBefore, two => Assert.Equal((two.Now.Corner, two.Now.Lap - 1, evening.Race.Driving.LastLap!.Lap), (two.Before.Corner, two.Before.Lap, two.Now.Lap)));
+            found.AddRange(evening.Race.Driving.AgainstTheLapBefore);
+        }
+        var (now, before) = Assert.Single(found);
+        Assert.Equal((6, evening.Truth.PerLap(0, plant).Seconds), (now.Corner, now.Time - before.Time), (one, other) => one.Item1 == other.Item1 && MathF.Abs(one.Item2 - other.Item2) < 0.04f);
+    }
+
     [Fact]
     public void A_car_ahead_other_weather_and_a_full_tank_are_not_compared_with_the_best_pass()
     {

@@ -34,12 +34,15 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         FeelingPhase.Braking, FeelingPhase.Entry, FeelingPhase.Middle, FeelingPhase.Exit, FeelingPhase.Kerbs, FeelingPhase.Straight,
     }.Select(phase => (GarageFacts.NameOf(phase), phase))];
 
+    private static readonly (string Name, CornerSpeed? Speed)[] Speeds = [("all", null), ("slow", CornerSpeed.Slow), ("medium", CornerSpeed.Medium), ("fast", CornerSpeed.Fast)];
+
     /// <summary>Always the same list in the same order, so the services can cache it.</summary>
     public static IReadOnlyList<ToolSpec> All { get; } =
     [
         Lookups.Tool(SetupName, "The setup: what is on the car, what is worth changing against a complaint and why, what the tests of all evenings have shown, what he felt and whether the data shows it too.",
             Lookups.Choice("about", "", "setup_on_the_car", "what_to_change", "test_results", "what_he_felt"),
-            Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)])),
+            Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)]),
+            Lookups.Choice("corners", "How fast the corners are in which it bothers him, his turn in \"turn\" says it too. In slow ones other things help than in fast ones.", [.. Speeds.Select(one => one.Name)])),
         Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.",
             Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
         PastRaceTalk.PartOfIt,
@@ -53,6 +56,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public static IEnumerable<string> PhaseNames => Phases.Select(one => one.Name);
 
     private static string Plain(string name) => name.Trim().Replace(' ', '_').Replace('-', '_').ToLowerInvariant();
+
+    private (CarFacts? Car, string Text) _sheet;
 
     /// <summary>He has asked for the manual, on the steady clock.</summary>
     public double AskedForManual { get; set; } = double.NegativeInfinity;
@@ -90,6 +95,14 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         return found.Task;
     }
 
+    /// <summary>What is known about his car, empty when that is nothing. It is written once and then only given out: with every question the same, or the services could not keep it.</summary>
+    public string CarSheetOf(RaceInfo info)
+    {
+        if (cars.Find(info.PlayerCar.Path) is not { } car) return "";
+        if (!ReferenceEquals(_sheet.Car, car)) _sheet = (car, CarSheet.Of(car));
+        return _sheet.Text;
+    }
+
     private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Answer from what you have and what you know yourself.");
 
     /// <summary>The setup that is on the car, with its values where they may be told.</summary>
@@ -117,7 +130,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         else sheet.Word("numbers", "the game does not show them");
         switch (asked.Text("about"))
         {
-            case "what_to_change": Ideas(sheet, info, known, FeelingOf(asked.Text("complaint")), PhaseOf(asked.Text("where"))); break;
+            case "what_to_change": Ideas(sheet, info, known, FeelingOf(asked.Text("complaint")), PhaseOf(asked.Text("where")), Array.Find(Speeds, one => one.Name == Plain(asked.Text("corners"))).Speed); break;
             case "test_results": Results(sheet, known); break;
             case "what_he_felt": Felt(sheet, known); break;
             default:
@@ -135,17 +148,16 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 
     private static string Key(string id) => id.Replace('-', '_');
 
-    /// <summary>The same list that the engineer proposes himself, with what each of it does on this car: so that he can say why.</summary>
-    private void Ideas(FactSheet sheet, RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where)
+    /// <summary>The same list that the engineer proposes himself, with its values as the garage shows them. What each of it does stands in the sheet of his car.</summary>
+    private void Ideas(FactSheet sheet, RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where, CornerSpeed? speed)
     {
         sheet.Feel(complaint, where);
-        if (lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where) is not { } plan)
-        {
-            sheet.Block("change").Word("known", "none that helps against that on this car");
-            return;
-        }
-        var facts = cars.Find(info.PlayerCar.Path);
-        foreach (var (number, step) in plan.Plan.Steps.Where(step => step.Number % 2 == 0).DistinctBy(step => step.Setup).Take(MostIdeas).Index())
+        var plan = lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where, speed: speed);
+        List<TestStep> steps = [.. (plan?.Plan.Steps ?? []).Where(step => step.Number % 2 == 0).DistinctBy(step => step.Setup).Take(MostIdeas)];
+        var others = OnTheOtherHand(info, known, complaint, where, [.. steps.SelectMany(step => step.Changes).Select(change => change.SettingId)]);
+        if (others.Length > 0) sheet.Block("also").Word("helps", others).Word("but", "which way their numbers go nobody knows on this car: he has to look or to try");
+        if (steps.Count == 0 && others.Length == 0) sheet.Block("change").Word("known", "none that helps against that on this car");
+        foreach (var (number, step) in steps.Index())
         {
             sheet.Block($"change_{number + 1}");
             if (step.Changes.Count == 0)
@@ -153,13 +165,29 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
                 sheet.Word("numbers", "restricted, the list is on his screen");
                 break;
             }
-            sheet.ToDo(step.Changes);
+            var main = step.Changes[0];
+            sheet.Change("change", main).Word("setting", Key(main.SettingId)).Setting("from", main.From).Setting("to", main.To);
             if (step.Changes.Count > 1) sheet.Word("goes_with", InWords(step.Changes.Skip(1)));
-            if (facts?.Settings.FirstOrDefault(setting => setting.Id == step.Changes[0].SettingId) is { } about) sheet.Read("does", $"{about.Effect} {about.Note}".Trim(), 240);
             sheet.Read("pay_attention_to", step.Feel, 120);
         }
         Suiting(sheet, known);
         if (known.ManualOrder.Count > 0) sheet.Block("manual").Word("order", string.Join(", ", known.ManualOrder.Take(MostIdeas)));
+    }
+
+    /// <summary>
+    /// What would help as well, but which way its number goes on this car nobody has written down: the clicks of a bar, for example. The app itself never proposes such a thing. A brain may
+    /// say what it shall do, and that he has to find the way.
+    /// </summary>
+    private string OnTheOtherHand(RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where, HashSet<string> offered)
+    {
+        var car = cars.Find(info.PlayerCar.Path);
+        var facts = car?.Settings ?? [];
+        var there = (known.OnCar?.Settings ?? []).Where(setting => setting.Id.Length > 0 && !setting.IsReading).Select(setting => setting.Id).Concat(facts.Select(setting => setting.Id)).Distinct();
+        return string.Join(", ", there.Where(id => !offered.Contains(id) && (facts.FirstOrDefault(setting => setting.Id == id)?.Amount ?? Direction.Unknown) == Direction.Unknown && IsInClicks(id))
+            .Select(id => (Id: id, More: SetupLab.Helps(id, complaint, where, car))).Where(one => one.More != 0).Select(one => $"{(one.More > 0 ? "stiffer" : "softer")} {Key(one.Id)}"));
+
+        // What has a real unit is no riddle: N/mm, millimetres and degrees go the same way on every car.
+        static bool IsInClicks(string id) => id.EndsWith("-bar", StringComparison.Ordinal) || id.EndsWith("-bump", StringComparison.Ordinal) || id.EndsWith("-rebound", StringComparison.Ordinal);
     }
 
     private static void Results(FactSheet sheet, LabForAi known)
@@ -273,7 +301,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         // "Your best lap" is an answer too.
         var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).ToHashSet();
         // His laps, his sectors, and where he loses against himself, the others and the target lap.
-        string[] about = ["lap_", "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
+        string[] about = ["lap_", Blocks.LastLapAgainst, "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
         foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))
             && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);

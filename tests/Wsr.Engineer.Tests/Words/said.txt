@@ -27,7 +27,11 @@ pt-BR | Perco a traseira quando acelero. | Oversteer Exit
 pt-PT | Demora a mudar de direção. | SlowToReact Everywhere
 es-ES | Pierdo el morro en medio de la curva. | Understeer Middle
 es-419 | Tarda en cambiar de dirección. | SlowToReact Everywhere
-en | I get wheelspin out of the slow corners | NoTraction Exit
+en | I get wheelspin out of the slow corners | NoTraction Exit, slow corners
+en | It pushes in the slow corners. | Understeer Everywhere, slow corners
+en | The front washes out mid corner in the fast stuff | Understeer Middle, fast corners
+en | In the hairpin the rear steps out on the throttle | Oversteer Exit, slow corners
+en | It understeers in slow and fast corners. | Understeer Everywhere
 en | It bottoms out on the straight | Bottoms Straight
 en | The car bounces over the kerbs | Bouncy Kerbs
 en | It's very nervous on turn-in | Snappy Entry, a lot
@@ -77,7 +81,12 @@ pt-BR | Sai de frente no meio da curva | Understeer Middle
 pt-BR | A traseira escapa quando eu acelero | Oversteer Exit
 pt-BR | Tá muito solto na entrada | Oversteer Entry, a lot
 pt-BR | O carro tá arisco | Snappy Everywhere
-pt-BR | Não traciona nas curvas lentas | NoTraction Everywhere
+pt-BR | Não traciona nas curvas lentas | NoTraction Everywhere, slow corners
+pt-BR | Sai de frente nas curvas de alta. | Understeer Everywhere, fast corners
+pt-BR | Nas lentas sai de traseira na saída | Oversteer Exit, slow corners
+pt-PT | Foge de frente nas curvas rápidas. | Understeer Everywhere, fast corners
+es-ES | Subvira en las curvas lentas | Understeer Everywhere, slow corners
+es-419 | Se va de atrás en las curvas rápidas. | Oversteer Everywhere, fast corners
 pt-BR | Instável na freada | UnstableBraking Everywhere
 pt-BR | Instável pro | UnstableBraking Everywhere
 pt-BR | Tá raspando no chão na reta | Bottoms Straight
@@ -141,7 +150,7 @@ es-419 | ¿Se puede arreglar eso? | test, question
 en | The rear is loose on entry, and it pushes on exit | Oversteer Entry
 en | It's fine | nothing
 en | nothing special, let's say an hour | 60 min, nothing
-en | It slides at the back in the fast corners | Oversteer Everywhere
+en | It slides at the back in the fast corners | Oversteer Everywhere, fast corners
 en | Neither | unsure
 en | baseline | default
 pt-PT | Fica com ela. | keep

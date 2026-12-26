@@ -102,10 +102,12 @@ internal sealed class Parts : IDisposable
         var oldApps = new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks));
         ChatService? chat = null;
         WorkshopDesk? workshop = null;
-        var hands = new AppHands(app, app.Post, () => workshop!);
+        var notes = new DriverBook(Path.Combine(ownFolder, DriverBook.FileName));
+        app.Offer(notes);
+        var hands = new AppHands(app, app.Post, () => workshop!, notes);
         engineer = new EngineerService(new EngineerSurroundings
         {
-            Hands = hands,
+            Hands = hands, Notes = notes,
             Dictates = () => chat?.Dictates == true, Book = Debug, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {

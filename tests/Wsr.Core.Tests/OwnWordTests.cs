@@ -1,4 +1,5 @@
 using Wsr.Core.Knowledge;
+using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Tests;
@@ -96,6 +97,61 @@ public sealed class OwnWordTests : WithFolder
         // Where nobody knows which way the clicks count, they are left out. And everywhere else it is the balance, as before.
         Assert.Equal([$"{end}-bar", $"{end}-spring"], Recipes.Propose(sheet, Facts, complaint, FeelingPhase.Kerbs).Select(idea => idea.SettingId));
         Assert.DoesNotContain("fast-bump", Recipes.Propose(sheet, car, complaint, FeelingPhase.Exit)[0].SettingId, StringComparison.Ordinal);
+    }
+
+    /// <summary>"It pushes in the slow corners" had led to less wing first: there is hardly any downforce there that could be moved.</summary>
+    [Theory]
+    [InlineData(Feeling.Understeer)]
+    [InlineData(Feeling.Oversteer)]
+    [InlineData(Feeling.NoGrip)]
+    public void In_slow_corners_bars_and_springs_come_first_and_in_fast_ones_wing_and_heights(Feeling complaint)
+    {
+        var all = Ideas(null);
+        foreach (var speed in new[] { CornerSpeed.Slow, CornerSpeed.Fast })
+        {
+            var ideas = Ideas(speed);
+            Assert.Equal(speed == CornerSpeed.Fast, IsAir(ideas[0]));
+            Assert.Equal(speed == CornerSpeed.Slow, IsAir(ideas[^1]));
+            // The same things in another order, and among their like as before.
+            Assert.Equal([.. all.Where(IsAir), .. all.Where(id => !IsAir(id))], (string[])[.. ideas.Where(IsAir), .. ideas.Where(id => !IsAir(id))]);
+        }
+        Assert.Equal(all, Ideas(CornerSpeed.Medium));
+
+        string[] Ideas(CornerSpeed? speed) => [.. Recipes.Propose(Gt3(), Facts, complaint, FeelingPhase.Middle, speed: speed).Select(idea => idea.SettingId)];
+        static bool IsAir(string id) => id.EndsWith("-wing", StringComparison.Ordinal) || id.EndsWith("ride-height", StringComparison.Ordinal);
+    }
+
+    /// <summary>The bias is what he can turn himself, at once, and back again.</summary>
+    [Theory]
+    [InlineData(FeelingPhase.Braking, true)]
+    [InlineData(FeelingPhase.Entry, true)]
+    [InlineData(FeelingPhase.Middle, false)]
+    [InlineData(FeelingPhase.Exit, false)]
+    public void While_he_brakes_the_bias_comes_first(FeelingPhase phase, bool isFirst)
+    {
+        Assert.Equal(isFirst, Recipes.Propose(Gt3(), Facts, Feeling.Oversteer, phase)[0].SettingId == "brake-bias");
+        Assert.Equal(isFirst, Recipes.Propose(Gt3(), Facts, Feeling.Understeer, phase, speed: CornerSpeed.Fast)[0].SettingId == "brake-bias");
+    }
+
+    /// <summary>On the straight the air sucks the car down and lets go of it again: height and stiffness. On bumps the same made it worse.</summary>
+    [Fact]
+    public void Against_bouncing_the_springs_get_stiffer_on_the_straight_and_softer_on_bumps()
+    {
+        Assert.Equal((-1, 1), (Recipes.Helps("front-heave-spring", Feeling.Bouncy, FeelingPhase.Everywhere), Recipes.Helps("front-heave-spring", Feeling.Bouncy, FeelingPhase.Straight)));
+        Assert.Equal((0, 1), (Recipes.Helps("rear-ride-height", Feeling.Bouncy, FeelingPhase.Everywhere), Recipes.Helps("rear-ride-height", Feeling.Bouncy, FeelingPhase.Straight)));
+    }
+
+    [Fact]
+    public void With_front_wheel_drive_traction_comes_from_a_softer_front_and_a_stiffer_rear()
+    {
+        foreach (var (kind, front, rear) in new[] { ("GT3", 0, -1), ("TCR", -1, 1) })
+        {
+            var ideas = Recipes.Propose(Gt3(), Facts with { Class = kind }, Feeling.NoTraction, FeelingPhase.Exit);
+            Assert.Equal((front, rear), (More("front-bar"), More("rear-bar")));
+
+            // More of it, whichever way the numbers of this car count.
+            int More(string id) => (ideas.FirstOrDefault(idea => idea.SettingId == id)?.Up ?? 0) * Recipes.WayOf(Gt3(), id, Facts);
+        }
     }
 
     // ---- the page ----

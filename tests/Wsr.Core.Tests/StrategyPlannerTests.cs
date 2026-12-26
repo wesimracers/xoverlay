@@ -41,6 +41,25 @@ public sealed class StrategyPlannerTests
             }
     }
 
+    /// <summary>Why one stop is dearer than two: the parts have to add up to the whole, or he explains it with a number that is not there.</summary>
+    [Fact]
+    public void What_a_plan_costs_is_the_sum_of_stops_old_tyres_and_weight()
+    {
+        var problem = new StintProblem { Laps = 60, Range = 18, Full = 25, Age = 7, Life = 14, NewLife = 30, Lane = 31, FillLap = 0.6f, FourTyres = 19, Fade = 0.03f, Weight = 0.035f, Warming = 1.5f };
+        foreach (var stops in new Stop[][] { [new(18, 25, 0), new(43, 17, 0)], [new(12, 25, -1), new(30, 25, 0), new(50, 10, 0)], [new(0, 25, 0), new(20, 25, 0), new(40, 20, -1)] })
+        {
+            var (tyres, weight) = problem.OldTyresAndWeight(stops, problem.Laps);
+            var (range, pits, lap) = (problem.Range, 0f, 0);
+            foreach (var stop in stops)
+            {
+                (range, lap) = (range - (stop.After - lap), stop.After);
+                (pits, range) = (pits + problem.StopCost(Math.Max(0, stop.Range - range), stop.Tyres >= 0), Math.Max(range, stop.Range));
+            }
+            Assert.Equal(problem.CostOf(stops, problem.Laps), pits + tyres + weight, 0.02f);
+            Assert.True(tyres > 0 && weight > 0);
+        }
+    }
+
     /// <summary>The costs of all plans with so many stops: every lap, every amount of fuel, every choice of tyres. A stop at which nothing is done is none.</summary>
     private static IEnumerable<float> Everything(StintProblem problem, int laps, int count, Stop[] stops)
     {

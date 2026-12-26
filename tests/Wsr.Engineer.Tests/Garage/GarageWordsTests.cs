@@ -72,6 +72,7 @@ public sealed class GarageWordsTests
         if (words.Any(Says.No)) parts.Add("no");
         if (words.Any(Says.Question)) parts.Add("question");
         if (words.Strength != 2) parts.Add(words.Strength == 1 ? "a little" : "a lot");
+        if (words.Speed is { } speed) parts.Add($"{speed} corners".ToLowerInvariant());
         return string.Join(", ", parts);
     }
 }

@@ -13,8 +13,14 @@ internal sealed record TalkQuestion(string Text, string Meant, float Certainty =
 /// <param name="IsOut">He has left his car.</param>
 internal sealed record TalkMoment(string Name, double At, IReadOnlyList<TalkQuestion> Questions, bool IsOut = false);
 
+/// <summary>A real car, so that the engineer has its sheet in front of him.</summary>
+/// <param name="Path">As the game calls it.</param>
+/// <param name="Setup">Invented, in the words of its garage: "Chassis/Rear/ArbBlades=3|...". Empty = the game shows none.</param>
+internal sealed record TalkCar(string Path, string Name, string Setup);
+
 /// <param name="Language">The one he has chosen. In between he may speak another one.</param>
-internal sealed record TalkScene(string Name, string Language, DemoScript Script, bool IsPractice, IReadOnlyList<TalkMoment> Moments);
+/// <param name="Car">Null = the invented one, about which nothing is known.</param>
+internal sealed record TalkScene(string Name, string Language, DemoScript Script, bool IsPractice, IReadOnlyList<TalkMoment> Moments, TalkCar? Car = null);
 
 /// <summary>
 /// What the engineer is asked when he is put on trial: what a driver really says, short questions and long ones, some that build on the answer before, some misheard,
@@ -91,5 +97,19 @@ internal static class TalkPaper
                 new("Faz um resumo do meu treino.", "a summary of the practice: laps, best time, where the time is"),
             ], IsOut: true),
         ]),
+        new("Setup", "en", new DemoScript { Field = [(Gt3, 3)], Player = 0, RaceSeconds = 5400, Seed = 73 }, IsPractice: true,
+        [
+            new("in the garage", 1500,
+            [
+                new("It pushes in the slow corners. What do we change?", "one change: the front bar softer or the front springs softer, not the wing; how he will notice it"),
+                new("Why that and not the wing?", "in slow corners there is little downforce"),
+                new("The front bar is on four. Is five softer or stiffer?", "his sheet does not say it for this car: he has to look in the garage or try it"),
+                new("And in the fast corners the rear is nervous.", "more rear wing, or the rear lower, with what keeps the balance"),
+                new("What does more preload do on this car?", "calmer when he lifts and brakes, steps out more suddenly on the throttle"),
+                new("Quando eu freio forte a traseira sai. O que eu faço?", "in Portuguese: brake bias to the front, shift down later, brake in a straight line"),
+                new("My next race has a fixed setup. What can I still do about the push?", "brake bias, ABS, traction control, and how to drive it"),
+                new("How many laps do I need to know whether it is better?", "three to five without a mistake on each, then the old one again; a few tenths are chance"),
+            ], IsOut: true),
+        ], new TalkCar("bmwm4gt3", "BMW M4 GT3 EVO", PlayedRace.Setup)),
     ];
 }

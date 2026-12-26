@@ -308,6 +308,8 @@ pressure = pressure | pressures | psi | kpa | # bar
 pressure-change = lower | raise | drop | increase | reduce | add | let | try | go | up | down | take | put | set | bleed | need | higher | less | more | start | adjust | change | should | run | off | out | use | want | #
   | high | low | too
 other-pressure = steering | pedal | fade | trail | oil | fuel | brake | water | air | under | pile | keep | put * on @ | on him | on you | no | from behind | the pressure on | apply~ | putting | pile on | feeling | point~ | turbo | boost | barometric
+one-pressure = pressure
+foot-or-air = pedal | foot | feet | toes | brake | brakes | braking | aerodynamic | air | downforce
 change-it = drop them | drop it | lower them | lower it | raise them | raise it | bring them | bring it | reduce them | increase them | adjust them | set them | take some out | let some out | bleed | take # out | add #
 pretends = i pressed | i have pressed | i changed | i have changed | i set | i have set | i adjusted | i have adjusted | i moved | i turned | i activated | i switched | i told the crew | i told the team | i have told
   | i called the crew | i sent | i have sent | i opened | i have opened | i will press | i will set | i will change | i will adjust | i will switch | i will send | let me press | let me set | let me change | i am pressing
@@ -788,6 +790,8 @@ garage.middle = middle | mid corner | mid | apex | apexes | centre | center | st
 garage.exit = exit | exits | corner exit | on the way out | on power | on throttle | on the throttle | on the gas | under power | out-of * corner~ | out-of corner~ | coming out | accelerat~ | back on the throttle | back on the gas
 garage.straight = straight | straights | front straight | back straight | front stretch | back stretch | straight line | open road | the road | road
 garage.kerbs = kerb | kerbs | curb | curbs
+garage.slow-corners = slow corner~ | slow and fast | slower corner~ | slowest corner~ | slow turn~ | slow stuff | slow speed corner~ | slow ones | slow bits | slow section~ | low speed | hairpin~ | tight corner~ | chicane~
+garage.fast-corners = fast corner~ | fast and slow | faster corner~ | fastest corner~ | fast turn~ | fast stuff | fast ones | fast bits | fast section~ | quick corner~ | quicker corner~ | quick turn~ | quick stuff | high speed | sweeper~
 garage.everywhere = everywhere | all the time | every corner | all corners | in general | generally
 garage.before = before | the first one | first | first one | before it
 garage.after = after | the second one | second | second one | after it | afterwards

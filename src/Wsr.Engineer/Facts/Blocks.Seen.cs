@@ -23,16 +23,48 @@ internal sealed partial class Blocks
             Put("lap_time", lap.Time, FactKind.LapTime);
             if (lap.FuelUsed > 0) Put("fuel_used", lap.FuelUsed, FactKind.Litres, 2);
             if (lap.EnergyUsed > 0) Put("energy_used", lap.EnergyUsed, FactKind.Percent, 1);
+            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 1);
             Word("does_not_count", WhyNot(lap.Marks));
         }
+        LastTwo();
         if (race.Info.Driver(race.Me) is not { } me) return;
         foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
         {
             Sheet.Block($"sector_{number + 1}");
+            Word("turns", TurnsIn(sector));
             Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 1);
             Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 1);
             Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 1);
             Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 1);
+        }
+    }
+
+    /// <summary>"T1 to T4": so that somebody who asks about a sector hears of its corners. Null where the game does not say where a sector begins.</summary>
+    private string? TurnsIn(int sector)
+    {
+        var starts = race.Info.Track.SectorStarts;
+        if (starts.Count != race.Sectors.Count || sector >= starts.Count) return null;
+        var (from, to) = (starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);
+        var turns = race.Track.Corners.Where(corner => corner.Official > 0 && corner.Apex >= from && corner.Apex < to).Select(corner => corner.Official).Distinct().ToList();
+        return turns.Count == 0 ? null : turns.Count == 1 ? $"T{turns[0]}" : $"T{turns[0]} to T{turns[^1]}";
+    }
+
+    /// <summary>Beginning of the blocks that say what was quicker or slower than on the lap before.</summary>
+    internal const string LastLapAgainst = "last_lap_against";
+
+    /// <summary>His last lap beside the one right before it: in which corners the time was, and what he has done otherwise there.</summary>
+    private void LastTwo()
+    {
+        const int most = 3;
+        const float metres = 4, faster = 0.6f;
+        foreach (var (number, (now, before)) in race.Driving.AgainstTheLapBefore.Take(most).Index())
+        {
+            Sheet.Block($"{LastLapAgainst}_the_one_before_{number + 1}");
+            At("where", race.Track.PlaceOfCorner(now.Corner));
+            Put(now.Time < before.Time ? "won" : "lost", MathF.Abs(now.Time - before.Time), FactKind.Seconds, 1);
+            if (MathF.Abs(before.BrakePoint - now.BrakePoint) >= metres) Put(now.BrakePoint < before.BrakePoint ? "braked_later" : "braked_earlier", MathF.Abs(before.BrakePoint - now.BrakePoint), FactKind.Metres);
+            if (MathF.Abs(now.ApexSpeed - before.ApexSpeed) >= faster) Put(now.ApexSpeed > before.ApexSpeed ? "faster_inside" : "slower_inside", MathF.Abs(now.ApexSpeed - before.ApexSpeed), FactKind.Speed);
+            Yes("in_traffic", now.Traffic);
         }
     }
 
@@ -96,6 +128,14 @@ internal sealed partial class Blocks
             Sheet.Block($"option_{number + 1}").Add("stops", option.Stops.Count, FactKind.Count, 0, Trust.Estimated);
             if (option.Stops is [var next, ..]) Sheet.Add("next_on_lap", next.Lap, FactKind.LapNumber, 0, Trust.Estimated).Word("tyres", TyresOf(next));
             Put("costs", MathF.Max(0, option.Cost), FactKind.Seconds, 0, Trust.Estimated);
+            Put("in_the_pits", option.InPits, FactKind.Seconds, 0, Trust.Estimated);
+            Put("on_old_tyres", option.OnOldTyres, FactKind.Seconds, 0, Trust.Estimated);
+            Put("by_weight_of_fuel", option.ByWeight, FactKind.Seconds, 0, Trust.Estimated);
+            if (option.Save > 0)
+            {
+                Put("by_saving", option.BySaving, FactKind.Seconds, 0, Trust.Estimated);
+                Put(race.Energy.Limiting ? "has_to_save_per_lap" : "has_to_save", option.Save, race.Energy.Limiting ? FactKind.Percent : FactKind.LitresPerLap, 2, Trust.Estimated);
+            }
             Put("chance_it_is_best", option.Chance, FactKind.Share, 0, Trust.Estimated);
             if (option.Position > 0) Put("finishing_place", MathF.Round(option.Position), FactKind.Place, 0, Trust.Estimated);
         }

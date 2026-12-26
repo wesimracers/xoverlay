@@ -145,6 +145,56 @@ public sealed class AppToolsTests
         Assert.Equal("Fuel for 11.5 laps. (The workshop is at work: Hide all overlays)", stage.Radio.Card.Text);
     }
 
+    // ---- what he shall know in every talk ----
+
+    /// <summary>"Remember that I brake with the left foot." It stands on the card, so that nothing gets in there which he has not said.</summary>
+    [Fact]
+    public void What_he_shall_remember_is_written_down_and_stands_on_the_card()
+    {
+        var stage = new TalkStage(prepare: stage => stage.Hands = _hands);
+        stage.Brain.Script.Enqueue(["""tool:remember {"note":"I brake with the left foot","instead_of":""}"""]);
+        stage.Brain.Script.Enqueue(["Got it, I'll remember that."]);
+        stage.Ask("Remember that I brake with the left foot").UntilSilent();
+        Assert.Equal(["I brake with the left foot"], _hands.Notes);
+        Assert.Equal(["Got it, I'll remember that."], stage.Speaker.Said);
+        Assert.Equal("Got it, I'll remember that. (Written down for every talk: I brake with the left foot)", stage.Radio.Card.Text);
+        stage.Brain.Script.Enqueue(["""tool:remember {"note":"","instead_of":"I brake with the left foot"}"""]);
+        stage.Brain.Script.Enqueue(["Okay, forgotten."]);
+        stage.Ask("Forget that with the left foot").UntilSilent();
+        Assert.Empty(_hands.Notes);
+        Assert.Equal("Okay, forgotten. (No longer for every talk: I brake with the left foot)", stage.Radio.Card.Text);
+    }
+
+    /// <summary>They go to the AI with every question, also with what is read while he still talks: otherwise he pays twice and waits longer.</summary>
+    [Fact]
+    public void What_he_has_written_down_goes_along_with_every_question()
+    {
+        var stage = new TalkStage { Notes = ["I brake with the left foot", "Nunca me fale do carro de trás"], CarSheet = """{"car_sheet":{"car":"Test"}}""" };
+        stage.Brain.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
+        stage.Ask("What do you make of the fuel, honestly?").UntilSilent();
+        var request = Assert.Single(stage.Brain.Requests);
+        Assert.EndsWith("\n{\"his_notes\":[\"I brake with the left foot\",\"Nunca me fale do carro de trás\"]}", request.Background, StringComparison.Ordinal);
+        Assert.Equal(request.Background, stage.Brain.WarmedUp?.Background);
+        Assert.Contains("\"his_notes\" is what he wants you to know", request.Rules, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Noted. From now on I leave the car behind to you.")]
+    [InlineData("en", "Written down: left foot.")]
+    [InlineData("pt-BR", "Anotado, daqui pra frente eu lembro disso.")]
+    [InlineData("pt-BR", "Beleza, guardei: freia com o pé esquerdo.")]
+    [InlineData("pt-PT", "Anotado, a partir de agora lembro-me disso.")]
+    [InlineData("es-ES", "Apuntado, de ahora en adelante lo tengo en cuenta.")]
+    [InlineData("es-419", "Listo, lo anoté.")]
+    public async Task That_it_is_noted_he_may_say_only_when_it_is(string language, string words)
+    {
+        var race = new FactSheet(new Units(true, true), true).Block("me").Add("place", 4, FactKind.Place);
+        var known = await Sheet("remember", """{"note":"I brake with the left foot","instead_of":""}""");
+        Assert.Equal("", new SentenceCheck(Languages.Parse(language), known.Join(race), "remember that").Check(words, brief: true).Complaint);
+        _hands.Busy = "His notes are full.";
+        Assert.Contains("\"not_done\":\"His notes are full.\"", await Ask("remember", """{"note":"another one","instead_of":""}"""), StringComparison.Ordinal);
+    }
+
     /// <summary>"I don't know that" would be wrong: it is done.</summary>
     [Theory]
     [InlineData(false)]
@@ -170,7 +220,7 @@ public sealed class AppToolsTests
     {
         var race = new RaceState(Core.Knowledge.NoKnowledge.Instance);
         var knows = Knowledge.Everything.With(_hands);
-        Assert.Equal(Knowledge.Everything.LookUps.Count + 3, knows.LookUps.Count);
+        Assert.Equal(Knowledge.Everything.LookUps.Count + 4, knows.LookUps.Count);
         Assert.Equal(knows.LookUps.Count, knows.LookUps.Select(tool => tool.Name).Distinct().Count());
         Assert.False((await knows.LookUpAsync(new ToolCall("c1", "get_car", """{"car":"ahead"}"""), race, Rules, CancellationToken.None)).ToJson().Contains("program", StringComparison.Ordinal));
     }
@@ -204,5 +254,16 @@ internal sealed class StandInHands : IAppHands
     {
         if (Busy.Length == 0) Wishes.Add(said.Length > 0 ? $"{said} -> {wish}" : wish);
         return Task.FromResult(Busy);
+    }
+
+    /// <summary>What he shall know in every talk.</summary>
+    public List<string> Notes { get; } = [];
+
+    public Task<string> RememberAsync(string note, string instead, CancellationToken stop)
+    {
+        if (Busy.Length > 0) return Task.FromResult(Busy);
+        if (instead.Length > 0) Notes.Remove(instead);
+        if (note.Length > 0) Notes.Add(note);
+        return Task.FromResult("");
     }
 }

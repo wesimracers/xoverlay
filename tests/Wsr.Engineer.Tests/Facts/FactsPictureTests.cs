@@ -488,6 +488,51 @@ public sealed class FactsPictureTests
         Assert.False(play.Whole().Has("me.where"));
     }
 
+    /// <summary>"Which sector is T5 in, and why was the last lap slower?" He had to guess it.</summary>
+    [Fact]
+    public void His_last_laps_come_with_their_sectors_and_a_sector_with_its_turns()
+    {
+        var play = new FactsRace(Script).To(1200).To(1260, 0.1);
+        var sheet = play.Whole();
+        var newest = (int)sheet.Value("session.lap") - 1;
+        foreach (var lap in new[] { newest, newest - 1 }) Assert.Equal(sheet.Value($"lap_{lap}.lap_time"), Enumerable.Range(1, 3).Sum(sector => sheet.Value($"lap_{lap}.sector_{sector}_s")), 0.16);
+        var turns = Enumerable.Range(1, 3).Select(sector => sheet.Text($"sector_{sector}.turns")!).ToList();
+        Assert.All(turns, text => Assert.Matches(@"^T\d+( to T\d+)?$", text));
+        // Every turn is in one of them, and none in two.
+        var named = turns.SelectMany(text => text.Split(" to ").Select(turn => int.Parse(turn.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture))).ToList();
+        Assert.Equal((1, play.Info.Track.TurnCount), (named[0], named[^1]));
+        Assert.Equal(named.Order(), named);
+        // What made the difference between the two is told with what he did there.
+        foreach (var two in Enumerable.Range(1, 3).Select(number => $"last_lap_against_the_one_before_{number}").Where(block => sheet.Has(block + ".where"))) Assert.True(sheet.Has(two + ".won_s") ^ sheet.Has(two + ".lost_s"), sheet.ToJson());
+    }
+
+    /// <summary>"Why two stops and not one?" With the seconds of both he can say it. Without them he made something up.</summary>
+    [Fact]
+    public void Two_plans_side_by_side_say_where_the_seconds_go()
+    {
+        var sheet = new FactsRace(Script).To(1200).To(1260, 0.1).Whole();
+        var options = Enumerable.Range(1, 3).Where(number => sheet.Has($"option_{number}.stops")).ToList();
+        Assert.True(options.Count > 1, sheet.ToJson());
+        // Every number is rounded for itself.
+        foreach (var number in options.Skip(1)) Assert.Equal(sheet.Value($"option_{number}.costs_s"), Whole(number) - Whole(options[0]), 3.1);
+        // Whoever stops more often stands longer.
+        var byStops = options.OrderBy(number => sheet.Value($"option_{number}.stops")).ToList();
+        Assert.True(Part(byStops[^1], "in_the_pits") > Part(byStops[0], "in_the_pits"));
+
+        double Whole(int number) => new[] { "in_the_pits", "on_old_tyres", "by_weight_of_fuel", "by_saving" }.Sum(part => Part(number, part));
+        double Part(int number, string part) => sheet.Has($"option_{number}.{part}_s") ? sheet.Value($"option_{number}.{part}_s") : 0;
+    }
+
+    /// <summary>"How long do we stand?" He took the price of the whole stop for it.</summary>
+    [Fact]
+    public void How_long_he_stands_is_less_than_what_the_stop_costs()
+    {
+        var play = new FactsRace(Script with { RaceSeconds = 5400 }).To(1200).To(1260, 0.1);
+        var sheet = play.Whole();
+        Assert.True(sheet.Has("stop.add_l"), sheet.ToJson());
+        Assert.InRange(sheet.Value("stop.standing_s"), 3, sheet.Value("stop.loss_s") - 5);
+    }
+
     [Theory]
     [InlineData(SessionKind.Practice)]
     [InlineData(SessionKind.Qualifying)]

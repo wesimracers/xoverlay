@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 
 namespace Wsr.Core.Setup;
 
@@ -23,10 +24,13 @@ internal static class Proposals
     }).Select(Whole)];
 
     /// <summary>Changes against a complaint, or in the order that is worth trying when nothing bothers him.</summary>
-    public static IReadOnlyList<Contender> Changes(LabView view, ShelfEntry first, Feeling complaint, FeelingPhase where) => Recipes.Propose(first.Setup.Sheet, view.Facts, complaint, where, StepsOf(view));
+    public static IReadOnlyList<Contender> Changes(LabView view, ShelfEntry first, Feeling complaint, FeelingPhase where, CornerSpeed? speed = null) => Recipes.Propose(first.Setup.Sheet, view.Facts, complaint, where, StepsOf(view), speed);
 
     /// <summary>One change of his own.</summary>
-    public static Contender? Change(LabView view, SetupSheet first, string id, int up) => Recipes.Make(first, id, up, view.Facts, StepsOf(view));
+    /// <param name="up">Which way its number goes.</param>
+    /// <param name="isAmount">It says instead whether there shall be more or less of it. Null where nobody knows which way that is.</param>
+    public static Contender? Change(LabView view, SetupSheet first, string id, int up, bool isAmount = false) =>
+        (isAmount ? Recipes.WayOf(first, id, view.Facts) * up : up) is not 0 and var way ? Recipes.Make(first, id, way, view.Facts, StepsOf(view)) : null;
 
     public static Route Plan(LabView view, Contender first, IReadOnlyList<Contender> others, int minutes, bool thorough) => TestPlanner.Plan(first, others, minutes, thorough, view.Lap, double.IsNaN(view.Noise) ? UsualNoise : view.Noise);
 

@@ -694,3 +694,31 @@ es-ES | no | Ciérrale contra el muro.
 es-ES | yes | Empuja ahora.
 es-ES | no | Tienes los espejos libres.
 es-419 | no | Tíralo afuera.
+# His lap times go up and down too, and that is no gap. With a name, a gap or somebody it is done to it still is one.
+en | yes | Best lap 1:33.8, and coming down all the time. | Sum up my practice.
+en | yes | Ruiz is 6.1 back. Your lap times are coming down, the last one was 1:35.1.
+en | yes | P4, best 1:33.8, last one 1:35.1, so dropping off a bit. | How are my times?
+en | no | Ruiz did 1:35.3 and he's catching you.
+en | no | He did 1:35.3 and is closing in on you. | What about Ruiz?
+en | no | You did 1:35.1, but the gap to Moreau is growing.
+pt-BR | yes | Você é P4, melhor volta 1:33.8, e veio baixando: lá atrás tava em 1:35 e pouco. | Faz um resumo do meu treino.
+pt-BR | yes | Seus tempos vêm caindo, a última foi 1:35.1.
+pt-BR | no | O Ruiz fez 1:35.3 e a diferença vem baixando.
+pt-PT | yes | Melhor volta 1:33.8, e a baixar sempre. | Como estão os meus tempos?
+es-ES | yes | Mejor vuelta 1:33.8, y bajando todo el rato. | Hazme un resumen de la práctica.
+es-419 | yes | Vas P4, tu mejor vuelta es 1:33.8 y sigues bajando. | ¿Cómo voy?
+es-ES | no | Ruiz ha hecho 1:35.3 y se te acerca.
+# A foot presses the pedal and the air the car. Neither is a pressure in a tyre.
+en | yes | With your foot: a bit less pressure, and come off as the car slows down.
+en | yes | Less pressure at the end of the braking, and it stops locking.
+en | yes | That's the air pressing the car down, too much pressure for these springs.
+en | no | Brake earlier, and lower the pressures by one psi.
+en | no | A bit less pressure in the front tyres, and brake earlier.
+pt-BR | yes | No pé: um pouco menos de pressão, e vai aliviando conforme a velocidade cai.
+pt-BR | yes | É o carro afundando demais com a pressão aerodinâmica.
+pt-BR | no | Freia mais cedo e baixa um pouco as pressões.
+pt-PT | yes | No pé: um pouco menos de pressão, e vai aliviando à medida que a velocidade cai.
+pt-PT | no | Trava mais cedo e baixa as pressões atrás.
+es-ES | yes | Con el pie: un poco menos de presión al final, y deja de bloquear.
+es-ES | no | Frena antes y baja las presiones una libra.
+es-419 | yes | Es la presión del aire, que empuja el auto hacia abajo.

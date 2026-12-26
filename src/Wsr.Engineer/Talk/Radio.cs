@@ -77,7 +77,6 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     /// <summary>The note he has spoken, with its sample rate.</summary>
     public event Action<ReadOnlyMemory<byte>, int>? Noted;
 
-    /// <summary>The language he speaks, "pt-BR". Any thread.</summary>
     public string LanguageNow => _language.Code();
 
     /// <summary>The driver has spoken another one of his languages, and he goes on in it: his settings shall know. When he is silent again, on the loop.</summary>
