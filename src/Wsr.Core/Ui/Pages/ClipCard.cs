@@ -41,7 +41,7 @@ internal sealed class ClipCard
     {
         var (width, height) = desk.Size;
         var changed = ui.Segments("Length", ref clip.Seconds, Ui.OrNow(Lengths, clip.Seconds, "0 s"),
-            $"The last {Words(clip.Seconds)} stay in memory, about {Mb(ClipOrder.RoomFor(clip.Seconds, ClipOrder.BitsFor(width, height, clip.PerSecond, clip.Quality)) + (long)ClipOrder.BesideTheRing)} MB with all that the graphics card needs for it.");
+            $"The last {Words(clip.Seconds)} stay in memory, about {Mb(ClipOrder.RoomFor(clip.Seconds, ClipOrder.BitsFor(width, height, clip.PerSecond, clip.Quality)) + (long)ClipOrder.BesideTheRing)} MB in all.");
         changed |= ui.Segments("Pictures a second", ref clip.PerSecond, [(30, "30"), (60, "60")]);
         changed |= ui.Segments("Quality", ref clip.Quality, [(ClipQuality.Normal, "Normal"), (ClipQuality.High, "High")], $"One clip has about {Mb(ClipOrder.SizeOf(clip.Seconds, width, height, clip.PerSecond, clip.Quality))} MB.");
         changed |= ui.Toggle("What the PC plays", ref clip.Sound, "The game, your engineer, and whoever talks to you.");
