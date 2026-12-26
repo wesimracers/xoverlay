@@ -470,7 +470,7 @@ public sealed class TalkRadioTests
         var data = Assert.IsType<RaceFacts>(first.History[^2]).Json;
         Assert.Contains("\"driver\":{\"is\":\"standing\",\"words_heard_sure_pct\":62,\"app_reads_it_as\":\"how many laps are in the tank\"}", data, StringComparison.Ordinal);
         Assert.Equal(["DriverSaid", "EngineerSaid", "RaceFacts", "DriverSaid"], second.History.Select(item => item.GetType().Name));
-        Assert.Equal(2, second.Lasting);
+        Assert.Equal((2, true), (second.Lasting, second.IsWaitedFor));
     }
 
 

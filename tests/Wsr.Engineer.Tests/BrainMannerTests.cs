@@ -29,7 +29,7 @@ public sealed class BrainMannerTests
 
     private JsonElement Sent(int call) => JsonElement.Parse(_web.Calls.ElementAt(call).Body.Span);
 
-    private static BrainRequest Ask(string model, Manner manner) => OtherAi.Ask(model, [new DriverSaid("Can I catch him?")], manner);
+    private static BrainRequest Ask(string model, Manner manner, bool isWaitedFor = true) => OtherAi.Ask(model, [new DriverSaid("Can I catch him?")], manner) with { IsWaitedFor = isWaitedFor };
 
     /// <summary>What Claude answers with an error: thinking switched off where it cannot be, a speed the model does not have, and thinking off at the highest efforts.</summary>
     [Fact]
@@ -53,15 +53,17 @@ public sealed class BrainMannerTests
     }
 
     /// <summary>Sonnet 5.6 thinks for seconds before its first word, and that cannot be switched off. Then words have to do, at the end of the rules and only on his wish.</summary>
+    /// <param name="isWaitedFor">"He drives and waits for your voice" is wrong for the summary of a race and for a page that the workshop makes. There it may think.</param>
     [Theory]
-    [InlineData("claude-sonnet-5-6", true, true)]
-    [InlineData("claude-opus-5-6", true, true)]
-    [InlineData("claude-sonnet-5-6", false, false)]
-    [InlineData("claude-haiku-5-5", true, false)]
-    public async Task A_model_that_always_thinks_is_asked_to_keep_it_short(string model, bool still, bool isAsked)
+    [InlineData("claude-sonnet-5-6", true, true, true)]
+    [InlineData("claude-opus-5-6", true, true, true)]
+    [InlineData("claude-sonnet-5-6", true, false, false)]
+    [InlineData("claude-sonnet-5-6", false, true, false)]
+    [InlineData("claude-haiku-5-5", true, true, false)]
+    public async Task A_model_that_always_thinks_is_asked_to_keep_it_short(string model, bool still, bool isWaitedFor, bool isAsked)
     {
         Answers(1);
-        await OtherAi.Brain("anthropic", _web, _till).RunAsync(Ask(model, new Manner(Effort.Low, still)));
+        await OtherAi.Brain("anthropic", _web, _till).RunAsync(Ask(model, new Manner(Effort.Low, still), isWaitedFor));
         var body = Sent(0);
         Assert.Equal(isAsked, body.GetProperty("system")[0].GetProperty("text").GetString()!.TrimEnd().EndsWith("look up before you reply.", StringComparison.Ordinal));
         Assert.Equal(model == "claude-haiku-5-5" ? "disabled" : "adaptive", body.GetProperty("thinking").GetProperty("type").GetString());

@@ -109,7 +109,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     }
 
     private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
-        new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting };
+        new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting, IsWaitedFor = true };
 
     /// <exception cref="AiException">The services do not work. Sentences may have been given out before.</exception>
     public async Task<Outcome> AnswerAsync(Inquiry inquiry)
