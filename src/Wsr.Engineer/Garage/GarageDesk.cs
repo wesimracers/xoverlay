@@ -28,7 +28,7 @@ public sealed class GarageDesk
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
         var textOf = manual ?? (static _ => "");
-        _setup = new SetupTalk(lab, settings);
+        _setup = new SetupTalk(lab, settings, () => _manual!.Card is not null);
         // One question at a time.
         _race = new RaceTalk(archive, settings, () => _setup.AsksForWord);
         _manual = new ManualTalk(textOf, settings, () => _setup.Card);

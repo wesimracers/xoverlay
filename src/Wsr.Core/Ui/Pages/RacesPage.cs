@@ -77,6 +77,7 @@ public sealed class RacesPage : Page
     {
         var memory = app.Service<IPastRaces>();
         _waiting = false;
+        _words.Begin();
         ui.PageTitle("Races", "Every session you drove, and who was there. The files stay on this PC. An AI only gets the numbers it needs for a summary or a question.");
         foreach (var problem in (string[])[memory.Recording.Problem, memory.Marks.Problem])
             if (problem.Length > 0) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
