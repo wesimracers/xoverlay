@@ -58,6 +58,8 @@ public sealed class MapOverlay : Overlay
     /// <summary>The colours of everybody, and for whom they were looked up.</summary>
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
+    /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
+    private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -99,7 +101,13 @@ public sealed class MapOverlay : Overlay
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
 
-    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Draw(TrackView.Of(context.Race), context, style, list);
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    {
+        var track = TrackView.Of(context.Race);
+        var name = context.Race.Info.Track.Key;
+        if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);
+        Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
+    }
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
     {
