@@ -113,9 +113,9 @@ feminine-place = turn
 masculine-place = straight
 plural-place =
 
-ahead = behind @ | ahead | clear of you | #sec clear of you | out front | has * #sec on you | is got #sec on you | in front | up the road | next car | next one up | next in class | you are * #sec behind | you are * #sec back | you are * #sec down | you are * #sec off | you are behind | #sec behind @ | #sec off @ | #sec back from @ | ahead of you | in front of you | chasing @ | hunting @
+ahead = #sec to the front | behind @ | ahead | clear of you | #sec clear of you | out front | has * #sec on you | is got #sec on you | in front | up the road | next car | next one up | next in class | you are * #sec behind | you are * #sec back | you are * #sec down | you are * #sec off | you are behind | #sec behind @ | #sec off @ | #sec back from @ | ahead of you | in front of you | chasing @ | hunting @
   | you are chasing | next place up
-behind = ahead of @ | behind | #sec up on @ | you have * #sec on @ | #sec back | chasing you | following | mirror~ | on your tail | you are * #sec ahead | you are * #sec clear | you are * #sec in front | #sec ahead of @ | #sec clear of @ | behind you | hunting you | on your gearbox | from behind | #sec clear | you are * ahead of @ | a gap back
+behind = #sec to the back | ahead of @ | behind | #sec up on @ | you have * #sec on @ | #sec back | chasing you | following | mirror~ | on your tail | you are * #sec ahead | you are * #sec clear | you are * #sec in front | #sec ahead of @ | #sec clear of @ | behind you | hunting you | on your gearbox | from behind | #sec clear | you are * ahead of @ | a gap back
   | #sec in hand | after you
 leader = leader~ | lead car | leading car | first place | p one car | the front of the class | class lead | the lead
   | # off the leader | # behind the leader | # back from the leader | # down on the leader | # from the leader | # off the lead | # off pole | pole
@@ -365,6 +365,8 @@ explains = explain | what does | what do * do | what is a | what is an | what is
 asks.pit-speed = pit speed | pit lane speed | pit limit | pit lane limit | speed limit | speed in the pit~ | speed in the lane | limiter | fast in the pit~ | limit in the pit~ | limit in the lane
 asks.now = now | this lap | right away | straight away
 asks.laps = how far does the energy | how far does the fuel | how long does the fuel | how long does the energy | how many laps | how many labs | how manny laps | how manny labs | how many more laps | laps of fuel | labs of fuel | laps of energy | laps do i have | how much fuel do i have | how much fuel have i got | how much fuel is left | how much energy do i have | how much energy have i got | how much energy is left
+asks.later = #laps like that | # more like that | and then $ | what then $ | after that $
+in-laps = in #laps | within #laps | after #laps
 asks.may = can i | could i | may i | do i have to | must i | what happens
 asks.when = when do | when does | when is | when are | when should | when will | when can
 they = they | those | these
@@ -388,7 +390,7 @@ stranger-before = #place is | behind | ahead of | gap to | catching | catch | pa
 stranger-after = is .. behind | is .. ahead | is .. #sec | is .. #place | is closing | is catching | is pulling | is coming | is getting | is .. faster | is .. quicker | is .. slower | is losing | is gaining | is in the pits | is pitting | is leading | is out | has pitted | has stopped | has boxed | pitted | boxed | stopped | leads | pits | boxes | did a # | behind you | ahead of you | is a lap | is lapping | crashed | retired
 
 says.place = you are .. #place | we are .. #place | ^ #place .. $ | ^ still #place | ^ currently #place | @ is .. #place | you hold .. #place | stay .. #place | staying .. #place | place is .. #place | he is .. #place | ^ #place overall | ^ #place in class | ^ #place in your class | ^ #place in the class | you have dropped .. #place | you dropped .. #place | you have fallen .. #place | you have slipped .. #place | you have moved .. #place | you have climbed .. #place | you are out .. #place | you came out .. #place | #place is @
-says.gap = @ has .. #sec on you | @ has .. #sec over you | you have .. #sec over @ | we have .. #sec over @ | @ is .. #sec .. $ | @ is .. #sec behind | @ is .. #sec ahead | @ is .. #sec back | @ is .. #sec in front | @ is .. #sec up | @ is .. #sec down | @ is .. #sec away | @ is .. #sec clear | @ .. #sec behind | @ .. #sec ahead | @ .. #sec back
+says.gap = it is .. #sec to @ | ^ .. #sec to the front | ^ .. #sec to the back | @ has .. #sec on you | @ has .. #sec over you | you have .. #sec over @ | we have .. #sec over @ | @ is .. #sec .. $ | @ is .. #sec behind | @ is .. #sec ahead | @ is .. #sec back | @ is .. #sec in front | @ is .. #sec up | @ is .. #sec down | @ is .. #sec away | @ is .. #sec clear | @ .. #sec behind | @ .. #sec ahead | @ .. #sec back
   | <gaps> is .. #sec | <gaps> * is .. #sec | the <gaps> of .. #sec | your <gaps> of .. #sec | is .. <gaps> of .. #sec | have .. <gaps> of .. #sec | got .. <gaps> of .. #sec | is .. #sec <gaps> | have .. #sec <gaps> | got .. #sec <gaps> | you are .. #sec behind | you are .. #sec ahead | you are .. #sec back | you are .. #sec clear | you are .. #sec in front | #sec behind @ | #sec ahead of @ | #sec clear of @ | #sec in front of @
   | ^ .. #sec ahead | ^ .. #sec behind | ^ .. #sec back | @ behind is .. #sec | @ ahead is .. #sec | @ #sec $ | @ at .. #sec $ | #sec to #place | #sec off #place | #sec up the road | ^ .. #sec to @ | you are .. #sec to @ | #sec off the lead | #sec off the leader | #sec behind the leader | <gaps> ** at .. #sec | #place is .. #sec .. $ | #place is .. #sec ahead | #place is .. #sec behind | #place is .. #sec up | #place is .. #sec away | #place is .. #sec back | #place is .. #sec in front
 on-pace = on pace | by pace | on merit | pace wise
@@ -440,7 +442,7 @@ says.rain-chance = #pct chance | chance of rain is .. #pct | chance is .. #pct |
 says.points = you are .. #points | you have .. #points | you have got .. #points | sitting on .. #points | # of #points | # out-of #points
 says.points-of = you are on .. # of # | you are at .. # of # | you have .. # of # | sitting on .. # of # | ^ .. # of # $
 says.points-left = #points left | #points before the drive through | #points before a drive through | #points before the limit | #points to the limit | #points until the limit | #points to go | #points before the penalty | #points before a penalty | #points until a penalty | #points until the penalty | #points in hand | #points to spare
-says.lap-now = we are on .. #lap | you are on .. #lap | ^ this is .. #lap | it is .. #lap now | currently .. #lap
+says.lap-now = it is .. #lap of # | we are on .. #lap | you are on .. #lap | ^ this is .. #lap | it is .. #lap now | currently .. #lap
 says.plan = plan is .. #lap | plan says .. #lap | stop is .. #lap | stop is planned for .. #lap | stop * planned .. #lap | planned for .. #lap | stop is set for .. #lap | stop is due .. #lap | stop is scheduled for .. #lap
 says.opens = window opens .. #lap | window opens * .. #lap | window from .. #lap | it opens .. #lap
 says.closes = window closes .. #lap | window closes * .. #lap | it closes .. #lap | window shuts .. #lap
@@ -449,7 +451,7 @@ says.box-on = you stop on .. #lap | we stop on .. #lap | you box on .. #lap | we
 says.tread = ^ at .. #pct | they are .. #pct | mediums are .. #pct | softs are .. #pct | hards are .. #pct | slicks are .. #pct | wets are .. #pct | tyres are .. #pct | fronts are .. #pct | rears are .. #pct | front left .. #pct | front right .. #pct | rear left .. #pct | rear right .. #pct | left front .. #pct | right front .. #pct | left rear .. #pct | right rear .. #pct | front left is .. #pct | front right is .. #pct | rear left is .. #pct | rear right is .. #pct | left front is .. #pct | right front is .. #pct | left rear is .. #pct | right rear is .. #pct | worst is .. #pct | worst one is .. #pct | #pct left | #pct of tread | #pct rubber | #pct tread | yours are .. #pct | yours is .. #pct
 says.tyre-age = they have .. done .. #laps | #laps old | #laps on these | #laps on them | #laps on this set | #laps on your tyres | #laps on the tyres | #laps on those | tyres have .. #laps | have .. #laps on them | has .. #laps on them | #laps on his tyres | #laps into his stint | #laps into your stint | #laps into the stint
 says.stop-costs = stop costs .. #sec | stop costs you .. #sec | stop costs us .. #sec
-says.pit-speed = #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed
+says.pit-speed = ^ # in the lane | ^ # in the pit lane | #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed
 says.speed = ^ .. #speed .. $ | ^ it is .. #speed | ^ .. # $ | ^ it is .. # $
 says.corner = #sec * #turn | #sec in .. #turn | #sec at .. #turn | #sec out-of .. #turn | #turn .. costs .. #sec | #turn .. costs you .. #sec | #turn .. is .. #sec | #turn alone costs .. #sec | #turn alone costs you .. #sec | #turn you lose .. #sec
 says.target = #sec off the target | #sec behind the target | #sec to the target | #sec down on the target | #sec slower than the target | #sec off the reference | #sec off your target | #sec off target

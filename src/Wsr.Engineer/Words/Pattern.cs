@@ -94,7 +94,7 @@ internal sealed class Pattern
             return KindOf(wanted) is var kind && ((item.Fact is { } entry && entry.Fact.Kind == kind && !float.IsNaN(entry.Fact.Value))
                 || (item.Number is { } number && (number.Can(kind) || (kind == FactKind.Seconds && (number.Bare || number.Can(FactKind.Minutes))))));
         if (wanted[0] == '=') return item.Word.AsSpan().StartsWith(wanted.AsSpan(1, wanted.Length - 3)) && Endings[wanted[^2..]].Contains(item.Word[(wanted.Length - 3)..]);
-        if (wanted[0] == '~') return item.Word.EndsWith(wanted.AsSpan(1), StringComparison.Ordinal);
+        if (wanted[0] == '~') return item.Word.Length >= wanted.Length && item.Word.EndsWith(wanted.AsSpan(1), StringComparison.Ordinal);
         return wanted[^1] == '~' ? item.Word.StartsWith(wanted.AsSpan(0, wanted.Length - 1), StringComparison.Ordinal) : item.Word == wanted;
     }
 

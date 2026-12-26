@@ -274,7 +274,7 @@ public sealed partial class SentenceCheck
         // "Three to four seconds" stands where "four seconds" would.
         if (clause.FindIndex(item => item.Number is { } first && first == end) is >= 0 and var start && start < index) (clause, index) = ([.. clause[..start], .. clause[index..]], start);
         // "One slow lap from now and you're P9."
-        var isSupposed = IsSupposed(read, at, index) || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
+        var isSupposed = IsSupposed(read, at, index) || _asksLater && Find(clause, "by-now") is null || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
         // A lap time is no gap and no share of an hour.
         var isLap = number.Meanings is [{ Kind: FactKind.LapTime }, ..];
         // "Last lap, one forty-three two", "car behind, two point four" and "one stop, on lap 32" are one thing.
@@ -306,6 +306,8 @@ public sealed partial class SentenceCheck
             if (_asksWhatIf && (state.Words == "says.place" || (state.Words == "says.gap" && !(whose.IsHis && Find(clause, "states") is not null))) && Find(clause, "by-now") is null) continue;
             // "So you drop to the back, P14."
             if (state.Words == "says.place" && !whose.IsHis && Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Any(part => SubjectsOf(part.Items).HasFlag(Subject.AfterStop))) continue;
+            // "So P10 in two laps, and twenty seconds behind Keller."
+            if (state.Words is "says.place" or "says.gap" && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "in-laps") is not null)) continue;
             // "You fell from sixth to eleventh", and "third" when he has asked for the gear.
             // And "on pace you're a P7" is what he could be.
             if (state.Words == "says.place" && (Find(clause, "on-pace") is not null || (_asksGear && clause.Count <= 2) || (Stands(clause, index, "came-from") && clause.Skip(index + 1).Any(item => item.Number?.Can(FactKind.Place) == true)))) continue;
