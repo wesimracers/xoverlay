@@ -118,7 +118,12 @@ internal sealed partial class Blocks
         var change = MathF.Round(MathF.Abs(pace.Shift), 1);
         Sheet.Word("pace_trend", change == 0 ? "steady" : pace.Shift > 0 ? "slower" : "faster");
         if (change > 0) Sheet.Add("pace_change", change, FactKind.SecondsPerLap, 1);
+        // What he may believe of a change in the setup, and of one quick lap.
+        if (car == race.Me && pace.CleanLaps >= LapsToVary) Put("laps_vary_by", pace.Noise, FactKind.Seconds, 1, Trust.Estimated);
     }
+
+    /// <summary>Clean laps after which his own say how far they lie apart, and not what is usual in his class.</summary>
+    private const int LapsToVary = 6;
 
     /// <summary>Laps in a row without a mistake. Laps through the pits and behind the safety car are neither.</summary>
     private static int CleanLaps(ReadOnlySpan<LapRecord> laps)

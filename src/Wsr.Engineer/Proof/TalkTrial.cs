@@ -189,6 +189,8 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             }
             silent = radio.State == LineState.Silent ? silent + Look : 0;
         }
+        // The box counts down, or it is time to ask how the car feels: what he says of himself in between is no part of an answer.
+        if (said.Exists(static spoken => spoken.Call is null)) said.RemoveAll(static spoken => spoken.Call is not null);
         return (string.Join(' ', said.Select(spoken => spoken.Text)), said is [{ Call: { } call }, ..] ? call.Name : "", ready, first, last);
     }
 

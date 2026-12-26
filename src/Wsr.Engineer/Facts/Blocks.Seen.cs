@@ -49,6 +49,9 @@ internal sealed partial class Blocks
         return turns.Count == 0 ? null : turns.Count == 1 ? $"T{turns[0]}" : $"T{turns[0]} to T{turns[^1]}";
     }
 
+    /// <summary>Beginning of the blocks that say what was quicker or slower than on the lap before.</summary>
+    internal const string LastLapAgainst = "last_lap_against";
+
     /// <summary>His last lap beside the one right before it: in which corners the time was, and what he has done otherwise there.</summary>
     private void LastTwo()
     {
@@ -56,7 +59,7 @@ internal sealed partial class Blocks
         const float metres = 4, faster = 0.6f;
         foreach (var (number, (now, before)) in race.Driving.AgainstTheLapBefore.Take(most).Index())
         {
-            Sheet.Block($"last_lap_against_the_one_before_{number + 1}");
+            Sheet.Block($"{LastLapAgainst}_the_one_before_{number + 1}");
             At("where", race.Track.PlaceOfCorner(now.Corner));
             Put(now.Time < before.Time ? "won" : "lost", MathF.Abs(now.Time - before.Time), FactKind.Seconds, 1);
             if (MathF.Abs(before.BrakePoint - now.BrakePoint) >= metres) Put(now.BrakePoint < before.BrakePoint ? "braked_later" : "braked_earlier", MathF.Abs(before.BrakePoint - now.BrakePoint), FactKind.Metres);

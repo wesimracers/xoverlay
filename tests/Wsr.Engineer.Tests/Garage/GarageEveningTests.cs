@@ -276,7 +276,7 @@ public sealed class GarageEveningTests
         driver.Evening(100);
         Assert.Equal(12, before.Count);
         // Not in other words either: "your last lap was your best", "you lose three tenths against your target".
-        foreach (var hint in new[] { "last_lap_is_best", "pace_trend", "has_fastest_lap", "best_lap", "against_target", "target_corner" }) Assert.All(before, sheet => Assert.DoesNotContain(hint, sheet, StringComparison.Ordinal));
+        foreach (var hint in new[] { "last_lap_is_best", "pace_trend", "has_fastest_lap", "best_lap", "against_target", "target_corner", "last_lap_against", "sector_1" }) Assert.All(before, sheet => Assert.DoesNotContain(hint, sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("lap_time\"", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("better_by", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.Contains("lap_times\":\"not given now", sheet, StringComparison.Ordinal));

@@ -301,7 +301,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         // "Your best lap" is an answer too.
         var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).ToHashSet();
         // His laps, his sectors, and where he loses against himself, the others and the target lap.
-        string[] about = ["lap_", "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
+        string[] about = ["lap_", Blocks.LastLapAgainst, "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
         foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))
             && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);

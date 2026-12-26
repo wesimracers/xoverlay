@@ -227,8 +227,25 @@ public sealed class EngineerPage : Page
         if (book.Problem is { Length: > 0 } problem) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
         foreach (var line in book.Lines)
             if (ui.RowRemove(line, "")) Tell(book.Write("", line));
-        ui.TextBox("One thing more", ref _note, "I like a calm rear", most: DriverBook.LongestLine, live: true);
-        if (ui.Button("Write it down", enabled: _note.AsSpan().Trim().Length > 0) && Tell(book.Write(_note))) _note = "";
+        const string add = "Write it down";
+        if (ui.Matches(add, "notes remember handbook"))
+        {
+            var (line, width) = (ui.Take(ui.Px(40)), ui.ButtonWidth(add, -1));
+            const string box = "One thing more";
+            bool isEntered;
+            // Every line gets a box of its own: the old one would write its text back when it is left.
+            using (ui.Scope($"line {book.Lines.Count}"))
+            {
+                isEntered = ui.Focused == ui.Id(box) && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Enter };
+                ui.TextBoxAt(new Box(line.X, line.Y + ui.Px(3), line.Width - width - ui.Px(8), ui.Px(34)), box, ref _note, "For example: I like a calm rear", most: DriverBook.LongestLine, live: true);
+            }
+            var hasWords = _note.AsSpan().Trim().Length > 0;
+            if ((ui.ButtonAt(new Box(line.Right - width, line.Y + ui.Px(3), width, ui.Px(34)), add, enabled: hasWords) || (isEntered && hasWords)) && Tell(book.Write(_note)))
+            {
+                _note = "";
+                ui.Changed();
+            }
+        }
         if (!ui.Link("Open the file")) return;
         try
         {

@@ -854,7 +854,7 @@
     "Porsche 963 (LMU)": { "kind": "lmu-hybrid", "names": ["Porsche 963"], "wheelbase": 3148 },
     "Toyota GR010 (LMU)": {
       "kind": "lmu-hybrid", "names": ["Toyota GR010", "Toyota TR010"],
-      "notes": ["The electric motor drives the front wheels, but only above 190 km/h."]
+      "notes": ["The electric motor drives the front wheels, but only above 190 km/h. With a full battery it is the rear wheels that lock."]
     },
     "Vanwall Vandervell 680 (LMU)": { "kind": "lmu-hypercar", "names": ["Vanwall Vandervell 680", "Vanwall 680"], "notes": ["This car has no hybrid system."] },
     "Oreca 07 (LMU)": { "kind": "lmu-lmp2", "names": ["Oreca 07"], "wheelbase": 3005 },

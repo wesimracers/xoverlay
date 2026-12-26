@@ -97,6 +97,19 @@ public sealed partial class HandbookTests
 
     // ---- the sheet of his car ----
 
+    /// <summary>He looks for the name that his screen shows: "power cut", not "gain".</summary>
+    [Theory]
+    [InlineData("Ferrari 296 LMGT3", "traction_control_gain", "His garage calls it Power cut.")]
+    [InlineData("cadillacvseriesrgtp", "rear_heave_spring", "His garage calls it Rear third spring.")]
+    [InlineData("bmwm4gt3", "front_bar", "")]
+    public void The_sheet_says_what_his_garage_calls_it(string path, string setting, string called)
+    {
+        var row = JsonDocument.Parse(CarSheet.Of(new CarLibrary().Find(path)!)).RootElement.GetProperty("car_sheet").GetProperty("rows").EnumerateArray().Single(row => row[0].GetString() == setting);
+        var does = row[row.GetArrayLength() - 1].GetString()!;
+        Assert.Equal(called.Length > 0, does.StartsWith("His garage calls it", StringComparison.Ordinal));
+        Assert.StartsWith(called, does, StringComparison.Ordinal);
+    }
+
     /// <summary>What is read into the memory of the service while he still talks has to be what comes with his question, or he pays for it twice and waits longer.</summary>
     [Fact]
     public void The_sheet_goes_along_with_every_question_and_nobody_checks_his_words_by_it()

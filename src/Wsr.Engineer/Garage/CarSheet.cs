@@ -54,9 +54,12 @@ internal static class CarSheet
             if (float.IsNaN(number)) json.WriteNullValue();
             else json.WriteStringValue(setting.Unit is "" or "clicks" ? $"{number:0.###}" : $"{number:0.###} {setting.Unit}");
         json.WriteStringValue(car.InCockpit.Contains(setting.Id) ? "from the seat" : car.InPits.Contains(setting.Id) ? "at a stop" : "in the garage");
-        json.WriteStringValue(string.Join(" ", ((string[])[setting.Effect, setting.Note, float.IsNaN(setting.Off) ? "" : $"{setting.Off:0.###} is off."]).Where(text => text.Length > 0)));
+        json.WriteStringValue(string.Join(" ", ((string[])[OwnName(setting), setting.Effect, setting.Note, float.IsNaN(setting.Off) ? "" : $"{setting.Off:0.###} is off."]).Where(text => text.Length > 0)));
         json.WriteEndArray();
     }
+
+    /// <summary>"Gain" stands nowhere in LMU: there it is the power cut, and that is what he looks for on his screen.</summary>
+    private static string OwnName(SettingFacts setting) => setting.Id.Split('-').All(word => setting.Name.Contains(word, StringComparison.OrdinalIgnoreCase)) ? "" : $"His garage calls it {setting.Name}.";
 
     private static void Height(Utf8JsonWriter json, RideHeightTarget height)
     {

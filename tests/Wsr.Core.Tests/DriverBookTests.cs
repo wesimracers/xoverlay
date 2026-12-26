@@ -1,5 +1,6 @@
 using System.Text;
 using Wsr.Core.Knowledge;
+using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;
 
@@ -122,9 +123,14 @@ public sealed class DriverBookTests : WithFolder
         var book = Book(Foot);
         var stage = Page(book);
         Assert.True(stage.Shows(EngineerPage.NotesTitle) && stage.Shows(Foot), stage.Read());
-        stage.Click("I like a calm rear").Type(Calm).Click("Write it down");
+        stage.Click("For example: I like a calm rear").Type(Calm).Click("Write it down");
         Assert.Equal([Foot, Calm], book.Lines);
-        Assert.True(stage.Shows(Calm), stage.Read());
+        Assert.True(stage.Shows(Calm) && stage.Shows("For example: I like a calm rear"), stage.Read());
+        // With Enter as well, and nothing of the last one is left in the box.
+        stage.Click("For example: I like a calm rear").Type("No jokes").Key(UiKey.Enter);
+        Assert.Equal([Foot, Calm, "No jokes"], book.Lines);
+        stage.ClickBeside("No jokes", 878);
+        Assert.Equal([Foot, Calm], book.Lines);
         stage.Click("Open the file");
         Assert.Equal([FilePath], stage.Links);
         // Without somebody who can think nobody would read it.
