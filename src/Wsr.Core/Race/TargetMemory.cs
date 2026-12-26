@@ -63,7 +63,8 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
         }
         var wheel = new byte[lap.Wheel.Length * sizeof(short)];
         for (var i = 0; i < lap.Wheel.Length; i++) BinaryPrimitives.WriteInt16LittleEndian(wheel.AsSpan(i * sizeof(short)), (short)Math.Clamp(MathF.Round(lap.Wheel[i] * 10), short.MinValue, short.MaxValue));
-        return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Yaw.Select(static yaw => (byte)(sbyte)MathF.Round(Math.Clamp(yaw / Hairpin, -1, 1) * 127))], Wheel = wheel };
+        // return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Turns.Select(turn => (byte)turn)] };  // 261226-134130 CLA
+        return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Yaw.Select(static yaw => (byte)(sbyte)MathF.Round(Math.Clamp(yaw / Hairpin, -1, 1) * 127))], Wheel = wheel };  // 261226-134130 CLA
     }
 
     /// <summary>Null when somebody has cut the file.</summary>
@@ -86,7 +87,8 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
         for (var i = 0; i < wheel.Length; i++) wheel[i] = BinaryPrimitives.ReadInt16LittleEndian(Wheel.AsSpan(i * sizeof(short))) / 10f;
         return new TargetLap(Length, seconds, throttle, brake, gear)
         {
-            Speed = speed, Yaw = Turns.Length == steps + 1 ? [.. Turns.Select(static turn => (sbyte)turn * Hairpin / 127)] : [], Wheel = wheel, Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought,
+        // return seconds[^1] > 5 ? new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speed, Turns = Turns.Length == steps + 1 ? [.. Turns.Select(turn => (sbyte)turn)] : [], Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought } : null;  // 261226-134130 CLA
+            Speed = speed, Yaw = Turns.Length == steps + 1 ? [.. Turns.Select(static turn => (sbyte)turn * Hairpin / 127)] : [], Wheel = wheel, Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought,  // 261226-134130 CLA
         };
     }
 }

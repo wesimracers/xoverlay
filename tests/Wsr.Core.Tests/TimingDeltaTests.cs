@@ -225,7 +225,8 @@ public sealed class TimingDeltaTests
                 // Nothing of this session is there yet on the first lap of a race, so it does for that too, and says so.
                 Assert.Equal(1, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
                 Assert.True(stage.Race.Delta.IsStandIn(DeltaAgainst.SessionBest));
-                Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.LastLap)));
+                // Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)));  // 261226-160929 CLA
+                Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.LastLap)));  // 261226-160929 CLA
             }
             stage.RunTo(4.2);
             stage.Race.End();

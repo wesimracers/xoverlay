@@ -77,7 +77,8 @@ public sealed partial class WeatherTrend
             if (!Race.Session.IsRace) _pace[car] = QuickOf(_pace[car], Race.Pits[car].LeftAt, ref _cars[car]);
         }
         _middleOwn = MiddleOwn();
-        var (dry, wet) = (Gather(_pace, TyreKind.Dry, -1), Gather(_pace, TyreKind.Wet, -1));
+        // var (dry, wet) = (Gather(TyreKind.Dry, -1), Gather(TyreKind.Wet, -1));  // 261226-201731 CLA
+        var (dry, wet) = (Gather(_pace, TyreKind.Dry, -1), Gather(_pace, TyreKind.Wet, -1));  // 261226-201731 CLA
         LearnWhatIsNormal(dry, wet);
         return _past[_looks++ % Kept] = new Moment(Race.Now, dry.Pace, wet.Pace, dry.Cars, wet.Cars, weather.TrackTemp, Info.Driver(Race.Me)?.ReferenceLap ?? float.NaN);
     }
@@ -160,16 +161,20 @@ public sealed partial class WeatherTrend
     /// </summary>
     /// <param name="cars">The pace of every car, of the whole lap or of a piece of it.</param>
     /// <param name="classId">-1 = all classes.</param>
-    private Group Gather(ReadOnlySpan<float> cars, TyreKind kind, int classId)
+    // private Group Gather(TyreKind kind, int classId)  // 261226-201731 CLA
+    private Group Gather(ReadOnlySpan<float> cars, TyreKind kind, int classId)  // 261226-201731 CLA
     {
         Span<float> paces = stackalloc float[Frame.MaxCars];
         var (count, known, laps) = (0, 0, 0);
         for (var strangers = 0; strangers < 2 && count < 3; strangers++)
         {
-            for (var car = 0; car < cars.Length; car++)
+            // for (var car = 0; car < _pace.Length; car++)  // 261226-201731 CLA
+            for (var car = 0; car < cars.Length; car++)  // 261226-201731 CLA
             {
-                if (float.IsNaN(cars[car]) || Race.Tyres.Kind(car) != kind || (_cars[car].Known == 0) != (strangers == 1) || (classId >= 0 && Info.Driver(car)?.ClassId != classId)) continue;
-                paces[count++] = cars[car] - (strangers == 0 ? _cars[car].Own : _middleOwn);
+                // if (float.IsNaN(_pace[car]) || Race.Tyres.Kind(car) != kind || (_cars[car].Known == 0) != (strangers == 1) || (classId >= 0 && Info.Driver(car)?.ClassId != classId)) continue;  // 261226-201731 CLA
+                if (float.IsNaN(cars[car]) || Race.Tyres.Kind(car) != kind || (_cars[car].Known == 0) != (strangers == 1) || (classId >= 0 && Info.Driver(car)?.ClassId != classId)) continue;  // 261226-201731 CLA
+                // paces[count++] = _pace[car] - (strangers == 0 ? _cars[car].Own : _middleOwn);  // 261226-201731 CLA
+                paces[count++] = cars[car] - (strangers == 0 ? _cars[car].Own : _middleOwn);  // 261226-201731 CLA
                 laps += Math.Max(1, Race.Pits[car].StintLaps);
             }
             if (strangers == 0) known = count;
@@ -227,8 +232,10 @@ public sealed partial class WeatherTrend
         const int fewStrangers = 3, lapsOfEach = 3;
         var otherKind = kind == TyreKind.Dry ? TyreKind.Wet : TyreKind.Dry;
         var classId = Info.Driver(Race.Me)?.ClassId ?? -1;
-        var (own, other) = (Gather(_pace, kind, classId), Gather(_pace, otherKind, classId));
-        if (own.Cars < 3 || other.Cars < 3) (own, other) = (Gather(_pace, kind, -1), Gather(_pace, otherKind, -1));
+        // var (own, other) = (Gather(kind, classId), Gather(otherKind, classId));  // 261226-201731 CLA
+        var (own, other) = (Gather(_pace, kind, classId), Gather(_pace, otherKind, classId));  // 261226-201731 CLA
+        // if (own.Cars < 3 || other.Cars < 3) (own, other) = (Gather(kind, -1), Gather(otherKind, -1));  // 261226-201731 CLA
+        if (own.Cars < 3 || other.Cars < 3) (own, other) = (Gather(_pace, kind, -1), Gather(_pace, otherKind, -1));  // 261226-201731 CLA
         var changing = Raining || Track is TrackTrend.Drying or TrackTrend.GettingWetter || (kind == TyreKind.Dry && RainIn < TenMinutes && ForecastTrust == Trust.Estimated);
         var nobody = other.Cars == 0;
         // iRacing lets wets on the track only after race control has declared it wet.

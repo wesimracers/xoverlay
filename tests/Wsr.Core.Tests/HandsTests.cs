@@ -66,7 +66,8 @@ public sealed class HandsTests : IDisposable
             ("engineer personality", "Engineer / How he talks / Character"),
             ("imperial units", "Look / Units / Speed and fuel"),
             ("stop flashing", "Look / Calm / Alerts may blink"),
-            ("brake point audio cue", "Overlays / While you drive / Ticks before the braking point"),
+            // ("brake point audio cue", "Target lap / While you drive / Ticks before the braking point"),  // 261226-174142 CLA
+            ("brake point audio cue", "Overlays / While you drive / Ticks before the braking point"),  // 261226-174142 CLA
             ("autostart", "General / Start with Windows"),
             // Where only he may do it, an AI still has to find the place, or it would say that there is no such thing.
             ("spending limit", "Engineer / Cost"),
@@ -152,7 +153,8 @@ public sealed class HandsTests : IDisposable
         _app.Save();
         var told = string.Join('\n', _hands.All());
         Assert.All(["Annabel", "Coach Example", "1:37.752", "173 beats", "Spa 24 hours", "Helio"], secret => Assert.DoesNotContain(secret, told, StringComparison.Ordinal));
-        Assert.All(["General / Other Windows users of this PC", "Overlays / The lap", "Engineer / Cost"], place => Assert.Equal(("", ""), (One(place).Value, One(place).Help)));
+        // Assert.All(["General / Other Windows users of this PC", "Target lap / The lap", "Engineer / Cost"], place => Assert.Equal(("", ""), (One(place).Value, One(place).Help)));  // 261226-174142 CLA
+        Assert.All(["General / Other Windows users of this PC", "Overlays / The lap", "Engineer / Cost"], place => Assert.Equal(("", ""), (One(place).Value, One(place).Help)));  // 261226-174142 CLA
         // Whoever guesses the whole name gets no further.
         Assert.Contains("on the page General", _hands.Set("General / Other Windows users of this PC / Share with Annabel", "on").Complaint, StringComparison.Ordinal);
         Assert.Empty(_app.Now.With);

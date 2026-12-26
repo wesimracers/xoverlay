@@ -341,7 +341,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _replay.Follow(moment, _reader?.Picture);
         _race.OnScreen = _replay.Race ?? _race;
         var playsFile = _race.Frame.PlaysFile;
-        _overlays.Follow(playsFile ? _race.OnScreen : _race, playsFile && _replay.IsBehind, moment.Car);
+        // _overlays.Follow(_race.OnScreen, _replay.IsBehind, moment.Car);  // 261226-112429 CLA
+        _overlays.Follow(playsFile ? _race.OnScreen : _race, playsFile && _replay.IsBehind, moment.Car);  // 261226-112429 CLA
     }
 
     private void Show(Action<RaceState> watcher)
@@ -380,7 +381,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && (_framesSeen > 0 || isAlone), problem, isAlone ? seen.Info.Track.Name : info.Track.Name,
             isAlone ? "Replay" : _race.Session.Name, isAlone ? seen.Info.PlayerCar.Name : info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
-            isAlone ? "The overlays with \"Show in the garage\" follow the replay. It holds all cars and the pedals of whoever saved it, but no fuel and no tyres." : inReplay && _race.Frame.PlaysFile ? "The overlays with \"Show in the garage\" show the moment in the replay, from your own recording." : inReplay ? "You look at a replay, so the overlays are as in the garage. Your engineer knows the moment in it: ask him." : _comeback?.Note ?? "");
+            // isAlone ? "The overlays follow the replay. It holds all cars and the pedals of whoever saved it, but no fuel and no tyres." : inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");  // 261226-112429 CLA
+            isAlone ? "The overlays with \"Show in the garage\" follow the replay. It holds all cars and the pedals of whoever saved it, but no fuel and no tyres." : inReplay && _race.Frame.PlaysFile ? "The overlays with \"Show in the garage\" show the moment in the replay, from your own recording." : inReplay ? "You look at a replay, so the overlays are as in the garage. Your engineer knows the moment in it: ask him." : _comeback?.Note ?? "");  // 261226-153942 CLA
         _framesSeen = 0;
         _worstStep = 0;
     }
