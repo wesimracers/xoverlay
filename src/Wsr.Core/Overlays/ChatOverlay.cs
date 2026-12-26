@@ -8,7 +8,9 @@ namespace Wsr.Core.Overlays;
 /// </summary>
 public sealed class ChatOverlay : Overlay
 {
-    private const int MostRows = 2, MostDraftRows = 3;
+    /// <summary>So much of one message is shown, in letter heights: two rows at the start width, more in a narrow window. The longest ones would push all others out of it.</summary>
+    private const int MostOfOne = 40;
+    private const int MostRows = 4, MostDraftRows = 3;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -25,9 +27,23 @@ public sealed class ChatOverlay : Overlay
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         var chat = context.Chat;
         var bottom = Answer(chat, style, list);
-        if (chat.Lines.Count == 0) list.Text(new Box(0, 0, list.Width, bottom), HasData(context) ? "No messages yet" : "No chat yet, see the page Chat", style.Value, style.Theme.Off, TextAlign.Center);
+        if (chat.Lines.Count == 0) Nothing(HasData(context) ? "No messages yet" : "No chat yet, see the page Chat", style, list, bottom);
         for (var i = chat.Lines.Count - 1; i >= 0; i--)
             if (!TryMessage(chat.Lines[i], style, list, ref bottom)) return;
+    }
+
+    private static void Nothing(string text, OverlayStyle style, DisplayList list, int bottom)
+    {
+        var room = new Box(0, 0, list.Width, bottom).Inset(style.Unit, 0);
+        Span<int> ends = stackalloc int[2];
+        var (rows, height, from) = (style.Value.Rows(text, room.Width, ends), LineHeight(style.Value), 0);
+        if (rows * height > bottom) return;
+        room = room with { Y = (bottom - (rows * height)) / 2, Height = height };
+        for (var i = 0; i < rows; i++)
+        {
+            list.Text(room.Offset(0, i * height), text.AsSpan(from..ends[i]).TrimEnd(), style.Value, style.Theme.Off, TextAlign.Center);
+            from = ends[i];
+        }
     }
 
     private static int LineHeight(SizedFont font) => (int)MathF.Round(font.Size * 1.3f);
@@ -50,7 +66,9 @@ public sealed class ChatOverlay : Overlay
         var place = line.Channel.Length == 0 ? 0 : Math.Min(room / 4, Wide(style.Label, line.Channel) + (2 * style.Unit));
         var text = line.Text.AsSpan();
         var first = style.Value.Row(text, room - name - place);
-        var rows = first < text.Length ? MostRows : 1;
+        var rest = text[first..].TrimStart();
+        Span<int> ends = stackalloc int[Math.Clamp((int)MathF.Ceiling((float)MostOfOne * style.Value.Size / Math.Max(1, room)), 2, MostRows) - 1];
+        var rows = 1 + style.Value.Rows(rest, room, ends);
         var top = bottom - (rows * height) - style.Unit;
         if (top < 0) return false;
         var block = new Box(0, top, list.Width, bottom - top);
@@ -62,7 +80,13 @@ public sealed class ChatOverlay : Overlay
         if (place > 0) list.Text(new Box(textLeft + name, y, place - style.Unit, height), line.Channel, style.Label, theme.Label);
         var color = sign.Length == 0 ? theme.Off : line.Mine ? theme.Label : line.Highlight || line.Target ? theme.Key : theme.Text;
         list.Text(new Box(textLeft + name + place, y, room - name - place, height), text[..first], style.Value, color);
-        if (rows > 1) list.Text(new Box(textLeft, y + height, room, height), text[first..].TrimStart(), style.Value, color);
+        var from = 0;
+        foreach (var end in ends[..(rows - 1)])
+        {
+            y += height;
+            list.Text(new Box(textLeft, y, room, height), rest[from..end].TrimEnd(), style.Value, color);
+            from = end;
+        }
         bottom = top;
         return true;
     }
