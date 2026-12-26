@@ -24,7 +24,9 @@ internal sealed class StandInDesk : IHelpDesk
     public string Note { get; set; } = "";
     public bool AsksWhereToLive { get; set; }
     public string InstalledVersion { get; set; } = "";
-    public void Install() => Asked.Add("install");
+    public void Install(bool starts) => Asked.Add(starts ? "install" : "install, but no start with Windows");
+    public bool TellsOfStart { get; set; }
+    public void TakeStart(bool on) => (TellsOfStart, StartsWithWindows) = (false, on);
     public void StayHere() => Asked.Add("stay");
     public void Remove() => Asked.Add("remove");
     public bool? StartsWithWindows { get; set; } = false;

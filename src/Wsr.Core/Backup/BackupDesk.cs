@@ -1,0 +1,314 @@
+using Wsr.Core.Chat;
+using Wsr.Core.Net;
+using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Backup;
+
+public sealed record BackupSurroundings
+{
+    /// <summary>The folder of this Windows user, see <see cref="BackupBook"/>.</summary>
+    public required string Own { get; init; }
+    public required IBackupPlaces Places { get; init; }
+    public required ISecretStore Secrets { get; init; }
+    /// <summary>Names of keys that work on every PC. A login that renews itself works in one place only and is not among them.</summary>
+    public IReadOnlyList<string> Keys { get; init; } = [.. AiService.All.Select(static service => service.Id), YouTubeChat.KeySecret, DiscordChat.Secret, Obs.Secret, Pulsoid.Widget];
+    public required Func<bool> GameRuns { get; init; }
+    /// <summary>Which of these programs run now.</summary>
+    public required Func<IReadOnlyList<string>, IReadOnlyList<string>> Running { get; init; }
+    public required IWeb Web { get; init; }
+    /// <summary>In his browser.</summary>
+    public Action<string> OpenLink { get; init; } = static _ => { };
+    /// <summary>What this version brings along for the sign-in. Null = he makes one for himself.</summary>
+    public (string Id, string Secret)? GoogleClient { get; init; }
+    public Func<IReadOnlyList<CloudFolder>> Clouds { get; init; } = static () => [];
+    public BackupList List { get; init; } = BackupList.Known;
+    /// <summary>A name for this PC and its Windows user: two of them have two backups.</summary>
+    public string Pc { get; init; } = "This PC";
+    public string Version { get; init; } = "";
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+    /// <summary>Something on the page is another one now. Any thread.</summary>
+    public Action Changed { get; init; } = static () => { };
+}
+
+/// <summary>
+/// Keeps the settings of all games and programs of the rig: once a day, one zip for each program that has changed, and never one over the other. What a package was good for shows on the day when it is needed, so a
+/// program that has suddenly lost most of its files does not push its good ones out: the driver is asked first.
+/// </summary>
+public sealed partial class BackupDesk : IBackupDesk, IDisposable
+{
+    /// <summary>Name of the code among the own logins.</summary>
+    private const string CodeName = "backup-code", OwnId = "wesimracers", OwnFolder = "own:", Stopped = "Stopped. The next backup goes on from there.";
+    private readonly BackupSurroundings _world;
+    /// <summary>Around the book, the view and what was found: the page asks and changes while a backup is at work.</summary>
+    private readonly Lock _gate = new();
+    private readonly BackupBook _book;
+    private readonly Dictionary<string, BackupFound> _found = [];
+    private IReadOnlyList<CloudFolder> _clouds = [];
+    private CancellationTokenSource? _stop;
+    private Task _job = Task.CompletedTask;
+    private DateTime _touched;
+    private bool _isOver;
+    private volatile BackupView _view = BackupView.Empty;
+
+    public BackupDesk(BackupSurroundings world)
+    {
+        _world = world;
+        _book = BackupBook.Load(world.Own);
+        Show();
+    }
+
+    public BackupView View => _view;
+
+    /// <summary>What it is doing now. It never fails.</summary>
+    public Task Job => _job;
+
+    private static string CleanName(string name) => string.Concat(name.Select(static letter => char.IsLetterOrDigit(letter) || letter is '-' or '_' or ' ' or '(' or ')' ? letter : '-')).Trim(' ', '-') is { Length: > 0 } clean ? clean : "PC";
+
+    private IReadOnlyList<BackupProgram> Programs
+    {
+        get
+        {
+            lock (_gate) return [.. _world.List.Programs, .. _book.Own.Select(static own => new BackupProgram { Id = OwnFolder + own.Name, Name = own.Name, Group = "Your own folders", Folders = [new BackupFolder { At = own.Path.Replace('\\', '/') }], IsOwn = true })];
+        }
+    }
+
+    private DateTime Now => _world.Time.GetUtcNow().UtcDateTime;
+
+    // ---- when ----
+
+    private bool CanStart => _book.To != BackupTo.Nowhere && _view.Work == BackupWork.Nothing && !_world.GameRuns();
+
+    /// <summary>
+    /// It is time, while the PC runs. The usual moment is when it goes off, so here only what that has left, or for a PC that is never switched off. Whoever is just choosing what shall go along is not hurried, and after a
+    /// failure it waits for an hour.
+    /// </summary>
+    public bool IsDue => CanStart && Now - _touched > TimeSpan.FromMinutes(2) && (_book.IsOpen || _book.LastGood is not { } last || Now - last > TimeSpan.FromHours(_book.AtTheEnd ? 30 : 20))
+        && !(_book.LastTry > (_book.LastGood ?? DateTime.MinValue) && Now - _book.LastTry < TimeSpan.FromHours(1));
+
+    /// <summary>The PC goes off. Whoever only starts it again an hour later has nothing new to keep.</summary>
+    public bool IsDueAtTheEnd => _book.AtTheEnd && CanStart && (_book.IsOpen || _book.LastGood is not { } last || Now - last > TimeSpan.FromHours(4));
+
+    /// <summary>Three days without one, although it was tried: he believes that he has a backup, and has none.</summary>
+    public bool IsOverdue => _book.To != BackupTo.Nowhere && _book.LastTry > (_book.LastGood ?? _book.Chosen) && Now - (_book.LastGood ?? _book.Chosen) > TimeSpan.FromDays(3);
+
+    // ---- what he chooses ----
+
+    public void Look() => Begin(BackupWork.Looking, stop =>
+    {
+        var clouds = _world.Clouds();
+        lock (_gate) _clouds = clouds;
+        LookAtAll(stop);
+        return Task.CompletedTask;
+    });
+
+    public void Choose(BackupTo to, string folder = "") => Change(book =>
+    {
+        if (book.To == to && book.Folder == folder) return;
+        (book.To, book.Folder, book.Kept, book.LastGood, book.LastTry, book.IsOpen, book.Chosen) = (to, folder, [], null, null, false, Now);
+        _view = _view with { Pcs = null, Back = [], From = "", Trouble = "" };
+    });
+
+    public void AtTheEnd(bool on) => Change(book => book.AtTheEnd = on);
+
+    public void Tick(string id, bool on)
+    {
+        var isMore = id.Contains('/', StringComparison.Ordinal) && !id.StartsWith(OwnFolder, StringComparison.Ordinal);
+        Change(book =>
+        {
+            var (list, isIn) = isMore ? (book.Also, on) : (book.Without, !on);
+            list.Remove(id);
+            if (isIn) list.Add(id);
+            // With much less in it, it would look as if something was lost.
+            if (isMore && !on && Programs.FirstOrDefault(program => id.StartsWith(program.Id + "/", StringComparison.Ordinal)) is { } program) book.Kept.Remove(program.Name);
+        });
+        // What is large has not been counted yet.
+        if (isMore) Look();
+    }
+
+    public void Add(string folder)
+    {
+        folder = Path.TrimEndingDirectorySeparator(folder);
+        var name = CleanName(Path.GetFileName(folder) is { Length: > 0 } last ? last : folder);
+        Change(book =>
+        {
+            if (book.Own.Exists(known => known.Path.Equals(folder, StringComparison.OrdinalIgnoreCase))) return;
+            var free = name;
+            for (var more = 2; Programs.Any(known => known.Name.Equals(free, StringComparison.OrdinalIgnoreCase)); more++) free = $"{name} {more}";
+            book.Own.Add(new OwnBackupFolder(free, folder));
+        });
+        Look();
+    }
+
+    public void Remove(string id) => Change(book => book.Own.RemoveAll(own => OwnFolder + own.Name == id));
+
+    public void Agree(string id) => Change(book =>
+    {
+        if (_found.TryGetValue(id, out var found)) book.Agreed[found.Program.Name] = found.Print;
+    });
+
+    public void WithKeys(bool on)
+    {
+        if (on && !_world.Secrets.Has(CodeName)) _world.Secrets.Write(CodeName, SpareCode.New());
+        Change(book => book.WithKeys = on);
+    }
+
+    public string SaveSheet(string folder)
+    {
+        try
+        {
+            var client = _world.GoogleClient is null && _book.To == BackupTo.GoogleDrive ? Client : null;
+            var place = _book.To == BackupTo.Folder ? Path.Combine(_book.Folder, BackupPack.Root) : $"your Google Drive, folder \"{BackupPack.Root}\"";
+            File.WriteAllText(Path.Combine(folder, BackupSheet.FileName), BackupSheet.Write(PcName, place, _book.WithKeys ? _view.Code : "", client));
+            return "";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("writing the page about the backup", error);
+            return "It could not be written there. Please take another folder.";
+        }
+    }
+
+    private void Change(Action<BackupBook> change)
+    {
+        lock (_gate)
+        {
+            change(_book);
+            _touched = Now;
+            _book.Save(_world.Own);
+            _view = Shown(_view);
+        }
+        _world.Changed();
+    }
+
+    // ---- one thing after the other ----
+
+    public void Stop() => _stop?.Cancel();
+
+    /// <summary>Does nothing while something else is going on: every button of the page waits for it.</summary>
+    private void Begin(BackupWork work, Func<CancellationToken, Task> job)
+    {
+        lock (_gate)
+        {
+            if (!_job.IsCompleted) return;
+            _stop?.Dispose();
+            _stop = new CancellationTokenSource();
+            var stop = _stop.Token;
+            _view = Shown(_view) with { Work = work, Doing = "", Share = 0, Trouble = "" };
+            _job = Task.Run(async () =>
+            {
+                var trouble = await TroubleOfAsync(work, job, stop).ConfigureAwait(false);
+                lock (_gate) _view = Shown(_view) with { Work = BackupWork.Nothing, Doing = "", SignInLink = "", Trouble = trouble };
+                _world.Changed();
+            });
+        }
+        _world.Changed();
+    }
+
+    private static async Task<string> TroubleOfAsync(BackupWork work, Func<CancellationToken, Task> job, CancellationToken stop)
+    {
+        try
+        {
+            await job(stop).ConfigureAwait(false);
+            return "";
+        }
+        catch (OperationCanceledException)
+        {
+            return work == BackupWork.Saving ? Stopped : "Stopped.";
+        }
+        catch (Exception error) when (error is BackupException or ChatException)
+        {
+            return error.Message;
+        }
+        catch (WebFault)
+        {
+            return "Google cannot be reached.";
+        }
+        catch (IOException error) when (SafeFile.IsFull(error))
+        {
+            return "There is no room left on the drive of this PC.";
+        }
+        catch (Exception error)
+        {
+            Log.Error("backup", error);
+            return "Something went wrong. The log says what.";
+        }
+    }
+
+    private void Tell(string doing, float share) => Update(view => view with { Doing = doing, Share = Math.Clamp(share, 0, 1) });
+
+    private void Update(Func<BackupView, BackupView> change)
+    {
+        lock (_gate) _view = change(_view);
+        _world.Changed();
+    }
+
+    private void Show() => Update(Shown);
+
+    private string PlaceName => _book.To == BackupTo.Folder ? _book.Folder : $"{_book.To}";
+
+    /// <summary>What this PC is called there.</summary>
+    private string PcName => _book.Names.GetValueOrDefault(PlaceName) ?? CleanName(_world.Pc);
+
+    private BackupView Shown(BackupView view)
+    {
+        lock (_gate)
+        {
+            return view with
+            {
+                To = _book.To, Folder = _book.Folder, Pc = PcName, AtTheEnd = _book.AtTheEnd, SignedIn = _world.Secrets.Has(DriveShelf.Secret), WantsClient = _world.GoogleClient is null, Clouds = _clouds, HasLooked = _found.Count > 0,
+                LastGood = _book.LastGood, IsOpen = _book.IsOpen, WithKeys = _book.WithKeys, Code = _world.Secrets.Read(CodeName) is { } code ? SpareCode.Shown(code) : "", Rows = [.. Programs.Select(RowOf).OfType<BackupRow>()],
+                SignIn = [.. _world.List.SignIn.Where(one => BackupList.Resolve(_world.Places, one.Seen) is { } seen && Directory.Exists(seen)).Select(static one => one.Name)],
+                CanUndo = NewestBefore() is not null, WantsStart = File.Exists(Path.Combine(_world.Own, Waiting, WaitingName)),
+            };
+        }
+    }
+
+    private BackupRow? RowOf(BackupProgram program)
+    {
+        var kept = _book.Kept.GetValueOrDefault(program.Name);
+        // Most drivers have ten of the sixty.
+        if (!_found.TryGetValue(program.Id, out var found) || (found.Files.Count == 0 && kept is null && !program.IsOwn)) return null;
+        var logins = found.Files.Count(static file => file.IsLogin);
+        // Nothing but a login: it is in the locked package or nowhere.
+        if (logins == found.Files.Count && logins > 0) kept = _book.WithKeys ? _book.Kept.GetValueOrDefault(BackupPack.Keys) : null;
+        return new BackupRow(program.Id, program.Name, program.Group, !_book.Without.Contains(program.Id), found.Files.Count, found.Size, kept?.Made, kept is not null && (kept.Print == found.Print || logins == found.Files.Count), HasShrunk(found))
+        {
+            IsOwn = program.IsOwn, Place = program.IsOwn ? program.Folders[0].At : "", Logins = logins, Unread = found.Unread, FilesBefore = kept?.Files ?? 0,
+            More = [.. program.More.Where(more => BackupList.Resolve(_world.Places, more.At) is { } root && more.Take.Any(take => Directory.Exists(Path.Combine(root, take.TrimEnd('/')))))
+                .Select(more => new BackupRow($"{program.Id}/{more.Id}", more.Name, program.Group, _book.Also.Contains($"{program.Id}/{more.Id}"), 0, 0, null, false, false))],
+        };
+    }
+
+    // ---- looking ----
+
+    private void LookAtAll(CancellationToken stop)
+    {
+        foreach (var program in Programs)
+        {
+            stop.ThrowIfCancellationRequested();
+            string[] also;
+            lock (_gate) also = [.. _book.Also.Where(id => id.StartsWith(program.Id + "/", StringComparison.Ordinal)).Select(id => id[(program.Id.Length + 1)..])];
+            var found = BackupScan.Look(program, _world.Places, _world.List.Never, also, stop);
+            lock (_gate) _found[program.Id] = found;
+        }
+    }
+
+    /// <summary>Less than half of the files, or of the bytes, of last time: something may have been emptied.</summary>
+    private bool HasShrunk(BackupFound found)
+    {
+        const float much = 0.5f;
+        return _book.Kept.GetValueOrDefault(found.Program.Name) is { } kept && _book.Agreed.GetValueOrDefault(found.Program.Name) != found.Print && (found.Files.Count < kept.Files * much || found.Size < kept.Bytes * much);
+    }
+
+    public void Dispose()
+    {
+        if (_isOver) return;
+        _isOver = true;
+        Stop();
+        // A package that is on its way is given up. The next time begins with it.
+        _job.Wait(TimeSpan.FromSeconds(3));
+        _stop?.Dispose();
+        Forget();
+    }
+}

@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q --nologo 2>&1 | grep -E ' error ' | head -3; for r in 1 2; do dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo --filter 'FullyQualifiedName~OverlayPullTests' 2>&1 | grep -E 'Failed|Passed!' | tail -5; done; powershell -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force'; for r in 1 2 3; do dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo --filter 'FullyQualifiedName~OverlayPullTests' 2>&1 | grep -E 'Failed|Passed!' | tail -5; done; dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo 2>&1 | grep -E 'Failed|Passed!|Error Message' -A3 | tail -12
+dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:| error " -A7 | grep -v "^--$\|^  Passed" | tail -100; test ${PIPESTATUS[0]} -eq 0

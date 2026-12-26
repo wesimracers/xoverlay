@@ -33,6 +33,13 @@ public sealed class HomePage : Page
                 case 2: ui.GoTo = WorkshopPage.Name; break;
             }
         }
+        if (app.Service<IHelpDesk>() is { TellsOfStart: true } desk)
+            using (ui.Card("wesimracers starts with Windows now", "It sleeps beside the clock until a game runs, and it makes your backup when the PC shuts down."))
+                switch (ui.Buttons(("Fine", ButtonLook.Primary), ("No, I start it myself", ButtonLook.Normal)))
+                {
+                    case 0: desk.TakeStart(true); break;
+                    case 1: desk.TakeStart(false); break;
+                }
         if (status.Debug.Length > 0)
             using (ui.Card())
                 if (ui.RowButton(status.Debug, app.Service<IDebugDesk>().State.Problem is { Length: > 0 } why ? why : "Everything is kept on this PC for finding a fault.", "Show")) ui.GoTo = "General";
@@ -41,7 +48,7 @@ public sealed class HomePage : Page
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
         if (ui.GoTo == "Setup" && shops.State is var (_, text) && status.Parts.Any(part => part.Text == text)) shops.OpensPage = true;
         // Without a game the number says little: opening this window costs more than a whole race.
-        if (status.Connected) ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}{(status.EarsMb > 0 ? $", {status.EarsMb:F0} MB of it for the free ears of your engineer" : "")}.", UiTheme.Soft, ui.Small);
+        if (status.Connected) ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}{(status.EarsMb > 0 ? $", {status.EarsMb:F0} MB of it for the free ears of your engineer" : "")}{(status.ClipMb > 0 ? $", {status.ClipMb:F0} MB of it for the film of the last seconds" : "")}.", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>What has become of downloaded setups, a question about them, and the first look in a new race week. On most days nothing.</summary>

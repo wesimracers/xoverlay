@@ -100,13 +100,13 @@ internal static unsafe class WindowsDesktop
     }
 
     /// <summary>
-    /// Never by the ending alone: a file of the user could be a program. Only a PDF goes to whatever Windows has for it, the rest is text.
+    /// Never by the ending alone: a file of the user could be a program. Only a PDF and a film go to whatever Windows has for them, the rest is text.
     /// Without its folder the editor would first be looked for where the app was started, often among the downloads.
     /// </summary>
     public static void OpenFile(string path)
     {
         if (!File.Exists(path)) return;
-        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) Open(path);
+        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)) Open(path);
         else Open("notepad.exe", $"\"{path}\"", Environment.SystemDirectory);
     }
 

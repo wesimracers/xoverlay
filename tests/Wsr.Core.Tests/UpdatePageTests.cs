@@ -118,6 +118,27 @@ public sealed class UpdatePageTests
         Assert.Equal("", stage.Clipboard);
     }
 
+    /// <summary>Only an app that runs can make the backup when the PC goes off, so an installed one starts with Windows. The choice stands beside the first question, and in it nothing is hidden.</summary>
+    [Fact]
+    public void An_installed_one_starts_with_Windows_unless_he_says_no()
+    {
+        var (stage, desk) = Open(desk => (desk.AsksWhereToLive, desk.StartsWithWindows) = (true, false));
+        Assert.True(stage.Shows("Start with Windows"));
+        stage.Click("Start with Windows").Click("Next");
+        Assert.Equal(["install, but no start with Windows"], desk.Asked);
+        // Who only runs it gets nothing into his Windows, and no question about it.
+        stage.Click("Only run it");
+        Assert.False(stage.Shows("Start with Windows"));
+
+        // Whoever had the program before this was so hears of it once.
+        (stage, desk) = Open(desk => (desk.TellsOfStart, desk.StartsWithWindows) = (true, true));
+        stage.Open("Home");
+        Assert.True(stage.Shows("wesimracers starts with Windows now") && stage.Shows("makes your backup when the PC shuts down"), stage.Read());
+        stage.Click("No, I start it myself");
+        Assert.Equal((false, false), (desk.TellsOfStart, desk.StartsWithWindows));
+        Assert.False(stage.Shows("wesimracers starts with Windows now"));
+    }
+
     [Theory]
     [InlineData("Install", "install")]
     [InlineData("Only run it", "stay")]

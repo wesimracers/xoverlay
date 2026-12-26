@@ -15,6 +15,8 @@ public sealed class DataPlace
     public bool IsIn;
     /// <summary>The version that he wanted to run without installing it. Empty = he was never asked or said yes.</summary>
     public string RunsLoose = "";
+    /// <summary>An installed program starts with Windows unless he says no: only then is somebody there who makes the backup when the PC goes off. The first is true when that has been switched on without him, the second when he knows of it.</summary>
+    public bool StartsByItself, KnowsOfStart;
 
     public static DataPlace Load(string own) => SafeFile.Read(PathIn(own), bytes => JsonSerializer.Deserialize(bytes, DataPlaceJson.Default.DataPlace)) ?? new DataPlace();
 

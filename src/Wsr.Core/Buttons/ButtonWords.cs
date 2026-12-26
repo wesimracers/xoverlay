@@ -91,7 +91,8 @@ public static class ButtonWords
     /// <summary>Everything this app can do on a button.</summary>
     /// <param name="overlays">Id and title of every overlay.</param>
     /// <param name="layouts">Names of the driver's own layouts.</param>
-    public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)
+    /// <param name="scripts">Id and name of his scripts and programs.</param>
+    public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts, IEnumerable<(string Id, string Name)>? scripts = null)
     {
         const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
         return
@@ -123,12 +124,14 @@ public static class ButtonWords
             new(new(CommandKind.ToggleButtons), app, "Buttons on or off"),
             new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
             new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),
-            new(new(CommandKind.SaveEvidence), app, "Save the last minute"),
+            new(new(CommandKind.SaveClip), app, "Save a clip of the last seconds"),
+            new(new(CommandKind.SaveEvidence), app, "Save the last minute for a report"),
             new(new(CommandKind.StartRecording), app, "Start recording"),
             new(new(CommandKind.StopRecording), app, "Stop recording"),
             new(new(CommandKind.OpenSettings), app, "Open this window"),
             new(new(CommandKind.Quit), app, "Close wesimracers"),
             new(new(CommandKind.StartAgain), app, "Start wesimracers again"),
+            .. (scripts ?? []).Select(script => new AppJob(new(CommandKind.RunScript, script.Id), "Scripts", $"Run {script.Name}")),
         ];
     }
 }
