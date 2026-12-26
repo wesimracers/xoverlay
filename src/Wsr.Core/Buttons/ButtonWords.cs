@@ -70,6 +70,14 @@ public static class ButtonWords
         }
     }
 
+    /// <summary>All of it, for whoever has to say yes to it.</summary>
+    public static string InFull(ButtonAction action) => action.Kind switch
+    {
+        ActionKind.Launch => $"opens {action.Path}{(action.Arguments.Length > 0 ? $" {action.Arguments}" : "")}{(action.Folder.Length > 0 ? $", in the folder {action.Folder}" : "")}",
+        ActionKind.TypeText => $"types \"{action.Text}\"{(action.Enter ? " and presses Enter" : "")}",
+        _ => $"presses {KeysOf(action.Keys)}",
+    };
+
     /// <summary>Most drivers only ever have one layer and need not know about others.</summary>
     private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (number {action.Layer})" : "";
 

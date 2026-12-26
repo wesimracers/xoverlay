@@ -125,7 +125,6 @@ internal sealed class LapCutter(IbtFile file, int stint)
     private TraceSample SampleOf(long row, ReadOnlySpan<double> values) => new()
     {
         Time = row / (double)file.RowsPerSecond, Place = Math.Clamp((float)values[Place], 0, 0.9999999f), Speed = (float)values[Speed], Throttle = (float)values[Throttle], Brake = (float)values[Brake], Gear = (sbyte)Math.Round(values[Gear]),
-        Yaw = (float)values[YawRate], Steering = (float)values[Steering],
     };
 
     private void KeepQuickest()

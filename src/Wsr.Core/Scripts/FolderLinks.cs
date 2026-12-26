@@ -76,6 +76,8 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
 
     public LinkRow Check(FolderLink link)
     {
+        // A list out of a changed backup can name a server, and Windows signs in there as soon as somebody looks. No link of ours stands on one.
+        if (BackupList.IsOnServer(link.At)) return new LinkRow(link, "", link.Target, LinkHealth.NoPlace);
         var (place, target) = (BackupList.Resolve(places, link.At), BackupList.Resolve(places, link.Target));
         // A link inside a game that is not installed.
         if (place is null || target is null || (link.At.StartsWith("{steam", StringComparison.Ordinal) && !Directory.Exists(Path.GetDirectoryName(place)))) return new LinkRow(link, place ?? "", target ?? link.Target, LinkHealth.NoPlace);
@@ -89,6 +91,7 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
     public string Make(FolderLink link)
     {
         if (Check(link) is not { Health: not LinkHealth.NoPlace } row || BackupList.Resolve(places, link.Target) is not { } target) return "This PC has no such place. Is the game installed?";
+        var fresh = row.Place + " (new)";
         try
         {
             if (row.Health == LinkHealth.Covered && Directory.EnumerateFileSystemEntries(row.Place).Any()) return $"There is a folder with files at {row.Place}. Move them to {target} yourself, then try again.";
@@ -96,8 +99,7 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
             Directory.CreateDirectory(target);
             Directory.CreateDirectory(Path.GetDirectoryName(row.Place)!);
             // First the new one, under another name: what Windows does not want must not cost him the old one.
-            var fresh = row.Place + " (new)";
-            if (TargetOf(fresh) is not null) Directory.Delete(fresh);
+            TakeAway(fresh);
             make(fresh, target);
             // Only the sign goes, or an empty folder. What it leads to stays.
             if (Directory.Exists(row.Place) || TargetOf(row.Place) is not null) Directory.Delete(row.Place);
@@ -107,9 +109,27 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Error("making a link", error);
+            // A window may be open in the old one, so that it could not go.
+            TakeAway(fresh);
             return $"Windows did not allow it: {error.Message}";
         }
     }
 
+    /// <summary>A link that was not finished. Never a folder.</summary>
+    private static void TakeAway(string place)
+    {
+        try
+        {
+            if (TargetOf(place) is not null) Directory.Delete(place);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("taking a link away", error);
+        }
+    }
+
     public string Tokened(string path) => BackupList.Tokened(places, path);
+
+    /// <summary>The same place on this PC. What has none stays as it is written.</summary>
+    public string Resolved(string path) => path.StartsWith('{') ? BackupList.Resolve(places, path) ?? path : path.Replace('/', Path.DirectorySeparatorChar);
 }

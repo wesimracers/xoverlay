@@ -15,6 +15,8 @@ public sealed class DriverBook(string file = "")
     public const int MostLines = 40, LongestLine = 300;
     private const int LargestFile = 100_000;
     private const char Remark = '#';
+    /// <summary>In front of a line that came with a backup. Until he has said yes it is a remark, and no AI gets it.</summary>
+    private const string FromBackup = "# From your backup: ";
     private static readonly string[] Explained =
     [
         "# What your engineer shall know in every talk. One thing on each line, in any language.",
@@ -22,7 +24,7 @@ public sealed class DriverBook(string file = "")
         "# For example: I brake with the left foot. Or: I like a calm rear. Or: Never tell me about the cars behind me.",
     ];
     private readonly Lock _use = new();
-    private (DateTime Written, long Length, string[] Lines, string Problem) _known = (default, 0, [], "");
+    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) _known = (default, 0, [], "", []);
 
     /// <summary>What he wants, one thing after the other.</summary>
     public IReadOnlyList<string> Lines
@@ -30,6 +32,55 @@ public sealed class DriverBook(string file = "")
         get
         {
             lock (_use) return Look().Lines;
+        }
+    }
+
+    /// <summary>What came with a backup. A backup lies where others may get at it, and what stands here goes into every talk, so it waits for his yes.</summary>
+    public IReadOnlyList<string> Waiting
+    {
+        get
+        {
+            lock (_use) return Look().Waiting;
+        }
+    }
+
+    /// <summary>The file has come out of a backup: whatever is new in it waits from now on.</summary>
+    /// <param name="known">What stood in it on this PC.</param>
+    public void AskAgain(IReadOnlyList<string> known) => Change(line => IsRemark(line) || Clean(line) is not { Length: > 0 } words || known.Any(one => IsSame(one, words)) ? line : FromBackup + words);
+
+    /// <summary>He has read what waits.</summary>
+    /// <param name="isWanted">False = none of it.</param>
+    /// <returns>Why it was not done, for the driver. Empty = it was.</returns>
+    public string Answer(bool isWanted)
+    {
+        try
+        {
+            Change(line => !line.StartsWith(FromBackup, StringComparison.Ordinal) ? line : isWanted ? line[FromBackup.Length..] : null);
+            return "";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return NotWritten(error);
+        }
+    }
+
+    private static string NotWritten(Exception error)
+    {
+        Log.Error("writing the notes for the engineer", error);
+        return $"{FileName} cannot be written right now. Close it in other programs and try again.";
+    }
+
+    /// <param name="change">Null = the line goes.</param>
+    private void Change(Func<string, string?> change)
+    {
+        lock (_use)
+        {
+            if (file.Length == 0 || !File.Exists(file)) return;
+            var lines = File.ReadAllLines(file);
+            string[] now = [.. lines.Select(change).OfType<string>()];
+            if (now.SequenceEqual(lines)) return;
+            SafeFile.Write(file, Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, now) + Environment.NewLine), keepOld: false);
+            _known = default;
         }
     }
 
@@ -68,8 +119,7 @@ public sealed class DriverBook(string file = "")
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                Log.Error("writing the notes for the engineer", error);
-                return $"{FileName} cannot be written right now. Close it in other programs and try again.";
+                return NotWritten(error);
             }
         }
     }
@@ -84,23 +134,25 @@ public sealed class DriverBook(string file = "")
         }
     }
 
-    private (DateTime Written, long Length, string[] Lines, string Problem) Look()
+    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) Look()
     {
-        if (file.Length == 0) return (default, 0, [], "");
+        if (file.Length == 0) return (default, 0, [], "", []);
         try
         {
             var now = new FileInfo(file);
-            if (!now.Exists) return _known = (default, 0, [], "");
+            if (!now.Exists) return _known = (default, 0, [], "", []);
             if (_known.Lines is not null && (now.LastWriteTimeUtc, now.Length) == (_known.Written, _known.Length)) return _known;
-            if (now.Length > LargestFile) return _known = (now.LastWriteTimeUtc, now.Length, [], $"{FileName} is larger than 100 KB, so nothing of it reaches him.");
-            string[] lines = [.. File.ReadAllLines(file).Where(static line => !IsRemark(line)).Select(Clean).Where(static line => line.Length > 0).Select(static line => line.Length > LongestLine ? line[..LongestLine] : line)];
-            return _known = (now.LastWriteTimeUtc, now.Length, lines.Length > MostLines ? lines[..MostLines] : lines, lines.Length > MostLines ? $"Only the first {MostLines} lines of {FileName} reach him." : "");
+            if (now.Length > LargestFile) return _known = (now.LastWriteTimeUtc, now.Length, [], $"{FileName} is larger than 100 KB, so nothing of it reaches him.", []);
+            var all = File.ReadAllLines(file);
+            string[] lines = [.. all.Where(static line => !IsRemark(line)).Select(Clean).Where(static line => line.Length > 0).Select(static line => line.Length > LongestLine ? line[..LongestLine] : line)];
+            string[] waiting = [.. all.Where(static line => line.StartsWith(FromBackup, StringComparison.Ordinal)).Select(static line => line[FromBackup.Length..])];
+            return _known = (now.LastWriteTimeUtc, now.Length, lines.Length > MostLines ? lines[..MostLines] : lines, lines.Length > MostLines ? $"Only the first {MostLines} lines of {FileName} reach him." : "", waiting);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // His editor may be writing it at this moment. What was known a moment ago still counts.
             Log.Error("reading the notes for the engineer", error);
-            return _known.Lines is null ? _known = (default, 0, [], "") : _known;
+            return _known.Lines is null ? _known = (default, 0, [], "", []) : _known;
         }
     }
 

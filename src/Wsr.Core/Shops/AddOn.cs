@@ -15,6 +15,8 @@ public sealed record AddOn
     /// <summary>Version of what an add-on and the app say to each other.</summary>
     public const int Interface = 1;
     public const string FileName = "shop.json", NotesName = "files.json";
+    /// <summary>The folder with all of them, in the one of this Windows user.</summary>
+    public const string Home = "shops";
     private const int MostFiles = 20_000, MostMinutes = 60, LongestText = 120;
     private const long MostBytes = 1L << 30;
 
@@ -36,6 +38,12 @@ public sealed record AddOn
     public string Print { get; init; } = "";
     /// <summary>Why it cannot be used, for the driver or for whoever writes it. Empty = it can.</summary>
     public string Problem { get; init; } = "";
+
+    /// <summary>What the login at this shop is called among his secrets.</summary>
+    public static (string Name, string Password) SecretsOf(string id) => ($"{Secret}{id}:name", $"{Secret}{id}:password");
+
+    /// <summary>With this the names of all such secrets begin.</summary>
+    public const string Secret = "shop:";
 
     /// <summary>"fetch.ps1 with PowerShell".</summary>
     public string How => Runs == "Windows" ? Start : $"{Start} with {Runs}";

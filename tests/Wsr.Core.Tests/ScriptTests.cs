@@ -155,6 +155,7 @@ public sealed class ScriptTests : WithFolder
             desk.Change(entry);
             Assert.False(desk.Rows[0].IsAllowed);
             desk.Allow(entry.Id);
+            await desk.Done();
             desk.Run(entry.Id);
             await desk.Done();
             Assert.Equal(2, _runner.Ran.Count);
@@ -277,6 +278,19 @@ public sealed class ScriptTests : WithFolder
         Assert.Empty(_runner.Ran);
     }
 
+    /// <summary>What is missing in a file counts for nothing, and the rest of the list stays.</summary>
+    [Theory]
+    [InlineData("""{ "entries": [ null, { "id": "1", "name": "x", "file": null }, { "id": "2", "name": "fine", "file": "fine.cmd" } ], "links": [ null, { "at": null, "target": "x" } ] }""", 1)]
+    [InlineData("""{ "entries": null, "links": null }""", 0)]
+    public async Task A_list_with_holes_in_it_is_read_as_far_as_it_goes(string list, int count)
+    {
+        Put("own/scripts/scripts.json", list);
+        using var desk = Desk();
+        desk.LookAtLinks();
+        await Look(desk);
+        Assert.Equal((count, 0, 0), (desk.Rows.Count, desk.Neighbours.Count, desk.Links.Count));
+    }
+
     // ---- links ----
 
     /// <summary>His own sync had stopped for three weeks because a link led to a drive that he had cleared, and nothing said so.</summary>
@@ -332,6 +346,15 @@ public sealed class ScriptTests : WithFolder
         // The new place is on his server, and Windows cannot make such a link: the one that works stays.
         using (var other = new ScriptDesk(Own, _runner, new FolderLinks(Here, static (_, _) => throw new IOException("Such a link cannot lead to a folder in the network.")), _clock, static () => { }))
             Assert.StartsWith("Windows did not allow it", other.AddLink(place, Path.Combine(_folder, "server")), StringComparison.Ordinal);
+        Assert.Equal(target, new DirectoryInfo(place).LinkTarget);
+        // It was made and cannot take the place of the old one, because a window is open there: nothing of it stays behind.
+        using (var third = new ScriptDesk(Own, _runner, new FolderLinks(Here, static (fresh, to) =>
+        {
+            Directory.CreateSymbolicLink(fresh, to);
+            throw new IOException("Another program holds it.");
+        }), _clock, static () => { }))
+            Assert.StartsWith("Windows did not allow it", third.AddLink(place, Path.Combine(_folder, "third")), StringComparison.Ordinal);
+        Assert.Equal(["replay"], Directory.GetFileSystemEntries(Path.GetDirectoryName(place)!).Select(Path.GetFileName));
         Assert.Equal(target, new DirectoryInfo(place).LinkTarget);
         // One that would lead into itself, and Windows walks in a circle.
         Assert.Equal("The folder it leads to lies in the link itself.", desk.AddLink(Path.Combine(_folder, "a"), Path.Combine(_folder, "a", "b")));

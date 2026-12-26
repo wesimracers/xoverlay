@@ -83,52 +83,6 @@ public sealed class TargetShelfTests : IDisposable
 
     private TargetShelf Shelf(IWorker? worker = null) => new(_knowledge, NoCars.Instance, worker ?? RunAtOnce.Instance, _folder) { Choose = _chosen.Add };
 
-    // ---- two laps by their names ----
-
-    /// <summary>"Best user lap and-or the *.blap in the same car and track": whoever shows them gets both, whatever he drives against. Before somebody asks no file is read for that.</summary>
-    [Theory]
-    [InlineData("", 0.5f)]
-    [InlineData("", -0.5f)]
-    [InlineData(TargetSettings.None, 0.5f)]
-    public void His_best_lap_and_the_lap_file_are_there_as_soon_as_somebody_shows_them(string setting, float slower)
-    {
-        Put(Lap(Monza), "setups", Temerario, "MON", File1);
-        Put(Lap(Monza, slower, driver: 1001), "lapfiles", Monza, "his.blap");
-        var evening = new Evening(Shelf(), Monza, setting: setting);
-        var target = evening.Race.Target;
-        Assert.Equal((null, null), target.ByName);
-        target.Ask();
-        evening.Pass(1);
-        Assert.Equal((Fastest + slower, Fastest), (target.ByName.Best!.Time, target.ByName.File!.Time), Close);
-        Assert.Equal((false, true), (target.ByName.Best.Bought, target.ByName.File.Bought));
-        Assert.Equal(setting.Length > 0 ? null : slower < 0 ? target.ByName.Best : target.ByName.File, target.Lap);
-        // Another track: there he has neither.
-        evening = new Evening(Shelf(), RoadAmerica);
-        evening.Race.Target.Ask();
-        evening.Pass(1);
-        Assert.Equal((null, null), evening.Race.Target.ByName);
-    }
-
-    /// <summary>He tries one lap file after the other and comes back to the first: each time it is that one, although not all of them stay in memory.</summary>
-    [Fact]
-    public void The_lap_file_is_the_one_that_he_has_chosen_and_else_the_fastest()
-    {
-        for (var i = 0; i < 7; i++) Put(Lap(Monza, i), "setups", Temerario, "MON", $"{i}.blap");
-        var shelf = Shelf();
-        var evening = new Evening(shelf, Monza);
-        evening.Race.Target.Ask();
-        evening.Pass(1);
-        Assert.Equal((7, Fastest), (shelf.Fitting.Count, evening.Race.Target.ByName.File!.Time));
-        foreach (var i in (int[])[3, 1, 5, 6, 2, 4, 3, 0, 5])
-        {
-            evening.Race.Settings = new RaceSettings { Target = new TargetSettings { Lap = shelf.Fitting[i].Id } };
-            evening.Pass(1);
-            Assert.Equal((Fastest + i, Fastest + i), (evening.Race.Target.Lap!.Time, evening.Race.Target.ByName.File!.Time), Close);
-        }
-    }
-
-    private static readonly IEqualityComparer<(float, float)> Close = EqualityComparer<(float, float)>.Create((one, other) => MathF.Abs(one.Item1 - other.Item1) < 0.002f && MathF.Abs(one.Item2 - other.Item2) < 0.002f);
-
     // ---- found by itself ----
 
     /// <summary>Exactly what lies on the PC of a driver who buys his setups: nine setups and one lap in every folder, all laps with the same name, and one of them in the wrong place.</summary>

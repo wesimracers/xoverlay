@@ -390,7 +390,7 @@ internal sealed unsafe class InputLoop : IDisposable
                 case OutputKind.Key: _sender.Press(output.Code, output.Down); break;
                 case OutputKind.Lift: _sender.Lift((KeyMods)output.Code); break;
                 case OutputKind.Wheel: _sender.Scroll((MouseButton)output.Code); break;
-                case OutputKind.Text: _sender.Type(output.Action!.Text); break;
+                case OutputKind.Text when !output.Action!.Asks: _sender.Type(output.Action.Text); break;
                 case OutputKind.Launch when !output.Action!.Asks: Launcher.Start(output.Action, _host.Say); break;
                 case OutputKind.Command: _host.Do(output.Command); break;
                 case OutputKind.Profile:

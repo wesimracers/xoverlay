@@ -236,13 +236,18 @@ public sealed partial class ButtonsPage
     private void DrawDetails(Mapping line, InputId input)
     {
         var action = line.Action;
+        if (action.Asks && ButtonCheck.CanStart(action))
+        {
+            _ui.Notice($"This came with your backup, and nobody knows whether somebody has changed it there. The button {ButtonWords.InFull(action)}. Is that what you want?", UiTheme.Warn, Shapes.Warning);
+            if (_ui.Button("Yes, let it work", ButtonLook.Primary) && !_ui.Doubled) KeepHis(action);
+        }
         switch (action.Kind)
         {
             case ActionKind.SendKeys: DrawKeyChoice(action); break;
             case ActionKind.App: DrawJobs(action); break;
             case ActionKind.Launch: DrawLaunch(action); break;
             case ActionKind.TypeText:
-                if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) Keep();
+                if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) KeepHis(action);
                 break;
             case ActionKind.MouseButton:
                 if (_ui.Chips("mouse", [.. MouseChoices.Select(button => ButtonWords.Does(new ButtonAction { Kind = ActionKind.MouseButton, Button = button }, []))], i => action.Button == MouseChoices[i]) is >= 0 and var picked)
@@ -276,7 +281,7 @@ public sealed partial class ButtonsPage
             {
                 if (answer.Length == 0 || Line is not { } line) return;
                 line.Action.Keys = answer;
-                Keep();
+                KeepHis(line.Action);
             });
         }
         if (!listening)
@@ -307,6 +312,13 @@ public sealed partial class ButtonsPage
     private void SetKeys(ButtonAction action, KeyMods mods, byte main)
     {
         action.Keys = string.Join('+', Modifiers.Where(modifier => (mods & modifier.Mod) != 0).Select(modifier => modifier.Name).Concat(main > 0 ? [Keys.NameOf(main)] : []));
+        KeepHis(action);
+    }
+
+    /// <summary>What he has chosen or typed himself he need not allow.</summary>
+    private void KeepHis(ButtonAction action)
+    {
+        action.Asks = false;
         Keep();
     }
 
@@ -335,15 +347,6 @@ public sealed partial class ButtonsPage
 
     private void DrawLaunch(ButtonAction action)
     {
-        if (action.Asks)
-        {
-            _ui.Notice($"This came with your backup, and nobody knows whether somebody has changed it there. Shall the button open {action.Path}{(action.Arguments.Length > 0 ? $" {action.Arguments}" : "")} on this PC?", UiTheme.Warn, Shapes.Warning);
-            if (_ui.Button("Yes, let it start", ButtonLook.Primary) && !_ui.Doubled)
-            {
-                action.Asks = false;
-                Keep();
-            }
-        }
         var changed = _ui.TextBox("Program, file, folder or web page", ref action.Path, "C:\\...  or  https://...", most: 1000);
         switch (_ui.Buttons(("Choose a file", ButtonLook.Normal), ("Choose a folder", ButtonLook.Normal)))
         {
@@ -352,10 +355,7 @@ public sealed partial class ButtonsPage
         }
         changed |= _ui.TextBox("Start options", ref action.Arguments, "none", "Text a program gets when it starts. Most need none.", most: 2000);
         changed |= _ui.TextBox("Start in folder", ref action.Folder, "its own folder", most: 1000);
-        if (!changed) return;
-        // What he has typed himself he need not allow.
-        action.Asks = false;
-        Keep();
+        if (changed) KeepHis(action);
     }
 
     private void DrawLayerChoice(ButtonAction action, InputId input)

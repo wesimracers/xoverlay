@@ -136,4 +136,19 @@ public sealed class DriverBookTests : WithFolder
         // Without somebody who can think nobody would read it.
         Assert.False(Page(book, hasKey: false).Shows(EngineerPage.NotesTitle));
     }
+
+    [Theory]
+    [InlineData("Yes, he shall know it", 2)]
+    [InlineData("Leave it out", 1)]
+    public void What_came_with_a_backup_he_reads_first(string answer, int lines)
+    {
+        var book = Book(Foot, Calm);
+        book.AskAgain([Foot]);
+        Assert.Equal((1, 1), (book.Lines.Count, book.Waiting.Count));
+        // His own words do not wait, and what he writes now does not either.
+        var stage = Page(book);
+        Assert.Contains($"so he does not know it yet. Shall he?\n{Calm}", stage.Read(), StringComparison.Ordinal);
+        stage.Click(answer);
+        Assert.Equal((lines, 0, false), (book.Lines.Count, book.Waiting.Count, stage.Shows("Leave it out")));
+    }
 }

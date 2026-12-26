@@ -88,7 +88,7 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
-| Inputs | Your pedals and your steering wheel as lines, beside your best lap or a lap file, with gear, speed and the wheel itself |
+| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
 | Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -112,9 +112,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
 
-**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your own throttle (green), brake (red) and steering wheel (white, up is left) as thick lines, and beside them, thinner, what the other lap did at the same places. On the right its next three seconds run towards you: when the red reaches the line, that lap brakes. The number beside a braking point is the gear for the corner.
-
-On the page *Overlays*, *Inputs*, you choose which lines you want, of yourself and of the other lap, and which lap that is: the one you drive against, your best lap, the lap file for this car and track, or both. You also set how thick the lines are and how many seconds you see. There is no steering wheel in a lap file. The app learns from your own driving how far your wheel is turned when the car turns like that, and draws its line there.
+**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes. The line around the middle shows where the target turns, up is left; yours is the bright one. Lap files hold no steering wheel, but they tell how quickly the car turns, and that is what both lines show.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
 
@@ -286,7 +284,7 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 ## Backup
 
-A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. *Add a folder* and *Add a file* take along whatever else you would miss.
+A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. Only its sign-ins lie locked together with those of all others, and leave with the old packages. *Add a folder* and *Add a file* take along whatever else you would miss.
 
 **Where it goes**
 
@@ -297,9 +295,9 @@ A new PC, a broken disk, Windows from scratch: the page *Backup* brings back wha
 
 **Your code.** Keys and files with logins go along too, locked with a code of 25 letters that nobody but you has. *Save the page with the code* writes it down together with everything else that a new PC needs. Print it, or put it on your phone, and do that before anything happens: without the code nobody can open that part, we neither. Whoever does not want his logins there switches *Keep them too, locked* off.
 
-**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, type in your code, and choose what you want back. A folder that you had added yourself asks where it shall go. Nothing of what is there now is lost: *Take it back* brings it back, and keeps what you have changed until then in a folder of its own. Buttons that start a program, scripts and add-ons wait for your yes once more, because somebody could have changed the backup. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
+**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, type in your code, and choose what you want back. A folder that you had added yourself asks where it shall go. Nothing of what is there now is lost: *Take it back* brings it back, and keeps what you have changed until then in a folder of its own. What was there before is kept for three months. Buttons that can start something, scripts, add-ons and what your engineer shall always know wait for your yes once more, because somebody could have changed the backup. *Buttons* shows all of its buttons at one place, and one click is enough. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
 
-When something looks much smaller than the last time, the app keeps the old one and asks you: an empty folder shall not push out a good backup. Until you have answered, that program is not kept any more, and *Home* says so.
+When something looks much smaller than the last time, or has lost its sign-ins, the app keeps the old one and asks you: an empty folder shall not push out a good backup. Until you have answered, that program is not kept any more, and *Home* says so.
 
 ## Scripts and links
 
@@ -307,7 +305,7 @@ The page *Scripts* starts what you start by hand today: PowerShell, Python, batc
 
 - *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
 - Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.
-- A script starts only after you have allowed it, and again when its file has changed. No AI can add one or start one.
+- A script starts only after you have allowed it, and again when its file has changed or a backup has brought something into its folder. No AI can add one or start one.
 - One that ends with an error or takes too long says so on *Home*.
 
 **Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed.

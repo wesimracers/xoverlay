@@ -105,15 +105,15 @@ public sealed class DemoTrack
     {
         var (speed, steps) = (SpeedOf(car), TargetLap.StepsFor(Length));
         var metres = Length / steps;
-        var (seconds, speeds, throttle, brake, gear, yaw) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new float[steps + 1]);
+        var (seconds, speeds, throttle, brake, gear, turns) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new sbyte[steps + 1]);
         for (var step = 0; step <= steps; step++)
         {
             var (now, next, curve) = (At(speed, step / (float)steps), At(speed, (step + 1) / (float)steps), At(Curve, step / (float)steps));
             var pedals = PedalsAt(((next * next) - (now * now)) / 2 / metres, now, curve, car);
-            (speeds[step], throttle[step], brake[step], gear[step], yaw[step]) = (now, (byte)MathF.Round(pedals.Throttle * 255), (byte)MathF.Round(pedals.Brake * 255), GearAt(now), now * curve);
+            (speeds[step], throttle[step], brake[step], gear[step], turns[step]) = (now, (byte)MathF.Round(pedals.Throttle * 255), (byte)MathF.Round(pedals.Brake * 255), GearAt(now), TargetLap.TurnOf(now * curve));
             if (step < steps) seconds[step + 1] = seconds[step] + (metres * 2 / (now + next));
         }
-        return new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speeds, Yaw = yaw, Source = TargetSource.LapFile };
+        return new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speeds, Turns = turns, Source = TargetSource.LapFile };
     }
 
     /// <summary>What the feet do for this change of speed, m/s2.</summary>

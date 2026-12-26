@@ -32,8 +32,9 @@ public static class BackupPackage
     public const string NoteName = "what-is-in-it.json";
     private const int Newest = 1;
 
+    /// <param name="also">One entry more that is no file of this PC, with its name.</param>
     /// <returns>The note, with the files that were really read.</returns>
-    public static BackupNote Write(Stream target, BackupNote note, IEnumerable<BackupItem> files, CancellationToken stop)
+    public static BackupNote Write(Stream target, BackupNote note, IEnumerable<BackupItem> files, CancellationToken stop, (string Name, byte[] Content)? also = null)
     {
         var (lines, missed, names) = (new List<BackupLine>(), new List<string>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { NoteName });
         using var zip = new ZipArchive(target, ZipArchiveMode.Create, leaveOpen: true);
@@ -66,9 +67,26 @@ public static class BackupPackage
                 missed.Add($"{BackupList.InWords(file.At)}/{file.Path}");
             }
         }
+        if (also is var (extra, content))
+            using (var into = zip.CreateEntry(extra).Open()) into.Write(content);
         note = note with { Files = lines, Missed = missed };
         using (var into = zip.CreateEntry(NoteName, CompressionLevel.Optimal).Open()) JsonSerializer.Serialize(into, note, BackupJson.Default.BackupNote);
         return note;
+    }
+
+    /// <summary>Some files of a package as a package of their own.</summary>
+    /// <param name="note">Names only those.</param>
+    public static void Copy(ZipArchive from, BackupNote note, string file)
+    {
+        using var zip = ZipFile.Open(file, ZipArchiveMode.Create);
+        foreach (var line in note.Files)
+        {
+            using var source = (from.GetEntry(line.Entry) ?? throw new InvalidDataException($"{line.Entry} is missing in the backup.")).Open();
+            using var into = zip.CreateEntry(line.Entry).Open();
+            source.CopyTo(into);
+        }
+        using var about = zip.CreateEntry(NoteName).Open();
+        JsonSerializer.Serialize(about, note, BackupJson.Default.BackupNote);
     }
 
     /// <summary>Null when only a later version can read it.</summary>

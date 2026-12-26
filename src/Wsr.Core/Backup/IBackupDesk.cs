@@ -3,7 +3,10 @@ namespace Wsr.Core.Backup;
 public enum BackupWork : byte { Nothing, Looking, Saving, SigningIn, Fetching, BringingBack, Deleting }
 
 /// <summary>A folder on this PC that another program brings into its cloud, "Google Drive".</summary>
-public sealed record CloudFolder(string Name, string Path);
+public sealed record CloudFolder(string Name, string Path)
+{
+    public const string Google = "Google Drive";
+}
 
 /// <summary>A program that the driver has taken off the list.</summary>
 public sealed record ProgramOff(string Id, string Name);
@@ -36,8 +39,9 @@ public sealed record BackupRow(string Id, string Name, string Group, bool On, in
     /// <summary>When the last one was made that has all of them. Null = there is none.</summary>
     public DateTime? WholeAt { get; init; }
     public bool IsHuge { get; init; }
-    /// <summary>Files that were there the last time.</summary>
+    /// <summary>Files that were there the last time, and how many of them held a login.</summary>
     public int FilesBefore { get; init; }
+    public int LoginsBefore { get; init; }
 }
 
 /// <summary>A program that can be brought back.</summary>

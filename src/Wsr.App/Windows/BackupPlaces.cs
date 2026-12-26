@@ -24,6 +24,9 @@ internal sealed class BackupPlaces(UserFolders user, Folders ours, string test) 
         "profile" => test.Length > 0 ? test : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         "programdata" => In("ProgramData", Environment.SpecialFolder.CommonApplicationData),
         "public" => test.Length > 0 ? Path.Combine(test, "Public") : Environment.GetEnvironmentVariable("PUBLIC"),
+        "desktop" => In("Desktop", Environment.SpecialFolder.DesktopDirectory),
+        "downloads" => user.Downloads,
+        "onedrive" => test.Length > 0 ? null : Environment.GetEnvironmentVariable("OneDrive"),
         "programs86" => In("Programs86", Environment.SpecialFolder.ProgramFilesX86),
         "steam" => Steam,
         _ when name.StartsWith("steam:", StringComparison.Ordinal) && int.TryParse(name.AsSpan("steam:".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var game) => SteamLibrary.FolderOf(Steam ?? "", game),
@@ -44,14 +47,14 @@ internal sealed class BackupPlaces(UserFolders user, Folders ours, string test) 
         {
             try
             {
-                if (drive is { DriveType: DriveType.Fixed or DriveType.Removable, IsReady: true } && drive.VolumeLabel.StartsWith("Google Drive", StringComparison.OrdinalIgnoreCase)) Add("Google Drive", MyDrive.Select(name => Path.Combine(drive.Name, name)));
+                if (drive is { DriveType: DriveType.Fixed or DriveType.Removable, IsReady: true } && drive.VolumeLabel.StartsWith(CloudFolder.Google, StringComparison.OrdinalIgnoreCase)) Add(CloudFolder.Google, MyDrive.Select(name => Path.Combine(drive.Name, name)));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // It has just been taken out.
             }
         }
-        if (found.Count == 0) Add("Google Drive", MyDrive.Select(static name => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), name)));
+        if (found.Count == 0) Add(CloudFolder.Google, MyDrive.Select(static name => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), name)));
         Add("OneDrive", [Environment.GetEnvironmentVariable("OneDrive") ?? ""]);
         Add("Dropbox", [Dropbox()]);
         return found;
@@ -67,7 +70,7 @@ internal sealed class BackupPlaces(UserFolders user, Folders ours, string test) 
     {
         try
         {
-            return Path.GetPathRoot(folder) is { Length: 3 } root && new DriveInfo(root) is { IsReady: true } drive && drive.VolumeLabel.StartsWith("Google Drive", StringComparison.OrdinalIgnoreCase);
+            return Path.GetPathRoot(folder) is { Length: 3 } root && new DriveInfo(root) is { IsReady: true } drive && drive.VolumeLabel.StartsWith(CloudFolder.Google, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {

@@ -225,6 +225,14 @@ public sealed class EngineerPage : Page
     {
         using var card = ui.Card(NotesTitle, "He has a handbook about setups, driving and races, and a sheet of the car you are in. What only you can tell him you write down here, or you say to him \"Remember that I brake with the left foot\". It goes to the AI with every question.");
         if (book.Problem is { Length: > 0 } problem) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+        if (book.Waiting is { Count: > 0 } waiting && ui.Filter.Length == 0)
+        {
+            ui.Notice("This came with your backup. Somebody could have changed it there, so he does not know it yet. Shall he?", UiTheme.Warn, Shapes.Warning);
+            foreach (var line in waiting) ui.Paragraph(line);
+            var answer = ui.Buttons(("Yes, he shall know it", ButtonLook.Primary), ("Leave it out", ButtonLook.Normal));
+            if (answer >= 0 && !ui.Doubled && Tell(book.Answer(answer == 0))) ui.Changed();
+            ui.Space(6);
+        }
         foreach (var line in book.Lines)
             if (ui.RowRemove(line, "")) Tell(book.Write("", line));
         const string add = "Write it down";

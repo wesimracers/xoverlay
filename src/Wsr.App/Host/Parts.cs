@@ -164,7 +164,14 @@ internal sealed class Parts : IDisposable
         var scripts = new ScriptDesk(ownFolder, new ScriptProgram(), new FolderLinks(backupPlaces, Native.Junction.Make), TimeProvider.System, () => app.Post(static () => MainWindow.Current?.Refresh()));
         var backup = new BackupDesk(new BackupSurroundings
         {
-            Own = ownFolder, Places = backupPlaces, Scripts = () => scripts.Neighbours, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
+            Own = ownFolder, Places = backupPlaces, Scripts = () => scripts.Neighbours, Replaced = files =>
+            {
+                scripts.Distrust(files);
+                app.Post(() =>
+                {
+                    if (ButtonCheck.AskAgain(app.Settings.Buttons, files)) app.Save();
+                });
+            }, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
             OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)), GoogleClient = Program.GoogleClient, Clouds = backupPlaces.Clouds, Pc = $"{Environment.MachineName} ({Environment.UserName})", Version = Program.Version.ToString(3), Changed = () => app.Post(static () => MainWindow.Current?.Refresh()),
         });
         Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name), BackupPlaces.Vanishes);

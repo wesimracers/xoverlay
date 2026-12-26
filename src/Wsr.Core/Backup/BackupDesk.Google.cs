@@ -41,7 +41,7 @@ public sealed partial class BackupDesk
     {
         switch (_book.To)
         {
-            case BackupTo.Folder when _book.Folder.Length > 0: return new FolderShelf(_book.Folder);
+            case BackupTo.Folder when _book.Folder.Length > 0: return _world.InFolder(_book.Folder);
             case BackupTo.GoogleDrive:
                 if (_drive is null && Login.Load(_world.Web, _world.Secrets, "Google", DriveShelf.Secret, GoogleSignIn.TokenAt) is { } login) _drive = new DriveShelf(login, _world.Time);
                 return _drive ?? throw new BackupException("Sign in at Google first.", needsHim: true);

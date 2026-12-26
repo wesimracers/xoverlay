@@ -68,6 +68,8 @@ public sealed partial class BackupPage
     private void DrawBrought(Ui ui, IBackupDesk desk, BroughtBack brought)
     {
         var what = brought.Names.Count > 0 ? Format.List(brought.Names) : "Files of your backup";
+        if (brought.Trouble.Length > 0) ui.Notice(brought.Trouble, UiTheme.Warn, Shapes.Warning);
+        if (brought.Names.Contains(BackupDesk.OwnId) && !_takesBack) ui.Paragraph("Buttons that can start something, scripts, add-ons and what your engineer shall always know wait for your yes, each on its page.", UiTheme.Soft);
         if (!_takesBack)
         {
             if (!ui.RowButton($"Brought back {Moment(brought.At)}", $"{what}. What was there before is kept.", "Take it back", enabled: !_isBusy)) return;

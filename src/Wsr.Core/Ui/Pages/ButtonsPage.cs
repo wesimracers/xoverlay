@@ -73,7 +73,10 @@ public sealed partial class ButtonsPage : Page
         DrawHeader();
         if (ui.Filter.Length == 0)
         {
-            foreach (var problem in _now.Problems) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+            var waits = ButtonCheck.Waits(Settings);
+            foreach (var problem in _now.Problems)
+                if (problem != waits) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+            DrawWaiting();
             DrawStrip();
             DrawProfiles();
             DrawNotes();
@@ -83,6 +86,20 @@ public sealed partial class ButtonsPage : Page
         DrawFreeJobs();
         DrawControllers();
         DrawMore();
+    }
+
+    /// <summary>What came with a backup and could start something. He reads all of it here, and one click is his yes to what he has read.</summary>
+    private void DrawWaiting()
+    {
+        Mapping[] waiting = [.. ButtonCheck.Waiting(Settings)];
+        if (waiting.Length == 0) return;
+        using var card = _ui.Card("From your backup", "These buttons can start something, and somebody could have changed them where your backup lies. Read them, then say yes.");
+        foreach (var line in waiting) _ui.Paragraph($"{NameOf(line)} {ButtonWords.InFull(line.Action)}");
+        _ui.Space(6);
+        if (!_ui.Button(waiting.Length == 1 ? "Yes, let it work" : $"Yes, let all {waiting.Length} work", ButtonLook.Primary) || _ui.Doubled) return;
+        foreach (var line in waiting) line.Action.Asks = false;
+        _app.Save();
+        _ui.Changed();
     }
 
     private void DrawHeader()

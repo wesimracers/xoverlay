@@ -158,15 +158,15 @@ public sealed class TargetPageTests : WithFolder
     public void One_switch_brings_the_overlay_and_the_target_in_it()
     {
         var inputs = new InputsOverlay().Spec;
-        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "none");
+        var stage = Open(settings => settings.EditOverlay(inputs).Options["ahead"] = "0");
         stage.Click("In the overlay Inputs");
         var settings = stage.App.Settings.Overlay(inputs);
         Assert.True(settings.On);
-        Assert.DoesNotContain("compare", settings.Options.Keys);
-        // Off again: his own lines stay on the screen as they were before.
+        Assert.DoesNotContain("ahead", settings.Options.Keys);
+        // Off again: his pedals stay on the screen as they were before.
         stage.Click("In the overlay Inputs");
         settings = stage.App.Settings.Overlay(inputs);
-        Assert.Equal((true, "none"), (settings.On, settings.Options["compare"]));
+        Assert.Equal((true, "0"), (settings.On, settings.Options["ahead"]));
     }
 
     [Fact]

@@ -18,7 +18,6 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
-    private readonly Dictionary<string, string[]> _ticks = [];
     private readonly FontSet _fonts;
     private readonly OverlaySpec _spec;
     private readonly OverlaySettings _settings;
@@ -30,10 +29,7 @@ public sealed class OverlayStyle
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
     /// <param name="textSize">See <see cref="OverlaySettings.TextSize"/>.</param>
-    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), SmallestText, 120);
-
-    /// <summary>Pixels: smaller letters nobody can read.</summary>
-    public const int SmallestText = 11;
+    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), 11, 120);
 
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
@@ -131,9 +127,7 @@ public sealed class OverlayStyle
     public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
-    public Rgba Background => SeeThrough || _spec.IsRound ? Rgba.Transparent : Theme.Panel;
-    /// <summary>For whoever draws the panel itself, see <see cref="OverlaySpec.IsRound"/>.</summary>
-    public Rgba Panel => SeeThrough ? Theme.Glass : Theme.Panel;
+    public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>
     public ReadOnlySpan<ColumnPlace> Columns => _columns;
     /// <summary>Width of all columns with the borders.</summary>
@@ -174,9 +168,6 @@ public sealed class OverlayStyle
 
     public string Choice(string id) => _choices[id];
 
-    /// <summary>He wants this one of a <see cref="TicksOption"/>.</summary>
-    public bool Ticked(string id, string item) => Array.IndexOf(_ticks[id], item) >= 0;
-
     /// <summary>The ids that are switched on, in the driver's order. In the file a "-" before an id means off.</summary>
     public IReadOnlyList<string> Order(string id) => _orders[id];
 
@@ -199,7 +190,6 @@ public sealed class OverlayStyle
             case SwitchOption s: _switches[s.Id] = text is null ? s.Default : text == "on"; break;
             case NumberOption n: _numbers[n.Id] = float.TryParse(text, out var value) ? Math.Clamp(value, n.Min, n.Max) : n.Default; break;
             case ChoiceOption c: _choices[c.Id] = text is not null && c.Choices.Any(choice => choice.Value == text) ? text : c.Default; break;
-            case TicksOption o: _ticks[o.Id] = [.. o.Items.Select(static item => item.Value).Where(item => text is null || text.Split(',').Contains(item))]; break;
             case OrderOption o:
                 var written = (text ?? "").Split(',');
                 var all = o.Items.Select(item => item.Value).ToList();
