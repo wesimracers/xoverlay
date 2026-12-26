@@ -229,6 +229,7 @@ internal sealed partial class Blocks
         Put("best_lap_time", race.Laps.BestOf(car), FactKind.LapTime);
         Put("pace_lap_time", race.Pace[car].Now, FactKind.LapTime);
         Stint(car);
+        if (race.Info.Driver(car) is { Rating: > 0 } driver) Sheet.Setting("irating", driver.Rating.ToString());
         Word("tyre", TyreWord(race.Tyres.Mark(car)));
         Word("pits", PitsOf(car) is { } pits and not "no" ? pits : null);
         Word("status", StatusOf(car));

@@ -438,6 +438,22 @@ public sealed class FactsPictureTests
         Assert.False(play.Whole().Has("not_known_yet.own_pace"));
     }
 
+    /// <summary>"Is he any good?" and "are my brakes too hot?": iRacing knows the one, Le Mans Ultimate the other.</summary>
+    [Fact]
+    public void How_good_a_rival_is_and_how_hot_the_brakes_are_is_told_where_the_game_knows_it()
+    {
+        var (american, european) = (ExamScenes.Get("G2"), ExamScenes.Get("L1"));
+        Assert.NotNull(RacePicture.Whole(american.Race, american.Rules).Text("field_1.irating"));
+        Assert.Null(RacePicture.Whole(european.Race, european.Rules).Text("field_1.irating"));
+
+        var brakes = european.Race.Frame.Player.BrakeTemp;
+        var before = brakes.ToArray();
+        (brakes[0], brakes[3]) = (612, float.NaN);
+        var picture = RacePicture.Whole(european.Race, european.Rules);
+        before.CopyTo(brakes, 0);
+        Assert.Equal((612, false), (picture.Value("tyres.lf_brake_c"), picture.Has("tyres.rr_brake_c")));
+    }
+
     [Fact]
     public void Nobody_waits_for_the_picture()
     {

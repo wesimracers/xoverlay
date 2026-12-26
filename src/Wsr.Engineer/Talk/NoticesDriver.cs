@@ -58,8 +58,6 @@ internal sealed class PraiseNotice() : Notice("praise")
     /// <summary>Laps in a row: without a mistake, and so close together that he has found his rhythm. Between two such words there are ten.</summary>
     private const int CleanLaps = 10, Rhythm = 3, LapsBetween = 10;
     private const float CloseTogether = 0.15f;
-    /// <summary>Seconds: so near to his best laps they have to be, and so much no corner may cost him by habit. Three slow laps alike are no rhythm, and praise is no place to hide a tip.</summary>
-    private const float NearHisBest = 0.3f, Costs = 0.2f;
     /// <summary>Seconds. In qualifying he waits until the driver slows down, comes in or gets out.</summary>
     private const double UntilHeSlows = 1500;
     private int _clean, _even, _praised;
@@ -92,7 +90,7 @@ internal sealed class PraiseNotice() : Notice("praise")
         else (_even, _slowest, _quickest) = (1, lap.Time, lap.Time);
         if (LapOf(race) - _praised < LapsBetween) return;
         if (_clean >= CleanLaps) Want(race, "praise.clean", LapTime(race), tries: true);
-        else if (_even >= Rhythm && !(_quickest - race.Laps[race.Me].Best > NearHisBest) && !race.Target.Newest.Corners.Any(static loss => !loss.IsSlip && loss.Corner.Worth >= Costs)) Want(race, "praise.rhythm", LapTime(race), new(-1, Lap: new LapTalk { Turn = _even, Off = _slowest - _quickest }), tries: true);
+        else if (_even >= Rhythm) Want(race, "praise.rhythm", LapTime(race), new(-1, Lap: new LapTalk { Turn = _even, Off = _slowest - _quickest }), tries: true);
     }
 
     /// <summary>"Same again" is nothing for somebody who has seen the flag.</summary>

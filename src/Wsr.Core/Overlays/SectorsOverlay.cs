@@ -28,7 +28,7 @@ public sealed class SectorsOverlay : Overlay
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.HeightOf(2 + Rows, style.Switch("headers") ? 1 : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, ((2 + Rows) * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

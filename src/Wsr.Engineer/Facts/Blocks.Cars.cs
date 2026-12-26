@@ -7,8 +7,6 @@ namespace Wsr.Engineer.Facts;
 internal sealed partial class Blocks
 {
     private readonly RaceOrder _order = new(race);
-    /// <summary>What he has heard last of the gap that a call is about.</summary>
-    private float? _told;
 
     /// <summary>The next car of the driver's class that still races, -1 = in front, +1 = behind.</summary>
     public int Next(int step) => HasMe ? _order.Next(race.Me, step) : -1;
@@ -75,36 +73,28 @@ internal sealed partial class Blocks
         if (IsOn && isClosing) Catch(front, back);
     }
 
-    /// <summary>Seconds, or whole laps when it is a lap or more, and what the seconds do, see <see cref="GapHistory.Trend"/>. Nothing about that after the flag.</summary>
+    /// <summary>
+    /// Seconds, or whole laps when it is a lap or more, and what the seconds have done over the last laps. Nothing about that when one of the
+    /// two has just lost much more than that in one go, when it goes the other way on this lap, and after the flag.
+    /// </summary>
     /// <param name="of">Whose gap it is, when it is not measured from the driver: "back_".</param>
     /// <returns>Whether it is told to get smaller.</returns>
     private bool Gap(int front, int back, bool withTrend, string of = "")
     {
-        const float another = 0.4f, share = 0.1f, same = 0.15f;
         var (seconds, laps, trust) = _order.Gap(front, back);
         if (laps > 0) Sheet.Add(of + "apart", laps, FactKind.Laps);
         else Put(of + "gap", seconds, FactKind.Seconds, 1, trust);
         // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
         if (!withTrend || !(seconds >= 0) || race.Laps[front].Finished || race.Laps[back].Finished) return false;
-        var change = GapHistory.Trend(race, front, back, seconds, _told);
-        // What it does from lap to lap nobody can say, or it does nothing: then the measure is the number that he remembers. "Still" is not said of another number.
-        if (_told is { } before && !(MathF.Abs(change) > 0) && MathF.Abs(seconds - before) is var moved && (moved < same || moved >= Math.Max(another, share * before)))
-        {
-            Sheet.Word(of + "gap_since", moved < same ? "same" : seconds < before ? "less" : "more");
-            if (moved >= same) Sheet.Add(of + "gap_before", before, FactKind.Seconds, 1);
-            return false;
-        }
-        if (float.IsNaN(change))
-        {
-            if (GapHistory.Before(race, front, back, seconds) is not { Laps: > 0 } then) return false;
-            Sheet.Word(of + "gap_lately", seconds < then.Seconds ? "closing" : "growing");
-            if (then.Seconds > 0) Sheet.Add($"{of}gap_{then.Laps}_laps_ago", then.Seconds, FactKind.Seconds, 1);
-            else Sheet.Word($"{of}gap_{then.Laps}_laps_ago", "the other way round");
-            return false;
-        }
-        Sheet.Word(of + "gap_trend", change == 0 ? "steady" : change < 0 ? "closing" : "growing");
-        if (change != 0) Sheet.Add(of + "gap_change", MathF.Abs(change), FactKind.SecondsPerLap, 1);
-        return change < 0;
+        const float jump = 1, opposite = 0.2f;
+        var change = GapHistory.PerLap(race, front, back);
+        Span<LapGap> last = stackalloc LapGap[1];
+        var sinceTheLine = GapHistory.Read(race, front, back, last) > 0 ? seconds - last[0].Seconds : 0;
+        if (float.IsNaN(change) || MathF.Abs(sinceTheLine) > jump + MathF.Abs(change) || (sinceTheLine * change < 0 && MathF.Abs(sinceTheLine) > opposite)) return false;
+        var rounded = MathF.Round(MathF.Abs(change), 1);
+        Sheet.Word(of + "gap_trend", rounded == 0 ? "steady" : change < 0 ? "closing" : "growing");
+        if (rounded > 0) Sheet.Add(of + "gap_change", rounded, FactKind.SecondsPerLap, 1);
+        return rounded > 0 && change < 0;
     }
 
     private static float OrZero(float gap) => float.IsNaN(gap) ? 0 : gap;

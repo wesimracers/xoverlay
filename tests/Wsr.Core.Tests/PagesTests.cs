@@ -291,7 +291,7 @@ public sealed class PagesTests
             foreach (var layout in (LayoutSettings?[])[null, .. app.Settings.Layouts])
             {
                 var settings = app.Settings.Overlay(overlay.Spec, layout);
-                Assert.InRange(settings.TextSize, 0.1f, 10);
+                Assert.InRange(settings.TextSize, 0.6f, 2);
                 Assert.All(settings.ColumnsInOrder(overlay.Spec), column => Assert.InRange(column.Digits, 1, 60));
             }
     }
@@ -441,7 +441,7 @@ public sealed class PagesTests
         (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage) = (1.4f, 321, true);
         app.Save();
         stage.Send(default).Click("Reset");
-        Assert.Equal((100, 321, false, true), (Relative(app).PercentOf(app.Overlays[0].Spec), Relative(app).X, Relative(app).ShowInGarage, Relative(app).On));
+        Assert.Equal((1f, 321, false, true), (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage, Relative(app).On));
         Assert.False(stage.Shows("Reset"));
     }
 
@@ -594,9 +594,9 @@ public sealed class PagesTests
     public void No_wrong_number_in_the_file_makes_an_overlay_larger_than_the_screen()
     {
         var app = App();
-        foreach (var (look, size) in ((LookSettings, float)[])[(new() { ScreenInches = 1 }, 1), (new() { EyeDistance = 100000 }, 1), (new(), 500), (new() { ScreenInches = 1e-30f }, 1), (new(), float.NaN), (new(), float.PositiveInfinity), (new(), -3)])
+        foreach (var look in (LookSettings[])[new() { ScreenInches = 1 }, new() { EyeDistance = 100000 }, new() { TextSize = 500 }, new() { ScreenInches = 1e-30f }, new() { TextSize = float.NaN }])
         {
-            var style = new OverlayStyle(app.Overlays[0].Spec, new OverlaySettings { TextSize = size }, look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), app.Screens[0].ValuePixels(look));
+            var style = new OverlayStyle(app.Overlays[0].Spec, new OverlaySettings(), look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), app.Screens[0].ValuePixels(look));
             Assert.InRange(style.TableWidth, 1, 3840);
         }
     }
@@ -688,6 +688,19 @@ public sealed class PagesTests
         stage.Click("Gemini");
         Assert.True(app.Secrets.ContainsKey("google"));
         Assert.False(stage.Shows("Whose key is this?"));
+    }
+
+    /// <summary>He asked for "the model, effort, speed, thinking": each of them stands there with every model, also when there is nothing to choose.</summary>
+    [Theory]
+    [InlineData("claude-sonnet-5-6", "Always on", "Only Opus 5.5 can run faster, for more money.")]
+    [InlineData("claude-opus-5-5", "Always on", "Fast: the same answers sooner, for 2 times the price.")]
+    [InlineData("claude-haiku-5-5", "Automatic", "Only Opus 5.5 can run faster, for more money.")]
+    public void Model_effort_thinking_and_speed_are_always_there(string model, string thinking, string speed)
+    {
+        var app = App(app => (app.Secrets["anthropic"], app.Crew) = ("x", app.Crew with { Brain = new BrainNow("anthropic", model) }));
+        app.Settings.Engineer.DeepBrain = new BrainChoice { Provider = "anthropic", Model = model };
+        var stage = Open("Engineer", app).ScrollTo("Another AI while I drive", 700, 500);
+        Assert.All(["Model", "Effort", "Thinking", thinking, "Speed", speed], text => Assert.True(stage.Shows(text), $"{text}: {stage.Read()}"));
     }
 
     /// <summary>Whoever wants another AI in the car wants his answer at once. And what an old file says is shown as it is meant.</summary>

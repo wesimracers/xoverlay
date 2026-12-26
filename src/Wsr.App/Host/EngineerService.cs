@@ -98,20 +98,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         }
     }
 
-    /// <summary>Who he is and how he is set, for whoever looks for a fault. Any thread.</summary>
-    public string InWords
-    {
-        get
-        {
-            var (engineer, crew) = (_settings.Engineer, Crew);
-            if (_parts is not { } parts) return engineer.On ? "The engineer is not there yet." : "The engineer is off.";
-            return $"Engineer: {engineer.TalkLevel}, {engineer.SpeakPlace}, {engineer.Character}, {engineer.Language}. Speaks: {Named(crew.Voice, parts.Voice.Model)}. Hears: {Named(crew.Ears, parts.Ears.Model)}. "
-                + $"Thinks while he drives: {Named(crew.Quick, parts.Quick.Model)}, with more time: {Named(crew.Deep, parts.Deep.Model)}.";
-
-            static string Named(string name, string model) => name.Length == 0 ? "nobody" : $"{name} {model}".TrimEnd();
-        }
-    }
-
     // ---- for the workshop ----
 
     /// <summary>Who mends the program, with the driver's choice and key. Also while the engineer is off.</summary>
@@ -219,7 +205,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             const string isOff = "Your engineer is off. Switch him on on his page.";
             _ = _with.Race.AskAsync(_ => _with.Screen.Card = EngineerCard.Empty with { Text = isOff, Clock = _with.Race.Clock }, CancellationToken.None);
             _with.Tell(isOff);
-            _with.Book.Say("YOU", "(pressed the talk button)", isOff);
         }
         return true;
     }

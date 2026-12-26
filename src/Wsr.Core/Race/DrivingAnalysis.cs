@@ -141,7 +141,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// <summary>Another car is close enough to change the line, and one ahead is close enough to take the wind away.</summary>
     internal bool InTraffic { get; private set; }
     internal bool InTow { get; private set; }
-    /// <summary>One is right in front of him or beside him, or a yellow flag is out: he cannot take the corner as he would. In a race somebody is always near, but hardly ever so near.</summary>
+    /// <summary>One is right in front of him or beside him: he cannot take the corner as he would. In a race somebody is always near, but hardly ever so near.</summary>
     internal bool IsHeldUp { get; private set; }
 
     /// <summary>
@@ -317,9 +317,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     private void LookAround()
     {
         const float tow = 2, close = 1.5f, atHisBumper = 0.7f, beside = 8;
-        const TrackFlags careful = TrackFlags.Yellow | TrackFlags.Caution | TrackFlags.Red;
         _nextLook = Race.Now + LookEvery;
-        (InTraffic, InTow, IsHeldUp) = (false, false, (Frame.Flags & careful) != 0);
+        InTraffic = InTow = IsHeldUp = false;
         ref readonly var me = ref Frame.PlayerCar;
         if (me.OnPitRoad || !(Race.Track.Length > 0)) return;
         for (var car = 0; car < Frame.CarCount; car++)

@@ -76,8 +76,7 @@ internal sealed class Lexicon
     /// <summary>An ordinary word of this language, as far as our lists go.</summary>
     public bool Knows(string word) => _words.Value.Contains(word);
 
-    /// <summary>In an order for the stop no word is passed over: "can we just do fuel" leaves the tyres on.</summary>
-    public Pattern[] Patterns(string name) => _patterns.GetOrAdd(name, list => [.. this[list].Select(item => new Pattern(item, _little.Value, list.StartsWith("pit.", StringComparison.Ordinal) ? null : _passing.Value))]);
+    public Pattern[] Patterns(string name) => _patterns.GetOrAdd(name, list => [.. this[list].Select(item => new Pattern(item, _little.Value, _passing.Value))]);
 
     public static Lexicon For(Language language) => Loaded[language == Language.English ? 0 : language.IsPortuguese() ? 1 : 2].Value;
 

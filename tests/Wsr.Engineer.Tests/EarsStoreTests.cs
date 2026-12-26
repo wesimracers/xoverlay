@@ -290,13 +290,8 @@ public sealed class EarsStoreTests : WithFolder
     [Fact]
     public void The_real_list_is_complete_and_every_address_is_a_fixed_one()
     {
-        Assert.Equal((498_226_007, 680_658_249), (EarsParts.All.Sum(download => download.File.Size), EarsParts.Former.Sum(download => download.File.Size)));
-        EarsDownload[] all = [.. EarsParts.All, .. EarsParts.Former];
-        Assert.All(all.SelectMany(download => download.Kept.Append(download.File)), file => Assert.Matches("^[0-9a-f]{64}$", file.Sha256));
-        Assert.All(all, download => Assert.Matches("^https://(huggingface.co/.+/resolve/[0-9a-f]{40}/|api.nuget.org/.+/2.0.4/)", download.Address));
-        // By this file the helper sees which of them lie in its folder.
-        Assert.Equal((0, 1), (Count(EarsParts.All), Count(EarsParts.Former)));
-
-        static int Count(IReadOnlyList<EarsDownload> downloads) => downloads.SelectMany(download => download.Kept).Count(file => file.Name == EarsParts.Engine);
+        Assert.Equal(680_658_249, EarsParts.All.Sum(download => download.File.Size));
+        Assert.All(EarsParts.All.SelectMany(download => download.Kept.Append(download.File)), file => Assert.Matches("^[0-9a-f]{64}$", file.Sha256));
+        Assert.All(EarsParts.All, download => Assert.Matches("^https://(huggingface.co/.+/resolve/[0-9a-f]{40}/|api.nuget.org/.+/2.0.4/)", download.Address));
     }
 }

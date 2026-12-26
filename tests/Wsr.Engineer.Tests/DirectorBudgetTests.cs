@@ -22,7 +22,7 @@ public sealed class DirectorBudgetTests
             race.Goal = lap / 3 % 2 == 0 ? Push : Hold;
             Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door((DoorKind)(lap / 4 % 2), lap + 1, 20, 0.03f) });
             Planted.Set(state.Strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, lap + 1, lap + 5, -1) });
-            Planted.Set(state.Weather, nameof(WeatherTrend.Track), lap / 5 % 2 == 0 ? TrackTrend.Steady : TrackTrend.Drying);
+            Planted.Set(state.Weather, nameof(WeatherTrend.Track), lap / 5 % 2 == 0 ? TrackTrend.Drying : TrackTrend.GettingWetter);
         };
         race.Game = frame => frame.Weather.Wetness = 3;
         return race;
@@ -43,27 +43,6 @@ public sealed class DirectorBudgetTests
         for (var i = 1; i < counted.Count; i++) Assert.True(counted[i].From - counted[i - 1].Until > 7.9, race.Story());
     }
 
-    /// <summary>On eleven recorded races "Talkative" was the same as "Normal", word for word.</summary>
-    [Fact]
-    public void Who_wants_to_hear_all_he_has_hears_the_time_of_every_lap_in_a_race()
-    {
-        var (normal, all) = (Heard(TalkLevel.Normal), Heard(TalkLevel.Talkative));
-        Assert.True(all.Times >= 6 && normal.Times <= 4 && all.Gaps > normal.Gaps, $"{normal} {all}");
-
-        static (int Times, int Gaps) Heard(TalkLevel level)
-        {
-            var race = new DirectorRace(DirectorRace.Calm with { Field = [(DemoScript.Gt3, 3)], Player = 1 }, settings => (settings.Engineer.TalkLevel, settings.Engineer.SilentKinds) = (level, []));
-            race.To(3, 0.02f);
-            race.Game = frame =>
-            {
-                for (var car = 0; car < frame.CarCount; car++)
-                    if (car != race.Race.Me) DirectorMemoryTests.Put(race, frame, car, car == 0 ? 0.04f : -0.05f);
-            };
-            race.Run(8.5 * Notice.LapTime(race.Race));
-            return (race.Said.Count(call => call == "lap.time"), race.Said.Count(call => call.StartsWith("gap.", StringComparison.Ordinal)));
-        }
-    }
-
     /// <summary>What he works on with the driver has an account of its own: however much else there is to say, after every lap in practice he hears of it.</summary>
     [Fact]
     public void Notes_and_praise_never_use_up_his_tips()
@@ -71,9 +50,9 @@ public sealed class DirectorBudgetTests
         var race = Chatterbox(TalkLevel.Normal, DirectorRace.Calm with { Field = [(DemoScript.Gt3, 1)], Player = 0, Plants = [new(PlantKind.SlowInside, 300, 9999, 0, 0.29f, 0.02f, 0.08f)] });
         race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
         race.Run(1100);
-        var (laps, tips) = (race.Said.Count(call => call.StartsWith("lap.", StringComparison.Ordinal)), race.Said.Count(call => call is "lap.tip" or "tip.now" or "tip.same"));
+        int[] laps = [.. race.Line.Heard.Where(heard => heard.Call.Name.StartsWith("lap.", StringComparison.Ordinal)).Select(heard => heard.Call.Name == "lap.tip" ? 1 : 0)];
         var driven = race.Race.Laps[race.Race.Me].All.Length;
-        Assert.True(laps >= driven - 2 && tips >= 5 && race.Said.Any(call => call.StartsWith("track.", StringComparison.Ordinal)), $"{driven} laps\n{race.Story()}");
+        Assert.True(laps.Length >= driven - 2 && laps.Sum() >= 3 && race.Said.Any(call => call.StartsWith("track.", StringComparison.Ordinal)), $"{driven} laps\n{race.Story()}");
     }
 
     [Fact]

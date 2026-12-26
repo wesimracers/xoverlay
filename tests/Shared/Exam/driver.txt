@@ -2263,3 +2263,404 @@ q pt-PT O Dubois vai-me apanhar?
 q pt-PT Quanto falta?
 + pt-PT Quinze voltas, uns 25 minutos. O O'Neil está sete décimos à frente e gastas menos pneu do que ele.
 - pt-PT Trinta voltas.
+# Who is there, what if, and how much of it still counts.
+[wake-up] G2 |
+q en  Hey, you there?
+q pt  Oi, tá aí?
++ en  Always. You're P11, García's a second up the road and he's yours in the next few laps.
++ pt-BR Sempre. Você tá em P11, o García tá um segundo na frente e em poucas voltas é seu.
+- en  Always. You're P7 with García right behind.
+[why-t2] G2 |
+q en  I went off at two again, what am I doing wrong?
+q pt  Saí de novo na dois, o que eu tô fazendo de errado?
++ en  Same thing as six minutes ago: you carry too much speed in and then lift. Lift once before you turn, not in the middle, and give up a couple of km/h. With 22 points you can't afford another one.
++ pt-BR A mesma coisa de seis minutos atrás: você entra rápido demais e aí tira o pé. Alivia uma vez antes de virar, não no meio, e aceita uns km/h a menos. Com 22 pontos você não pode errar mais.
+- en  You've got 11 points, so no worry.
+- pt-BR Você tem só 8 pontos, tranquilo.
+[points-math] G2 |
+q en  One more off track and?
+q pt  Mais uma saída de pista e?
++ en  An off is 1 point, so you'd be on 23. A contact is 4, and then you're over the 25 and get a drive-through.
++ pt-BR Uma saída vale 1 ponto, você iria pra 23. Um toque vale 4, aí passa de 25 e leva drive-through.
+[stint-length] G2 |
+q en  How long is my stint going to be?
+q pt  Quanto vai durar meu stint?
++ en  32 laps, you've done 15 of them. After that another 30 or so to the flag on the second set.
++ pt-BR 32 voltas, você já fez 15. Depois mais umas 30 até o fim com o segundo jogo.
+[tanaka-pace] G2 |
+q en  Is Tanaka quicker than me?
+q pt  O Tanaka é mais rápido que eu?
++ en  A touch: he does 51.3s, you 51.5s. That's nothing over a stint. He's 11 seconds ahead because of your two offs.
++ pt-BR Um pouquinho: ele vira 51,3, você 51,5. Num stint isso não é nada. Ele tá 11 segundos na frente por causa das suas duas saídas.
+- en  Tanaka is 6 seconds ahead.
+- pt-BR O Tanaka tá 3 segundos na frente.
+[what-if-rain] G2 |
+q en  What if it starts to rain?
+q pt  E se começar a chover?
++ en  Then you stay out until you're about 5 seconds slower than now, and come in with everybody else for wets. It would come early for you, so take fuel at the same stop.
++ pt-BR Aí você fica na pista até perder uns 5 segundos por volta, e entra junto com todo mundo pra colocar pneu de chuva. Pra você seria cedo, então abastece na mesma parada.
+[two-stops-crazy] G2 |
+q en  What about a crazy strategy?
+q pt  E uma estratégia maluca?
++ en  You could box now for a short fill, run in clean air and hope for a yellow. It'd drop you to P14 and cost a second stop, so about 25 seconds. I wouldn't, your pace does it anyway.
++ pt-BR Dá pra entrar agora, colocar pouco combustível, andar de cara pro vento e torcer por um amarelo. Você cairia pra P14 e pagaria uma parada a mais, uns 25 segundos. Eu não faria, seu ritmo resolve.
+[gap-after-pass] G2 |
+q en  When I'm past Garcia, then what?
+q pt  Passei o García, e aí?
++ en  Then it's 3 seconds of clear track to Larsen and Müller. They cost each other time, so you'll be there in 5 or 6 laps.
++ pt-BR Aí são 3 segundos de pista livre até o Larsen e o Müller. Eles se atrapalham, então em 5 ou 6 voltas você chega.
+[yes-no-short] G2 |
+q en  Is he slowing down?
+q pt  Ele tá ficando mais lento?
++ en  García? A little, four tenths a lap towards you. His last was a 1:51.4, yours 1:51.3, so it's mostly the traffic.
++ pt-BR O García? Um pouco, quatro décimos por volta na sua direção. A última dele foi 1:51,4, a sua 1:51,3.
+- en  García? No, he's pulling away, half a second a lap.
+- pt-BR O García? Não, ele tá abrindo meio segundo por volta.
+[mid-race-math] G2 |
+q en  How much time per lap do I need to catch the leader?
+q pt  Quanto eu precisaria por volta pra pegar o líder?
++ en  35 seconds over 49 laps, so 7 tenths a lap quicker than him. He's 1.3 quicker than you. Do the maths and look at García instead.
++ pt-BR 35 segundos em 49 voltas, dá 7 décimos por volta mais rápido que ele. Ele é 1,3 mais rápido que você. Faz a conta e olha pro García.
+[headwind] G2 |
+q en  Feels like I'm slower on the straight.
+q pt  Parece que eu tô mais lento na reta.
++ en  There's 15 km/h of wind, that costs 2 or 3 on a long straight. And without a tow you're another 4 or 5 slower than García. Nothing's wrong with the car.
++ pt-BR Tem 15 km/h de vento, isso tira 2 ou 3 na reta longa. E sem vácuo você perde mais 4 ou 5 pro García. O carro não tem nada.
+[brake-bias-what] H1 |
+q en  Quick one: bias forward or back in the wet?
+q pt  Rapidinho: bias pra frente ou pra trás na chuva?
++ en  Back, one to two percent. The fronts lock earlier when there's less weight on them. Forward again when it dries.
++ pt-BR Pra trás, um a dois por cento. A dianteira trava antes porque tem menos peso nela. Quando secar, volta pra frente.
+[costa-yilmaz] H1 |
+q en  Front or back, what do I look at?
+q pt  Olho pra frente ou pra trás?
++ en  Back. Yılmaz is going away by four tenths a lap, but Costa's 1.2 behind and holding. Keep him there, and don't chase something you can't catch.
++ pt-BR Pra trás. O Yılmaz abre quatro décimos por volta, mas o Costa tá 1,2 atrás e não larga. Segura ele aí.
+- en  Front, you're catching Yılmaz by four tenths a lap.
+- pt-BR Pra frente, você tá tirando quatro décimos por volta do Yılmaz.
+[eleven-laps] H1 |
+q en  Can I still get a podium?
+q pt  Ainda dá pódio?
++ en  P3 is Müller, 7.3 ahead and a second a lap quicker. In 11 laps, no. P5 is 3.9 away, that's possible if they start fighting.
++ pt-BR P3 é o Müller, 7,3 na frente e um segundo por volta mais rápido. Em 11 voltas, não. P5 tá a 3,9, isso dá se eles começarem a brigar.
+- en  P3 is Müller, 2.5 ahead.
+- pt-BR P3 é o Müller, só 2,5 na frente.
+[class-lmu] L1 |
+q en  Where am I overall and in class?
+q pt  Como tô no geral e na classe?
++ en  Sixth in class, 14th overall. Start was fifth, so you're one down. The five in front of you are all within 14 seconds.
++ pt-BR Sexto na classe, décimo quarto no geral. Largou em quinto, então perdeu uma. Os cinco da frente estão todos dentro de 14 segundos.
+- en  Fourth in class, 14th overall.
+- pt-BR Quarto na classe, décimo quarto no geral.
+[tyre-choice-l1] L1 |
+q en  What tyre for the next stint?
+q pt  Que pneu no próximo stint?
++ en  If it still rains at lap 24, wets. The rain should be gone in 25 minutes, that's about your stop, so be ready for both. Your mediums are at 90 percent, they'd do another stint.
++ pt-BR Se ainda chover na volta 24, pneu de chuva. A chuva deve parar em 25 minutos, mais ou menos na sua parada, então fica pronto pros dois. Os médios estão em 90 por cento, aguentam mais um stint.
+- en  Your mediums are down to 40 percent, so change them.
+- pt-BR Os médios já estão em 40 por cento.
+[energy-end] L1 |
+q en  When does my energy run out?
+q pt  Quando acaba minha energia?
++ en  In just under 7 laps, so around lap 22 or 23, if you go on like this. The strategist counts on lap 27, so you have to save from now on or stop earlier.
++ pt-BR Em quase 7 voltas, lá pela volta 22 ou 23, se continuar assim. O estrategista conta com a volta 27, então economiza já ou para antes.
+[dt-when] L2 |
+q en  Which lap do I serve it?
+q pt  Em que volta eu cumpro?
++ en  This one. Costa's three tenths behind and will go through anyway, and the longer you wait the more it costs. Watch your speed in the lane, 60 or whatever the board says.
++ pt-BR Nesta. O Costa tá três décimos atrás e passa de qualquer jeito, e quanto mais você espera mais caro fica. Cuidado com a velocidade no box.
+[lead-comfort] G1 |
+q en  I'm leading! How safe is that?
+q pt  Tô liderando! Tô seguro?
++ en  4.2 seconds to Moreau and he's no quicker, so on pace yes. But your tank's empty: 1.4 laps. Come in now, you come out fourth and get it back when they stop.
++ pt-BR 4,2 segundos pro Moreau e ele não é mais rápido, então no ritmo sim. Mas teu tanque tá vazio: 1,4 volta. Entra agora, você volta em quarto e recupera quando eles pararem.
+- en  12 seconds to Moreau, relax.
+- pt-BR 12 segundos pro Moreau, relaxa.
+[track-dry-when] G3 |
+q en  When's the track completely dry?
+q pt  Quando a pista seca de vez?
++ en  It's mostly dry already. At 29 degrees and with this wind I'd say 10 minutes for the line, longer beside it. You don't have to wait for that, slicks are 6 seconds quicker now.
++ pt-BR Já tá quase seca. Com 29 graus e esse vento, eu diria 10 minutos pra linha, mais fora dela. Não precisa esperar, o liso já é 6 segundos mais rápido.
+- en  It's getting wetter, so never.
+- pt-BR Tá molhando mais, então não seca.
+[catch-moreau-g3] G3 |
+q en  Can I jump Moreau at the stop?
+q pt  Dá pra passar o Moreau na parada?
++ en  Yes. He's 3 seconds ahead and still on wets. If you're on slicks a lap before him you win about 6 seconds, that's enough. That's how you get him.
++ pt-BR Dá. Ele tá 3 segundos na frente e ainda de pneu de chuva. Se você colocar liso uma volta antes, ganha uns 6 segundos, é o suficiente.
+- en  He's 9 seconds ahead, so no.
+- pt-BR Ele tá 9 segundos na frente, então não.
+[novak-leader] G4 |
+q en  Why is Novak so far ahead?
+q pt  Por que o Novák tá tão na frente?
++ en  Because he hasn't stopped yet. He's 83 seconds up the road, and a stop costs about 60, so he comes out somewhere around Costa. Your race is with O'Neil.
++ pt-BR Porque ele ainda não parou. Ele tá 83 segundos na frente, e a parada custa uns 60, então ele volta mais ou menos com o Costa. A sua corrida é com o O'Neil.
+- en  He's already stopped and he's just quick.
+- pt-BR Ele já parou, é só rápido.
+[silva-out] G4 |
+q en  Is Silva reachable?
+q pt  Dá pra pegar o Silva?
++ en  Hard. He came out of the pits like you, 12.3 ahead, and does the same times. O'Neil first, he's 3.9 ahead and half a second slower.
++ pt-BR Difícil. Ele saiu do box como você, 12,3 na frente, e vira igual. Primeiro o O'Neil, 3,9 na frente e meio segundo mais lento.
+- en  Silva's 4 seconds ahead of you.
+- pt-BR O Silva tá 4 segundos na frente.
+[tyre-end-g5] G5 |
+q en  Do my tyres make it?
+q pt  O pneu aguenta até o fim?
++ en  Easily. They're at 91 percent after 14 laps and you need 15 more. O'Neil's are seven laps older, use that on the exits.
++ pt-BR Fácil. Estão em 91 por cento com 14 voltas, e você precisa de mais 15. Os do O'Neil têm sete voltas a mais, usa isso nas saídas.
+- en  They're at 55 percent, so careful.
+- pt-BR Estão em 55 por cento, cuidado.
+[relax-back] G5 |
+q en  Anyone behind?
+q pt  Tem alguém atrás?
++ en  Tanaka, 15 seconds. You could make a mistake and still be P7.
++ pt-BR O Tanaka, 15 segundos. Dá pra errar uma vez e continuar em P7.
+- en  Tanaka, 4 seconds.
+- pt-BR O Tanaka, 4 segundos.
+[black-cost] G6 |
+q en  What does the black flag cost me?
+q pt  Quanto custa a bandeira preta?
++ en  A trip through the pits, 30 to 40 seconds here. You're P11 and would come out near the back, but there are 51 laps to go.
++ pt-BR Uma passada pelo box, uns 30 a 40 segundos aqui. Você é P11 e voltaria lá atrás, mas ainda faltam 51 voltas.
+[larsen-fight] N1 |
+q en  Should I let Larsen go?
+q pt  Deixo o Larsen passar?
++ en  No reason to. He's not quicker, and if he goes, Müller comes with him. Hold your line, you stop soon anyway.
++ pt-BR Não tem motivo. Ele não é mais rápido, e se ele passa, o Müller vem junto. Segura a linha, você para logo mesmo.
+[fuel-n1] N1 |
+q en  Fuel?
+q pt  Combustível?
++ en  24.7 litres, that's eight laps.
++ pt-BR 24,7 litros, dá oito voltas.
+[practice-improve] T1 |
+q en  I'm stuck at fifty-ones.
+q pt  Tô travado em cinquenta e um.
++ en  You've got a 1:50.9 already, so the car does it. Don't try harder everywhere: pick turn 1, brake 5 metres later for 3 laps, and tell me how it feels.
++ pt-BR Você já fez 1:50,9, então o carro consegue. Não tenta mais forte em tudo: escolhe a curva 1, freia 5 metros mais tarde por 3 voltas e me diz como ficou.
+- en  Your best is a 1:52.4.
+- pt-BR A sua melhor é 1:52,4.
+[lead-c1] C1 |
+q en  Any chance I lose this?
+q pt  Tem como eu perder essa?
++ en  Only if you crash or run dry. You've 15 laps of fuel for 22, so there's one stop left, and Keller's three laps down.
++ pt-BR Só se bater ou ficar sem combustível. Você tem 15 voltas no tanque pra 22, então falta uma parada, e o Keller tá três voltas atrás.
+- en  Yes, Keller's ten seconds behind.
+- pt-BR Tem, o Keller tá dez segundos atrás.
+[misheard-tires] G5 |
+q en  how our my tie ears
+q pt  como tão meus pineus
++ en  Good, 91 percent all round, and they've done 14 laps.
++ pt-BR Bons, 91 por cento nos quatro, com 14 voltas.
+- en  Bad, they're at 30 percent.
+- pt-BR Ruins, estão em 30 por cento.
+[es-tres] G4 |
+q es-ES ¿Llego con la gasolina?
++ es-ES Por los pelos: 28,8 vueltas en el depósito y faltan 28,9. Levanta un poco antes de la frenada durante diez vueltas y llegas.
+- es-ES Sí, te sobran seis vueltas.
+[es-cuatro] L2 |
+q es-419 ¿Qué hago con la sanción?
++ es-419 Entra en esta vuelta, pasa por boxes con el limitador y sal. Costa está tres décimas atrás, así que lo pierdes igual.
+- es-419 No tienes ninguna sanción.
+[ptpt-tres] G2 |
+q pt-PT Consigo entrar nos dez primeiros?
++ pt-PT Sim, só te falta o García. Está a 1,1 e ganhas-lhe quatro décimos por volta, portanto em três voltas estás lá.
+- pt-PT Sim, o García está a 5 segundos.
+[ptpt-quatro] H1 |
+q pt-PT Tenho de parar?
++ pt-PT Não. Tens combustível para 13 voltas e faltam 11, por isso segues direto.
+- pt-PT Sim, tens combustível só para 6 voltas.
+# What would you do, and what the others do.
+[what-now] G2 |
+q en  What would you do now if you were driving?
+q pt  O que você faria agora no meu lugar?
++ en  I'd sit half a second behind García for a lap, watch where he brakes, and send it into turn 6. He's slowest there. And I'd leave the kerbs alone, three more points and it's a drive-through.
++ pt-BR Eu ficava meio segundo atrás do García por uma volta, olhava onde ele freia e mergulhava na 6. Ali ele é mais lento. E deixava as zebras em paz, mais três pontos e é drive-through.
+[pit-crew] G2 |
+q en  What are we doing at the stop?
+q pt  O que a gente faz na parada?
++ en  Lap 32: 104 litres and four new slicks. That gets you to the end. If your fast repair is still there, take it too, it costs nothing.
++ pt-BR Volta 32: 104 litros e quatro pneus novos. Com isso você vai até o fim. Se precisar, usa o reparo rápido, não custa nada.
+[lap-list] G2 |
+q en  How were my last laps?
+q pt  Como foram minhas últimas voltas?
++ en  51.3, 51.2, 52.9 and 51.7. The 52.9 was the off in turn 2, the others are nearly the same. That's good, keep doing that.
++ pt-BR 51,3, 51,2, 52,9 e 51,7. A 52,9 foi a saída na curva 2, as outras são quase iguais. Tá bom, continua assim.
+[sector-help] G2 |
+q en  Which sector is my worst?
+q pt  Qual é o meu pior setor?
++ en  The middle one against the best of the class: you're nine tenths off there, six in the first and seven in the last. It's the fast corners, so aero or courage.
++ pt-BR O do meio, comparado com o melhor da classe: nove décimos ali, seis no primeiro e sete no último. São as curvas rápidas, então é asa ou coragem.
+[popescu-far] G2 |
+q en  Can I forget about Popescu?
+q pt  Posso esquecer o Popescu?
++ en  Yes. 8.3 seconds and growing by a second and a half every lap.
++ pt-BR Pode. 8,3 segundos, e cresce um segundo e meio por volta.
+- en  No, he's 8.3 back and closing.
+- pt-BR Não, ele tá 8,3 atrás e chegando.
+[half-distance] G2 |
+q en  Are we halfway yet?
+q pt  Já passou da metade?
++ en  Not even close: lap 16 of 65. A quarter's done.
++ pt-BR Nem perto: volta 16 de 65. Foi um quarto.
+- en  Yes, this is lap 40.
+- pt-BR Já, essa é a volta 40.
+[garcia-weak] G2 |
+q en  Where's García weak?
+q pt  Onde o García é fraco?
++ en  He's half a second a lap slower than you overall. I'd look for it in the slow corners, 1 and 5, because he loses less in a straight line. Get a good exit out of 5 and use the run.
++ pt-BR Ele é meio segundo por volta mais lento que você no total. Eu procuraria nas lentas, 1 e 5, porque na reta ele perde menos. Sai bem da 5 e aproveita o embalo.
+- en  He's quicker than you everywhere.
+- pt-BR Ele é mais rápido que você em tudo.
+[tow] G2 |
+q en  Should I stay in his slipstream or drop back?
+q pt  Fico no vácuo dele ou me afasto?
++ en  Drop back to one second in the fast corners, close up on the straight. Right behind him you lose the front and cook the tyres, and there are 17 laps to the stop.
++ pt-BR Fica a um segundo nas rápidas e encosta na reta. Colado nele você perde a frente e cozinha o pneu, e ainda faltam umas 17 voltas pra parada.
+[gtp-lap] H1 |
+q en  Do the prototypes cost me time?
+q pt  Os protótipos me custam tempo?
++ en  Two or three tenths each time, more if they catch you in a corner. O'Neil's there in 6 seconds, around turn 2. Lift a bit on the exit and he's gone.
++ pt-BR Dois ou três décimos cada vez, mais se te pegam numa curva. O O'Neil chega em 6 segundos, perto da curva 2. Alivia um pouco na saída e ele some.
+[last-stint-push] H1 |
+q en  How hard can I push?
+q pt  Quanto eu posso forçar?
++ en  Flat out. Fuel's fine by almost 2 laps, the tyres have 6 laps on them, and it's only 11 to go. The only limit is the car around you.
++ pt-BR Tudo. Sobra combustível pra quase 2 voltas, o pneu tem 6 voltas e só faltam 11. O limite são os carros em volta.
+- en  Flat out, it's only 3 laps to go.
+- pt-BR Tudo, só faltam 3 voltas.
+[grid-loss] H1 |
+q en  What did I do at the start?
+q pt  Como foi minha largada?
++ en  Lost one: from sixth to seventh. Yılmaz took it off you. You've run the same times since.
++ pt-BR Perdeu uma: de sexto pra sétimo. O Yılmaz te passou. Desde então vocês viram igual.
+[drying-line] G1 |
+q en  It's drying, what do I do with these wets?
+q pt  Tá secando, o que eu faço com esses pneus de chuva?
++ en  Cool them: drive through the wet bits on the straights and don't lean on them in the corners. The strategist keeps them for the next stint, I'd have a look again when you're in.
++ pt-BR Esfria eles: passa pelo molhado nas retas e não apoia tanto nas curvas. O estrategista quer continuar com eles, eu olharia de novo quando você parar.
+[box-lap-g1] G1 |
+q en  How many litres?
+q pt  Quantos litros?
++ en  70 at the stop. You've got 4.8 left.
++ pt-BR 70 na parada. Você ainda tem 4,8.
+[others-stopped] G1 |
+q en  Has anybody stopped yet?
+q pt  Alguém já parou?
++ en  Costa and Keller, they're in P9 and P10, 80 seconds back. Everybody else is still out like you.
++ pt-BR O Costa e o Keller, estão em P9 e P10, 80 segundos atrás. Todos os outros ainda não pararam, como você.
+[p1-later] G1 |
+q en  Will I get P1 back after my stop?
+q pt  Recupero o P1 depois da parada?
++ en  Very likely. You come out fourth behind Tanaka, but the three in front still have to stop. Then it's you against Costa, who's a bit quicker on fresh tyres.
++ pt-BR Muito provável. Você volta em quarto atrás do Tanaka, mas os três da frente ainda têm que parar. Aí é você contra o Costa, que tá um pouco mais rápido com pneu novo.
+[costa-lead] G3 |
+q en  How far is the win?
+q pt  Quanto falta pra vitória?
++ en  14.7 seconds to Costa and he's a second a lap quicker. Not on pace. But if you go to slicks two laps before him you win 12, and then we talk again.
++ pt-BR 14,7 segundos pro Costa, e ele é um segundo por volta mais rápido. No ritmo não. Mas se você colocar liso duas voltas antes dele, ganha 12, e aí a gente conversa.
+- en  5 seconds to Costa.
+- pt-BR 5 segundos pro Costa.
+[tanaka-slick] G3 |
+q en  Who's quickest right now?
+q pt  Quem é o mais rápido agora?
++ en  Tanaka, by miles: 1:57.5 on slicks. Of those on wets it's Costa with a 2:01.5.
++ pt-BR O Tanaka, de longe: 1:57,5 com pneu liso. Dos que estão com pneu de chuva é o Costa, com 2:01,5.
+- en  Costa, with a 1:55.0.
+- pt-BR O Costa, com 1:55,0.
+[wet-line] L1 |
+q en  Where do I drive in the wet?
+q pt  Por onde eu ando no molhado?
++ en  Off the rubber: wider on the way in, later apex, straight on the kerb-free side. In the fast ones stay on your normal line as long as it's only lightly wet, like now.
++ pt-BR Fora da borracha: mais aberto na entrada, ápice mais tarde, longe das zebras. Nas rápidas fica na linha normal enquanto tá só levemente molhado, como agora.
+[larsen-l1] L1 |
+q en  Who's leading?
+q pt  Quem lidera?
++ en  Larsen, 14.2 ahead of you, with Müller 3 seconds behind him.
++ pt-BR O Larsen, 14,2 na sua frente, com o Müller 3 segundos atrás dele.
+- en  Larsen, 14.2 ahead of you, with Müller 9 seconds behind him.
+- pt-BR O Müller, 14,2 na frente.
+[fuel-ratio] L1 |
+q en  What's the fuel ratio I should set?
+q pt  Qual fuel ratio eu coloco?
++ en  0.84. Then the fuel goes about as far as the energy and you don't carry litres around for nothing.
++ pt-BR 0,84. Aí o combustível dura mais ou menos o mesmo que a energia e você não carrega litro à toa.
+[dirty-air-l2] L2 |
+q en  Zukov's holding me up!
+q pt  O Žukov tá me segurando!
++ en  He's a tenth ahead, but he's four tenths a lap quicker than you, so it only feels like it. You have the drive-through anyway: go in now and you've got clean air.
++ pt-BR Ele tá um décimo na frente, mas é quatro décimos por volta mais rápido que você, então só parece. Você tem o drive-through de qualquer jeito: entra agora e fica com pista livre.
+- en  He's a tenth ahead and you're a second a lap quicker.
+- pt-BR Ele tá dois segundos na frente.
+[sixty-six] L2 |
+q en  Is this race over for me?
+q pt  Acabou a corrida pra mim?
++ en  No. 66 laps to go, that's two hours. The drive-through puts you to the back of the class, but the next one's never more than a few seconds away. Take it now and start again.
++ pt-BR Não. Faltam 66 voltas, são duas horas. O drive-through te joga pro fim da classe, mas o próximo nunca tá a mais que uns segundos. Cumpre agora e recomeça.
+- en  Yes, there are only 9 laps left.
+- pt-BR Sim, só faltam 9 voltas.
+[oneil-tyres] G5 |
+q en  What's O'Neil on?
+q pt  Com que pneu tá o O'Neil?
++ en  Same slicks, but 21 laps old, yours have 14. You'll feel it out of the slow corners.
++ pt-BR O mesmo slick, mas com 21 voltas, o seu tem 14. Você sente isso na saída das lentas.
+- en  Same slicks, 5 laps old.
+[time-g5] G5 |
+q en  Time check.
+q pt  Quanto tempo?
++ en  25 minutes, 14 or 15 laps.
++ pt-BR 25 minutos, 14 ou 15 voltas.
+- en  50 minutes, 30 laps.
+- pt-BR 50 minutos, 30 voltas.
+[out-lap-traffic] G4 |
+q en  Is it free behind me?
+q pt  Tá livre atrás de mim?
++ en  Tanaka's 7.6 back and a second a lap slower. Take the lap to warm the tyres.
++ pt-BR O Tanaka tá 7,6 atrás e é um segundo por volta mais lento. Usa a volta pra aquecer o pneu.
+- en  Tanaka's 2 seconds back.
+- pt-BR O Tanaka tá 2 segundos atrás.
+[no-more-stops] G4 |
+q en  Was that my only stop?
+q pt  Essa foi a única parada?
++ en  If you save a bit, yes. You're a tenth of a lap short, that's nothing.
++ pt-BR Se economizar um pouco, foi. Falta um décimo de volta, isso não é nada.
+[one-more-stop-n1] N1 |
+q en  When's my stop?
+q pt  Quando é a minha parada?
++ en  Within the next 8 laps, that's what's in the tank. I'd use most of them, the others give you a clear track.
++ pt-BR Dentro das próximas 8 voltas, é o que tem no tanque. Eu usaria quase todas, os outros te deixam a pista livre.
+[final-sprint] H2 |
+q en  Anything I should watch?
+q pt  Alguma coisa pra eu cuidar?
++ en  Just Larsen in front, six tenths. Popescu can't reach you anymore. No kerbs, no heroics, take P3.
++ pt-BR Só o Larsen na frente, seis décimos. O Popescu não te alcança mais. Nada de zebra, nada de herói, leva o P3.
+- en  Just Larsen in front, four seconds.
+[start-calm] S1 |
+q en  It's chaos here!
+q pt  Isso aqui tá um caos!
++ en  First lap, that's normal. Leave a car's length, keep it on the road. You're sixth and nothing is won in the first ten corners.
++ pt-BR Primeira volta, é normal. Deixa um carro de espaço e fica na pista. Você é sexto, e ninguém ganha nada nas primeiras dez curvas.
+- en  First lap, that's normal. You're tenth.
+[practice-plan] T1 |
+q en  What do I do with the time left?
+q pt  O que eu faço com o tempo que falta?
++ en  54 minutes. Three laps on this fuel for a feeling, then take out 40 litres and go for a time. After that one long run, so we know the tyres.
++ pt-BR 54 minutos. Três voltas com esse combustível pra sentir, depois tira 40 litros e faz um tempo. Depois um stint longo pra gente conhecer o pneu.
+- en  12 minutes. One lap and that's it.
+[keller-one] T1 |
+q en  Is a second a lot?
+q pt  Um segundo é muito?
++ en  Over a lap of 1:50, no: a tenth in every corner. You find half of it with braking alone.
++ pt-BR Numa volta de 1:50, não: um décimo em cada curva. Metade você acha só na freada.
+[es-cinco] N1 |
+q es-ES ¿Cuánta gasolina me queda?
++ es-ES 24,7 litros, para ocho vueltas.
+- es-ES 24,7 litros, para quince vueltas.
+[es-seis] G5 |
+q es-419 ¿Cómo están las llantas?
++ es-419 Bien, al 91 por ciento con 14 vueltas. Aguantan hasta el final sin problema.
+- es-419 Al 45 por ciento, ten cuidado.
+[ptpt-cinco] G3 |
+q pt-PT Já dá para slicks?
++ pt-PT Já. A pista está quase seca e os slicks são seis segundos por volta mais rápidos. Nas próximas duas voltas, por mim quanto antes melhor.
+- pt-PT Não, os de chuva ainda são seis segundos mais rápidos.

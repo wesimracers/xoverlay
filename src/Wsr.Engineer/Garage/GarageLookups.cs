@@ -85,12 +85,11 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     private Task<FactSheet> PastRaceAsync(ToolCall call, RaceState race, PictureRules rules)
     {
         var found = new TaskCompletionSource<FactSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var here = race.Info;
-        race.InBackground(() => PastRaceTalk.Find(archive, call, rules, here), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
+        race.InBackground(() => PastRaceTalk.Find(archive, call, rules), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
         return found.Task;
     }
 
-    private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.");
+    private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Answer from what you have and what you know yourself.");
 
     /// <summary>The setup that is on the car, with its values where they may be told.</summary>
     public FactSheet OnTheCar(FactSheet sheet, RaceInfo info)
