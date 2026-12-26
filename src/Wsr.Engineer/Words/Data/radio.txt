@@ -169,7 +169,7 @@ es-419 any  Corrección. Me equivoqué en eso.
 [radio.old-data] 2
 en    any  The game stopped sending. My numbers are old.
 pt-BR any  O jogo parou de enviar dados. Meus números estão desatualizados.
-pt-PT any  O jogo deixou de enviar dados. Os meus números estão desatualizados.
+pt-PT any  O jogo parou de enviar dados. Os meus números estão desatualizados.
 es-ES any  El juego ha dejado de enviar datos. Mis números están desactualizados.
 es-419 any  El juego dejó de enviar datos. Mis números están desactualizados.
 

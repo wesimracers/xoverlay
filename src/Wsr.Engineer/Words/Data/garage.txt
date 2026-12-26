@@ -1638,9 +1638,9 @@ pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: c
 es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí ya salió mal {spot_1.times} veces, y no es casualidad.
 ? corner_1.where corner_1.lost_s
 en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there to your own best.
-pt-BR any  Pra próxima vez: dá pra ganhar tempo {corner_1.where}. | Pra próxima vez: dá pra ganhar tempo {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} ali em relação ao seu melhor.
-pt-PT any  Para a próxima vez: dá para ganhar tempo {corner_1.where}. | Para a próxima vez: dá para ganhar tempo {corner_1.where}. Numa volta normal perdes {corner_1.lost_s} ali em relação ao teu melhor.
-es    any  Para la próxima vez: puedes ganar tiempo {corner_1.where}. | Para la próxima vez: puedes ganar tiempo {corner_1.where}. Normalmente pierdes {corner_1.lost_s} frente a tu mejor paso.
+pt-BR any  Pra próxima vez: dá pra ganhar tempo {corner_1.where}. | Pra próxima vez: dá pra ganhar tempo {corner_1.where}. Ali você costuma perder {corner_1.lost_s} pro seu melhor.
+pt-PT any  Para a próxima vez: dá para ganhar tempo {corner_1.where}. | Para a próxima vez: dá para ganhar tempo {corner_1.where}. Ali costumas perder {corner_1.lost_s} para o teu melhor.
+es    any  Para la próxima vez: puedes ganar tiempo {corner_1.where}. | Para la próxima vez: {corner_1.where} sueles perder {corner_1.lost_s} frente a tu mejor paso.
 
 [debrief.old] 1 race.track
 en    any  Your last race was at {race.track}.
