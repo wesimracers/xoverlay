@@ -15,8 +15,8 @@ public sealed class RelativeOverlay : Overlay
             CarColumns.Position, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating, CarColumns.Gained, CarColumns.Best, CarColumns.Average, CarColumns.Last,
             CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop, CarColumns.Energy with { OnByDefault = false },
             new("report", "RPT", "Report a row that looks wrong", 2.6f, OnByDefault: false, Align: TextAlign.Center, Audience: Audience.DriverOnly),
-            new("gap", "GAP", "Gap in the race including laps", 5.2f, OnByDefault: false),
-            new("interval", "INT", "Seconds on the road", 6.6f),
+            new("gap", "GAP", "Gap in the race including laps", 5.4f, OnByDefault: false) { Before = 5.2f },
+            new("interval", "INT", "Seconds on the road", 5.6f) { Before = 6.6f },
         ],
         Options =
         [
@@ -55,7 +55,7 @@ public sealed class RelativeOverlay : Overlay
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
-        return (style.TableWidth, (rows * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
+        return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
@@ -116,8 +116,8 @@ public sealed class RelativeOverlay : Overlay
         var trust = race.Frame.SessionTime - race.Frame.Cars[row.Car].SeenAt > 1 ? Trust.Old : row.Trust;
         TableParts.Value(list, style, cell, Format.Signed(buffer, row.Interval), trust, color, style.Key);
         if (row.LapsApart == 0) return;
-        var line = new Box(cell.X + (cell.Width / 4), row.LapsApart > 0 ? cell.Y + 1 : cell.Bottom - 3, cell.Width * 3 / 4, 2);
-        list.Fill(line, color);
+        var (thick, near) = (Math.Max(2, style.Unit * 2 / 3), OverlayStyle.Middle(cell, style.ValueHeight).Inset(0, style.Hair));
+        list.Fill(new Box(cell.X + (cell.Width / 4), row.LapsApart > 0 ? near.Y : near.Bottom - thick, cell.Width * 3 / 4, thick), color);
     }
 
     /// <summary>Where he is in the race, not on the road: "+2L" = two laps ahead. On the same lap both are one: the times of the standings, each up to a lap old, would be seconds away from what the driver sees.</summary>

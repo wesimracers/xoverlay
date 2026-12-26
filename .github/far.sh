@@ -1,26 +1,138 @@
 set -o pipefail
 mkdir -p out
-mkdir -p lab ears && base64 -d <<'X' | gunzip > lab/server.py
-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
-X
-base64 -d <<'X' | gunzip > lab/answers.json
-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
-X
-base64 -d <<'X' | gunzip > lab/hear.ps1
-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
-X
-base64 -d <<'X' | gunzip > lab/sounds.py
-H4sICFMBL2sCA3NvdW5kcy5weQC1V1tv2zYUfvevIAK0FG1RluTEdi7O0IcFMVB0wFqsD45R0BZlqZFJQ6TsuNhf6vve91f2Q3ZIXSwnTocNWC62RZ7zndt3Dumzs7OPshARitOMK6QTphFDUZ5ueY6WssgilLAtdxEDGSXXvBQRciGjPVJJI+HBLuAob7NHN7HMIp7fohu1kY9coPL5CnW9Hdu6KBiix/tvaC2FvD07O+uk643MNVJ75UrlKp0XS+3ujNlVJhduDrblupZiec72HVlotwSfgJrH8tV2FlwN5tdIKm/NHnmU5soxUvwpVfqLfJx8ygtOrlGJ5inOI+eCdCIeo81y7cTkqoPgZzcxhj254cKJXZwvMOgwpTiYdnbeimuxTJgQPFMOce2CYuvNLo104hAymTiBGxI3BkNcF7lAViTO2ZrnTHOrk3MW2RVVIVYPpHQnT+PYiZhmrtGYBEPf991lMgncRaoVPLuareBpk8t1qng0+SAFhzh1ziYLjKtAxCSDEAwMQSnEWAmjVCEjjyAA3qxajXitJ2XyvQ1bPjr45v5+Or2/x8YeOGDdsS/dZdI1vvT747f+U1z9uIdV6ymxqFUaFvjX6d0d7h0bmGLXGQx7omd8tREQ0kIkvQX+/O63nzG8g3fohHowJD3Y6lllEDMBnxATR6hGqKx8oR0BuXcX5ArZmgN9Nkwn3leZCssfs01cvAMieLs8hRIuSMdmQrE0mhjuKOAlsMmQ1TMvTsnMHu5bwmNCZv4caKQmlryefXVwgi0E6RgvsB/QlZSRVXAtBcymTTepRULK1xu9L2VMqav1AdVc0MVec1XvmWw/+OXv53eN5DmVIttTnXCaAAtb1gDu2NgFXRaayjg+6dLsypTM+t/vh/NaaQiePOnaCZ0A2+BPyHI6IDNdsuwhfxC4G/q10ogqzXMuj70pS3BcyQRytnW3BCZKjrYoFUiRkpbQH2Hj+pjydJVoCixsY5r8OM729nZMekE4fgli+2vcwFzSOJOsDXHszZsoxm9sGojbnW37g3A0bKPO27CD0LbtoEYPfHo+po/Jtxb8c3rMti00+/GL+QgjbMWdAZkTT8syKuKej2FMNOABlVFEjfVT1esFjWBoBSGIFZD+WBS66eHJD0paHKZNU/cWyqBCoIV4FHInThk9ILRasQY4p0LCHmWKmpOoIpANrRrY5q0MPLwYkufJCH0bfQ13YUOn/nM/DgkagkFaTfKT3gKhDtIjumG5pubso1n6rMsgmva/GVhfIQ/w2W+vw1Q6dHswprsU8sUATumTDtQD/f3046cTEy0cmuk4/XD3y/Tj3ScoFC+b/T3bxsPAG3mBb59xE8QlHT3jmzU2spm7trMQhz4NLsNTYrDcIlgY0IRlMfgPk+cFc2ZX5tCaH82TWRjO0fbP7/mqyBj664/v6HeE4SjcZGzJHWyeXPwFkx7+0QgMgWlyCcf7aaE6inMacZHyH07T8IJmx/0BfPdx17EnXNgdXZDeSyUYcDtJ16kommFrdZuOAQSr0HWC0O+WWP2+c+iaEq5GNSx45eTB4YgyQeGOlcMYpgr6QixLf6sDCS4mKK6P+wGkvGsvC93wGsXVYdXM9vIa0fSgMMma1VJV5MHNDUzlF80lbm9heX4ArcTFW6dSoQH5p1jGTSytsfdqHHaanYzD7vy/ccCp9fKonqVC17NoxQqlHN+99E9YqUrgH43nH+fmsl1nY/3V5BgaGQHSDcb+v62yVXzh7hg87bziWX0p0U/auoNdoKCMUrGa4ELH4+ZOhO/lDq2Z2KOMbRRaMoGmKJLIhm2vAXHBs5/gHvKKpcNx+IotGgz/g7VNbsqWlSbNqIXvBcYgNCC2X3lA5m9ZVnH1BA0AAA==
-X
-get() { curl -sSL --retry 8 --retry-all-errors --retry-delay 15 -o "$2" "https://huggingface.co/$1" || echo "failed $1"; }
-N=istupakov/cohere-transcribe-2.0-nano-onnx/resolve/f9ea5867af8688f80787dc1eac46125de7d4d30b; for f in vocab.txt decoder-model.int8.onnx encoder-model.int8.onnx; do get $N/$f ears/$f & done
-curl -sSL -o e.zip https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg &
-dotnet publish src/Wsr.App -c Release -o app -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; wait
-python -c "import zipfile; z=zipfile.ZipFile('e.zip'); [open('ears/onnxruntime.dll','wb').write(z.read(n)) for n in z.namelist() if n.endswith('win-x64/native/onnxruntime.dll')]"
-ls -la app/wesimracers.exe ears
-MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=api.anthropic.com' -addext 'subjectAltName=DNS:api.anthropic.com,DNS:api.openai.com,DNS:api.x.ai,DNS:api.grok.com,DNS:generativelanguage.googleapis.com' -keyout key.pem -out cert.pem 2>/dev/null
-certutil -addstore -f Root cert.pem | tail -1
-printf '\r\n127.0.0.1 api.anthropic.com\r\n127.0.0.1 api.openai.com\r\n127.0.0.1 api.x.ai\r\n127.0.0.1 api.grok.com\r\n127.0.0.1 generativelanguage.googleapis.com\r\n' >> /c/Windows/System32/drivers/etc/hosts; ipconfig //flushdns > /dev/null
-date +%T
-powershell -NoProfile -ExecutionPolicy Bypass -File lab/hear.ps1 -App app/wesimracers.exe -Out out/hear -Web lab/server.py -Ears ears -Only 'none,services,broken,ears' 2>&1; echo the script has ended with $?
-date +%T; rm -rf app; find out -name '*.wav' -delete; du -sh out
+dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
+# The version before one size counted for all: from the 25th, 20:55.
+git fetch -q --depth 1 origin dacc5ed218ecc3fb6e2fdce8064cd4eeb6e039a7 && git worktree add -q --detach ../before FETCH_HEAD && (cd ../before && dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u)
+cp -r ../before/app app-before; ls -la app/wesimracers.exe app-before/wesimracers.exe
+cat > whole.ps1 <<'PS'
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class W {
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rr, B; }
+  public delegate bool Each(IntPtr window, IntPtr l);
+  [DllImport("user32")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32")] public static extern void mouse_event(uint what, int x, int y, int d, UIntPtr extra);
+  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out R place);
+  [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32")] public static extern bool EnumWindows(Each each, IntPtr l);
+  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr window, StringBuilder text, int most);
+  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr window, StringBuilder text, int most);
+  [DllImport("user32")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+  public static string[] Overlays() {
+    var found = new List<string>();
+    EnumWindows((window, l) => {
+      var text = new StringBuilder(200); GetClassNameW(window, text, 200);
+      if (text.ToString() != "wesimracers.overlay" || !IsWindowVisible(window)) return true;
+      GetWindowTextW(window, text, 200); R r; GetWindowRect(window, out r);
+      if (!text.ToString().EndsWith("(name)")) found.Add(text.ToString().Substring(12) + ": " + r.L + "," + r.T + " " + (r.Rr - r.L) + " x " + (r.B - r.T));
+      return true; }, IntPtr.Zero);
+    found.Sort(StringComparer.Ordinal); return found.ToArray(); }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Turned, Fixed;
+    public short Color, Duplex, YResolution, Option, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Pixels;
+    public int Bits, Width, Height, Flags, Frequency, A, B, C, D, E, F, G, H; }
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
+  public static int Screen(int width, int height) { var mode = new Mode(); mode.Size = (short)Marshal.SizeOf(typeof(Mode)); mode.Fields = 0x180000; mode.Width = width; mode.Height = height; return ChangeDisplaySettingsW(ref mode, 0); }
+}
+'@
+[void][W]::SetProcessDPIAware()
+"screen: $([W]::Screen(1920, 1080)), now $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+Start-Sleep 2
+(New-Object -ComObject Shell.Application).MinimizeAll()
+$its = [Windows.Automation.AutomationElement]
+function Shot($name) {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+    $picture.Save("$PWD/out/$name.png")
+}
+function Place($title) {
+    $r = New-Object W+R
+    if (-not [W]::GetWindowRect([W]::FindWindowW('wesimracers.overlay', "wesimracers $title"), [ref]$r)) { return $null }
+    [pscustomobject]@{ X = $r.L; Y = $r.T; Wide = $r.Rr - $r.L; High = $r.B - $r.T; Right = $r.Rr; Bottom = $r.B }
+}
+function Say($title) { $p = Place $title; if ($p) { "$title $($p.X),$($p.Y) $($p.Wide) x $($p.High)" } else { "$title is not there" } }
+function Down { [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
+function Up { [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+function Drag([int]$x, [int]$y, [int]$dx, [int]$dy, [switch]$holds, [int]$steps = 24) {
+    [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; Down; Start-Sleep -Milliseconds 80
+    for ($i = 1; $i -le $steps; $i++) { [void][W]::SetCursorPos([int]($x + $dx * $i / $steps), [int]($y + $dy * $i / $steps)); Start-Sleep -Milliseconds 30 }
+    if (-not $holds) { Start-Sleep -Milliseconds 100; Up; Start-Sleep -Milliseconds 700 }
+}
+function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
+function Window { $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window')) }
+function Things($name) { $w = Window; if ($w) { @($w.FindAll('Descendants', (Having $its::NameProperty $name))) } else { @() } }
+function Press($name) { $one = @(Things $name); if ($one.Count) { $one[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 } else { "PROBLEM no button $name" | Out-Host } }
+function Choose($name) { foreach ($one in Things $name) { try { $one.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1; return } catch { } }; "PROBLEM cannot choose $name" | Out-Host }
+function Value($name) { foreach ($one in Things $name) { try { return $one.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { } }; 'nothing' }
+# His sizes as the version before wrote them.
+$on = @{}
+foreach ($one in @(@('relative', 1.36, 40, 640), @('standings', 1.3, 1250, 60), @('fuel', 1, 700, 960), @('info', 1, 40, 60), @('weather', 1.1, 40, 140), @('tyres', 1, 40, 900), @('map', 2, 760, 420), @('heart', 1.5, 560, 60), @('now', 1, 520, 200), @('inputs', 1, 1200, 900), @('delta', 1, 900, 900))) {
+    $on[$one[0]] = @{ on = $true; placed = $true; showInGarage = $true; textSize = $one[1]; x = $one[2]; y = $one[3] } }
+$his = @{ format = 1; general = @{ firstRunDone = $true }; look = @{ textSize = 0.8 }; overlays = $on } | ConvertTo-Json -Depth 5
+function Folder($name, $from) { $d = Join-Path $PWD "data/$name"; New-Item -ItemType Directory -Force $d | Out-Null; if ($from) { Copy-Item "$from/settings.json" "$d/settings.json" } else { $his | Set-Content -Encoding ascii "$d/settings.json" }; $d }
+$new = Resolve-Path 'app/wesimracers.exe'; $old = Resolve-Path 'app-before/wesimracers.exe'
+function Start-It($program, $data, $more = @()) { $script:p = Start-Process $program -ArgumentList (@('--data', "`"$data`"", '--no-sound') + $more) -PassThru; $null = $script:p.Handle; Start-Sleep 7 }
+function Faults($data) { Get-Content "$data/logs/*.log" -ErrorAction SilentlyContinue | Select-String ' error | warn |crash' | Select-Object -First 10 | ForEach-Object { "LOG $($_.Line)" } }
+function Arrange { Choose 'Overlays'; Press 'Move overlays on screen'; Start-Sleep 3 }
+
+"=== closed in the middle of pulling, as another program does it"
+$data = Folder 'closing'
+Start-It $new $data; Choose 'Overlays'; Choose 'Info'; Press 'Move overlays on screen'; Start-Sleep 3
+$i = Place 'Info'; Drag ($i.Right - 3) ($i.Bottom - 3) 260 30
+$first = Say 'Info'; "pulled once: $first, the page says $(Value 'Size') %, $(Value 'Width') x $(Value 'Height')"
+$i = Place 'Info'; Drag ($i.Right - 3) ($i.Bottom - 3) -120 -14 -holds
+"in his hand: $(Say 'Info')"
+taskkill /PID $p.Id | Out-Host
+$ended = $p.WaitForExit(15000); Up
+"ended: $ended, code $($p.ExitCode); overlays left: $(([W]::Overlays()).Count)"
+if (-not $ended) { Stop-Process $p -Force; $p.WaitForExit() }
+$kept = Get-Content -Raw "$data/settings.json" | ConvertFrom-Json
+"the file: format $($kept.format), look $($kept.look.textSize), info $($kept.overlays.info | Select-Object textSize, wide, high, x, y, anchor | ConvertTo-Json -Compress)"
+Start-It $new $data; Arrange
+"started again: $(Say 'Info')"
+"=== killed in the middle of pulling"
+$before = Say 'Weather'; $w = Place 'Weather'; Drag ($w.Right - 3) ($w.Bottom - 3) 90 12 -holds
+"$before, in his hand $(Say 'Weather')"
+Stop-Process $p -Force; $p.WaitForExit(); Up
+Start-It $new $data; Choose 'Overlays'; Choose 'Weather'; Press 'Move overlays on screen'; Start-Sleep 3
+"started again: $(Say 'Weather')"
+"=== two clicks on its name"
+$w = Place 'Weather'; [void][W]::SetCursorPos($w.X + 20, $w.Y - 10); Start-Sleep -Milliseconds 300; Down; Up; Down; Up; Start-Sleep 1
+"$(Say 'Weather'); the page says $(Value 'Size') %"
+"=== done moving, by the keyboard, while he holds it"
+$w = Place 'Weather'; Drag ($w.Right - 3) ($w.Bottom - 3) 200 26 -holds
+$inHand = Say 'Weather'; Press 'Done moving'; Up; Start-Sleep 2
+Press 'Move overlays on screen'; Start-Sleep 2; "in his hand $inHand, arranging again $(Say 'Weather')"
+"=== all four corners and edges of the map, over the edges of the screen"
+foreach ($pull in @(@(-3, -3, 900, 800), @(3, 3, -900, -800), @(-3, 3, 700, -700), @(3, -3, -1100, 900))) {
+    $m = Place 'Map'; $x = if ($pull[0] -lt 0) { $m.Right + $pull[0] } else { $m.X + $pull[0] }; $y = if ($pull[1] -lt 0) { $m.Bottom + $pull[1] } else { $m.Y + $pull[1] }
+    Drag $x $y $pull[2] $pull[3]; "pulled by $($pull[2]), $($pull[3]): $(Say 'Map')"; $m = Place 'Map'
+    if ($m.X -lt 0 -or $m.Y -lt 0 -or $m.Right -gt 1920 -or $m.Bottom -gt 1080) { 'PROBLEM it leaves the screen' }
+}
+Shot '1-the-map-as-large-as-the-screen'
+[void][W]::SetCursorPos(100, 1000); Press 'Done moving'
+Stop-Process $p; $p.WaitForExit(); Faults $data
+
+"=== the old program and the new file"
+$a = Folder 'a'; Start-It $old $a @('--demo', '--background'); Start-Sleep 8; $was = [W]::Overlays(); "the old one with his file:"; $was; Shot '2-old-program'; Stop-Process $p; $p.WaitForExit()
+$b = Folder 'b'; Start-It $new $b @('--demo', '--background'); Start-Sleep 8; $now = [W]::Overlays(); Shot '3-new-program'; Stop-Process $p; $p.WaitForExit()
+"the new one with the same file:"; Compare-Object $was $now | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
+# Something is changed in the new one, so that it writes the file.
+Start-It $new $b; Arrange; $t = Place 'Tyres'; Drag ($t.X + 40) ($t.Y + 30) 300 0; $f = Place 'Fuel'; Drag ($f.Right - 3) ($f.Y + 12) 100 0; "moved and pulled: $(Say 'Tyres'), $(Say 'Fuel')"; Press 'Done moving'; Start-Sleep 3; Stop-Process $p; $p.WaitForExit()
+"format $((Get-Content -Raw "$b/settings.json" | ConvertFrom-Json).format)"
+$c = Folder 'c' $b; Start-It $old $c @('--demo', '--background'); Start-Sleep 8; $then = [W]::Overlays(); Shot '4-old-program-with-the-new-file'
+"the old one with the new file runs: $(-not $p.HasExited)"; Compare-Object $was $then | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
+Stop-Process $p; $p.WaitForExit(); Faults $c
+# And it writes the file too.
+Start-It $old $c; Arrange; $h = Place 'Heart rate'; Drag ($h.X + 40) ($h.Y + 20) 0 300; "moved with the old one: $(Say 'Heart rate')"; Press 'Done moving'; Start-Sleep 3; Stop-Process $p; $p.WaitForExit()
+$d = Folder 'd' $c; Start-It $new $d @('--demo', '--background'); Start-Sleep 8; $last = [W]::Overlays(); Shot '5-new-program-after-the-old-one'
+"the new one after the old one has written the file:"; Compare-Object $now $last | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
+Stop-Process $p; $p.WaitForExit(); Faults $d
+PS
+powershell -ExecutionPolicy Bypass -File whole.ps1
+rm -rf app app-before

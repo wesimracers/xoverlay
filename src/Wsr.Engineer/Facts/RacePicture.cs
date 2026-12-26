@@ -24,7 +24,8 @@ public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, IS
 /// <param name="Rule">The driver's own rule that is about to be broken.</param>
 /// <param name="Facts">What the race does not know: a setup test, a race that is over. Then the call rests on these alone.</param>
 /// <param name="Lap">The lap that has just ended, and the corner they work on.</param>
-public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null);
+/// <param name="Told">Seconds between him and this car as he has heard them last.</param>
+public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null, float? Told = null);
 
 /// <summary>Everything the engineer knows, as sheets of facts. Runs on the race thread, well under a millisecond, and only when somebody asks.</summary>
 public static class RacePicture
@@ -40,7 +41,7 @@ public static class RacePicture
         "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
         "lap" are his last laps, "sector" his sectors beside the best ones. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
         "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does.
-        "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here.
+        "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here. "last_race_here" is what you have written for today after the last race on this track: use it, and say what has become of it.
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
         "T5" is turn 5. "estimated" and "old" name the numbers that are not measured now. A block or name that is missing is not known. Never guess it.
         """;

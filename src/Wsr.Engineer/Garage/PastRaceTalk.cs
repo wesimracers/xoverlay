@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -19,7 +20,8 @@ namespace Wsr.Engineer.Garage;
 /// </summary>
 public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = null) : IDisposable
 {
-    private const string PartName = "get_past_race";
+    private const string PartName = "get_past_race", NotesFromHere = "notes_from_here";
+    private const int MostNotes = 3;
     /// <summary>Four looks a second at a race that is over are enough for gaps, laps and stops.</summary>
     private const double Step = 0.25;
 
@@ -48,8 +50,8 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     }
 
     /// <summary>What there is to ask about a race that is over, also from the garage of another one.</summary>
-    internal static ToolSpec PartOfIt { get; } = Lookups.Tool(PartName, "A race that is over: its result and where the time went, or its laps, stops and rivals. Not for the race that is running.",
-        Lookups.Text("race", "the_last_one, or a part of the name of the track"), Lookups.Choice("about", "", "result", "laps", "stops", "rivals"),
+    internal static ToolSpec PartOfIt { get; } = Lookups.Tool(PartName, "A race that is over: its result and where the time went, or its laps, stops and rivals. Notes: what you have written after the earlier races on this track, for the next one here. Not for the race that is running.",
+        Lookups.Text("race", "the_last_one, or a part of the name of the track"), Lookups.Choice("about", "", "result", "laps", "stops", "rivals", NotesFromHere),
         ("from_lap", "integer", "Only for laps.", []), ("count", "integer", "1 to 12", []));
 
     /// <summary>
@@ -148,9 +150,11 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     // ---- the look-up ----
 
     /// <summary>The race a brain asks for: the last one, or the last one on a track. On the worker, because everything about it is in files.</summary>
-    internal static FactSheet Find(IRaceArchive? archive, ToolCall call, PictureRules rules)
+    /// <param name="here">The session that is on.</param>
+    internal static FactSheet Find(IRaceArchive? archive, ToolCall call, PictureRules rules, RaceInfo here)
     {
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked);
+        if (asked.Text("about") == NotesFromHere) return NotesFrom(archive?.EarlierRaces(here.Sim, here.Track.Key, here.PlayerCar.Path, MostNotes) ?? [], rules);
         var wanted = asked.Text("race").Replace('_', ' ');
         var races = (archive?.Newest(40) ?? []).Where(session => session.Kind == SessionKind.Race).ToList();
         var isAnyOne = wanted.Length == 0 || wanted.Contains("last", StringComparison.OrdinalIgnoreCase);
@@ -164,6 +168,28 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         var part = asked.Text("about");
         if (part is not ("laps" or "stops" or "rivals")) return RaceStory.Of(race, numbers, rules.Units);
         return RaceStory.Part(numbers, part, (int)Math.Clamp(asked.Number("from_lap"), 0, 100_000), (int)Math.Clamp(asked.Number("count"), 1, 12), rules.Units);
+    }
+
+    /// <summary>The small files of earlier races on a track, see <see cref="RaceSummary"/>: what they came down to, what to do the next time, the car, the weather, and where it went wrong.</summary>
+    internal static FactSheet NotesFrom(IReadOnlyList<string> files, PictureRules rules)
+    {
+        var sheet = new FactSheet(rules.Units, sendNames: false);
+        if (files.Count == 0) return sheet.Block("notes").Word("known", "no race here so far");
+        foreach (var (number, file) in files.Index()) NoteFrom(sheet, $"race_{number + 1}", file);
+        return sheet;
+    }
+
+    internal static void NoteFrom(FactSheet sheet, string block, string file)
+    {
+        if (!AiJson.TryParse(Encoding.UTF8.GetBytes(file), out var race)) return;
+        sheet.Block(block).Outside("date", race.Text("date"), 16).Outside("car", race.Text("car"), 40);
+        if (race.TryGetProperty("result", out var result) && result.Number("place") is > 0 and var place) sheet.Add("place", place, FactKind.Place);
+        sheet.Read("came_down_to", race.Text(RaceSummary.Summary), 1600);
+        if (race.TryGetProperty(RaceSummary.NextTime, out var next) && next.ValueKind == JsonValueKind.Array) sheet.Read("for_next_time", string.Join(' ', next.EnumerateArray().Select(line => line.ToString())), 500);
+        foreach (var part in new[] { RaceSummary.Setup, RaceSummary.Weather })
+            if (race.TryGetProperty(part, out var about) && about.Text(RaceSummary.Notes) is { Length: > 0 } words) sheet.Read(part, words, 600);
+        if (race.TryGetProperty(RaceSummary.Incidents, out var trouble) && trouble.ValueKind == JsonValueKind.Object)
+            sheet.Read("incidents", string.Join(", ", trouble.EnumerateObject().Select(turn => $"{turn.Name}: {turn.Value.Number("times"):0} times, {turn.Value.Number("points"):0} points")), 400);
     }
 
     internal static bool IsOurs(ToolCall call) => call.Name == PartName;

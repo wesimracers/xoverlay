@@ -189,6 +189,8 @@ internal sealed class StandInHands : IAppHands
     public Task<(IReadOnlyList<PageSetting> Found, string Places)> FindAsync(string words, CancellationToken stop) =>
         Task.FromResult<(IReadOnlyList<PageSetting>, string)>(words.Contains("relative", StringComparison.Ordinal) ? ([new("Overlays / Relative / Cars ahead", _value, "1 to 20", "")], "") : ([], "Overlays / Relative, Race / Fuel"));
 
+    public Task<string> ListAsync(CancellationToken stop) => Task.FromResult(AppTools.List([new("Overlays / Relative / Cars ahead", _value, "1 to 20", "How many")]));
+
     public Task<PageChange> SetAsync(string id, string value, CancellationToken stop)
     {
         if (Fault) throw new InvalidOperationException("a fault");

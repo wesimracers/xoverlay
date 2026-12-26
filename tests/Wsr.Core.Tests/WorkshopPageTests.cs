@@ -1,3 +1,4 @@
+using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;
@@ -40,18 +41,55 @@ public sealed class WorkshopPageTests
         Assert.Contains("Engineer", stage.Read(), StringComparison.Ordinal);
     }
 
-    /// <summary>No key is needed for that, only an AI that works on this PC.</summary>
+    /// <summary>For whoever writes programs, or has an AI for that. No key is needed, and no word about what it shall be.</summary>
     [Fact]
-    public void Another_AI_gets_the_source_and_the_order()
+    public void The_source_opens_with_one_click_and_is_built_with_another()
     {
         _desk.Worker = "";
-        var stage = Open().Click("With another AI on this PC").Click("Get the source ready");
-        Assert.Empty(_desk.Asked);
-        stage.Click("For example: show two decimals in the column INT of Relative").Type("Three rows").Click("Get the source ready");
-        Assert.Equal(["hand: Three rows"], _desk.Asked);
-        (_desk.State, _desk.Wish) = (new(WorkshopStep.Waits, "The source is ready."), "Three rows");
-        stage = Open().Click("Copy the order");
-        Assert.Equal("Another AI, please: Three rows", stage.Clipboard);
+        Open().Click("Open the source");
+        Open().Click("For example: show two decimals in the column INT of Relative").Type("Three rows").Click("Open the source");
+        Assert.Equal(["hand: ", "hand: Three rows"], _desk.Asked);
+        (_desk.State, _desk.Wish) = (new(WorkshopStep.Waits, "The source is open."), "Three rows");
+        var stage = Open().Click("Copy the order for an AI").Click("Open the folder");
+        Assert.Equal(("Another AI, please: Three rows", "the source"), (stage.Clipboard, Assert.Single(stage.Links)));
+        stage.Click("Build it");
+        Assert.Equal("take", _desk.Asked[^1]);
+    }
+
+    /// <summary>From the first page it is one click to the box in which he says it.</summary>
+    [Fact]
+    public void The_way_there_begins_on_the_first_page()
+    {
+        var stage = new Stage(_app, [new HomePage(), new WorkshopPage(), new EngineerPage()], 1180, 1100).Open("Home").Wait().Click("Change this app").Wait();
+        Assert.Contains("What is wrong, or what would you like?", stage.Read(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever has Claude Code on his PC chooses who does the work. Everybody else never hears of it.</summary>
+    [Fact]
+    public void Who_does_the_work_is_his_choice()
+    {
+        Assert.DoesNotContain("Who does the work", Open().Read(), StringComparison.Ordinal);
+        _desk.Found = new("2.1.358");
+        var stage = Open();
+        Assert.Contains("Claude with your key", stage.Read(), StringComparison.Ordinal);
+        stage.Click("Claude with your key").Click("Claude Code on this PC");
+        Assert.Equal(WorkshopWorker.ClaudeCode, _app.Settings.Engineer.WorkshopWorker);
+        _desk.Worker = "Claude Code";
+        Assert.Contains("Claude Code does it, signed in as you are there.", Open().Read(), StringComparison.Ordinal);
+        // An old one, and one that is gone.
+        _desk.Found = new("2.0.1", "Claude Code on this PC is version 2.0.1.");
+        Assert.Contains("is version 2.0.1", Open().Read(), StringComparison.Ordinal);
+        (_desk.Found, _desk.Worker) = (null, "");
+        Assert.Contains("Claude Code was not found on this PC", Open().Read(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Without a key the other way is named.</summary>
+    [Fact]
+    public void Without_a_key_Claude_Code_is_a_way_too()
+    {
+        (_desk.Worker, _desk.KeyWorker, _desk.Found) = ("", "", new("2.1.358"));
+        Assert.Contains("or choose Claude Code on this PC above", Open().Read(), StringComparison.Ordinal);
+        Assert.Contains("An AI with your key", Open().Read(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -113,8 +151,23 @@ public sealed class WorkshopPageTests
         var stage = Open();
         Assert.Contains("Your change is in: Four rows now.", stage.Read(), StringComparison.Ordinal);
         stage.Click("Good").Click("Undo");
-        Assert.Equal(["seen", "undo"], _desk.Asked);
         Assert.Contains("taken out again", stage.Read(), StringComparison.Ordinal);
+        // Without an AI too: what fits needs none.
+        _desk.Worker = "";
+        Open().Click("Make it again");
+        Assert.Equal(["seen", "undo", "again: Pink"], _desk.Asked);
+    }
+
+    /// <summary>His Claude Code is not signed in or used up. Whoever has a key can let that go on, and whoever has none sees no such button.</summary>
+    [Fact]
+    public void When_one_cannot_go_on_the_other_can()
+    {
+        _desk.State = new(WorkshopStep.Rests, "Claude Code on this PC is not signed in.", CanUseKey: true);
+        var stage = Open();
+        stage.Click("Let Claude go on with your key").Click("Go on").Click("Stop and take it back");
+        Assert.Equal(["go on with the key", "go on", "stop"], _desk.Asked);
+        _desk.State = new(WorkshopStep.Rests, "Claude Code on this PC is not signed in.");
+        Assert.DoesNotContain("with your key", Open().Read(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -126,9 +179,10 @@ public sealed class WorkshopPageTests
     {
         _desk.All.Add(new(2, new DateTime(2026, 12, 25), "Show the gaps in Relative with two decimals, and make the class colours stronger", "INT has two decimals now, and the plates of the classes are brighter in both tables.", 3, "$1.10"));
         _desk.All.Add(new(1, new DateTime(2026, 11, 2), "Hide the clock", "The clock is gone from Info.", 1, "") { IsGone = true });
+        _desk.Found = new("2.1.358");
         foreach (var step in Enum.GetValues<WorkshopStep>())
         {
-            _desk.State = new(step, "Shall the two decimals only stand in Relative, or in the standings as well? Both tables show the same kind of number.", 0.3f, "$1.10", step == WorkshopStep.Ready ? "talks to the internet, starts other programs" : "");
+            _desk.State = new(step, "Shall the two decimals only stand in Relative, or in the standings as well? Both tables show the same kind of number.", 0.3f, "$1.10", step == WorkshopStep.Ready ? "talks to the internet, starts other programs" : "", CanUseKey: step == WorkshopStep.Rests);
             var stage = Open(width, height, scale);
             var seen = "";
             while (seen != stage.Read())
