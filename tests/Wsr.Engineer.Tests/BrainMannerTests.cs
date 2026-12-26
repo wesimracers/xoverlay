@@ -52,6 +52,21 @@ public sealed class BrainMannerTests
                 }
     }
 
+    /// <summary>Sonnet 5.6 thinks for seconds before its first word, and that cannot be switched off. Then words have to do, at the end of the rules and only on his wish.</summary>
+    [Theory]
+    [InlineData("claude-sonnet-5-6", true, true)]
+    [InlineData("claude-opus-5-6", true, true)]
+    [InlineData("claude-sonnet-5-6", false, false)]
+    [InlineData("claude-haiku-5-5", true, false)]
+    public async Task A_model_that_always_thinks_is_asked_to_keep_it_short(string model, bool still, bool isAsked)
+    {
+        Answers(1);
+        await OtherAi.Brain("anthropic", _web, _till).RunAsync(Ask(model, new Manner(Effort.Low, still)));
+        var body = Sent(0);
+        Assert.Equal(isAsked, body.GetProperty("system")[0].GetProperty("text").GetString()!.TrimEnd().EndsWith("look up before you reply.", StringComparison.Ordinal));
+        Assert.Equal(model == "claude-haiku-5-5" ? "disabled" : "adaptive", body.GetProperty("thinking").GetProperty("type").GetString());
+    }
+
     /// <summary>The app is older than the model, or the service has changed its mind.</summary>
     [Fact]
     public async Task What_a_service_refuses_is_asked_once_more_without_it_and_then_left_out()

@@ -8,6 +8,9 @@ namespace Wsr.Engineer.Ai;
 /// <param name="Fast">On faster machines, for more money.</param>
 public readonly record struct Manner(Effort Effort, bool Still = false, bool Fast = false)
 {
+    /// <summary>The model always thinks, and is asked in words to keep it as short as it can.</summary>
+    public bool Hurries { get; init; }
+
     public static readonly Manner Usual = new(Effort.Medium);
 
     /// <summary>For another AI while he drives: whoever wants one wants his answer at once.</summary>

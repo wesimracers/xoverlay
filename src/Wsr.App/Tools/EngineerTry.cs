@@ -16,27 +16,44 @@ namespace Wsr.App.Tools;
 /// </summary>
 internal static class EngineerTry
 {
-    private const string Most = "cents=";
+    private const string Most = "cents=", Thinks = "thinking=", Tries = "effort=";
 
-    /// <summary>Started with --talk, a folder, and perhaps "cents=50": the most that it may cost. One dollar when nothing is said.</summary>
+    /// <summary>
+    /// Started with --talk, a folder, and perhaps "cents=50": the most that it may cost. One dollar when nothing is said. With "effort=low" or "thinking=little" he is asked like that and
+    /// not as it is set: so the same questions show what is quick enough and still good.
+    /// </summary>
     /// <param name="open">The way to the internet, closed when all is over.</param>
     /// <returns>0 when an AI has got all the questions.</returns>
     public static int Talk<T>(string folder, string ownFolder, string[] more, Func<T> open) where T : IWeb, IDisposable => Write(folder, async tell =>
     {
         // "--data" and its folder may stand behind it.
         var said = string.Join(' ', more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)));
-        if (LimitIn(said) is not { } limit)
+        var words = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
+        if (LimitIn(string.Join(' ', words.Where(word => !Changes(settings.Engineer.DeepBrain, word)))) is not { } limit)
         {
-            tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar.");
+            tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar. {Tries}low and {Thinks}little may stand beside it.");
             return false;
         }
         // Both are needed until the last answer: they may only be closed when the trial is over.
         using var web = open();
         using var worker = new Worker();
-        var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
         var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit);
         return await trial.RunAsync(folder, worker, tell, CancellationToken.None).ConfigureAwait(false);
     });
+
+    /// <summary>Another way to think, for this trial alone: nothing of it is saved. False when the word says nothing about that.</summary>
+    private static bool Changes(BrainChoice brain, string word)
+    {
+        if (word.StartsWith(Thinks, StringComparison.OrdinalIgnoreCase) && word[Thinks.Length..].ToLowerInvariant() is var how && how is "little" or "off" or "automatic")
+        {
+            brain.Still = how != "automatic";
+            return true;
+        }
+        if (!word.StartsWith(Tries, StringComparison.OrdinalIgnoreCase) || !Enum.TryParse<Effort>(word[Tries.Length..], ignoreCase: true, out var effort) || !Enum.IsDefined(effort) || char.IsAsciiDigit(word[^1])) return false;
+        brain.Effort = effort;
+        return true;
+    }
 
     /// <summary>In dollars. Null when somebody has said something that is no limit: it is about his money, so nobody guesses what he meant.</summary>
     private static decimal? LimitIn(string said) => said.Length == 0 ? 1

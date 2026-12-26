@@ -17,6 +17,9 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         When you need a look-up, call it first and write no text before it. A JSON format, where one is asked for, applies to your final answer only.
         """;
 
+    /// <summary>For a model whose thinking cannot be switched off. Its maker advises such words, and that sums stay the exception.</summary>
+    private const string AtOnce = "He drives and waits for your voice. Use zero thinking: go on instinct and reply immediately, even one line of thinking is too slow. The one exception is arithmetic in several steps: always work that out in your thinking, with numbers only. Your answer is still complete, and what you do not know you look up before you reply.";
+
     public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["claude-haiku-5-5", "claude-sonnet-5-6"] : ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-fable-5-2"];
 
     protected override string ModelsAddress => Home + "/models?limit=1000";
@@ -142,7 +145,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteStartArray("system");
         json.WriteStartObject();
         json.WriteString("type", "text");
-        json.WriteString("text", $"{request.Rules}\n\n{Legend}");
+        json.WriteString("text", how is { Hurries: true } ? $"{request.Rules}\n\n{Legend}\n\n{AtOnce}" : $"{request.Rules}\n\n{Legend}");
         WriteCacheMark(json);
         json.WriteEndObject();
         json.WriteEndArray();

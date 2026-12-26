@@ -262,7 +262,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         return [.. first.Where(found.Contains).Concat(found.Except(first)).Select(id =>
         {
             var traits = ModelTraits.Of(service, id);
-            return new BrainModel(id, traits.Name, traits.Most, traits.StillUpTo, traits.FastTimes);
+            return new BrainModel(id, traits.Name, traits.Most, traits.StillUpTo, traits.FastTimes, traits.Hurries);
         })];
 
         async Task AskAsync()
