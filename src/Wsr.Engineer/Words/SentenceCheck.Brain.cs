@@ -281,6 +281,7 @@ public sealed partial class SentenceCheck
             if (state.Words == "says.rate" && Find(clause, "somewhere") is not null) continue;
             if (state.Words == "says.gap")
             {
+                if (number.Bare && IsSomebody(read, clause[index].Start)) continue;
                 // "Two tenths up in sector one" is no gap.
                 if (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap) || Find(clause, "somewhere") is not null || Stands(clause, index, "relative")) continue;
                 if (GapBetween(read, at, clause, index, view) is { } apart) return float.IsNaN(apart) || IsClose(number, new Fact("", FactKind.Seconds, apart, "", Trust.Measured), state) || IsBetweenTwo() ? null : new Wrong(new Fact("gap between them", FactKind.Seconds, apart, "", Trust.Measured), false);
@@ -328,6 +329,9 @@ public sealed partial class SentenceCheck
                 _answers ? SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Aggregate(view.Own, (all, part) => all | SubjectsOf(part.Items)) : view.About);
         }
     }
+
+    /// <summary>"The four in front of him" are cars, and "the 164 behind you" is one. In "está a 6,1" the little word says how far.</summary>
+    private bool IsSomebody(Sentence read, int start) => IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
 
     private bool SaysTenths(Sentence read, int at) => SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number is { Bare: false } other && other.Meanings.Any(meaning => meaning.Kind == FactKind.Seconds && meaning.Value is > 0 and < 1)));
 
