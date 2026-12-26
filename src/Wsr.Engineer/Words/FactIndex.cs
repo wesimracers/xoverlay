@@ -19,7 +19,6 @@ internal sealed class FactIndex
     private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
     private readonly HashSet<string> _given = [], _changed = [], _field = [];
-    private readonly Dictionary<string, Subject> _rows = [];
 
     /// <param name="rows">The rows of the class that count, see <see cref="RowsNamed"/>. Null = all of them: a short list from a look-up.</param>
     public FactIndex(FactSheet all, Lexicon lexicon, IReadOnlySet<string>? rows = null)
@@ -40,7 +39,6 @@ internal sealed class FactIndex
             else if (others.TryDequeue(out var other))
             {
                 known[owner] = other;
-                if (owner.StartsWith(Rows, StringComparison.Ordinal)) _rows[owner] = other;
                 // "slower_ahead" is where it is, "stop.now_ahead" where it would be after a stop.
                 _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
             }
@@ -88,18 +86,6 @@ internal sealed class FactIndex
             if (isBehind) Add("behind.place", place.Fact.Value + 1, Subject.Behind);
         }
 
-        // Nobody has said of the cars in the list who is quicker, but their pace does, when no other lap speaks against it.
-        foreach (var (row, car) in _rows)
-        {
-            var isHim = Slower("pace_lap_time") is >= 0.35f;
-            if (!isHim && Slower("pace_lap_time") is not <= -0.35f || Slower("best_lap_time") * (isHim ? 1 : -1) <= 0 || Slower("last_lap_time") * (isHim ? 1 : -1) <= 0) continue;
-            Entries.Add(new FactEntry(new Fact($"{row}.faster", FactKind.Word, float.NaN, isHim ? "him" : "me", Trust.Estimated), car | Subject.Faster, isHim ? Claim.HimFaster : Claim.MeFaster));
-
-            // By how much the driver's own lap is slower than his, NaN when one of them is not known.
-            float Slower(string key) => Time("me." + key) - Time($"{row}.{key}");
-            float Time(string path) => facts.FirstOrDefault(fact => fact.Path == path) is { Kind: FactKind.LapTime } lap ? lap.Value : float.NaN;
-        }
-
         // "lap_9_time" and "stop_on_lap_12.lane_s" have the number of a lap in their names: whoever speaks of them may say "lap nine".
         foreach (var lap in facts.Select(fact => LapIn(fact.Path)).Where(lap => lap > 0).ToHashSet()) Entries.Add(new FactEntry(new Fact($"lap_{lap}", FactKind.LapNumber, lap, "", Trust.Measured), Subject.None, Claim.None));
 
@@ -120,21 +106,16 @@ internal sealed class FactIndex
     public static HashSet<string> RowsNamed(FactSheet sheet, string sentence, Lexicon lexicon)
     {
         const int most = 4;
-        var (named, words, places) = (new HashSet<string>(), (HashSet<string>?)null, (HashSet<float>)[]);
+        var (named, words) = (new HashSet<string>(), (HashSet<string>?)null);
         foreach (var fact in sheet.Facts)
         {
             if (RowOf(fact.Path) is not { } row) continue;
-            if (words is null)
-            {
-                var tokens = Token.Split(sentence, lexicon);
-                words = [.. tokens.Select(token => token.Text)];
-                places = [.. new NumberFinder(lexicon, tokens).Find().Where(number => number.Can(FactKind.Place)).Select(number => (float)number.Meanings[0].Value)];
-            }
+            words ??= [.. Token.Split(sentence, lexicon).Select(token => token.Text)];
             var isNamed = fact.Path.AsSpan(row.Length) switch
             {
                 ".car" => words.Contains(fact.Text),
                 ".name" => Token.Split(fact.Text, lexicon).Any(token => token.Text.Length > 2 && words.Contains(token.Text)),
-                ".place" => places.Contains(fact.Value),
+                ".place" => words.Contains($"p{fact.Value:0}"),
                 _ => false,
             };
             if (isNamed && !sheet.Facts.Any(other => other.Path is "ahead.car" or "behind.car" or "leader.car" or "me.car" && other.Text == NumberOf(row))) named.Add(row);
@@ -144,12 +125,6 @@ internal sealed class FactIndex
 
         string? NumberOf(string row) => sheet.Facts.FirstOrDefault(fact => fact.Path == row + ".car").Text;
     }
-
-    /// <summary>The rows of the class in which these cars stand.</summary>
-    public HashSet<string> RowsOf(Subject cars) => [.. _rows.Where(row => (row.Value & cars) != 0).Select(row => row.Key)];
-
-    /// <summary>The cars in these rows. An index with other rows calls them by other names.</summary>
-    public Subject CarsIn(IEnumerable<string> rows) => rows.Aggregate(Subject.None, (all, row) => all | _rows.GetValueOrDefault(row));
 
     /// <summary>"lap_9_time" and "lap_9.time": the number of the lap a fact is of, 0 when it is of none.</summary>
     public static int LapIn(string path)

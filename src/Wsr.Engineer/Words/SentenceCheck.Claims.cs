@@ -163,12 +163,10 @@ public sealed partial class SentenceCheck
     {
         for (var at = to - 1; at >= 0; at--)
         {
-            if (_lexicon[at < from ? "i-am" : "my-verb"].Contains(clause[at].Word) && !IsMeasuredFrom(clause, at)) return Actor.Me;
+            if (_lexicon[at < from ? "i-am" : "my-verb"].Contains(clause[at].Word)) return Actor.Me;
             if (at < from && clause[at].Cars != 0) return Actor.Other;
             if (at <= from) foreach (var car in _otherCar) if (car.Match(clause, at, []) is var end && end > at && end <= (at < from ? from : to)) return Actor.Other;
         }
-        // "Four tenths a lap you're on him": here "you" is the one who does it, and not the one it is done to.
-        if (!_isOurs && Find(clause, "you-do") is var (you, _) && !IsMeasuredFrom(clause, you)) return Actor.Me;
         if (clause.Exists(item => _lexicon["his-verb"].Contains(item.Word)) || Find(clause, "you-object") is not null) return Actor.Other;
         return Find(clause, "him-object") is not null ? Actor.Me : Actor.Nobody;
     }
@@ -177,14 +175,11 @@ public sealed partial class SentenceCheck
     {
         for (var at = 0; at < clause.Count; at++)
         {
-            if (_lexicon["i-am"].Contains(clause[at].Word) && !IsMeasuredFrom(clause, at)) return Actor.Me;
+            if (_lexicon["i-am"].Contains(clause[at].Word)) return Actor.Me;
             if (clause[at].Cars != 0 || _otherCar.Any(car => car.Match(clause, at, []) > at)) return Actor.Other;
         }
         return Actor.Nobody;
     }
-
-    /// <summary>"The ones behind you are slower": there he does nothing himself.</summary>
-    private bool IsMeasuredFrom(List<Item> clause, int at) => !_isOurs && at > 0 && _lexicon["before-you"].Contains(clause[at - 1].Word);
 
     private bool IsNegated(List<Item> clause, int from)
     {

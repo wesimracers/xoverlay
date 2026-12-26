@@ -1,5 +1,4 @@
 using System.Text;
-using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 
@@ -16,9 +15,7 @@ public sealed partial class SentenceCheck
     /// <param name="IsHis">Another car does or has it, not the driver.</param>
     /// <param name="Own">What its own words are about, and <paramref name="About"/> with those before it.</param>
     /// <param name="Corner">The one corner it names, and the one lap. 0 when it names none or several.</param>
-    /// <param name="Asked">What the driver has asked about, as long as it is answered.</param>
-    /// <param name="Said">What the answer itself is about so far, without the question.</param>
-    private readonly record struct Whose(Subject Cars, bool IsHis, Subject Own, Subject About, int Corner, int Lap, Subject Asked, Subject Said);
+    private readonly record struct Whose(Subject Cars, bool IsHis, Subject Own, Subject About, int Corner, int Lap);
 
     /// <summary>A number that says how something is.</summary>
     /// <param name="Words">The list of the words that stand around it.</param>
@@ -26,80 +23,50 @@ public sealed partial class SentenceCheck
     /// <param name="Slack">How far off is still the same, beyond the way it was rounded: the race goes on while he speaks.</param>
     /// <param name="Share">The same as a share of the value, whatever is more.</param>
     /// <param name="Always">Also when the sentence speaks of what could be: "once everybody has stopped" belongs to it.</param>
-    /// <param name="IsSure">When it is wrong the fact can stand there instead. Otherwise the sentence is only left out.</param>
-    private sealed record State(string Words, Func<FactEntry, Whose, bool> IsIt, double Slack = 0, double Share = 0, bool Always = false, bool IsSure = true);
-
-    /// <summary>What a number should have been, and whether it can be put in its place.</summary>
-    private readonly record struct Wrong(Fact Fact, bool IsSure);
+    private sealed record State(string Words, Func<FactEntry, Whose, bool> IsIt, double Slack = 0, double Share = 0, bool Always = false);
 
     private static readonly State[] States =
     [
         new("says.net", static (entry, _) => entry.Fact.Path == "me.net_place", Always: true),
         new("says.start", static (entry, _) => entry.Fact.Path == "me.grid_place", Always: true),
-        // "In real terms you're P6": when nobody has worked that out, nobody can say that it is wrong.
         new("says.place", static (entry, whose) => whose.IsHis ? IsOf(entry, whose, ".place") || IsOf(entry, whose, "place_all") : entry.Fact.Path switch
         {
-            "me.place" => (whose.Own & (Subject.Overall | Subject.Net)) == 0, "me.place_all" => (whose.Own & (Subject.InClass | Subject.Net)) == 0, "me.net_place" => whose.About.HasFlag(Subject.Net), _ => false,
+            "me.place" => !whose.Own.HasFlag(Subject.Overall), "me.place_all" => !whose.Own.HasFlag(Subject.InClass), "me.net_place" => whose.About.HasFlag(Subject.Net), _ => false,
         }),
-        new("says.comes-out", static (entry, _) => entry.Fact.Path == "stop.now_place", 1, Always: true, IsSure: false),
         new("says.gap", static (entry, whose) => IsOf(entry, whose, "gap_s"), 0.15, 0.06),
         new("says.rate", static (entry, whose) => (whose.Own & Meaning.Who) != 0 && IsOf(entry, whose, "_s_per_lap"), 0.2, 0.5),
         new("says.stop-in", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "stop.in_laps", 1, Always: true),
-        new("says.fuel", static (entry, whose) => IsInTheCar(whose) && IsOfTheTank(entry, whose, "left_laps"), 0.5),
-        // "How many laps of fuel do I have?" "Six."
-        new("says.laps", static (entry, whose) => IsInTheCar(whose) && (whose.Asked & (Subject.Fuel | Subject.Energy)) != 0 && (whose.Asked & (OtherAmounts | Subject.ToGo | Subject.Use)) == 0 && IsOfTheTank(entry, whose, "left_laps"), 0.5),
-        new("says.number", static (entry, whose) => IsInTheCar(whose) && (whose.Asked & (Subject.Fuel | Subject.Energy)) != 0 && (whose.Asked & (OtherAmounts | Subject.ToGo | Subject.Use)) == 0 && IsOfTheTank(entry, whose, "left_laps"), 0.5),
-        // "How much energy is left?" "Sixty percent."
-        new("says.share", static (entry, whose) => (whose.Asked & Meaning.Topic) == Subject.Energy && (whose.Own & (Meaning.Topic & ~Subject.Energy)) == 0 && entry.Fact.Path == "energy.left_pct", 2),
-        new("says.lasts", static (entry, whose) => IsInTheCar(whose) && ((whose.About | whose.Asked) & (Subject.Fuel | Subject.Energy)) != 0 && IsOfTheTank(entry, whose, "left_laps"), 0.5),
-        new("says.short", static (entry, whose) => IsOfTheTank(entry, whose, "short_laps"), 1.5, 0.1),
+        new("says.fuel", static (entry, whose) => IsInTheCar(whose) && entry.Fact.Path is "fuel.left_laps" or "energy.left_laps", 0.5),
+        new("says.short", static (entry, _) => entry.Fact.Path is "fuel.short_laps" or "energy.short_laps", 1.5, 0.1),
         new("says.litres", static (entry, whose) => IsInTheCar(whose) && entry.Fact.Path is "fuel.left_l" or "fuel.left_gal", 0.5, 0.03),
         new("says.energy", static (entry, _) => entry.Fact.Path == "energy.left_pct", 2),
         new("says.tank", static (entry, _) => entry.Fact.Path is "fuel.tank_l" or "fuel.tank_gal", 2),
         new("says.to-go", static (entry, _) => entry.Fact.Path == "session.to_go_laps", 1.5),
-        new("says.left", static (entry, whose) => (whose.Said & (Meaning.Topic & ~Subject.Now)) == 0 && entry.Fact.Path == "session.to_go_laps", 1.5),
-        new("says.time", static (entry, whose) => (whose.Said & (Meaning.Topic & ~Subject.Now)) == 0 && entry.Fact.Path == "session.left_min", 1.5, 0.1),
-        new("says.use", static (entry, _) => entry.Fact.Path is "fuel.use_l_per_lap" or "fuel.use_gal_per_lap", 0.1, 0.06),
-        new("says.minutes", static (entry, whose) => (whose.Asked & (Subject.ToGo | Subject.Left | Subject.Lacking)) != 0 && (whose.Asked & (Meaning.Topic & ~Subject.Now | Subject.Stint | Subject.GoodFor)) == 0 && entry.Fact.Path == "session.left_min", 1.5, 0.1),
+        new("says.left", static (entry, whose) => (whose.About & (Meaning.Topic & ~Subject.Now)) == 0 && entry.Fact.Path == "session.to_go_laps", 1.5),
+        new("says.time", static (entry, whose) => (whose.About & (Meaning.Topic & ~Subject.Now)) == 0 && entry.Fact.Path == "session.left_min", 1.5, 0.1),
         new("says.stops", static (entry, whose) => whose.IsHis ? IsOf(entry, whose, ".stops_left") : entry.Fact.Path == "stop.stops_left"),
         new("says.stops-made", static (entry, whose) => whose.IsHis ? IsOf(entry, whose, ".stops") : entry.Fact.Path == "me.stops"),
         new("says.lap", static (entry, whose) => whose.Lap > 0 && entry.Fact.Kind == FactKind.LapTime && FactIndex.LapIn(entry.Fact.Path) == whose.Lap && (!whose.IsHis || (entry.Cars & whose.Cars) != 0), 0.1),
         new("says.last-lap", static (entry, whose) => whose.IsHis ? IsOf(entry, whose, ".last_lap_time") : entry.Fact.Path == "me.last_lap_time", 0.1),
         new("says.best-lap", static (entry, whose) => (whose.IsHis ? (entry.Cars & whose.Cars) != 0 : entry.Cars == 0) && (entry.Fact.Path.EndsWith("best_lap_time", StringComparison.Ordinal) || entry.Fact.Path.EndsWith("best_time", StringComparison.Ordinal)), 0.1),
-        // Of a lap some time ago one can only say that it was not quicker than the best.
-        new("says.did", static (entry, whose) => (whose.IsHis ? (entry.Cars & whose.Cars) != 0 : entry.Cars == 0) && entry.Fact.Path.EndsWith("best_lap_time", StringComparison.Ordinal) && !entry.Fact.Path.StartsWith("earlier", StringComparison.Ordinal), 0.1, IsSure: false),
         new("says.pace", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "me.pace_lap_time", 0.3),
         new("says.track", static (entry, _) => entry.Fact.Path is "weather.track_c" or "weather.track_f", 1.5),
         new("says.air", static (entry, _) => entry.Fact.Path is "weather.air_c" or "weather.air_f", 1.5),
         new("says.rain-in", static (entry, _) => entry.Fact.Path == "weather.rain_in_min", 3, 0.2),
         new("says.rain-ends", static (entry, _) => entry.Fact.Path is "weather.rain_ends_in_min" or "weather.rain_for_at_least_min", 3, 0.2),
-        new("says.it-ends", static (entry, whose) => whose.Asked.HasFlag(Subject.Rain) && entry.Fact.Path is "weather.rain_ends_in_min" or "weather.rain_for_at_least_min", 3, 0.2),
         new("says.rain-chance", static (entry, _) => entry.Subject == (Subject.Rain | Subject.Chance), 5),
         new("says.points-left", static (entry, _) => entry.Fact.Path == "limits.left_points"),
         new("says.points", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "limits.points"),
-        new("says.points-of", static (entry, whose) => !whose.IsHis && ((whose.About | whose.Asked) & (Subject.Incidents | Subject.Penalty)) != 0 && entry.Fact.Path == "limits.points"),
         new("says.lap-now", static (entry, _) => entry.Fact.Path == "session.lap", 1),
         new("says.plan", static (entry, _) => entry.Fact.Path == "stop.on_lap"),
-        new("says.opens", static (entry, _) => entry.Fact.Path == "stop.from_lap"),
-        new("says.closes", static (entry, _) => entry.Fact.Path == "stop.to_lap"),
         new("says.box-on", static (entry, whose) => !whose.IsHis && entry.Fact.Kind == FactKind.LapNumber && entry.Subject.HasFlag(Subject.Stop)),
-        new("says.tread", static (entry, whose) => entry.Fact.Kind == FactKind.Share && entry.Subject.HasFlag(Subject.Tyres) && entry.Cars == 0 && ((whose.About | whose.Asked) & Meaning.Topic) is Subject.None or Subject.Tyres
+        new("says.tread", static (entry, whose) => entry.Fact.Kind == FactKind.Share && entry.Subject.HasFlag(Subject.Tyres) && entry.Cars == 0
             && ((whose.Own & Meaning.Wheel) == 0 || (whose.Own & entry.Subject & Meaning.Wheel) != 0), 3),
-        new("says.tyre-age", static (entry, whose) => whose is { IsHis: true, Cars: not Subject.None } ? IsOf(entry, whose, "stint_laps") || IsOf(entry, whose, "tyre_used_laps") : (whose.Said & (Subject.Fuel | Subject.Energy)) == 0 && entry.Fact.Path is "tyres.used_laps" or "me.stint_laps", 1),
+        new("says.tyre-age", static (entry, whose) => whose.IsHis ? IsOf(entry, whose, "stint_laps") || IsOf(entry, whose, "tyre_used_laps") : entry.Fact.Path is "tyres.used_laps" or "me.stint_laps", 1),
         new("says.stop-costs", static (entry, _) => entry.Fact.Path == "stop.loss_s", 4, 0.25),
         new("says.corner", static (entry, whose) => whose.Corner > 0 && whose.Corner == entry.Turn && entry.Fact.Kind == FactKind.Seconds, 0.1, 0.35),
         new("says.target", static (entry, _) => entry.Fact.Path is "against_target.lost_s" or "against_target.won_s", 0.2),
-        new("says.pit-speed", static (entry, _) => IsPitSpeed(entry), 1.5),
-        new("says.speed", static (entry, _) => IsPitSpeed(entry), 1.5),
-        // "What was my best lap?" "A one forty-nine seven, on lap thirty."
-        new("says.lap-time", static (entry, whose) => (whose.Asked & Meaning.Who) == 0 && !whose.IsHis && (whose.Asked & Meaning.WhichLap) switch { Subject.Best => entry.Fact.Path == "me.best_lap_time", Subject.Last => entry.Fact.Path == "me.last_lap_time", _ => false }, 0.1),
-        new("says.degrees", static (entry, whose) => (whose.Asked & Meaning.Topic) switch
-        {
-            Subject.Track => entry.Fact.Path is "weather.track_c" or "weather.track_f", Subject.Air => entry.Fact.Path is "weather.air_c" or "weather.air_f", _ => false,
-        }, 1.5),
     ];
-
-    private static bool IsPitSpeed(FactEntry entry) => entry.Fact is { Kind: FactKind.Speed } speed && speed.Path.StartsWith("track.pit_speed_limit", StringComparison.Ordinal);
 
     /// <summary>With one of these a number of laps or litres is not what is in the car now.</summary>
     private const Subject OtherAmounts = Subject.Short | Subject.Spare | Subject.Save | Subject.Add | Subject.Tank | Subject.Target;
@@ -154,15 +121,14 @@ public sealed partial class SentenceCheck
     {
         var problems = new List<Problem>();
         sentence = CornerNumbers.Put(sentence, _sheet.Corners, _language);
-        _facts = IndexFor(sentence);
+        _facts = FactIndex.RowsNamed(_sheet, sentence, _lexicon) is { Count: > 0 } rows ? new FactIndex(_sheet, _lexicon, rows) : _all;
         var (text, filled) = Slots.Fill(sentence, _facts, _speaker, _lexicon, problems, brief);
         if (problems.Count > 0) return new Checked("", [], problems);
         var read = new Sentence(text, _lexicon, _facts, filled);
         var (used, proofs, right) = (new List<Use>(), new List<Fact>(), new List<(Item Item, Fact Fact)>());
-        var before = _before | _facts.CarsIn(_spokenOf);
-        var said = before;
+        var said = _before;
         foreach (var (items, _) in read.Clauses) said |= SubjectsOf(items) | CarsIn(items) | CarsByAction(items);
-        var (answers, actor) = (_answers, Actor.Nobody);
+        var (before, answers, actor) = (_before, _answers, Actor.Nobody);
         for (var at = 0; at < read.Clauses.Count; at++)
         {
             var clause = read.Clauses[at];
@@ -172,21 +138,17 @@ public sealed partial class SentenceCheck
             for (var i = 0; i < clause.Items.Count; i++) CheckNumber(read, at, i, view, said, used, problems, right);
             CheckOpposites(read, at, view, said, actor, proofs, problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
-            CheckNeverSaid(read, at, problems);
+            CheckNeverSaid(text, clause.Items, problems);
         }
         CheckPressure(read, problems);
         CheckStrangers(read, problems);
         if (problems.Count > 0 && (right.Count < problems.Count || read.Tokens.Exists(token => _lexicon["follows"].Contains(token.Text)))) return new Checked("", [], problems);
-        Remember(before);
-        _answers = false;
+        (_before, _answers) = (before, false);
         var better = new StringBuilder(text);
         foreach (var (item, fact) in Enumerable.Reverse(right))
-            if (_speaker.Say(fact, brief) is { } words) better.Remove(item.Start, item.End - item.Start).Insert(item.Start, item.Start == 0 ? Format.Capital(words) : After(text[..item.Start], words));
+            if (_speaker.Say(fact, brief) is { } words) better.Remove(item.Start, item.End - item.Start).Insert(item.Start, item.Start == 0 ? Format.Capital(words) : words);
         return new Checked(SpeechText.Clean(better.ToString(), _language), [.. used.Select(use => use.Entry.Fact).Concat(right.Select(one => one.Fact)).Concat(proofs).Distinct()], problems);
     }
-
-    /// <summary>"On lap" and "lap thirty-two" are "on lap thirty-two".</summary>
-    private static string After(string before, string words) => words.Split(' ', 2) is [var first, var rest] && before.TrimEnd().EndsWith(" " + first, StringComparison.OrdinalIgnoreCase) ? rest : words;
 
     /// <param name="right">Takes the numbers that are wrong and the fact they should have been.</param>
     private void CheckNumber(Sentence read, int at, int index, View view, Subject said, List<Use> used, List<Problem> problems, List<(Item, Fact)> right)
@@ -216,182 +178,51 @@ public sealed partial class SentenceCheck
         var near = Near(view, clause, index);
         var support = Support(number, near, said);
         // "Thirty-two laps of fuel are missing" has the words of the fuel that is left, and yet it is right.
-        if (WrongFor(read, at, index, view, near) is var (fact, isSure) && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
+        if (WrongFor(read, at, index, view, near) is { } fact && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
         {
             problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {(fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : fact.Value.ToString("0.###"))}."));
-            if (isSure && OtherEnd(read, at, index) is null) right.Add((item, fact));
+            right.Add((item, fact));
         }
         else if (support is not null) used.Add(new Use(support, item.Start, item.End, number.Limit));
     }
 
     /// <summary>The fact this number states wrongly, or null when it states none or is close enough.</summary>
-    private Wrong? WrongFor(Sentence read, int at, int index, View view, View near)
+    private Fact? WrongFor(Sentence read, int at, int index, View view, View near)
     {
         var clause = read.Clauses[at].Items;
         var number = clause[index].Number!;
-        var end = OtherEnd(read, at, index);
-        // "Three to four seconds" stands where "four seconds" would.
-        if (clause.FindIndex(item => item.Number is { } first && first == end) is >= 0 and var start && start < index) (clause, index) = ([.. clause[..start], .. clause[index..]], start);
-        // "One slow lap from now and you're P9."
-        var isSupposed = IsSupposed(read, at, index) || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
-        // A lap time is no gap and no share of an hour.
-        var isLap = number.Meanings is [{ Kind: FactKind.LapTime }, ..];
-        // "Last lap, one forty-three two", "car behind, two point four" and "one stop, on lap 32" are one thing.
+        var isSupposed = IsSupposed(read, at) || Find(clause, "to-come") is not null || Find(clause, "wish") is not null;
+        var (corners, laps) = (clause.FindAll(IsCorner), clause.FindAll(item => item.Number?.Can(FactKind.LapNumber) == true));
+        var whose = new Whose(view.OwnCars != 0 ? view.OwnCars : view.Cars, FirstActor(clause) == Actor.Other, view.Own, view.About, corners is [{ Number: { } corner }] ? (int)corner.Meanings[0].Value : 0, laps is [{ Number: { } lap }] ? (int)lap.Meanings[0].Value : 0);
+        // "Last lap, one forty-three two" and "car behind, two point four" are one thing.
         const int most = 8;
-        List<Item>? joined = at > 0 && !read.Clauses[at].Starts && read.Clauses[at - 1].Items is { Count: <= most } named && Stands(clause, index, "says.alone")
-            && !named.Exists(item => item.Number is { Counts: not Counted.Stops } other && !other.Can(FactKind.Name)) ? [.. named, .. clause] : null;
-        // "A one forty-nine nine, that's your best."
-        List<Item>? onward = isLap && at + 1 < read.Clauses.Count && read.Clauses[at + 1] is { Starts: false, Items: { Count: <= most } rest } && !rest.Exists(item => item.Number is not null) ? [.. clause, .. rest] : null;
-        var (alone, together) = (WhoseIs(clause), joined is null ? default : WhoseIs(joined));
-        var isNamedGap = joined is not null && (CarsIn(joined) != 0 || SideOf(SubjectsOf(joined[..^clause.Count])) != 0);
+        var isAlone = Stands(clause, index, "says.alone");
+        List<Item>? joined = isAlone && at > 0 && !read.Clauses[at].Starts && read.Clauses[at - 1].Items is { Count: <= most } named && !named.Exists(item => item.Number is { } other && !other.Can(FactKind.Name)) ? [.. named, .. clause] : null;
+        var isGap = _asksGap && Stands(clause, index, "says.it") || joined is not null && (CarsIn(joined) != 0 || SideOf(SubjectsOf(joined[..^clause.Count])) != 0);
         foreach (var state in States)
         {
-            if (isSupposed && !state.Always) continue;
-            var isAlone = Stands(clause, index, state.Words) || onward is not null && state.Words == "says.best-lap" && Stands(onward, index, state.Words);
-            if (!isAlone && !(joined is not null && Stands(joined, joined.Count - clause.Count + index, state.Words)) && !(state.Words == "says.gap" && (isNamedGap || (_asksGap || _asksTrend && !number.Bare) && Stands(clause, index, "says.it")))) continue;
-            var whose = isAlone || joined is null ? alone : together;
+            if (isSupposed && !state.Always || !Stands(clause, index, state.Words) && !(joined is not null && Stands(joined, joined.Count - clause.Count + index, state.Words)) && !(state.Words == "says.gap" && isGap)) continue;
             // "Your last lap was" is how it was, everything else is about now.
-            if (!state.Always && state.Words is not ("says.last-lap" or "says.best-lap" or "says.lap" or "says.did") && Find(clause, "past") is not null) continue;
+            if (!state.Always && state.Words is not ("says.last-lap" or "says.best-lap" or "says.lap") && Find(clause, "past") is not null) continue;
             if (state.Words == "says.rate" && Find(clause, "somewhere") is not null) continue;
-            if (state.Words == "says.gap")
-            {
-                // "Two tenths up in sector one" is no gap.
-                if (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap) || Find(clause, "somewhere") is not null || Stands(clause, index, "relative")) continue;
-                if (GapBetween(read, at, clause, index, view) is { } apart) return float.IsNaN(apart) || IsClose(number, new Fact("", FactKind.Seconds, apart, "", Trust.Measured), state) ? null : new Wrong(new Fact("gap between them", FactKind.Seconds, apart, "", Trust.Measured), false);
-            }
-            // "If I stop now, where do I come out?" "P14, four seconds behind Svensson."
-            if (_asksWhatIf && (state.Words == "says.place" || (state.Words == "says.gap" && !(whose.IsHis && Find(clause, "states") is not null))) && Find(clause, "by-now") is null) continue;
-            // "So you drop to the back, P14."
-            if (state.Words == "says.place" && !whose.IsHis && Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Any(part => SubjectsOf(part.Items).HasFlag(Subject.AfterStop))) continue;
-            if (state.Words == "says.comes-out" && !_asksAboutNow || state.Words == "says.speed" && !_asksPitSpeed || state.Words == "says.box-on" && _asksWhatIf || state.Words is "says.laps" or "says.number" && !_asksLaps) continue;
-            var meant = _facts.Entries.FindAll(entry => !float.IsNaN(entry.Fact.Value) && (!isLap || entry.Fact.Kind == FactKind.LapTime) && state.IsIt(entry, whose) && number.Meanings.Any(meaning => Matching.SameKind(meaning, entry.Fact)));
+            if (state.Words == "says.gap" && (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap))) continue;
+            var meant = _facts.Entries.FindAll(entry => !float.IsNaN(entry.Fact.Value) && state.IsIt(entry, whose) && number.Meanings.Any(meaning => Matching.SameKind(meaning, entry.Fact)));
             if (meant.Count == 0) continue;
-            if (meant.Exists(entry => Is(entry.Fact)) || FitsSomebody(read, at, state, clause, Is) || state.Words switch
-            {
-                "says.box-on" => IsInWindow(number, 0), "says.stop-in" => IsInWindow(number, _facts.ValueOf("session.lap")), "says.place" => IsOnTheRoad(clause, number), "says.minutes" => IsSoManyLaps(read, at, number),
-                "says.did" => number.Meanings.Any(meaning => meaning.Value > meant[0].Fact.Value),
-                // "Sixteen laps left" are those to the stop, or in the tank.
-                "says.left" => _facts.Entries.Exists(entry => entry.Fact.Path is "stop.in_laps" or "fuel.left_laps" or "energy.left_laps" && number.Meanings.Any(meaning => Math.Abs(meaning.Value - entry.Fact.Value) < 0.6)), _ => false,
-            }) return null;
-            var best = (_question.HasFlag(Subject.Net) ? meant.Find(entry => entry.Subject.HasFlag(Subject.Net)) : null) ?? meant[0];
-            // "He's three seconds ahead", and he can be one of two.
-            return new Wrong(best.Fact, state.IsSure && (best.Cars == 0 && (best.Fact.Path.StartsWith("me.", StringComparison.Ordinal) || best.Fact.Path == "stop.on_lap") || meant.TrueForAll(entry => Math.Abs(entry.Fact.Value - best.Fact.Value) < 0.06)));
-
-            bool Is(Fact fact) => IsClose(number, fact, state) || (end is not null && (IsClose(end, fact, state) || IsBetween(number, end, fact)));
+            return meant.Exists(entry => IsClose(number, entry.Fact, state)) || (state.Words == "says.box-on" && IsInWindow(number, 0)) || (state.Words == "says.stop-in" && IsInWindow(number, _facts.ValueOf("session.lap"))) ? null : meant[0].Fact;
         }
-        return Reckoned(clause, index, view) is { } spare && !isSupposed && Find(clause, "past") is null && !number.Meanings.Any(meaning => Math.Abs(meaning.Value - spare.Value) <= 1.5 + (meaning.Step / 2)) ? new Wrong(spare, false) : null;
-
-        Whose WhoseIs(List<Item> items)
-        {
-            var (corners, laps) = (items.FindAll(IsCorner), items.FindAll(item => item.Number?.Can(FactKind.LapNumber) == true));
-            return new Whose(items != clause && CarsIn(items) is not Subject.None and var cars ? cars : view.OwnCars != 0 ? view.OwnCars : view.Cars, FirstActor(items) == Actor.Other, items == clause ? view.Own : view.Own | SubjectsOf(items), view.About,
-                corners is [{ Number: { } corner }] ? (int)corner.Meanings[0].Value : 0, laps is [{ Number: { } lap }] ? (int)lap.Meanings[0].Value : 0, _answers ? _question : Subject.None,
-                _answers ? SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Aggregate(view.Own, (all, part) => all | SubjectsOf(part.Items)) : view.About);
-        }
-    }
-
-    /// <summary>"Five laps to spare": what is in the tank against what is to go. No fact says it when it is just about enough.</summary>
-    private Fact? Reckoned(List<Item> clause, int index, View view)
-    {
-        var topic = ((_answers ? _question : Subject.None) | view.About) & Meaning.Topic;
-        var tank = topic & (Subject.Fuel | Subject.Energy);
-        if ((topic != 0 && tank == 0) || (view.Own & (Subject.Tyres | Subject.Stop)) != 0 || !Stands(clause, index, "says.spare")) return null;
-        // "You've got three laps in hand" when the next one is three laps down.
-        if (_facts.Entries.Exists(entry => entry.Fact.Path.EndsWith("apart_laps", StringComparison.Ordinal) && Is(entry.Fact.Value))) return null;
-        var spare = _facts.ValueOf(tank == Subject.Energy ? "energy.left_laps" : "fuel.left_laps") - _facts.ValueOf("session.to_go_laps");
-        // The strategist keeps a reserve, so with his number it is right as well. And more than there is in the tank is something else: "that leaves 33 laps".
-        return float.IsNaN(spare) || clause[index].Number!.Meanings.Any(meaning => meaning.Value > _facts.ValueOf(tank == Subject.Energy ? "energy.left_laps" : "fuel.left_laps")) || Is(_facts.ValueOf("fuel.spare_laps")) || Is(_facts.ValueOf("energy.spare_laps")) ? null : new Fact("laps to spare", FactKind.Laps, spare, "", Trust.Estimated);
-
-        bool Is(float known) => clause[index].Number!.Meanings.Any(meaning => Math.Abs(meaning.Value - known) <= 1);
-    }
-
-    /// <summary>"Costa, five seconds ahead of Keller": the gap between two others, NaN when nobody knows it. Null when it is one of the driver's own.</summary>
-    private float? GapBetween(Sentence read, int at, List<Item> clause, int index, View view)
-    {
-        // "Another car is seven tenths behind them": who they are, nobody can tell.
-        if (Stands(clause, index, "says.apart-him") && (CarsIn(clause[..index]) != 0 || at > 0 && !read.Clauses[at].Starts && IsOnlyCar(read.Clauses[at - 1].Items))) return float.NaN;
-        if (!Stands(clause, index, "says.apart")) return null;
-        var (one, other) = (CarsIn(clause[..index]), CarsIn(clause[(index + 1)..]));
-        if (one == 0 && at > 0 && !read.Clauses[at].Starts && IsOnlyCar(read.Clauses[at - 1].Items)) one = CarsIn(read.Clauses[at - 1].Items);
-        if (one == 0 && FirstActor(clause[..index]) == Actor.Other) one = view.About & Meaning.Who & ~_facts.Same(other);
-        return one == 0 || other == 0 || (_facts.Same(one) & other) != 0 ? null : Math.Abs(From(one) - From(other));
-
-        // Those behind him count below nothing.
-        float From(Subject cars) => _facts.Entries.Find(entry => (entry.Cars & cars) != 0 && !entry.Subject.HasFlag(Subject.AfterStop) && entry.Fact.Path.EndsWith("gap_s", StringComparison.Ordinal)) is { } gap
-            ? (_facts.SidesOf(cars) & (Subject.Behind | Subject.RoadBehind)) != 0 ? -gap.Fact.Value : gap.Fact.Value : float.NaN;
-    }
-
-    /// <summary>"On the road you're P6 right now", while two of those ahead stand in their boxes.</summary>
-    private bool IsOnTheRoad(List<Item> clause, FoundNumber number)
-    {
-        if (Find(clause, "on-road") is null) return false;
-        var away = _sheet.Facts.Count(fact => fact.Text is "lane" or "box" && fact.Path.StartsWith("field_", StringComparison.Ordinal) && fact.Path.EndsWith(".pits", StringComparison.Ordinal)
-            && _sheet.Facts.Any(side => side.Text == "ahead" && side.Path == fact.Path[..^"pits".Length] + "side"));
-        return number.Meanings.Any(meaning => meaning.Value < _facts.ValueOf("me.place") && meaning.Value >= _facts.ValueOf("me.place") - away);
-    }
-
-    /// <summary>"Eight laps, that's fifteen minutes."</summary>
-    private bool IsSoManyLaps(Sentence read, int at, FoundNumber number) => _lapSeconds > 0 && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number is { } laps && laps.Can(FactKind.Laps)
-        && number.Meanings.Any(minutes => laps.Meanings.Any(lap => Math.Abs((lap.Value * _lapSeconds / 60) - minutes.Value) <= Math.Max(1.5, minutes.Value * 0.15)))));
-
-    /// <summary>"P6." and "fourteen seconds ahead.": when a clause does not say whom it means, it is right as soon as it is so of anybody it can mean.</summary>
-    private bool FitsSomebody(Sentence read, int at, State state, List<Item> clause, Func<Fact, bool> isClose)
-    {
-        // "Popescu, Yılmaz and García, all in four seconds."
-        if (state.Words == "says.gap" && at > 0 && !read.Clauses[at].Starts && IsOnlyCar(read.Clauses[at - 1].Items)
-            && _facts.Entries.Exists(entry => (entry.Cars & CarsIn(read.Clauses[at - 1].Items)) != 0 | (at > 1 && IsOnlyCar(read.Clauses[at - 2].Items) && (entry.Cars & CarsIn(read.Clauses[at - 2].Items)) != 0) && entry.Fact.Path.EndsWith("gap_s", StringComparison.Ordinal) && isClose(entry.Fact))) return true;
-        if (CarsIn(clause) != 0 || FirstActor(clause) != Actor.Nobody) return false;
-        // "García, P10".
-        var cars = SentenceAround(read, at).Where(part => IsOnlyCar(part.Items)).Aggregate(Subject.None, (all, part) => all | CarsIn(part.Items));
-        if (state.Words == "says.place" && _facts.Entries.Exists(entry => entry.Fact.Kind == FactKind.Place && (entry.Cars & _facts.Same(cars)) != 0 && isClose(entry.Fact))) return true;
-        // "Car behind, three point eight." and the answer to "gap ahead?" do say whom.
-        var side = SideOf(SubjectsOf(clause));
-        if (state.Words == "says.gap" && side == 0 && clause.Exists(item => _lexicon["gaps"].Contains(item.Word))) return _sheet.Facts.Any(fact => fact.Path is "ahead.gap_s" or "behind.gap_s" && isClose(fact));
-        if (state.Words == "says.gap" && (side == 0 || (_question & Meaning.Who) != 0 || SentenceAround(read, at).Exists(part => part.Items != clause && (CarsIn(part.Items) | SubjectsOf(part.Items) & Meaning.Who) != 0))) return false;
-        return _sheet.Facts.Any(fact => state.Words switch
-        {
-            "says.place" => fact.Path is "me.place_all" or "me.net_place" or "me.grid_place" or "stop.now_place",
-            // "Energy to a hundred percent" is for the stop.
-            "says.energy" => fact.Path == "energy.fill_to_pct",
-            "says.gap" => fact.Path.EndsWith(".gap_s", StringComparison.Ordinal) && (side & Subject.Behind) != 0 == IsBehind(fact.Path[..^".gap_s".Length]),
-            _ => false,
-        } && isClose(fact));
-
-        bool IsBehind(string car) => car.EndsWith("behind", StringComparison.Ordinal) || _sheet.Facts.Any(fact => fact.Path == car + ".side" && fact.Text == "behind");
-    }
-
-    /// <summary>"One to two seconds", "3-4 laps": the other end of a range, null when the number stands alone.</summary>
-    private FoundNumber? OtherEnd(Sentence read, int at, int index)
-    {
-        var item = read.Clauses[at].Items[index];
-        // A dash ends a clause.
-        foreach (var part in read.Clauses.GetRange(Math.Max(0, at - 1), Math.Min(read.Clauses.Count, at + 2) - Math.Max(0, at - 1)))
-            foreach (var other in part.Items)
-                if (other.Number is { } number && other.Start != item.Start && read.Text[Math.Min(item.End, other.End)..Math.Max(item.Start, other.Start)].Trim().ToLowerInvariant() is var between
-                    && _lexicon["range"].Contains(between) && !_lexicon.Numbers.And.Contains(between)) return number;
         return null;
     }
 
-    private static bool IsBetween(FoundNumber one, FoundNumber other, Fact fact) => one.Meanings.Any(low => Matching.SameKind(low, fact) && other.Meanings.Any(high => Matching.SameKind(high, fact) && (low.Value - fact.Value) * (high.Value - fact.Value) <= 0));
-
     private static bool IsInTheCar(Whose whose) => !whose.IsHis && (whose.Own & OtherAmounts) == 0;
-
-    /// <summary>Of the fuel or of the energy, whichever he speaks of: "energy for fifteen laps" is not put right with the laps of the fuel.</summary>
-    private static bool IsOfTheTank(FactEntry entry, Whose whose, string key)
-    {
-        const Subject both = Subject.Fuel | Subject.Energy;
-        var topic = (whose.Own & both) != 0 ? whose.Own & both : whose.About & both;
-        return entry.Fact.Path == $"fuel.{key}" ? topic != Subject.Energy : entry.Fact.Path == $"energy.{key}" && topic != Subject.Fuel;
-    }
 
     private static bool IsOf(FactEntry entry, Whose whose, string ending) => (entry.Cars & whose.Cars) != 0 && !entry.Subject.HasFlag(Subject.AfterStop) && entry.Fact.Path.EndsWith(ending, StringComparison.Ordinal);
 
-    /// <summary>The words around this number are those of the list, and no other number stands before it among them.</summary>
+    /// <summary>The words around this number are those of the list, and no other number stands between them.</summary>
     private bool Stands(List<Item> clause, int number, string list)
     {
         foreach (var pattern in _lexicon.Patterns(list))
             for (var from = Math.Max(0, number - 8); from <= number; from++)
-                if (pattern.Match(clause, from, _otherCar) is var to && to > number && !clause[from..number].Exists(item => item.Number is { } other && !other.Can(FactKind.Name) && !other.Can(FactKind.Corner) && !other.Can(FactKind.Place) && !other.Can(FactKind.LapNumber) && other.Counts != Counted.Stops)) return true;
+                if (pattern.Match(clause, from, _otherCar) is var to && to > number && !clause[from..to].Exists(item => item.Number is { } other && other != clause[number].Number && !other.Can(FactKind.Name) && !other.Can(FactKind.Corner) && !other.Can(FactKind.Place) && !other.Can(FactKind.LapNumber))) return true;
         return false;
     }
 
@@ -412,10 +243,10 @@ public sealed partial class SentenceCheck
     private bool IsInWindow(FoundNumber number, float now) => number.Meanings.Any(meaning => now + meaning.Value >= _facts.ValueOf("stop.from_lap") && now + meaning.Value <= _facts.ValueOf("stop.to_lap"));
 
     /// <summary>It is about what could be: "you would come out fourth", or what follows an "if" in the same sentence.</summary>
-    /// <param name="from">Where it begins. Only a "can" before that belongs to it: "a stop and go that you can serve later" is one, and "you can go to the end" claims it.</param>
-    private bool IsSupposed(Sentence read, int at, int from = int.MaxValue)
+    /// <param name="from">Of the words between these two "can" says nothing: "you can go to the end" claims it.</param>
+    private bool IsSupposed(Sentence read, int at, int from = 0, int to = 0)
     {
-        if (Find(read.Clauses[at].Items, "maybe") is not null || Find(read.Clauses[at].Items, "can") is var (first, _) && first < from) return true;
+        if (Find(read.Clauses[at].Items, "maybe") is not null || Find(read.Clauses[at].Items, "can") is var (first, last) && !(first >= from && last <= to)) return true;
         for (var i = at; i >= 0; i--)
         {
             if (IsCondition(read.Clauses[i].Items)) return true;
@@ -447,8 +278,7 @@ public sealed partial class SentenceCheck
             // An order holds whatever else the sentence says, unless he calls it his own opinion.
             var isOrder = word is Claim.BoxNow or Claim.StayOut or Claim.BoxNext;
             if (isOrder ? Find(clause, "maybe") is not null || IsCondition(clause) || FirstActor(clause[..from]) == Actor.Other || SentenceAround(read, at).Exists(part => Find(part.Items, "my-view") is not null)
-                : IsSupposed(read, at, from) || ((word & WouldBeKnown) == 0 && Find(clause, "past") is not null)) continue;
-            if (word is Claim.Closing or Claim.Growing or Claim.Steady or Claim.Gaining or Claim.Losing && IsAdvice(clause, from)) continue;
+                : IsSupposed(read, at, from, to) || ((word & WouldBeKnown) == 0 && Find(clause, "past") is not null)) continue;
             if (word is Claim.FasterNow or Claim.SlowerNow && Find(clause, "the-target") is not null)
             {
                 // The target lap is no car. Where he loses time to it, it is the quicker one.
@@ -464,12 +294,8 @@ public sealed partial class SentenceCheck
             var isRanked = (word & KindsOfTyre) != 0 && claims.Exists(other => other.Meaning is Claim.FasterNow or Claim.SlowerNow);
             // "Slicks are worth six seconds" does not say that they are on the car.
             if ((word & KindsOfTyre) != 0 && !isRanked && !EndsAt(clause, "runs-on", from)) continue;
-            // "Has stopped" is no place where he is now, see CheckWhere.
-            if (word == Claim.InPits && Find(clause, "says.has-stopped") is not null && _facts.Entries.Exists(entry => (entry.Cars & cars) != 0 && entry.Fact.Path.EndsWith(".stops", StringComparison.Ordinal))) continue;
             if (word is Claim.FasterNow or Claim.SlowerNow && (Find(clause, "somewhere") is not null || claims.Exists(other => (other.Meaning & KindsOfTyre) != 0))) continue;
             // Short of what, and enough for what?
-            // "With 104 litres you make it" is about the stop.
-            if (word == Claim.Enough && SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.Litres)))) continue;
             if (word is Claim.ShortNow or Claim.Enough && ((view.Own & (Subject.Stop | OtherAmounts & ~Subject.Short)) != 0 || (word == Claim.Enough ? Find(clause, "to-end") is null : (view.About & (Subject.Fuel | Subject.Energy)) == 0))) continue;
             // A car with a gap in seconds is on the same lap and still races.
             if ((word & WouldBeKnown) != 0 || (word & (Claim.LapApart | Claim.Retired)) != 0 && _facts.Entries.Exists(entry => (entry.Cars & cars) != 0 && entry.Fact.Path.EndsWith("gap_s", StringComparison.Ordinal)))
@@ -500,9 +326,6 @@ public sealed partial class SentenceCheck
         void Add(int from, int to, string why) => problems.Add(new Problem(ProblemKind.Claim, read.Text[clause[from].Start..clause[to - 1].End], why));
     }
 
-    /// <summary>"Close the gap", "cola nele", "abre um pouco": that says what to do, and not how it is. "Closing, three tenths a lap" does.</summary>
-    private bool IsAdvice(List<Item> clause, int from) => from == 0 && _lexicon["tells"].Contains(clause[0].Word) && !clause.Exists(item => IsKind(item, FactKind.SecondsPerLap));
-
     /// <summary>"Moreau is behind you" when he is ahead, "he still has to stop" when he has not.</summary>
     private void CheckWhere(Sentence read, List<Item> clause, Subject about, List<Problem> problems)
     {
@@ -513,19 +336,9 @@ public sealed partial class SentenceCheck
             if ((sides & (Subject.Ahead | Subject.RoadAhead | Subject.Leader)) == 0) Look("says.ahead", $"The facts have this car as {Name(sides)}.");
             if ((sides & (Subject.Behind | Subject.RoadBehind)) == 0) Look("says.behind", $"The facts have this car as {Name(sides)}.");
         }
-        // "He has stopped" and "the car ahead has" are about one of them, "everybody else has" is not.
-        var meant = named != 0 ? named : (SubjectsOf(clause) & Meaning.Who) is not Subject.None and var side ? side : Find(clause, "he") is not null ? about & Meaning.Who : Subject.None;
-        var isOne = System.Numerics.BitOperations.IsPow2((ulong)meant) || _facts.Same(meant) == _facts.Same((Subject)((ulong)meant & (~(ulong)meant + 1)));
         foreach (var entry in _facts.Entries)
-        {
-            if ((entry.Cars & meant) == 0) continue;
-            var why = $"The facts say otherwise: {entry.Fact.Path} is {entry.Fact.Value:0}.";
-            if (entry.Fact.Path.EndsWith(".stops_left", StringComparison.Ordinal)) Look(entry.Fact.Value > 0 ? "says.he-is-done" : "says.he-stops", why);
-            if (isOne && entry.Fact.Path.EndsWith(".stops", StringComparison.Ordinal) && entry.Fact.Value > 1) Look("says.stopped-once", why);
-            // Who has stopped may still stand in his box or be back on the road.
-            if (isOne && entry.Fact.Path.EndsWith(".stops", StringComparison.Ordinal) && !_facts.Entries.Exists(other => (other.Cars & meant) != 0 && (other.Proves & Claim.InPits) != 0)) Look(entry.Fact.Value > 0 ? "says.no-stop-yet" : "says.has-stopped", why);
-            if (named != 0 && isOne && entry.Fact.Kind == FactKind.Place && entry.Fact.Path.EndsWith(".place", StringComparison.Ordinal) && entry.Fact.Value > 1) Look("says.he-leads", why);
-        }
+            if ((entry.Cars & (named != 0 ? named : about & Meaning.Who)) != 0 && entry.Fact.Path.EndsWith(".stops_left", StringComparison.Ordinal))
+                Look(entry.Fact.Value > 0 ? "says.he-is-done" : "says.he-stops", $"The facts say otherwise: {entry.Fact.Path} is {entry.Fact.Value:0}.");
 
         void Look(string words, string why)
         {
@@ -542,25 +355,16 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>What he cannot see or has not done, whatever the facts say.</summary>
-    private void CheckNeverSaid(Sentence read, int at, List<Problem> problems)
+    private void CheckNeverSaid(string text, List<Item> clause, List<Problem> problems)
     {
-        const int aWord = 2;
-        var (text, clause) = (read.Text, read.Clauses[at].Items);
         if (!IsCondition(clause))
         {
-            // "Put the car on the inside" is advice.
-            if (Find(clause, "puts") is null) Look("spotter", ProblemKind.Spotter, "You cannot see who is beside him or whether the road is free. That is for his spotter and his mirrors.");
+            Look("spotter", ProblemKind.Spotter, "You cannot see who is beside him or whether the road is free. That is for his spotter and his mirrors.");
             Look("unsafe", ProblemKind.Spotter, "You do not steer his car, and you never tell him to break a rule or to push somebody off.");
         }
         Look("blame", ProblemKind.Blame, "Never say whose fault something was.");
         // On the driver's word he can do something in the program, and then "done" is true.
-        if (!_hasChange)
-        {
-            const string why = "You cannot do that, and you have not done it. Only the driver can.";
-            Look("pretends", ProblemKind.Pretends, why);
-            // "Lift a little into T1 and it's done": by him.
-            if (SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).All(part => part.Items.Count <= aWord)) Look("pretends-done", ProblemKind.Pretends, why);
-        }
+        if (!_hasChange) Look("pretends", ProblemKind.Pretends, "You cannot do that, and you have not done it. Only the driver can.");
         // What the driver has asked for stands in the facts, so then it is true. Whatever is new he hears anyway.
         if (Find(clause, "any-news") is null && !_facts.Entries.Exists(entry => entry.Fact.Path.StartsWith("reminder_", StringComparison.Ordinal)))
             Look("promise", ProblemKind.Pretends, "Nobody has noted that, so it will not happen. Do not promise it.");
@@ -574,16 +378,14 @@ public sealed partial class SentenceCheck
     /// <summary>A name nobody in this session has, for somebody who drives in it. Cars, tracks and things may be called by their names.</summary>
     private void CheckStrangers(Sentence read, List<Problem> problems)
     {
-        foreach (var (number, (clause, _)) in read.Clauses.Index())
+        foreach (var (clause, _) in read.Clauses)
             for (var at = 0; at < clause.Count; at++)
             {
                 var item = clause[at];
                 if (item.Word.Length < 3 || !char.IsUpper(read.Text[item.Start]) || _facts.IsInField(item.Word) || _facts.IsGiven(item.Word) || _lexicon["brand"].Contains(item.Word) || _lexicon["capital"].Contains(item.Word) || _lexicon.Knows(item.Word)) continue;
                 var raw = read.Text[item.Start..item.End];
                 if (raw.Length <= 4 && raw.All(char.IsUpper)) continue; // ABS, GTP
-                // "Com o Alonso, ele está atrás": at the start of a sentence any word has a capital letter.
-                var isHe = at > 0 && at == clause.Count - 1 && number + 1 < read.Clauses.Count && !read.Clauses[number + 1].Starts && _lexicon["he"].Contains(read.Clauses[number + 1].Items[0].Word);
-                if (isHe || EndsAt(clause, "stranger-before", at) || _lexicon.Patterns("stranger-after").Any(pattern => pattern.Match(clause, at + 1, _otherCar) > at + 1))
+                if (EndsAt(clause, "stranger-before", at) || _lexicon.Patterns("stranger-after").Any(pattern => pattern.Match(clause, at + 1, _otherCar) > at + 1))
                     problems.Add(new Problem(ProblemKind.Name, raw, "Nobody in this session has this name."));
             }
     }

@@ -26,15 +26,14 @@ internal sealed class Pattern
         ["ir"] = Set("ir o e es imos em en indo iendo iu io iste iram ieron ido idos ida idas ira iras irao iran iria irias ia ias iam ian a as am an"),
     }.ToFrozenDictionary();
     private readonly string[] _parts;
-    private readonly FrozenSet<string> _little, _passing;
+    private readonly FrozenSet<string> _little;
     /// <summary>Of a pattern that starts with a word: nearly all are ruled out by it.</summary>
     private readonly char? _letter;
 
-    /// <param name="little">The words that change nothing where ".." stands.</param>
-    /// <param name="passing">Those that change nothing anywhere: "you're already fourth".</param>
-    public Pattern(string text, FrozenSet<string>? little = null, FrozenSet<string>? passing = null)
+    /// <param name="little">The words that change nothing.</param>
+    public Pattern(string text, FrozenSet<string>? little = null)
     {
-        (_little, _passing) = (little ?? FrozenSet<string>.Empty, passing ?? FrozenSet<string>.Empty);
+        _little = little ?? FrozenSet<string>.Empty;
         _parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var first = _parts[0].TrimStart('=');
         if (char.IsLetter(first[0])) _letter = first[0];
@@ -83,7 +82,7 @@ internal sealed class Pattern
             return -1;
         }
         if (Fits(wanted, items[at]) && Match(part + 1, items, at + 1, otherCar) is >= 0 and var found) return found;
-        return part > 0 && (items[at].Hangs || _passing.Contains(items[at].Word)) ? Match(part, items, at + 1, otherCar) : -1;
+        return part > 0 && items[at].Hangs ? Match(part, items, at + 1, otherCar) : -1;
     }
 
     private static bool Fits(string wanted, in Item item)
@@ -104,7 +103,7 @@ internal sealed class Pattern
     {
         "#sec" => FactKind.Seconds, "#rate" => FactKind.SecondsPerLap, "#use" => FactKind.LitresPerLap, "#laps" => FactKind.Laps, "#lap" => FactKind.LapNumber,
         "#places" => FactKind.Places, "#place" => FactKind.Place, "#litres" => FactKind.Litres, "#points" => FactKind.Points,
-        "#turn" => FactKind.Corner, "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count, "#time" => FactKind.LapTime, "#deg" => FactKind.Celsius, "#speed" => FactKind.Speed,
+        "#turn" => FactKind.Corner, "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count, "#time" => FactKind.LapTime, "#deg" => FactKind.Celsius,
         _ => throw new FormatException($"{wanted} is no kind of number."),
     };
 }

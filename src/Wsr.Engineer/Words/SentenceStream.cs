@@ -53,9 +53,7 @@ public sealed class SentenceStream
         var from = dot;
         while (from > start && char.IsLetterOrDigit(_open[from - 1])) from--;
         var word = _open.ToString(from, dot - from);
-        // "No. 5" is a number, and "No. He's slower" an answer that shall be heard at once.
-        if (word == "No") return dot + 2 < _open.Length && char.IsAsciiDigit(_open[dot + 2]);
-        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "Dr" or "Mr"
+        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "No" or "Dr" or "Mr"
             || (word.Length is 1 or 2 && word.All(char.IsAsciiDigit) && (from == start || _open[from - 1] == '\n'));
     }
 }

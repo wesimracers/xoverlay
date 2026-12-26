@@ -56,6 +56,37 @@ public sealed class HearingTests
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
+    /// <summary>Whatever he strings together, with a comma, an "and" or nothing between it: it may be left to a brain, but it is never read as something else. More of them: WSR_CLAUSES=20000.</summary>
+    [Fact]
+    public void Orders_put_together_from_their_parts_are_never_read_as_something_else()
+    {
+        var many = int.TryParse(Environment.GetEnvironmentVariable("WSR_CLAUSES"), out var wanted) ? wanted : 300;
+        var parts = Picture.Lines("clauses.txt").ToDictionary(line => line[0] + line[1], line => line[2].Split(" / "));
+        var (random, wrong, understood) = (new Random(7), new List<string>(), 0);
+        for (var i = 0; i < many; i++)
+        {
+            T One<T>(params T[] all) => all[random.Next(all.Length)];
+            var language = One("en", "pt-BR", "pt-PT", "es-ES", "es-419");
+            string[] things = ["fuel", "tyres", "rest"], said = [.. things.OrderBy(_ => random.Next()).Take(random.Next(1, 4))], meant = new string[3];
+            var asks = random.Next(2) == 0;
+            var words = asks ? One(parts[language + "ask"]) + " " : random.Next(3) == 0 ? "" : One(parts[language + "begin"]) + " ";
+            foreach (var (at, thing) in said.Index())
+            {
+                var part = One([.. parts[language + thing].Where(part => part[0] != '+' || at > 0 || !asks)]).TrimStart('+').Split('=');
+                meant[Array.IndexOf(things, thing)] = part[1];
+                var and = language[..2] switch { "pt" => "e", "es" => "y", _ => "and" };
+                words += (at == 0 ? "" : One(", ", $" {and} ", $", {and} ", " ", ". ")) + part[0];
+            }
+            var end = random.Next(3) == 0 ? "" : One(parts[language + "end"]);
+            words += end.Length > 0 && char.IsLetter(end[0]) ? " " + end : end;
+            var heard = Text(Hearing.Understand(words, Languages.Parse(language)).Wish).Replace("open ", "", StringComparison.Ordinal).Replace(", yes", "", StringComparison.Ordinal);
+            if (heard == string.Join(", ", meant.OfType<string>())) understood++;
+            else if (heard != "nothing") wrong.Add($"{language} \"{words}\" is {string.Join(", ", meant.OfType<string>())}, not {heard}");
+        }
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+        Assert.InRange(understood, many * 9 / 10, many);
+    }
+
     /// <summary>Nobody wants to hear "four new tyres, yes?" when he has asked something or speaks of his car.</summary>
     [Theory]
     [InlineData("said.txt")]

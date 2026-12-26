@@ -7,8 +7,8 @@ namespace Wsr.Engineer.Talk;
 
 /// <summary>
 /// A lap is a conversation. After the line he says what the lap was and which one place has cost most, with the reason; shortly before that place he reminds of it, and behind
-/// it he says whether it has worked. He stays with one place until it has worked, for three tries, or until another one costs clearly more. In a race he begins with a place only
-/// every third lap, tries it twice, and measures against the leaders of the class too.
+/// it he says whether it has worked. He stays with one place until it has worked, for three tries, or until another one costs clearly more; and when a driver gets it right
+/// later, he has not forgotten. In a race he begins with a place only every third lap, tries it twice, and measures against the leaders of the class too.
 /// <para>
 /// He says only what was measured: the newest lap against the quickest pass of every corner, see <see cref="TargetBoard.Newest"/>, and the next pass by the clock of the race.
 /// How much he says of it is decided here: it uses up nothing of the share of the others, and they nothing of this.
@@ -19,20 +19,26 @@ internal sealed class TipNotice() : Notice("coaching")
     private const string LapAlone = "lap.time", LapAndPlace = "lap.tip", LapAndNews = "lap.better", LapAndLeaders = "lap.leaders", ToTheLeaders = "coach.leaders", PlaceAlone = "tip.what",
         Reminder = "tip.now", Better = "tip.better", Same = "tip.same", TooMuch = "tip.deep";
     /// <summary>
-    /// Seconds in one corner: what is worth a word, on this lap and lately; a slip that explains a lap; what is no way to take a corner any more but an accident, and he knows of it;
+    /// Seconds in one corner: what is worth a word, on this lap and lately; a slip; what is no way to take a corner any more but an accident, and he knows of it;
     /// what another place has to cost more before he changes to it; what a driver can feel; and what is left of it when it has worked.
     /// </summary>
     private const float WorthTelling = 0.1f, Slip = 0.3f, Accident = 2, ClearlyMore = 0.1f, Felt = 0.05f, Worked = 0.08f;
+    /// <summary>Metres per second that he is slower on the way out of the corner: then the time is not found, only moved.</summary>
+    private const float Slower = 0.7f;
+    /// <summary>The share of a slow lap that one slip must have cost. And a lap that is so many seconds slower was one in traffic: in a race its time says nothing.</summary>
+    private const float Explains = 0.4f, InTraffic = 1;
+    /// <summary>Laps of silence after which he says at least how the lap was: what was said last was said behind the line too.</summary>
+    private const float AlmostALap = 0.75f;
     /// <summary>To the leaders of the class: a lap in both places together, and how near two places are one, as a share of the lap.</summary>
     private const float WorthTellingInAll = 0.2f, SamePlace = 0.04f;
     private const int Tries = 3, SameCornerAfter = 6, LeadersAgain = 12;
     /// <summary>In a race, where every lap is a little quicker while the tank gets empty, a best lap is news only now and then.</summary>
-    private const int TriesInRace = 2, LapsBetweenInRace = 3, BestLapsBetween = 5;
+    private const int TriesInRace = 2, LapsBetweenInRace = 3, BestLapsBetween = 5, LapsAloneInRace = 2;
     /// <summary>Seconds. The comparison needs a moment after the line; the time of a lap is news for so long at least, in qualifying until he slows down; and right after he has spoken of a place he reminds of nothing.</summary>
     private const double Patience = 1.5, News = 35, UntilHeSlows = 1500, JustSaid = 8;
     /// <summary>
-    /// Seconds before the place: from there on the voice can make the reminder ready; what has not been said by then is said there; and nearer than that he hears of it only
-    /// after he has been there once more. Behind the place the driver knows for so long what is meant.
+    /// Seconds before the place: from there on the voice can make the reminder ready; what has not been said by then is said there; and when it comes sooner than that behind
+    /// the line, he is through there before he hears of the lap. Behind the place the driver knows for so long what is meant.
     /// </summary>
     private const float RemindFrom = 25, SayItThere = 7, TooSoon = 9, RightAfter = 9;
     /// <summary>Seconds that a reminder takes, and metres behind the corner where its time is taken: he is on the straight, and it is still about this corner.</summary>
@@ -48,23 +54,38 @@ internal sealed class TipNotice() : Notice("coaching")
         public float End => end;
         public float Brakes => brakes;
         public int Tried { get; set; }
-        /// <summary>When he has heard of it last.</summary>
+        /// <summary>When he has heard of it last, and on which lap he was told how it went.</summary>
         public double SaidAt { get; set; } = double.NegativeInfinity;
+        public int JudgedOn { get; set; } = -2;
         public bool IsReminded { get; set; }
         /// <summary>The pass that goes on now: when it began, where his foot came on the brake, and whether it can tell nothing: somebody was beside him, he left the road, or his tyres were cold.</summary>
         public double Began { get; set; } = double.NaN;
         public float Braked { get; set; }
         public bool Spoiled { get; set; }
+        /// <summary>He has asked too much of the car there just now: this is no moment to ask for more.</summary>
+        public bool WasTooMuch { get; set; }
         public int Corner => Loss.Corner.Corner.Number;
         public bool IsTold => !double.IsNegativeInfinity(SaidAt);
+
+        /// <summary>The corners may have been counted anew.</summary>
+        public bool IsAt(TargetLoss loss) => loss.Corner.Corner.Number == Corner && LapPlace.Apart(loss.Corner.Corner.BrakingStart, brakes) <= SamePlace;
     }
 
+    /// <summary>What there is to say of a lap.</summary>
+    /// <param name="Teaches">It is the turn of a place.</param>
+    private sealed record Words(LapTalk Talk, int Lap, bool IsBest, bool Teaches, TargetLoss? Loss);
+
     private Open? _tip;
-    /// <summary>The lap on which he was done with each corner.</summary>
-    private readonly int[] _done = new int[64];
+    /// <summary>What he has left alone after some tries without success.</summary>
+    private Open? _left;
+    /// <summary>What still has to be said of the lap, and what he has tried to say of it without having been heard.</summary>
+    private Words? _words, _last;
+    /// <summary>The lap on which he was done with each corner, and how often he has left it alone without success: every time he tries it once less, and others come before it.</summary>
+    private readonly int[] _done = new int[64], _failed = new int[64];
     private LapRecord? _ended;
     private double _endedAt;
-    private float _best;
+    /// <summary>His best lap, and the one before this one.</summary>
+    private float _best, _before;
     private bool _bestWasWet, _isRace, _isQualifying;
     /// <summary>What was better, when there was no room behind the corner to say it: then he hears it with the time of the lap.</summary>
     private LapTalk? _unsaid;
@@ -72,6 +93,11 @@ internal sealed class TipNotice() : Notice("coaching")
     private int _turn, _toldLap, _toldPlace, _toldBest, _toldLeaders;
     /// <summary>The places where he loses most to the leaders: those he heard of last, and those he is to hear of now.</summary>
     private IReadOnlyList<(Place Where, float Lost)> _toldPlaces = [], _places = [];
+
+    /// <summary>Whoever does not want to hear the time of every lap still hears where he loses it: that is a kind of its own.</summary>
+    public const string LapTimes = "lap-times";
+    public bool TellsTimes { get; set; } = true;
+    public override string KindOf(Remark remark) => remark.Call == LapAlone ? LapTimes : Kind;
 
     public override double Every => 0;
     public override bool Counts => false;
@@ -83,7 +109,8 @@ internal sealed class TipNotice() : Notice("coaching")
     public override void Reset()
     {
         Array.Fill(_done, -SameCornerAfter);
-        (_tip, _ended, _unsaid, _best, _bestWasWet, _isRace, _isQualifying, _turn) = (null, null, null, float.NaN, false, false, false, 0);
+        Array.Clear(_failed);
+        (_tip, _left, _words, _last, _ended, _unsaid, _best, _before, _bestWasWet, _isRace, _isQualifying, _turn) = (null, null, null, null, null, null, float.NaN, float.NaN, false, false, false, 0);
         (_toldLap, _toldPlace, _toldBest, _toldLeaders, _toldPlaces, _places) = (0, -LapsBetweenInRace, 0, -LeadersAgain, [], []);
     }
 
@@ -99,22 +126,37 @@ internal sealed class TipNotice() : Notice("coaching")
         if (race.Me < 0 || race.Session.Neutralised || (race.Session.IsRace && (!IsRacing(race) || race.Pits[race.Me].InLane)))
         {
             Drop();
-            (_ended, _tip, _unsaid) = (null, null, null);
+            (_ended, _words, _last, _tip, _left, _unsaid) = (null, null, null, null, null, null);
             return;
         }
         if (Level == TalkLevel.Quiet) _tip = null;
         if (_tip is { } tip && race.Frame.Player.Driving) Follow(race, tip);
         // The comparison comes a moment after the time of the lap. Of a lap that nothing can be compared with there is none.
-        if (_ended is not { } lap || (race.Target.Newest.Lap != lap.Number && race.Now - _endedAt < Patience)) return;
-        _ended = null;
-        AfterTheLine(race, lap);
+        if (_ended is { } lap && (race.Target.Newest.Lap == lap.Number || race.Now - _endedAt >= Patience))
+        {
+            _ended = null;
+            AfterTheLine(race, lap);
+        }
+        if (_words is not { } words || ComesFirst(race)) return;
+        (_words, _last) = (null, words);
+        if (race.Now - _endedAt < News) SayTheLap(race, words);
     }
+
+    /// <summary>
+    /// The place comes so soon behind the line that he is through there before he could do anything with words about it, or he has just been there: how it went comes first.
+    /// Then nobody tells him what he has just done right.
+    /// </summary>
+    private bool ComesFirst(RaceState race) =>
+        (_tip is { } tip && (!double.IsNaN(tip.Began) || SecondsTo(race, tip.Brakes) < TooSoon)) || Waits is { Call: Better or Same or TooMuch, Fate: Fate.Waits or Fate.Speaks };
 
     // ---- after the line ----
 
+    /// <summary>What the lap was, and what of it is worth a word.</summary>
     private void AfterTheLine(RaceState race, in LapRecord lap)
     {
         const LapMarks noLap = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.First | LapMarks.Incomplete | LapMarks.Refuelled;
+        var since = lap.Time - _before;
+        _before = lap.Time;
         // In practice rolling home is no lap to speak of.
         if ((lap.Marks & (_isRace ? noLap : noLap | LapMarks.Slow)) != 0 || !(lap.Time > 0)) return;
         var isWet = lap.Wetness >= WeatherSample.WetFrom || TyreMark.KindOf(lap.Tyre) == TyreKind.Wet;
@@ -126,22 +168,22 @@ internal sealed class TipNotice() : Notice("coaching")
         var corners = race.Target.Newest.Lap == lap.Number ? race.Target.Newest.Corners : [];
         var goesOn = StaysOpen(race, corners, number);
         if (!goesOn) _tip = null;
-        var (news, isNews) = (_unsaid, Math.Max(News, LapTime(race) / 2));
-        _unsaid = null;
+        LookBack(corners, number);
         var talk = new LapTalk
         {
-            Time = lap.Time, Off = counts || off >= 0 ? off : float.NaN, Counts = counts,
+            // In a race every lap counts, whatever the game thinks of its time.
+            Time = TellsTimes && (counts || !_isRace) ? lap.Time : float.NaN, Off = counts || off >= 0 ? off : float.NaN, Since = _toldLap == number - 1 ? since : float.NaN, Counts = counts,
             OfClass = isBest && race.Info.Driver(race.Me) is { } me && race.Standings.Mine is { Count: > 1 } && lap.Time <= race.Laps.ClassBest(me.ClassId) + 0.001f, Turn = _turn++,
         };
         if (_isQualifying)
         {
             // Somebody else tells him place and time.
-            if (Level != TalkLevel.Quiet && Choose(race, corners, number) is { } slow) Tell(race, PlaceAlone, UntilHeSlows, At(race, slow, talk with { Time = float.NaN }));
+            if (Level != TalkLevel.Quiet && (SlipOf(race, corners, number, off) ?? Choose(race, corners, number)) is { } slow) Tell(race, PlaceAlone, UntilHeSlows, At(race, slow, talk with { Time = float.NaN }));
             return;
         }
         if (Level == TalkLevel.Quiet)
         {
-            if (isBest && !_isRace) Tell(race, LapAlone, isNews, talk);
+            if (isBest && !_isRace) Tell(race, LapAlone, Math.Max(News, LapTime(race) / 2), talk);
             return;
         }
         if (_isRace && race.Finish.LapsTotal is > 0 and var last && number >= last - 1) return;
@@ -149,31 +191,34 @@ internal sealed class TipNotice() : Notice("coaching")
         if (LapTime(race) < HalfLap && number - _toldLap < 2) return;
         // In a race he is not taught on every lap, and what they work on goes on at its place without a word here.
         var teaches = !_isRace || (!goesOn && (Level == TalkLevel.Talkative || number - _toldPlace >= LapsBetweenInRace));
-        var loss = !teaches ? null : goesOn ? _tip!.Loss : Choose(race, corners, number);
+        var loss = !teaches ? null : SlipOf(race, corners, number, off) ?? (goesOn ? _tip!.Loss : Choose(race, corners, number));
         if (loss is { IsSlip: false } && !goesOn) _tip = Begin(race, loss);
-        if (loss is { IsSlip: true } && !goesOn) Tell(race, LapAndPlace, isNews, At(race, loss, talk));
-        // One place at a time: when he still has to hear what was better there, the next one waits until he gets to it.
-        else if (news is not null) Tell(race, LapAndNews, isNews, talk with { Loss = news.Loss, Place = news.Place, Gained = news.Gained });
-        else if (loss is not null) TellOf(race, _tip!, talk, isNews);
-        // Whoever always does the same has nothing of his own to be measured against. Then the quickest of his class are the measure.
-        else if (teaches && WorstToTheLeaders(race, number) is var worst && worst.HasName()) Tell(race, _isRace ? ToTheLeaders : LapAndLeaders, _isRace ? LapTime(race) : isNews, talk, worst);
-        // In a race the time alone is worth a word only after a best lap, or when he has heard nothing for long.
-        else if (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || IsTooQuiet(race)) Tell(race, LapAlone, isNews, talk);
+        _words = new Words(talk, number, isBest, teaches, loss);
     }
 
-    /// <summary>The lap and the place. What he has to do there is said before he is there again: then the reminder takes its place. A corner right behind the line comes too soon for that.</summary>
-    private void TellOf(RaceState race, Open tip, LapTalk talk, double isNews)
+    private void SayTheLap(RaceState race, Words words)
+    {
+        var (talk, number, isBest, teaches, loss) = words;
+        var (news, isNews) = (_unsaid, Math.Max(News, LapTime(race) / 2));
+        _unsaid = null;
+        // What went wrong once is old news when he is there again.
+        if (loss is { IsSlip: true }) Tell(race, LapAndPlace, Math.Min(isNews, SecondsTo(race, loss.Corner.Corner.BrakingStart)), At(race, loss, talk));
+        // One place at a time: when he still has to hear what was better there, the next one waits until he gets to it.
+        else if (news is not null) Tell(race, LapAndNews, isNews, talk with { Loss = news.Loss, Place = news.Place, Gained = news.Gained });
+        // How it went there he has just heard, and what to do he hears right before it.
+        else if (loss is not null && _tip is { WasTooMuch: false } tip && tip.JudgedOn < number - 1) TellOf(race, tip, talk);
+        // Whoever always does the same has nothing of his own to be measured against. Then the quickest of his class are the measure.
+        else if (teaches && loss is null && WorstToTheLeaders(race, number) is var worst && worst.HasName()) Tell(race, _isRace ? ToTheLeaders : LapAndLeaders, _isRace ? LapTime(race) : isNews, talk, worst);
+        // In a race the time alone is worth a word only after a best lap, or on every other one on which nobody has said anything else.
+        else if (talk.Time > 0 && (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || (number - _toldLap >= LapsAloneInRace && IsTooQuiet(race, AlmostALap) && !(talk.Off > InTraffic)))) Tell(race, LapAlone, isNews, talk);
+    }
+
+    /// <summary>The lap and the place. What he has to do there is said before he is there again: then the reminder takes its place.</summary>
+    private void TellOf(RaceState race, Open tip, LapTalk talk)
     {
         var to = SecondsTo(race, tip.Brakes);
-        if (to < TooSoon && tip.IsTold)
-        {
-            Tell(race, LapAlone, isNews, talk);
-            return;
-        }
-        if (to < TooSoon) (tip.IsReminded, to) = (true, to + LapTime(race) - SayItThere);
-        tip.IsReminded |= LapTime(race) < HalfLap;
         // What to do there he hears right before it, when there is a calm place on the way.
-        var later = tip.IsTold && !tip.IsReminded && CanBeDone(tip.Loss) && to > RemindFrom && !float.IsNaN(race.Track.LastQuiet(tip.Brakes, ShortWord).StartsIn);
+        var later = tip.IsTold && Reminds(race, tip) && to > RemindFrom && HasRoomBefore(race, tip);
         Tell(race, LapAndPlace, to, talk with { Loss = tip.Loss, Place = tip.Place, Again = tip.IsTold, Later = later });
     }
 
@@ -185,37 +230,66 @@ internal sealed class TipNotice() : Notice("coaching")
     private bool StaysOpen(RaceState race, IReadOnlyList<TargetLoss> corners, int lap)
     {
         if (_tip is not { } tip) return false;
-        var now = default(TargetLoss);
-        // The corners may have been counted anew.
-        foreach (var loss in corners)
-            if (loss.Corner.Corner.Number == tip.Corner && LapPlace.Apart(loss.Corner.Corner.BrakingStart, tip.Brakes) <= SamePlace) now = loss;
+        var now = corners.FirstOrDefault(tip.IsAt);
         // Behind another car, or on a lap that says nothing, nobody can tell: it stays as it was.
         if (now is null || now.Spoiled) return tip.Tried < Tries;
-        if (now.Now < WorthTelling || tip.Tried >= (_isRace && Level != TalkLevel.Talkative ? TriesInRace : Tries))
+        if (now.Now < WorthTelling || IsSlippery(race, now.Corner) || tip.Tried >= Math.Max(1, (_isRace && Level != TalkLevel.Talkative ? TriesInRace : Tries) - _failed[tip.Corner]))
         {
             _done[tip.Corner] = lap;
+            if (now.Now < WorthTelling || !tip.IsTold) return false;
+            _failed[tip.Corner]++;
+            _left = tip;
             return false;
         }
-        if (Choose(race, corners, lap) is { IsSlip: false } other && other.Corner.Corner.Number != tip.Corner && WorthOf(other) > (1.5f * WorthOf(now)) + ClearlyMore) return false;
+        if (Choose(race, corners, lap) is { } other && !tip.IsAt(other) && WorthOf(other) > (1.5f * WorthOf(now)) + ClearlyMore) return false;
         tip.Loss = now;
         return true;
     }
 
-    /// <summary>The corner that is worth a word: it has cost him on this lap, and it does so lately. A slip only when it explains the lap, and in a race never: he knows.</summary>
+    /// <summary>After some tries he has left it alone, and now it works: that the driver wants to hear.</summary>
+    private void LookBack(IReadOnlyList<TargetLoss> corners, int lap)
+    {
+        if (_left is not { } left) return;
+        if (corners.FirstOrDefault(left.IsAt) is { Spoiled: false } now && now.Now < Worked && left.Loss.Now - now.Now is >= WorthTelling and var gained)
+            (_unsaid, _left) = (new LapTalk { Loss = left.Loss, Place = left.Place, Again = true, Gained = gained }, null);
+        else if (lap - _done[left.Corner] >= SameCornerAfter) _left = null;
+    }
+
+    /// <summary>The corner that is worth a word: it has cost him on this lap, and it does so lately.</summary>
     private TargetLoss? Choose(RaceState race, IReadOnlyList<TargetLoss> corners, int lap)
     {
-        TargetLoss? most = null;
+        var (most, worth) = ((TargetLoss?)null, 0f);
         foreach (var loss in corners)
         {
-            var number = loss.Corner.Corner.Number;
-            if ((uint)number >= (uint)_done.Length || lap - _done[number] < SameCornerAfter || !race.Track.PlaceOfCorner(number).HasName() || (_isRace && loss.IsSlip)) continue;
-            if (WorthOf(loss) >= (loss.IsSlip ? Slip : WorthTelling) && loss.Now < Accident && !(WorthOf(loss) <= (most is null ? 0 : WorthOf(most)))) most = loss;
+            if (loss.IsSlip || lap - DoneOn(loss) < SameCornerAfter || !(WorthOf(loss) >= WorthTelling) || !CanBeTold(race, loss)) continue;
+            // What he loses in the second half of a chicane he has brought along from the first one.
+            if (_left is { } left && LapPlace.Apart(loss.Corner.Corner.BrakingStart, left.Brakes) <= SamePlace) continue;
+            var here = WorthOf(loss) / (1 + _failed[loss.Corner.Corner.Number]);
+            if (here > worth) (most, worth) = (loss, here);
         }
         return most;
     }
 
+    /// <summary>What went wrong once, where it explains the lap: it has cost more than any other corner and a good part of what the lap has lost. In a race he knows it himself.</summary>
+    private TargetLoss? SlipOf(RaceState race, IReadOnlyList<TargetLoss> corners, int lap, float off) =>
+        !_isRace && corners.MaxBy(loss => loss.Now) is { IsSlip: true, Now: >= Slip } most && !(most.Now < Explains * off) && DoneOn(most) <= lap && CanBeTold(race, most) ? most : null;
+
+    private bool CanBeTold(RaceState race, TargetLoss loss) => loss.Now < Accident && race.Track.PlaceOfCorner(loss.Corner.Corner.Number).HasName() && !IsSlippery(race, loss.Corner);
+
+    /// <summary>The lap on which he was done with this corner. Above all laps when he does not want to hear of it.</summary>
+    private int DoneOn(TargetLoss loss) => (uint)loss.Corner.Corner.Number < (uint)_done.Length ? _done[loss.Corner.Corner.Number] : int.MaxValue / 2;
+
+    /// <summary>Everybody is slower there now, or everywhere because it gets wetter: that is the road and not he, and nobody shall ask him for more on it.</summary>
+    private static bool IsSlippery(RaceState race, TargetCorner corner)
+    {
+        if (race.Weather.Track == TrackTrend.GettingWetter) return true;
+        foreach (ref readonly var stretch in race.Field.Slippery)
+            if (LapPlace.Ahead(corner.From, stretch.From) < LapPlace.Ahead(corner.From, corner.Until) || LapPlace.Ahead(stretch.From, corner.From) < LapPlace.Ahead(stretch.From, stretch.To)) return true;
+        return false;
+    }
+
     /// <summary>Seconds that he can count on. Without a reason there is less that he can do about it.</summary>
-    private static float WorthOf(TargetLoss loss) => loss.IsSlip ? loss.Now : Math.Min(loss.Now, loss.Corner.Worth) * (CanBeDone(loss) ? 1 : 0.7f);
+    private static float WorthOf(TargetLoss loss) => Math.Min(loss.Now, loss.Corner.Worth) * (CanBeDone(loss) ? 1 : 0.7f);
 
     /// <summary>He can do something about it. Speed on the straight may be the wind, or a car that he had in front of him that time; and nobody brakes better who is told to brake less.</summary>
     private static bool CanBeDone(TargetLoss loss) => !loss.IsSlip && loss.Corner.Cause is not (TargetCause.None or TargetCause.SpeedOnTheStraight or TargetCause.BrakesLess);
@@ -230,55 +304,68 @@ internal sealed class TipNotice() : Notice("coaching")
 
     // ---- at the place ----
 
+    /// <summary>He reminds of a place where there is something to do. On short laps there is no time for it.</summary>
+    private static bool Reminds(RaceState race, Open tip) => CanBeDone(tip.Loss) && LapTime(race) >= HalfLap;
+
+    private static bool HasRoomBefore(RaceState race, Open tip) => !float.IsNaN(race.Track.LastQuiet(tip.Brakes, ShortWord).StartsIn);
+
     private void Follow(RaceState race, Open tip)
     {
         const TrackFlags danger = TrackFlags.Yellow | TrackFlags.Caution | TrackFlags.Red;
-        // On cold tyres and under a yellow flag nobody is told to brake later.
-        var isCalm = (race.Frame.Flags & danger) == 0 && !IsBetweenStints(race);
-        if (!tip.IsReminded && isCalm && CanBeDone(tip.Loss) && race.Now - tip.SaidAt > JustSaid && double.IsNaN(tip.Began) && Waits is not { Fate: Fate.Speaks }
-            && SecondsTo(race, tip.Brakes) is > 2 and var seconds && seconds < (Waits is null ? RemindFrom : SayItThere))
-        {
-            tip.IsReminded = true;
-            Tell(race, Reminder, seconds - 1, Of(tip), before: tip.Brakes);
-        }
+        // On cold tyres, under a yellow flag, on a slippery road and beside another car nobody is told to brake later.
+        var isCalm = (race.Frame.Flags & danger) == 0 && race.Frame.Player.Beside is SideBySide.Clear or SideBySide.Unknown && !IsBetweenStints(race) && !IsSlippery(race, tip.Loss.Corner);
+        if (!tip.IsReminded && isCalm && Reminds(race, tip) && race.Now - tip.SaidAt > JustSaid && double.IsNaN(tip.Began) && Waits is not ({ Fate: Fate.Speaks } or { Call: Reminder })
+            && SecondsTo(race, tip.Brakes) is > 2 and var seconds && (Waits is null ? seconds < RemindFrom : seconds < SayItThere && HasRoomBefore(race, tip))) Tell(race, Reminder, seconds - 1, Of(tip), before: tip.Brakes);
         // So late there is no reminder any more: then he hears what to do with the lap.
         if (Waits is { Call: LapAndPlace, Fate: Fate.Waits, Subject.Lap: { Later: true } talk } && SecondsTo(race, tip.Brakes) is < RemindFrom and var left) Tell(race, LapAndPlace, left, talk with { Later = false });
-        if (race.Passed(race.Me, tip.From, out var at)) (tip.Began, tip.Braked, tip.Spoiled) = (at, float.NaN, false);
+        if (race.Passed(race.Me, tip.From, out var at)) (tip.Began, tip.Braked, tip.Spoiled, tip.WasTooMuch) = (at, float.NaN, false, false);
         if (double.IsNaN(tip.Began)) return;
         ref readonly var car = ref race.Frame.PlayerCar;
         if (float.IsNaN(tip.Braked) && race.Frame.Player.Brake > 0.05f) tip.Braked = car.LapFraction;
-        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack || race.Frame.Player.Beside is not (SideBySide.Clear or SideBySide.Unknown);
+        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack;
         if (!race.Passed(race.Me, tip.End, out var ended)) return;
         var took = (float)(ended - tip.Began);
         (tip.Began, tip.IsReminded) = (double.NaN, false);
-        // Whoever has not heard of it yet has tried nothing.
-        if (tip.Spoiled || !tip.IsTold) return;
-        tip.Tried++;
-        AfterThePlace(race, tip, took);
+        if (tip.Spoiled) return;
+        if (tip.IsTold)
+        {
+            tip.Tried++;
+            AfterThePlace(race, tip, took);
+        }
+        // He has found it himself before anybody could speak of it.
+        else if (HasIt(tip, took, race.Frame.Player.Speed)) _tip = null;
     }
+
+    /// <summary>As quick as the best one through there, and out of the corner as fast: what is missing then only shows on the straight.</summary>
+    private static bool HasIt(Open tip, float took, float speed) =>
+        took - tip.Loss.Against.SecondsBetween(tip.From, tip.End) < Worked && tip.Loss.Against.SpeedAt(tip.End) - speed <= Slower;
 
     /// <summary>Was it better? By the clock from before the braking to behind the corner, and only when he is not slower there now.</summary>
     private void AfterThePlace(RaceState race, Open tip, float took)
     {
-        const float slower = 0.7f, sameBrake = 3;
+        const float sameBrake = 3;
         var (loss, player) = (tip.Loss, race.Frame.Player);
         var before = loss.Corner.Mine ?? loss.Newest;
         // The better one of what he did last and of what he usually does: so nothing is praised that was only less bad.
         var gained = Math.Min(loss.Newest.SecondsBetween(tip.From, tip.End), before.SecondsBetween(tip.From, tip.End)) - took;
         var left = took - loss.Against.SecondsBetween(tip.From, tip.End);
-        var isSlower = before.SpeedAt(tip.End) - player.Speed > slower;
+        var isSlower = before.SpeedAt(tip.End) - player.Speed > Slower;
         // Metres that he braked later than before, and later than on the lap he is compared with.
         var asked = loss.Corner.Cause == TargetCause.BrakesLater;
         var later = asked ? (LapPlace.Way(tip.Brakes, tip.Braked) - LapPlace.Way(tip.Brakes, BrakesOn(before, tip))) * race.Track.Length : float.NaN;
         if (gained >= Felt && !isSlower)
         {
-            var isDone = left < Worked;
+            var isDone = HasIt(tip, took, player.Speed);
             if (isDone) _done[tip.Corner] = LapOf(race);
             Tell(race, Better, RightAfter, Of(tip, gained, isDone || left < WorthTelling ? float.NaN : left));
             if (isDone) _tip = null;
             return;
         }
-        if (asked && later > loss.Corner.BrakesLater + sameBrake && (gained < -Felt || isSlower)) Tell(race, TooMuch, RightAfter, Of(tip));
+        if (asked && later > loss.Corner.BrakesLater + sameBrake && (gained < -Felt || isSlower))
+        {
+            tip.WasTooMuch = true;
+            Tell(race, TooMuch, RightAfter, Of(tip));
+        }
         else if (MathF.Abs(gained) < Felt && CanBeDone(loss) && !(later >= sameBrake) && !(_isRace && Level != TalkLevel.Talkative)) Tell(race, Same, RightAfter, Of(tip));
     }
 
@@ -315,10 +402,22 @@ internal sealed class TipNotice() : Notice("coaching")
 
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark is { Call: Better, Fate: Fate.HeldBack }) _unsaid = remark.Subject.Lap;
-        if (remark.Fate != Fate.Said) return;
         var (call, number) = (remark.Call, LapOf(race));
-        if (call is LapAndPlace or Reminder && _tip is { } tip) tip.SaidAt = race.Now;
+        if (remark is { Call: Better, Fate: Fate.HeldBack }) _unsaid = remark.Subject.Lap;
+        // There was no calm place on the way there: then he hears of the lap behind it.
+        if (remark.Fate == Fate.HeldBack && call is LapAndPlace or Reminder && race.Now > remark.Until) _words ??= _last is { Loss.IsSlip: true } once ? once with { Loss = null, Teaches = false } : _last;
+        if (call == Reminder && _tip is { } next) next.IsReminded = true;
+        if (remark.Fate != Fate.Said) return;
+        if (call is LapAlone or LapAndPlace or LapAndNews or LapAndLeaders) _last = null;
+        // Right behind the line, where the words about the lap have waited for it: now they are old news.
+        if (call == Better) _words = null;
+        if (_tip is { } tip)
+        {
+            if (call is Reminder || (call is LapAndPlace && remark.Subject.Lap is { Loss.IsSlip: false })) tip.SaidAt = race.Now;
+            if (call is Better or Same or TooMuch) tip.JudgedOn = number;
+            // With the lap he has heard already what to do there, and it is not far.
+            tip.IsReminded |= call == LapAndPlace && remark.Subject.Lap is { Again: true, Later: false } && SecondsTo(race, tip.Brakes) < RemindFrom;
+        }
         if (call is LapAndPlace or ToTheLeaders) _toldPlace = number;
         if (call is ToTheLeaders or LapAndLeaders) (_toldLeaders, _toldPlaces) = (number, _places);
         if (call is not (LapAlone or LapAndPlace or LapAndNews or LapAndLeaders)) return;

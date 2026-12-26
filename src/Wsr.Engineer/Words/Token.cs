@@ -22,7 +22,7 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
             else if (char.IsLetter(text[at])) Word(text, ref at, lexicon, tokens);
             else
             {
-                if (",;.:!?()%°#+/\u2026\u2013\u2014\u2192".Contains(text[at], StringComparison.Ordinal) || (text[at] == '-' && Digit(text, at + 1)))
+                if (",;.:!?()%°#+/\u2026\u2013\u2014".Contains(text[at], StringComparison.Ordinal) || (text[at] == '-' && Digit(text, at + 1)))
                     tokens.Add(new Token(TokenKind.Mark, text[at].ToString(), at, at + 1));
                 at++;
             }
