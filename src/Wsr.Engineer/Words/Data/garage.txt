@@ -533,7 +533,7 @@ pt-PT any  Entendido. Digo-te quando entrares.
 pt-PT any  Está bem, deixo tudo pronto para quando entrares.
 pt-PT any  Certo. Entra e mudamos.
 es    any  Bien. Entra cuando quieras, ya tengo lo siguiente.
-es    any  Recibido. Te digo cuando entres.
+es    any  Recibido. Te lo digo cuando entres.
 es    any  Está bien, te lo preparo para cuando entres.
 es    any  De acuerdo. Entra y lo cambiamos.
 ?
