@@ -46,7 +46,7 @@ public sealed class OverlayStyle
         Key = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.22f));
         Hero = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.85f));
         // Never less than two pixels: with one the last letters touch the edge, and the coloured part of a side bar is gone.
-        Unit = Math.Max(2, (int)MathF.Round(size / 5f * look.Padding));
+        (Unit, SignUnit) = (Math.Max(2, (int)MathF.Round(size / 5f * look.Padding)), Math.Max(2, (int)MathF.Round(size / 5f)));
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
         (ValueHeight, LabelHeight) = (HeightOfRow(size * roomy, Key), HeightOfRow(Label.Size * roomy, Label));
         // What fills any size has more rows in more room, and not higher ones.
@@ -82,8 +82,10 @@ public sealed class OverlayStyle
     public SizedFont Hero { get; }
     /// <summary>All spaces are one, two or three of these.</summary>
     public int Unit { get; }
+    /// <summary>The same without the space that he wants around things: for signs that belong to a number. They would cover it.</summary>
+    public int SignUnit { get; }
     /// <summary>The thinnest line, and the smallest gap. It grows with everything else: one pixel is a hair on a large overlay.</summary>
-    public int Hair => Math.Max(1, Unit / 3);
+    public int Hair => Math.Max(1, SignUnit / 3);
     public int RowHeight { get; }
     public int HeaderHeight { get; }
     /// <summary>A row and a heading without the air that the driver has given them. What belongs to a number, like a line under it, stays close to it, and a sign with a word keeps its shape.</summary>

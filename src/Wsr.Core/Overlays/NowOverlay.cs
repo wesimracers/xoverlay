@@ -324,7 +324,8 @@ public sealed class NowOverlay : Overlay
         var left = TextLeft(style, line);
         left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
         var font = Wide(style.Value, small) <= right - left ? style.Value : style.Label;
-        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), font), small, font, tint ?? theme.Label);
+        // The sign has said it already.
+        if (Wide(font, small) <= right - left) list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), font), small, font, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);

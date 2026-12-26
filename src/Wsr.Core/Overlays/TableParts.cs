@@ -111,6 +111,10 @@ public static class TableParts
         Tag(list, style, cell, text, fill, ink);
     }
 
+    /// <summary>The sign of a driver whom he has marked, at the left edge of his row.</summary>
+    public static void Marked(DisplayList list, OverlayStyle style, int y) =>
+        list.Text(new Box(style.BarWidth, y, Math.Max(2 * style.Unit, (int)MathF.Ceiling(style.ValueBold.Measure("!"))), style.RowHeight), "!", style.ValueBold, style.Theme.Caution, TextAlign.Center);
+
     /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet. The game's own letter wins when it has one.</summary>
     public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark, Rgba quiet)
     {
@@ -126,7 +130,7 @@ public static class TableParts
     public static Box Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
     {
         if (trust == Trust.Unknown) text = Format.Missing;
-        var about = trust == Trust.Estimated ? (int)MathF.Ceiling(style.Value.Measure("~")) + (style.Unit / 4) : 0;
+        var about = trust == Trust.Estimated ? (int)MathF.Ceiling(style.Value.Measure("~")) + (style.SignUnit / 4) : 0;
         font = Fitting(style, text, cell.Width - about, font ?? style.Value);
         var width = (int)MathF.Ceiling(font.Measure(text));
         var left = align switch { TextAlign.Left => cell.X + about, TextAlign.Center => cell.X + ((cell.Width + about - width) / 2), _ => cell.Right - width };

@@ -133,6 +133,40 @@ public sealed class DrawingTests
         }
     }
 
+    /// <summary>The window repaints only what has changed, and long flat parts are painted another way than slopes.</summary>
+    [Fact]
+    public void A_curve_that_is_painted_in_pieces_is_the_same_as_in_one_go()
+    {
+        var random = new Random(4);
+        using var whole = new Surface(180, 60);
+        using var pieces = new Surface(180, 60);
+        for (var i = 0; i < 300; i++)
+        {
+            var (values, thickness, color) = (new byte[random.Next(1, 170)], i % 4 == 0 ? 0 : 1 + (random.NextSingle() * 8), new Rgba(i % 3 == 0 ? 0x70FF8040u : 0xFF40C0FFu));
+            // Flat for a while, a jump, a slope.
+            for (var (x, now, step) = (0, random.Next(256), 0); x < values.Length; x++)
+            {
+                if (random.Next(12) == 0) (now, step) = (random.Next(3) == 0 ? random.Next(256) : now, random.Next(3) == 0 ? 0 : random.Next(-9, 10));
+                values[x] = (byte)(now = Math.Clamp(now + step, 0, 255));
+            }
+            var box = new Box(5, 3, values.Length, 50);
+            foreach (var surface in (Surface[])[whole, pieces]) surface.Erase(surface.Bounds, Rgba.Rgb(0x203040));
+            whole.Trace(box, values, thickness, color);
+            for (var x = 0; x < pieces.Width;)
+            {
+                var wide = random.Next(1, 60);
+                foreach (var half in (Box[])[new(x, 0, wide, 31), new(x, 31, wide, 29)])
+                {
+                    pieces.Clip = half;
+                    pieces.Trace(box, values, thickness, color);
+                }
+                x += wide;
+            }
+            pieces.Clip = pieces.Bounds;
+            for (var y = 0; y < whole.Height; y++) Assert.True(whole.Row(y).SequenceEqual(pieces.Row(y)), $"curve {i}, {thickness} thick, row {y}");
+        }
+    }
+
     private static DisplayList Picture(string time)
     {
         var list = new DisplayList();

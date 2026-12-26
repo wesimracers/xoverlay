@@ -118,7 +118,7 @@ public sealed class TyresOverlay : Overlay
         list.Fill(cell, Rgba.Rgb(heat switch { -2 => 0x1F5FBF, -1 => 0x1E3A5C, 1 => 0x8A5A00, 2 => 0xC62828, _ => 0x1F2630 }), style.Unit * 0.4f);
         list.Text(cell, text, heat == 0 ? style.Value : style.ValueBold, theme.Key, TextAlign.Center);
         if (heat == 0) return;
-        var (size, count) = (Math.Max(5, style.Unit * 2), Math.Abs(heat));
+        var (size, count) = (Math.Max(5, style.SignUnit * 2), Math.Abs(heat));
         var left = cell.X + ((cell.Width - (count * size)) / 2);
         for (var i = 0; i < count; i++)
             list.Shape(new Box(left + (i * size), heat > 0 ? cell.Y - (size / 4) : cell.Bottom - (size * 3 / 4), size, size), heat > 0 ? Shapes.TriangleUp : Shapes.TriangleDown, theme.Key);

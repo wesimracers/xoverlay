@@ -243,8 +243,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
                 case User32.WM_ERASEBKGND: return 1;
                 case User32.WM_SETCURSOR when Open.TryGetValue(handle, out var pointed) && (pointed.Frames ?? pointed).ShowCursor(): return 1;
                 case User32.WM_CLOSE when Open.TryGetValue(handle, out var asked):
-                    // Windows would take away this window alone, and the app would go on with a hole in its picture.
-                    asked.AskedToEnd?.Invoke();
+                    // Windows would take away this window alone, and the app would go on with a hole in its picture. While he arranges them frame and name lie on top, so they are the ones that are asked.
+                    (asked.Frames ?? asked).AskedToEnd?.Invoke();
                     return 0;
                 case User32.WM_PAINT when Open.TryGetValue(handle, out var window):
                     var dc = User32.BeginPaint(handle, out var paint);

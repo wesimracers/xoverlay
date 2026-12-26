@@ -363,12 +363,18 @@ public sealed class OverlayHostTests
         host.Apply(new AppSettings());
         host.Edit(true, "");
         host.Step(1);
-        var (window, asked) = (User32.FindWindow("wesimracers.overlay", "wesimracers Standings"), new List<AppCommand>());
+        var asked = new List<AppCommand>();
         host.Clicked += asked.Add;
-        User32.SendMessage(window, User32.WM_CLOSE, 0, 0);
-        Assert.Equal([new AppCommand(CommandKind.Quit)], asked);
-        Assert.NotEqual(0, window);
-        Assert.Equal(window, User32.FindWindow("wesimracers.overlay", "wesimracers Standings"));
+        // While he arranges them, the one with frame and name lies on top and is asked first.
+        foreach (var title in (string[])["wesimracers Standings", "wesimracers Standings (name)"])
+        {
+            asked.Clear();
+            var window = User32.FindWindow("wesimracers.overlay", title);
+            User32.SendMessage(window, User32.WM_CLOSE, 0, 0);
+            Assert.Equal([new AppCommand(CommandKind.Quit)], asked);
+            Assert.NotEqual(0, window);
+            Assert.Equal(window, User32.FindWindow("wesimracers.overlay", title));
+        }
     }
 
     /// <summary>"When out of the car, the standing is showing unlimited cars, should still showing only the set number of cars."</summary>

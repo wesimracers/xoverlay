@@ -238,7 +238,7 @@ public sealed class StandingsOverlay : Overlay
         var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, table.ClassId));
         if (mine) TableParts.ClassBar(list, style, y, style.RowHeight, plate);
         var isMarked = !mine && context.MarkedCars.Contains(row.Car);
-        if (isMarked) list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, theme.Caution, TextAlign.Center);
+        if (isMarked) TableParts.Marked(list, style, y);
         // The heading has the colour of the class already. In its rows only the player's own car wears it.
         var cells = new CarRow(context, style, list, row.Car, driver)
         {

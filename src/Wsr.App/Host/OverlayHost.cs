@@ -383,7 +383,8 @@ internal sealed class OverlayHost : IDisposable
                 item.CloseSign();
                 continue;
             }
-            var sign = MoveSign.Around(place, item.Overlay.Spec.Title, [item.Style.ValueBold, item.Style.Label], ScreenUnder(place).Area, _taken);
+            // Like the titles of windows: all in one size, however large the overlay is.
+            var sign = MoveSign.Around(place, item.Overlay.Spec.Title, [item.Style.Sized(item.ValuePixels, 600), item.Style.Sized(item.ValuePixels * 0.76f)], ScreenUnder(place).Area, _taken);
             if (!sign.Name.IsEmpty) _taken.Add(sign.Name);
             item.ShowSign(sign, _fonts);
         }
