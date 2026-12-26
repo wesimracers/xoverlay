@@ -158,11 +158,32 @@ internal sealed partial class SetupTalk
         GoOn(race);
     }
 
-    /// <summary>The driver wants quiet: then nobody asks him how the car feels either. What he is trying already goes on.</summary>
+    /// <summary>The driver wants quiet: then nobody asks him how the car feels, and what he was led to try stays as it is without another word. Only a test that he has planned himself goes on.</summary>
     public void LeaveAlone()
     {
         _hasSpoken = true;
-        if (_asks == Asks.Feels) Close();
+        var isTrying = _test is { IsByFeel: true, Phase: not TestPhase.Done };
+        if (!_plan.IsLed && _dial is null && !isTrying) return;
+        if (isTrying) lab.Stop();
+        _next.Clear();
+        Drop("he was asked to be quiet");
+        Close();
+        LeaveDials();
+    }
+
+    /// <summary>
+    /// "Not now", "enough": it was his idea, so it ends wherever they are in it, and what is on the car stays. Only "how is it now?" is another matter: on the
+    /// track the driver has his hands full, and he is asked once more when he stands.
+    /// </summary>
+    private bool EndsLead(GarageWords words, RaceState race)
+    {
+        if (_dial is not null || words.HasComplaint) return false;
+        var isWaiting = _plan is { IsLed: true, Complaint: not null } && words.Any(Says.NotNow | Says.Enough | (_asks == Asks.Nothing ? Says.Leave : Says.None));
+        var isTrying = _test is { IsByFeel: true, Phase: TestPhase.Drive or TestPhase.Ask } test && words.Any(Says.Enough | (test.Phase == TestPhase.Drive || !race.Frame.Player.Driving ? Says.NotNow : Says.None));
+        if (!isWaiting && !isTrying) return false;
+        if (isTrying) lab.Stop();
+        EndLead(isLater: true);
+        return true;
     }
 
     private void EndLead(bool isLater)

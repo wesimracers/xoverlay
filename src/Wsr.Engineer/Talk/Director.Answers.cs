@@ -124,7 +124,8 @@ public sealed partial class Director
         if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
-        var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
+        // And "enough" right after a word about the setup is about that.
+        var isClear = heard.Kind is HeardKind.Question or HeardKind.Order || (heard.Kind == HeardKind.StopOrder && !JustHeard.StartsWith("lead.", StringComparison.Ordinal));
         if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
         {
             Reply(race);

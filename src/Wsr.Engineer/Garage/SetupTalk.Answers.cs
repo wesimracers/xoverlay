@@ -115,7 +115,7 @@ internal sealed partial class SetupTalk
             return true;
         }
         if (AnswerLate(words, race) || (_asks != Asks.Nothing && Answer(words, race))) return true;
-        if (_dial is { } dial && AnswerDial(dial, words, race)) return true;
+        if ((_dial is { } dial && AnswerDial(dial, words, race)) || EndsLead(words, race)) return true;
         // "I have 45 minutes for the setup": he wants a proof now, and what is on trial by feel is over.
         if (_test is { IsByFeel: true } && (words.Any(Says.Compare) || (words.Any(Says.Test) && !float.IsNaN(words.Minutes)))) lab.Stop();
         else if (_test is { Phase: not TestPhase.Done } test && Answer(test, words, race)) return true;

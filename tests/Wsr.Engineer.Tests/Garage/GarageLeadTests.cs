@@ -90,7 +90,6 @@ public sealed class GarageLeadTests
     [InlineData("en", "I'm busy.")]
     [InlineData("en", "Don't ask me now.")]
     [InlineData("en", "I don't want to change anything.")]
-    [InlineData("en", "Leave me alone.")]
     [InlineData("pt-BR", "Tá bom.")]
     [InlineData("pt-BR", "Tá de boa.")]
     [InlineData("pt-BR", "Tô ocupado.")]
@@ -121,9 +120,12 @@ public sealed class GarageLeadTests
     [Theory]
     [InlineData("en", "Be quiet.")]
     [InlineData("en", "Shut up.")]
+    [InlineData("en", "Leave me alone.")]
     [InlineData("pt-BR", "Fica quieto.")]
     [InlineData("pt-PT", "Está calado.")]
+    [InlineData("pt-BR", "Me deixa em paz.")]
     [InlineData("es-ES", "Cállate.")]
+    [InlineData("es-419", "Déjame en paz.")]
     public void Whoever_wants_quiet_is_not_asked_again_in_the_garage(string language, string said)
     {
         var stage = Asked(language);
@@ -137,6 +139,75 @@ public sealed class GarageLeadTests
         Assert.Single(stage.Said, call => call == "lead.ask");
         Assert.Null(stage.Lab.ForAi().Test);
     }
+
+    /// <summary>It was the engineer's idea, so it ends wherever they are in it, and nobody comes back to it in the garage.</summary>
+    [Theory]
+    [InlineData("test.when", "Not now.", "lead.fine")]
+    [InlineData("test.when", "Enough.", "lead.fine")]
+    [InlineData("lead.come-in", "Not now.", "lead.fine")]
+    [InlineData("lead.come-in", "Enough.", "lead.fine")]
+    [InlineData("lead.come-in", "Be quiet.", "radio.quiet")]
+    [InlineData("lead.why", "Not now.", "lead.done")]
+    [InlineData("lead.why", "Be quiet.", "radio.quiet")]
+    [InlineData("lead.on", "Not now.", "lead.fine")]
+    [InlineData("lead.how", "Enough.", "lead.fine")]
+    [InlineData("lead.how", "Be quiet.", "radio.quiet")]
+    public void Whoever_does_not_want_it_any_more_is_left_alone_at_every_step(string at, string said, string answer)
+    {
+        var stage = Asked();
+        LeadTo(stage, at);
+        Say(stage, said, answer);
+        var from = stage.Line.Heard.Count;
+        ComeInTwice(stage);
+        Assert.DoesNotContain(stage.Said.Skip(from), IsAboutSetup);
+        Assert.Empty(stage.Desk.Card.Steps);
+    }
+
+    /// <summary>On the track "not now" only says that he has his hands full. When he stands he has time, and when he does not want it there either, that was it.</summary>
+    [Fact]
+    public void Who_cannot_say_now_how_it_is_is_asked_once_more_when_he_stands()
+    {
+        var stage = Asked();
+        LeadTo(stage, "lead.how");
+        Say(stage, "Not now.", "radio.copy");
+        var from = stage.Line.Heard.Count;
+        stage.ComeIn();
+        Hear(stage, "lead.how", from);
+        Say(stage, "Not now.", "lead.fine");
+        from = stage.Line.Heard.Count;
+        ComeInTwice(stage);
+        Assert.DoesNotContain(stage.Said.Skip(from), IsAboutSetup);
+    }
+
+    /// <summary>He says that it pushes and does all that he is asked, up to this call.</summary>
+    private static void LeadTo(GarageStage stage, string call)
+    {
+        Say(stage, "It pushes.", "test.when");
+        if (call == "test.when") return;
+        Say(stage, "After.", "lead.come-in");
+        if (call == "lead.come-in") return;
+        stage.ComeIn();
+        Hear(stage, "lead.why");
+        if (call == "lead.why") return;
+        DoTheList(stage);
+        Hear(stage, "lead.on");
+        if (call == "lead.on") return;
+        stage.GoOut();
+        Hear(stage, call, within: 900);
+    }
+
+    private static void ComeInTwice(GarageStage stage)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            stage.Live(400);
+            stage.ComeIn();
+            stage.Live(90);
+            stage.GoOut();
+        }
+    }
+
+    private static bool IsAboutSetup(string call) => call.Split('.')[0] is "lead" or "test" or "setup";
 
     /// <summary>He may have had his hands full. In the garage he has time, and then he is left alone.</summary>
     [Fact]
@@ -814,6 +885,8 @@ public sealed class GarageLeadTests
     /// <summary>He says no word more about it when the driver does not want it, when he does not touch the dial, and when no dial helps.</summary>
     [Theory]
     [InlineData("It pushes on entry.", "Not now.", "lead.fine")]
+    [InlineData("It pushes on entry.", "Enough.", "lead.fine")]
+    [InlineData("It pushes on entry.", "Be quiet.", "radio.quiet")]
     [InlineData("It pushes on entry.", "", "")]
     [InlineData("It bottoms on the straight.", "", "feel.cockpit")]
     public void With_a_fixed_setup_he_does_not_go_on_for_ever(string said, string then, string last)

@@ -512,8 +512,8 @@ hear.asks = am | are | is | was | were | do | does | did | have | has | can
 garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct | ^ good $ | ^ great $ | ^ perfect $ | ^ ready $ | of course | please do
   | right | that works
 garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | never mind | nevermind | another time | do not bother | rather not | not really
-garage.notnow = not now | not today | ^ later $ | maybe later | another time | not in this session | not right now | i am busy | do not ask me | do not ask me now | do not ask me that | ask me later | ask me another time | leave me alone | leave me be | do not want to change anything | do not want to change it
-  | do not want to touch anything | do not want to talk | not in the mood | no setup today | no setup now
+garage.notnow = not now | not today | ^ later $ | maybe later | another time | not in this session | not right now | i am busy | do not ask me | do not ask me now | do not ask me that | ask me later | ask me another time | do not want to change anything | do not want to change it | do not want to touch anything
+  | do not want to talk | not in the mood | no setup today | no setup now
 garage.wait = another lap | give me another lap | wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
 garage.better = does not push | not pushing any more | push is gone | push has gone | no more push | less push | better | improved | improvement | nicer | good change | i like it | i like that | like it better | easier to drive | liked | prefer | better than * before | better than * first | better than * old | better than * last
   | that helped | it helped | it helps | that helps | helped a lot | it works | that works | it worked | that worked | did the trick | love it

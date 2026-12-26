@@ -491,8 +491,8 @@ hear.losing = onde estou perdendo | onde eu estou perdendo | onde estamos perden
   | coaching
 hear.target = alvo | volta alvo | referencia | a referencia | volta de referencia | a volta de referencia | compara | compare | comparar | comparado | comparando | compara me | em relacao | contra
 hear.takes = faz | fazer | freia | freiar | freando | freio | trava | travar | travo | usa | usar | marcha | que marcha | em que marcha | mudanca | que mudanca | em que mudanca | contorna | aborda | pega | faco
-hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | cala essa boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | me deixa pilotar | deixa me conduzir | cala | sossego | deixa eu dirigir | deixa eu pilotar
-  | cala boca | nao fala mais nada | nao fales mais nada | nao digas mais nada | nao diga mais nada | nao me fala mais nada | nao me digas mais nada | nao me avisa mais nada | fala menos
+hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | cala essa boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | me deixa pilotar | deixa me conduzir | cala | sossego | deixa eu dirigir | deixa eu pilotar | cala boca
+  | nao fala mais nada | nao fales mais nada | nao digas mais nada | nao diga mais nada | nao me fala mais nada | nao me digas mais nada | nao me avisa mais nada | fala menos | me deixa dirigir | me deixa guiar | deixa me guiar
 hear.talk = ja podes falar | podes falar outra vez | pode falar outra vez | pode falar de novo | pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta falando | pode voltar falando | fala ai | me mantem informado | mantem me informado | podes voltar falando
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas ouvindo | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi
 hear.noted = copiado | entendido | valeu | obrigado | beleza | ok | certo | perfeito | show | boa | sim | fechado | tranquilo | combinado | blz | obrigada | otimo | bom | legal | recebido | fixe | esta bem | joia | tudo certo
@@ -545,12 +545,12 @@ hear.asks = sera
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = sim | claro | pode ser | vamos | bora | vamos nessa | vamos la | ok | beleza | fechado | combinado | por mim | manda ver | pode | certo | perfeito | boa | esta bem | esta certo | com-certeza | quero | faz isso | faca isso | vamos a isso | é isso | bora la | pode mandar | va la | com-toda-certeza | ^ bom $
   | ^ otimo $ | ^ tranquilo $ | ^ de boa $ | ^ pronto $ | ^ forca $ | ^ manda $ | manda bala
-garage.no = nao | agora nao | hoje nao | esquece | esquece isso | ^ mais tarde $ | ^ depois $ | deixa | deixa para la | nao quero | nem pensar | fica para depois | outra hora | nao obrigado | melhor nao | agora nao quero
+garage.no = nao | agora nao | hoje nao | esquece | esquece isso | ^ mais tarde $ | ^ depois $ | deixa para la | nao quero | nem pensar | fica para depois | outra hora | nao obrigado | melhor nao | agora nao quero | ^ deixa $
 garage.long = a noite toda | a noite inteira | toda a noite | o dia todo | o dia inteiro | todo o tempo do mundo | tempo de sobra | quanto precisar | quanto voce precisar | o tempo que for preciso | sem limite | sem pressa
 # The front and the rear of his own car, and not a gap that grows.
 no-claim = foge de frente | frente foge | traseira =escapar | traseira =fugir | traseira * vezes =fugir | vezes a traseira =fugir | vezes a traseira =escapar | frente =fugir | =fugir de frente | a fugir de frente
-garage.notnow = agora nao | hoje nao | ^ mais tarde $ | ^ depois $ | fica para depois | outra hora | noutra altura | agora nao quero | estou ocupado | nao me pergunta | nao me pergunte | nao me perguntes | me pergunta depois | pergunta me depois | me deixa em paz | deixa me em paz | nao quero mexer em nada | nao quero mudar nada
-  | nao quero tocar em nada | nao quero falar | nao estou a fim | sem setup hoje
+garage.notnow = agora nao | hoje nao | ^ mais tarde $ | ^ depois $ | fica para depois | outra hora | noutra altura | agora nao quero | estou ocupado | nao me pergunta | nao me pergunte | nao me perguntes | me pergunta depois | pergunta me depois | nao quero mexer em nada | nao quero mudar nada | nao quero tocar em nada
+  | nao quero falar | nao estou a fim | sem setup hoje
 garage.wait = outra volta | espera | espera ai | calma | um momento | um segundo | um minutinho | so um segundo | so um minuto | ainda nao | deixa eu pensar | deixa-me pensar | me da
 garage.better = melhor | melhorzinho | melhorzinha | melhorou | melhorando | melhores | mais facil | gostei | ficou bom | ficou boa | mais facil de guiar | prefiro | melhor que * antes | melhor do que * antes | melhor que * primeir~ | melhor do que * primeir~ | melhor que * anterior | melhor do que * anterior | resolveu
   | deu certo | agora sim | ficou otimo | ficou otima | adorei | ^ funcionou $ | ^ isso funcionou $ | ^ funciona $
@@ -605,7 +605,7 @@ garage.after = depois | depois de acelerar | o segundo | a segunda | segundo | s
 garage.quick = rapido | rapida | rapidos | rapidas | rapidinho | direcao | varias | mais mudancas | curto | curtos
 garage.thorough = completo | completa | com calma | provar | prova | uma so | so uma | a serio | bem feito | bem feita | a fundo | uma unica | um so
 garage.keep = mantem | mantenho | mantemos | manter | fica com isso | fica com ele | fica com ela | fica com essa | fica com esse | ficamos com | fico com | ficar com | eu ficava com | deixa ficar | o novo | a nova | versao nova | nova versao | acerto novo | afinacao nova
-garage.stay = deixa assim | fica assim | deixa como esta | deixa ele assim | deixa o carro assim | mantem assim | mantem como esta | fica como esta | deixa quieto
+garage.stay = deixa assim | fica assim | deixa como esta | deixa ele assim | deixa o carro assim | mantem assim | mantem como esta | fica como esta | deixa quieto | deixa estar | deixa la
 garage.repeat = mais uma vez | de novo | outra vez | repete | repetir | repetimos | mais uma
 garage.back = como era | como estava | primeiro acerto | primeira afinacao | o anterior | a anterior | antigo | antiga | de antes | sem isso | o primeiro acerto | a primeira afinacao
 garage.undo = volta atras | volta para o primeiro | volta ao primeiro | desfaz | desfazer | tira isso | tira | deixa como antes | voltamos | voltar | volta como era | volta para o anterior | volta ao anterior | volta a anterior | fic~ com * anterior | fic~ com * primeir~ | fic~ com * antig~ | fic~ com * de antes
