@@ -607,7 +607,7 @@ public sealed class SetupLab : ITestBench
     float ITestBench.SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) =>
         FeelingBook.MeasureOf(complaint) is { } about ? (float)Judge.MeanOf(_book!.Runs.Where(run => run.Print == setup.Print), about, phase) : float.NaN;
 
-    Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, _facts, id => _steps.GetValueOrDefault(id, float.NaN));
+    Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, _facts, id => _steps.GetValueOrDefault(id, float.NaN));
 
     void ITestBench.Note(Feeling feeling, FeelingPhase phase) => Note(feeling, phase);
 
@@ -701,7 +701,7 @@ public sealed class SetupLab : ITestBench
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
             test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging)
         {
-            IsByFeel = test.IsByFeel, Number = test.Number, IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
+            IsByFeel = test.IsByFeel, IsFurther = test.IsByFeel && test.Results is [.., var last] && last.Who != test.Now && last.Who.SettingId.Length > 0 && (last.Who.SettingId, last.Who.Up) == (test.Now.SettingId, test.Now.Up), Number = test.Number, IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
             Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Also = mayTell ? test.Also : null,
             IsOnCar = test.Loaded, IsLastKept = test.IsLastKept, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],

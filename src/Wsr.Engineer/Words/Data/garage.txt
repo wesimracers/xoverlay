@@ -157,6 +157,24 @@ es    any  Entendido, {feel.what}. Cuando entres, probamos algo.
 es    any  {feel.what}, anotado. Entra y cambiamos algo.
 es    any  Bien, {feel.what}. Lo miramos cuando entres.
 
+# What has just helped, once more the same way. lead.try comes right behind it.
+[lead.further] 1
+en    any  That helped, so once more the same.
+en    any  That was the right way. Once more.
+en    any  It worked, so let's do more of it.
+pt-BR any  Ajudou, então mais uma vez o mesmo.
+pt-BR any  Era por aí mesmo. Mais uma vez.
+pt-BR any  Funcionou, então vamos fazer mais disso.
+pt-PT any  Ajudou, por isso outra vez o mesmo.
+pt-PT any  Era por aí. Mais uma vez.
+pt-PT any  Resultou, por isso vamos fazer mais disso.
+es-ES any  Ha ayudado, así que otra vez lo mismo.
+es-ES any  Era por ahí. Una vez más.
+es-ES any  Ha funcionado, así que hacemos más de eso.
+es-419 any  Ayudó, así que otra vez lo mismo.
+es-419 any  Era por ahí. Una vez más.
+es-419 any  Funcionó, así que hacemos más de eso.
+
 # One thing, in the pits: what to turn, and how far. lead.why comes right behind it.
 [lead.try] 1
 ? test.change test.clicks=1

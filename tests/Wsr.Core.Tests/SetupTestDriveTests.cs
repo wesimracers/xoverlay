@@ -33,7 +33,7 @@ public sealed class SetupTestDriveTests
 
         public Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase) => null;
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
-        public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, Facts);
+        public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, Facts);
         public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));
         public void Refuse(Contender change, Feeling complaint) => Refused.Add(change.SettingId);
         public void Check(Feeling answer, FeelingPhase phase, Evidence found) { }
@@ -667,9 +667,28 @@ public sealed class SetupTestDriveTests
         Press(test, Better);
         Assert.Equal((TestPhase.Choose, "One more", "Good now", "Take it off"), test.View() is { Answers: [var one, var two, var three] } asks ? (asks.Phase, one.Text, two.Text, three.Text) : default);
         Press(test, Better);
-        Assert.Equal((TestPhase.Load, Bar.Name, "8 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
-        Assert.Equal(["rear-bar"], test.View().ToDo.Select(item => item.Change.SettingId));
+        // It has helped, so first the same goes one step further.
+        Assert.Equal((TestPhase.Load, Wing.Name, "9 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
         Assert.Empty(_bench.Refused);
+        _bench.Load(test, test.View().Now.Sheet);
+        Run(test, 1);
+        Press(test, Same);
+        // That was one too many. The first step stays, and the next thing comes on top of it.
+        Assert.Equal((TestPhase.Load, Bar.Name, "8 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
+        Assert.Contains("rear-bar", test.View().ToDo.Select(item => item.Change.SettingId));
+        Assert.Equal(["rear-wing"], _bench.Refused);
+    }
+
+    /// <summary>"Better. No, take it off": then nobody asks for more of it.</summary>
+    [Fact]
+    public void By_feel_what_he_takes_off_again_does_not_go_further()
+    {
+        var test = BeginByFeel(Wing, Bar);
+        _bench.Load(test, Wing.Sheet);
+        Run(test, 1);
+        Press(test, Better);
+        Press(test, Worse);
+        Assert.Equal((TestPhase.Load, Bar.Name, "7 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
     }
 
     /// <summary>One list: what goes again, and what comes.</summary>

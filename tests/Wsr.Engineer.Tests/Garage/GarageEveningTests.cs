@@ -394,10 +394,10 @@ public sealed class GarageEveningTests
                     }
                     else if (stage.Drives) stage.ComeIn();
                     else stage.GoOut();
-                    var hadTold = stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
+                    var hadTold = !IsBlind(stage.Lab.ForAi().Test);
                     stage.Live(One(0.3, 2, 10, 60, 200));
                     story.AddRange(stage.Line.Heard.Skip(from).Select(heard => $"    {heard.Call.Name}: {heard.Text}"));
-                    if (!hadTold && stage.Lab.ForAi().Test is { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere })
+                    if (!hadTold && IsBlind(stage.Lab.ForAi().Test))
                         Assert.DoesNotContain(stage.Line.Heard.Skip(from).SelectMany(heard => heard.Call.Line!.Facts), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
                 }
                 Assert.True(faults.Count == 0, $"{string.Join('\n', faults)}\n{string.Join('\n', story)}");
@@ -417,6 +417,9 @@ public sealed class GarageEveningTests
         {
             Log.Written -= Read;
         }
+
+        // By feel he hears a time when he asks for it, and a while after the question also without that.
+        static bool IsBlind(TestForAi? test) => test is { Run: > 1, IsByFeel: false, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
     }
 
     [Fact]

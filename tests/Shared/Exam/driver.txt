@@ -2791,3 +2791,146 @@ q es-419 ¿Cuándo paro?
 q pt-PT Os pneus aguentam?
 + pt-PT Aguentam. Estão a 91 por cento com 14 voltas, e só faltam 15.
 - pt-PT Não, estão a 40 por cento.
+# Of others by their names, and what the race is like.
+[be-honest] G2 |
+q en  Be honest, is my race pace any good?
+q pt  Fala sério, meu ritmo é bom?
++ en  It's decent. 51.5 on average puts you with Moreau, Silva and Tanaka, and they're P3 to P7. The leader's a second faster, that's another league. What kills you is not the pace but the 22 points.
++ pt-BR É bom. 51,5 de média te coloca com o Moreau, o Silva e o Tanaka, que são P3 a P7. O líder é mais de um segundo mais rápido, isso é outra liga. O que te mata não é o ritmo, são os 22 pontos.
+[pass-plan] G2 |
+q en  How do I pass García without a mess?
+q pt  Como passo o García sem confusão?
++ en  Let him go into turn 7 alone, get on the throttle before him and pull out on the straight. If you're not alongside by the braking point, stay behind. He's half a second slower, so there'll be another chance every lap.
++ pt-BR Deixa ele entrar sozinho na 7, acelera antes dele e sai do vácuo na reta. Se não estiver do lado na freada, fica atrás. Ele é meio segundo mais lento, então toda volta tem outra chance.
+[kerbs] G2 |
+q en  Which kerbs can I use?
+q pt  Que zebras eu posso usar?
++ en  The flat ones on the exits, always. The high ones inside only with two wheels and never with the throttle down. In turn 2 none at all today, that's where you've gone off already.
++ pt-BR As baixas de saída, sempre. As altas por dentro só com duas rodas e nunca acelerando. Na curva 2 nenhuma hoje, foi ali que você já saiu.
+[numbers-please] G2 |
+q en  Give me the numbers: fuel, tyres, gaps.
+q pt  Me dá os números: combustível, pneu, diferenças.
++ en  Fuel for 17 laps, tyres with 15 laps on them. García 1.1 up, Popescu 8.3 down.
++ pt-BR Combustível pra 17 voltas, pneu com 15. García a 1,1, Popescu a 8,3.
+- en  Fuel for 17 laps, tyres with 6 laps on them. García 1.1 up, Popescu 8.3 down.
+- pt-BR Combustível pra 9 voltas, pneu com 15.
+[svensson] G2 |
+q en  Who's last and how far back?
+q pt  Quem é o último e a que distância?
++ en  Svensson, 12.7 behind you. You're only three places from there yourself, so keep it clean.
++ pt-BR O Svensson, 12,7 atrás de você. Você mesmo está só três posições na frente dele, então faz tudo limpo.
+- en  Svensson, 30 behind you.
+[moreau-far] G2 |
+q en  Moreau's my friend, how's he doing?
+q pt  O Moreau é meu amigo, como ele tá?
++ en  P3, 18 seconds up the road, and doing the same times as you. He's 13 behind Keller, so he's having a quiet afternoon.
++ pt-BR P3, 18 segundos na frente, virando igual a você. Tá 13 atrás do Keller, então a tarde dele é tranquila.
+- en  P5, 18 seconds up the road.
+- pt-BR P3, 9 segundos na frente.
+[silva-novak] G2 |
+q en  What's the fight behind Moreau?
+q pt  E a briga atrás do Moreau?
++ en  Silva's 3 seconds behind him, then Novák and O'Neil within two tenths of each other, and Tanaka two seconds after them. Novák is the quick one there with a 1:50.7.
++ pt-BR O Silva tá 3 segundos atrás dele, depois o Novák e o O'Neil separados por um décimo, e o Tanaka dois segundos atrás. O Novák é o rápido ali, com 1:50,7.
+[one-stop-risk] G2 |
+q en  Can the one-stop go wrong?
+q pt  A estratégia de uma parada pode dar errado?
++ en  Only if you use more than 3 litres a lap from there on, or if there's a long yellow at the wrong time. We have two or three laps of margin. If it gets tight I tell you before the last ten laps, when you ask.
++ pt-BR Só se você gastar mais de 3 litros por volta dali em diante, ou se tiver um amarelo longo na hora errada. A gente tem duas ou três voltas de margem.
+[keller-why] G2 |
+q en  Keller did the fastest lap and still loses?
+q pt  O Keller fez a melhor volta e mesmo assim perde?
++ en  Yes, a 1:49.0, but only once. On average he does 50.4 and Costa 50.2, and Costa has 3.8 on him.
++ pt-BR É, 1:49,0, mas só uma vez. Na média ele vira 50,4 e o Costa 50,2, e o Costa tem 3,8 sobre ele.
+[why-equal] H1 |
+q en  We're all doing the same times, how do I get by?
+q pt  Tá todo mundo virando igual, como eu passo?
++ en  With tyres and brakes, not with pace. Take it easy for three laps, let the fronts cool, and then put the pressure on when he slides. He has the same 6 laps on his tyres as you. And with a GTP coming through, whoever loses less wins a second for free.
++ pt-BR Com pneu e freio, não com ritmo. Pega leve por três voltas, deixa a dianteira esfriar, e pressiona quando ele começar a escorregar. Ele tem as mesmas 6 voltas de pneu que você.
+[quali-vs-race] H1 |
+q en  Is this better than qualifying?
+q pt  Tá melhor que a classificação?
++ en  One place worse: sixth on the grid, seventh now. But the time's similar and it's lap 7 of 17.
++ pt-BR Uma posição pior: sexto no grid, sétimo agora. Mas o tempo é parecido, e é a volta 7 de 17.
+[mixed-class] L1 |
+q en  Is the car behind me in my class?
+q pt  O carro atrás de mim é da minha classe?
++ en  Yes, that's Dubois, P7 in class, 2.3 back. Overall you're 14th, the faster classes are all ahead right now.
++ pt-BR É sim, é o Dubois, P7 na classe, 2,3 atrás. No geral você é décimo quarto, as classes mais rápidas estão todas na frente agora.
+- en  Yes, that's Dubois, P7 in class, 6 back.
+[energy-vs-him] L1 |
+q en  Does García have the same energy problem?
+q pt  O García tem o mesmo problema de energia?
++ en  Everybody has it, he's done the same 15 laps. I can't see his number, but if he's no better at saving than you he stops within the same window.
++ pt-BR Todo mundo tem, ele fez as mesmas 15 voltas. O número dele eu não vejo, mas se ele não economiza mais que você, para na mesma janela.
+[rain-now] L1 |
+q en  Rain's getting worse or better?
+q pt  A chuva tá piorando ou melhorando?
++ en  Worse for now. The track's getting wetter and cooler, and it should go on for about 25 minutes.
++ pt-BR Por enquanto piorando. A pista tá ficando mais molhada e mais fria, e deve durar uns 25 minutos.
+- en  Better, the track's drying.
+- pt-BR Melhorando, a pista tá secando.
+[costa-behind] L2 |
+q en  Costa's on my bumper.
+q pt  O Costa tá no meu para-choque.
++ en  Three tenths, and he's four tenths a lap quicker. He gets by this lap or next, and you've got your drive-through anyway. Don't let it cost you a wing.
++ pt-BR Três décimos, e ele é quatro décimos por volta mais rápido. Passa nesta volta ou na próxima, e você tem o drive-through mesmo. Não perde a asa por isso.
+- en  He's three seconds back, relax.
+- pt-BR Ele tá três segundos atrás, calma.
+[pit-now-n1] N1 |
+q en  Is it a good moment for my stop?
+q pt  É um bom momento pra minha parada?
++ en  Not yet. You'd come out in the middle of Müller's group. Wait until you've got 12 seconds on García, that's three or four laps, and you've fuel for eight.
++ pt-BR Ainda não. Você voltaria no meio do grupo do Müller. Espera uns 3 ou 4 giros, combustível tem pra oito voltas.
+- en  Yes, you've only got fuel for one lap.
+[slow-lap-g4] G4 |
+q en  2:52?! What was that?
+q pt  2:52?! O que foi isso?
++ en  Your stop. A normal lap's 1:51, so the whole thing cost you about a minute. Now you've got new tyres and almost enough fuel to the end.
++ pt-BR A sua parada. Uma volta normal é 1:51, então custou mais ou menos um minuto. Agora você tem pneu novo e quase todo o combustível que precisa.
+[places-back] G4 |
+q en  Do I get my places back?
+q pt  Eu recupero minhas posições?
++ en  Two for sure when Novák and Popescu stop, that makes P6. O'Neil you can take yourself. Beyond that Silva's 12 seconds away.
++ pt-BR Duas com certeza quando o Novák e o Popescu pararem, aí é P6. O O'Neil você passa na pista. Depois disso o Silva tá a 12 segundos.
+- pt-BR O Silva tá a 5 segundos.
+[wet-tyre-worn] G3 |
+q en  These wets are finished!
+q pt  Esses pneus de chuva acabaram!
++ en  18 laps on a drying track, of course they are. Box for slicks this lap if you ask me: that's six seconds a lap, and there's fuel for two laps only anyway.
++ pt-BR 18 voltas numa pista secando, claro. Por mim entra já pra pneu liso: são seis segundos por volta, e só tem combustível pra duas voltas mesmo.
+- en  They've only done 5 laps, they're fine.
+- pt-BR Eles só têm 5 voltas, tão bons.
+[bad-luck] G6 |
+q en  Why did they give me a black flag?
+q pt  Por que me deram bandeira preta?
++ en  Incident points: you're on 27, and 25 was the limit. That's a drive-through or a stop in your box, then you're clean until 35.
++ pt-BR Pontos de incidente: você tem 27, e o limite era 25. É passar pelo box, e depois disso você tá limpo até 35.
+- en  Because you were too fast in the pit lane. You're on 9 points.
+[finish-how] H2 |
+q en  I'm on the podium?!
+q pt  Eu tô no pódio?!
++ en  P3, yes! Half a lap, nobody behind you can reach you. Bring it home.
++ pt-BR P3, isso! Meia volta, e ninguém de trás te alcança. Traz pra casa.
+- en  P3, yes! Popescu's six tenths behind, careful.
+- pt-BR Não, você é P5.
+[lead-lap-time] G1 |
+q en  What do I need to do per lap?
+q pt  Que tempo eu preciso fazer?
++ en  2:03s are enough, Moreau does the same. Once the line's dry everybody drops to 1:57, so watch the first one who goes on slicks.
++ pt-BR 2:03 basta, o Moreau vira igual. Quando a linha secar, todo mundo cai pra 1:57, então fica de olho no primeiro que colocar liso.
+[t1-tyres] T1 |
+q en  Are these tyres still good for a quick lap?
+q pt  Esse pneu ainda serve pra uma volta rápida?
++ en  They've done 7 laps or so, the best is gone but there's one lap in them. Cool them half a lap, then go.
++ pt-BR Já fizeram umas 7 voltas, o melhor já foi, mas ainda tem uma volta aí. Esfria meia volta e vai.
+[es-nueve] G2 |
+q es-ES ¿Quién es el más rápido en pista?
++ es-ES Keller tiene la vuelta rápida, 1:49,0, pero Costa es el más constante: 50,2 de media. Tú haces 51,5.
+[es-diez] G4 |
+q es-419 ¿Quiénes faltan por parar?
++ es-419 Novák, el líder, y Popescu, que va cuarto. Los demás ya pararon, como tú.
+[ptpt-sete] L1 |
+q pt-PT Como está a chuva?
++ pt-PT Está a piorar por agora: a pista fica cada vez mais molhada. Deve durar uns 25 minutos.
+- pt-PT Está a melhorar, a pista está a secar.

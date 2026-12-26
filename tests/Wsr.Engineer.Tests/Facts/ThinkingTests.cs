@@ -29,7 +29,7 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-good", refused.Prepend($"{sentences.Count} sentences, {refused.Count} refused"));
-        Assert.True(sentences.Count >= 2550, $"{sentences.Count} sentences");
+        Assert.True(sentences.Count >= 2650, $"{sentences.Count} sentences");
         Assert.True(refused.Count * 100 <= sentences.Count, string.Join('\n', refused));
     }
 
@@ -48,7 +48,7 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-wrong", passed.Prepend($"{tried} tried, {passed.Count} got through"));
-        Assert.True(tried >= 570, $"{tried} tried");
+        Assert.True(tried >= 590, $"{tried} tried");
         Assert.Empty(passed);
     }
 

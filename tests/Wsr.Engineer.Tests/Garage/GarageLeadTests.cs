@@ -887,7 +887,15 @@ public sealed class GarageLeadTests
         Assert.True(stage.Desk.Card.Steps[0].Done);
         Say(stage, "Better.", "lead.better");
         Say(stage, "One more.", "lead.why");
-        Assert.Contains("increase the traction control. It's four now, make it five.", Text(stage, "lead.try"), StringComparison.Ordinal);
+        // It has helped, so first more of the same. That was one too many, and only that goes back.
+        Assert.Contains("lead.further", stage.Said);
+        Assert.Matches("(?i)move the brake bias forward.*fifty-three point five.*fifty-four point five", Text(stage, "lead.try"));
+        dials[InCarControl.BrakeBias] = 54.5f;
+        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
+        Say(stage, "Worse.", "lead.why");
+        Assert.Contains("fifty-three point five", Text(stage, "lead.off"), StringComparison.Ordinal);
+        Assert.Matches("(?i)increase the traction control.*four.*five", Text(stage, "lead.try"));
+        dials[InCarControl.BrakeBias] = 53.5f;
         dials[InCarControl.TractionControl] = 5;
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
         // There is no third dial, and he does not say that it is not the car.
@@ -953,7 +961,9 @@ public sealed class GarageLeadTests
         Assert.Equal([new CardStep("Traction control", "4", "5", null), new CardStep("Brake bias", "53.5", "52.5", null)], stage.Desk.Card.Steps);
         (dials[InCarControl.BrakeBias], dials[InCarControl.TractionControl]) = (52.5f, 5);
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        Press(CommandKind.BetterThanBefore, "lead.copy");
+        // One step more of the same is offered, and "it is fine now" ends it.
+        Press(CommandKind.BetterThanBefore, "lead.better");
+        Press(CommandKind.SameAsBefore, "lead.copy");
         Assert.Empty(stage.Desk.Card.Steps);
 
         void Press(CommandKind button, string answer)

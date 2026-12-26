@@ -66,7 +66,7 @@ internal static class Recipes
             wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
-        return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && (!pair.Line.Meaning.Id.EndsWith("-ride-height", StringComparison.Ordinal) || MayGoDown(sheet, EndOf(pair.Line.Meaning.Id), car)))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
+        return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && MayGo(sheet, pair.Line.Meaning.Id, -1, car))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
@@ -102,6 +102,12 @@ internal static class Recipes
             else if (HeightOf(sheet, end) is { } now && AimAt(sheet, now, now.Number + (height * SetupReader.PerMillimetre(now.Unit))) is { } aim) changes.Add(aim with { Words = "keeps the balance" });
         }
     }
+
+    /// <summary>The same change on another setup, or once more on top of itself. Null when it is at its end there, or would be too low.</summary>
+    public static Contender? OnTopOf(Contender change, SetupSheet sheet, CarFacts? car, Func<string, float>? learned = null) =>
+        MayGo(sheet, change.SettingId, change.Up, car) ? Make(sheet, change.SettingId, change.Up, car, learned) : null;
+
+    private static bool MayGo(SetupSheet sheet, string id, int up, CarFacts? car) => up > 0 || !id.EndsWith("-ride-height", StringComparison.Ordinal) || MayGoDown(sheet, EndOf(id), car);
 
     /// <summary>
     /// A car that is lower than the rules allow does not leave the garage, and most setups have the front as low as it may be. So nobody is told to lower it where the

@@ -56,11 +56,13 @@ internal sealed partial class SetupTalk
             LeaveDials();
             return;
         }
+        var isFurther = _dial is { State: DialState.Liked, Turn.Change.SettingId: var liked } && liked == next.Change.SettingId;
         _dialsTried.Add((complaint, next.Change.SettingId));
         _dial = new DialTrial(next, back, DialState.Told, LapsOf(race));
         var (what, why) = (("lead.try", Sheet().Dial(next)), ("lead.why", Sheet().Add("run", ToFeel, FactKind.Laps).Block("feel").Word("helps", "against_" + GarageFacts.NameOf(complaint))));
-        if (back is null) Say(what, why);
-        else Say(("lead.off", TurnedBack(back)), what, why);
+        if (back is not null) Say(("lead.off", TurnedBack(back)), what, why);
+        else if (isFurther) Say(("lead.further", Sheet("lead")), what, why);
+        else Say(what, why);
     }
 
     private FactSheet TurnedBack(DialTurn back) => float.IsNaN(back.From) ? Sheet("lead").Word("on", "dial") : Sheet("lead").Word("on", "dial").Setting("back_to", GarageFacts.OnTheDial(back.From));
@@ -105,8 +107,17 @@ internal sealed partial class SetupTalk
     /// <summary>Better, the same or worse, with words or with a button.</summary>
     private void JudgeDial(DialTrial dial, Feeling feels, RaceState race)
     {
-        if (feels != Feeling.Better) TurnNext(race, dial.Turn);
-        else if (DialsLeft(race).Any())
+        var tried = (_plan.Complaint!.Value, dial.Turn.Change.SettingId);
+        if (feels != Feeling.Better)
+        {
+            // "Better. No, take it off."
+            _dialsTried.Add(tried);
+            TurnNext(race, dial.Turn);
+            return;
+        }
+        // What has helped goes one step further before another dial is tried.
+        _dialsTried.Remove(tried);
+        if (DialsLeft(race).Any())
         {
             _dial = dial with { State = DialState.Liked, Since = LapsOf(race), AskedAt = race.Now };
             Say("lead.better");

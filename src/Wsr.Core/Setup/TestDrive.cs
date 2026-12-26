@@ -361,6 +361,8 @@ internal sealed class TestDrive
             _liked[trial] = _liked.GetValueOrDefault(trial) + (answer == Feeling.Same ? 0 : answer == Feeling.Better == (Now == trial) ? 1 : -1);
         }
         if (Now == trial && first is not null) SeeWhetherItHelped(trial, first);
+        // What has helped by feel goes one step further before anything else is tried.
+        if (_isByFeel && _answer == Feeling.Better && trial.SettingId.Length > 0 && _bench.OnTopOf(trial, _driven[trial].Sheet) is { } further) _turns.Insert(0, further);
         To(TestPhase.Choose);
         // What he does not feel to be better goes, and the next one comes.
         if (_isByFeel && _answer != Feeling.Better) Choose(CommandKind.WorseThanBefore);
@@ -419,7 +421,11 @@ internal sealed class TestDrive
             return;
         }
         if (choice == CommandKind.BetterThanBefore) BuildOn(trial);
-        else if (_isByFeel) _bench.Refuse(trial, _complaint);
+        else if (_isByFeel)
+        {
+            _bench.Refuse(trial, _complaint);
+            _turns.RemoveAll(who => (who.SettingId, who.Up) == (trial.SettingId, trial.Up));
+        }
         // From something new the way back comes first; from the way back this one is finished with.
         else if (Now == _first) _turns.RemoveAll(who => who == trial);
         GoOn();

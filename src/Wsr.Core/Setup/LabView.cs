@@ -121,6 +121,8 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public IReadOnlyList<SettingChange>? Also { get; init; } = [];
     /// <summary>What shall be driven is on the car, in the end what he keeps.</summary>
     public bool IsOnCar { get; init; }
+    /// <summary>By feel: the same that has just helped, one step more.</summary>
+    public bool IsFurther { get; init; }
     /// <summary>What was tried last is what he goes on with.</summary>
     public bool IsLastKept { get; init; }
     /// <summary>The last lap was driven with another setup than the one that was asked for.</summary>
