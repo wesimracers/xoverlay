@@ -25,10 +25,6 @@ internal sealed class GarageDriver(GarageStage stage)
     public string Origin { get; init; } = "It's my own.";
     /// <summary>He only uses the four buttons for tests, and "yes" and "no".</summary>
     public bool ByButtons { get; init; }
-    /// <summary>He says that he wants to test. Else he drives, and waits for what the engineer brings.</summary>
-    public bool Tests { get; init; } = true;
-    /// <summary>What he says to "one more thing, or is it fine now?" by the number of the question. One more when nothing is said here.</summary>
-    public Dictionary<int, string> Contents { get; init; } = [];
     /// <summary>Seconds a lap that he can feel, and how often he is wrong about it.</summary>
     public float Feels { get; init; } = 0.12f;
     public float Wrong { get; init; } = 0.1f;
@@ -42,7 +38,6 @@ internal sealed class GarageDriver(GarageStage stage)
     public string Talk => _talk.ToString();
     public int Outs { get; private set; }
     public int Asked { get; private set; }
-    public int Wanted { get; private set; }
     /// <summary>The names of the calls he has heard.</summary>
     public IEnumerable<string> Calls => stage.Line.Heard.Select(heard => heard.Call.Name);
 
@@ -50,25 +45,19 @@ internal sealed class GarageDriver(GarageStage stage)
     /// <param name="until">Somebody else wants to go on from here.</param>
     public GarageDriver Evening(double minutes, Func<bool>? until = null)
     {
-        if (Tests && stage.Lab.ForAi().Test is null && !stage.Said.Contains("setup.time"))
-        {
-            stage.Live(3);
-            Answer("I want to test something.", CommandKind.Confirm);
-        }
-        else if (!Tests && !stage.Drives && stage.Laps.Count == 0) Drive();
         for (var end = stage.Now + (minutes * 60); stage.Now < end;)
         {
             if (until?.Invoke() == true) return this;
             if (Listen() is { } call)
             {
                 React(call);
-                if (call is "setup.later" or "setup.no-time" or "setup.none" or "lead.fine") return this;
+                if (call is "setup.later" or "setup.no-time" or "setup.none") return this;
                 // At the end he may have to put on the car again what he keeps: that is said behind it.
-                if (call is "test.done" or "lead.done") end = Math.Min(end, stage.Now + 20);
+                if (call == "test.done") end = Math.Min(end, stage.Now + 20);
             }
             else stage.Live(0.5);
         }
-        if (Calls.LastOrDefault() is not ("test.done" or "test.trust" or "lead.done")) Note("(The time is over.)");
+        if (Calls.LastOrDefault() is not ("test.done" or "test.trust")) Note("(The time is over.)");
         return this;
     }
 
@@ -107,27 +96,7 @@ internal sealed class GarageDriver(GarageStage stage)
     {
         switch (call)
         {
-            case "lead.ask":
-                // "The rear stepped out three times. Do you feel it too?" With the buttons the front and "yes" are the same one.
-                var isLoose = Complaint.Contains("rear", StringComparison.Ordinal);
-                var isMeasured = stage.Line.Heard[_heard - 1].Call.Facts.Facts.Any(fact => fact.Path == "lead.corners");
-                Answer(!isMeasured ? Complaint : isLoose ? "Yes." : "No.", isMeasured == isLoose ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore);
-                break;
-            case "lead.come-in" or "lead.off" or "lead.copy" when stage.Drives: ComeIn(); break;
-            case "lead.why": Work(); break;
-            case "lead.still":
-                stage.Live(240);
-                ComeIn();
-                break;
-            case "lead.on": Drive(); break;
-            case "lead.how": Answer(Feeling(out var feels), feels); break;
-            case "lead.better":
-                Wanted++;
-                var content = Contents.GetValueOrDefault(Wanted, "One more.");
-                Answer(content, content == "One more." ? CommandKind.BetterThanBefore : CommandKind.SameAsBefore);
-                break;
-            case "lead.done" when stage.Desk.Card.Steps.Count > 0: DoTheList(); break;
-            case "setup.time" or "setup.heard" or "setup.time-short": Answer($"About {Minutes} minutes.", CommandKind.NextTestStep); break;
+            case "setup.open" or "setup.time" or "setup.heard" or "setup.time-short": Answer($"About {Minutes} minutes.", CommandKind.NextTestStep); break;
             case "setup.complaint": Answer(Complaint, CommandKind.BetterThanBefore); break;
             case "test.when":
                 if (IsBefore is { } before) Answer(before ? "Before." : "After.", before ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore);
@@ -135,6 +104,7 @@ internal sealed class GarageDriver(GarageStage stage)
                 break;
             case "setup.origin": Answer(Origin, Origin.Contains("own", StringComparison.Ordinal) ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore); break;
             case "setup.offer": Answer(Offer, Offer.StartsWith("Quick", StringComparison.Ordinal) ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore); break;
+            case "feel.data": Answer("Yes.", CommandKind.Confirm); break;
             case "test.first-run" or "test.ready": Drive(); break;
             case "test.change" or "test.back" or "test.load": Work(); break;
             case "test.wrong":
@@ -167,8 +137,6 @@ internal sealed class GarageDriver(GarageStage stage)
         ["Quick."] = ["Testes rápidos.", "Testes rápidos.", "Pruebas rápidas.", "Pruebas rápidas."], ["One, properly."] = ["Uma só, direito.", "Uma só, a sério.", "Una sola, bien.", "Una sola, bien."],
         ["Yes."] = ["Sim.", "Sim.", "Sí.", "Sí."], ["Keep it."] = ["Fica com ele.", "Fica com ela.", "Me lo quedo.", "Me lo quedo."], ["Once more."] = ["Mais uma vez.", "Mais uma vez.", "Otra vez.", "Otra vez."],
         ["Go back."] = ["Volta pro anterior.", "Volta à anterior.", "Vuelve al anterior.", "Vuelve al anterior."], ["OK, go back."] = ["Tá, volta.", "Está bem, volta atrás.", "Vale, volvemos.", "Dale, volvamos."],
-        ["I want to test something."] = ["Quero testar alguma coisa.", "Quero testar alguma coisa.", "Quiero probar algo.", "Quiero probar algo."], ["One more."] = ["Mais uma.", "Mais uma.", "Una más.", "Una más."],
-        ["It's fine now."] = ["Já tá bom.", "Já está bom.", "Ya está bien.", "Ya está bien."], ["Not now."] = ["Agora não.", "Agora não.", "Ahora no.", "Ahora no."], ["It's fine."] = ["Tá bom.", "Está bom.", "Está bien.", "Está bien."],
         ["Better."] = ["Melhor.", "Melhor.", "Mejor.", "Mejor."], ["Worse."] = ["Pior.", "Pior.", "Peor.", "Peor."], ["Feels the same."] = ["Tá igual.", "Está igual.", "Igual.", "Igual."],
     };
 

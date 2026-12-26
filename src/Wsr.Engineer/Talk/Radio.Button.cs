@@ -66,7 +66,7 @@ public sealed partial class Radio
         /// <summary>0 to 1, NaN when the ears do not say.</summary>
         public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure => Noise.IsSure(Certainty);
+        public bool IsSure => Noise.IsSure(Text, AsHeard, Certainty);
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -210,7 +210,7 @@ public sealed partial class Radio
     {
         if (_question is not { } question) return;
         _question = null;
-        if (question.Id.Length == 0 && Book.IsOn) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
+        if (question.Id.Length == 0) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
         question.Stop.CancelSoon();
         if (question.Speech is not { Begun: false } waiting) return;
         waiting.Line?.Hush(waiting, _speaker.Heard);
@@ -315,7 +315,7 @@ public sealed partial class Radio
         _question = null;
         // A dead microphone explains all the rest.
         var isSilent = why.Code == "nothing_heard";
-        if (Book.IsOn) Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
+        Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
         else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));

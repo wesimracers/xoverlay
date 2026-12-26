@@ -13,6 +13,9 @@ internal sealed unsafe partial class Onnx : IHearingModel
 {
     /// <summary>Of the interface that this table was read from. Every later library still has it.</summary>
     private const uint Version = 17;
+    /// <summary>Places in the table, with the names that they have in onnxruntime_c_api.h.</summary>
+    private const int GetErrorMessage = 2, CreateEnv = 3, DisableTelemetryEvents = 6, CreateSession = 7, RunSession = 9, CreateSessionOptions = 10, DisableCpuMemArena = 19, SetIntraOpNumThreads = 24, SetInterOpNumThreads = 25,
+        CreateTensorWithData = 49, GetTensorMutableData = 51, GetTensorShapeElementCount = 64, GetTensorTypeAndShape = 65, CreateCpuMemoryInfo = 69, ReleaseStatus = 93, ReleaseValue = 96, ReleaseTensorTypeAndShapeInfo = 99, ReleaseSessionOptions = 100, AddSessionConfigEntry = 130;
     /// <summary>Kinds of numbers in a tensor.</summary>
     private const int Floats = 1, Longs = 7;
     /// <summary>What the writing half remembers: eight layers of 512 numbers for each piece.</summary>
@@ -36,20 +39,20 @@ internal sealed unsafe partial class Onnx : IHearingModel
         if (library == 0) throw new Win32Exception();
         var begin = ((delegate* unmanaged<void**>)NativeLibrary.GetExport(library, "OrtGetApiBase"))();
         _table = ((delegate* unmanaged<uint, void**>)begin[0])(Version);
-        fixed (byte* name = "ears"u8) Check(((delegate* unmanaged<int, byte*, out nint, nint>)_table[3])(3, name, out _environment));
+        fixed (byte* name = "ears"u8) Check(((delegate* unmanaged<int, byte*, out nint, nint>)_table[CreateEnv])(3, name, out _environment));
         // It would tell Microsoft which models run here.
-        Check(((delegate* unmanaged<nint, nint>)_table[6])(_environment));
-        Check(((delegate* unmanaged<int, int, out nint, nint>)_table[69])(0, 0, out _memory));
-        Check(((delegate* unmanaged<out nint, nint>)_table[10])(out var options));
-        Check(((delegate* unmanaged<nint, int, nint>)_table[24])(options, threads));
-        Check(((delegate* unmanaged<nint, int, nint>)_table[25])(options, 1));
+        Check(((delegate* unmanaged<nint, nint>)_table[DisableTelemetryEvents])(_environment));
+        Check(((delegate* unmanaged<int, int, out nint, nint>)_table[CreateCpuMemoryInfo])(0, 0, out _memory));
+        Check(((delegate* unmanaged<out nint, nint>)_table[CreateSessionOptions])(out var options));
+        Check(((delegate* unmanaged<nint, int, nint>)_table[SetIntraOpNumThreads])(options, threads));
+        Check(((delegate* unmanaged<nint, int, nint>)_table[SetInterOpNumThreads])(options, 1));
         // Else it keeps all the memory that its longest sound has needed.
-        Check(((delegate* unmanaged<nint, nint>)_table[19])(options));
+        Check(((delegate* unmanaged<nint, nint>)_table[DisableCpuMemArena])(options));
         // Its threads would go on running for a while after every answer, in case that another question comes. Beside a game they have to stop.
-        fixed (byte* key = "session.intra_op.allow_spinning"u8, no = "0"u8) Check(((delegate* unmanaged<nint, byte*, byte*, nint>)_table[130])(options, key, no));
+        fixed (byte* key = "session.intra_op.allow_spinning"u8, no = "0"u8) Check(((delegate* unmanaged<nint, byte*, byte*, nint>)_table[AddSessionConfigEntry])(options, key, no));
         _listens = Open(Path.Combine(folder, EarsParts.Listens), options);
         _writes = Open(Path.Combine(folder, EarsParts.Writes), options);
-        ((delegate* unmanaged<nint, void>)_table[100])(options);
+        ((delegate* unmanaged<nint, void>)_table[ReleaseSessionOptions])(options);
     }
 
     public void Listen(ReadOnlySpan<float> picture, int steps)
@@ -80,10 +83,10 @@ internal sealed unsafe partial class Onnx : IHearingModel
         }
         Forget(ref _written);
         (_values, _written) = (next[0], next[1]);
-        Check(((delegate* unmanaged<nint, out float*, nint>)_table[51])(_values, out var values));
-        Check(((delegate* unmanaged<nint, out nint, nint>)_table[65])(_values, out var shape));
-        Check(((delegate* unmanaged<nint, out nint, nint>)_table[64])(shape, out var count));
-        ((delegate* unmanaged<nint, void>)_table[99])(shape);
+        Check(((delegate* unmanaged<nint, out float*, nint>)_table[GetTensorMutableData])(_values, out var values));
+        Check(((delegate* unmanaged<nint, out nint, nint>)_table[GetTensorTypeAndShape])(_values, out var shape));
+        Check(((delegate* unmanaged<nint, out nint, nint>)_table[GetTensorShapeElementCount])(shape, out var count));
+        ((delegate* unmanaged<nint, void>)_table[ReleaseTensorTypeAndShapeInfo])(shape);
         return new ReadOnlySpan<float>(values, (int)count);
     }
 
@@ -91,7 +94,7 @@ internal sealed unsafe partial class Onnx : IHearingModel
     {
         fixed (char* path = file)
         {
-            Check(((delegate* unmanaged<nint, char*, nint, out nint, nint>)_table[7])(_environment, path, options, out var session));
+            Check(((delegate* unmanaged<nint, char*, nint, out nint, nint>)_table[CreateSession])(_environment, path, options, out var session));
             return session;
         }
     }
@@ -101,7 +104,7 @@ internal sealed unsafe partial class Onnx : IHearingModel
     {
         fixed (long* sizes = shape)
         {
-            Check(((delegate* unmanaged<nint, void*, nint, long*, nint, int, out nint, nint>)_table[49])(_memory, numbers, bytes, sizes, shape.Length, kind, out var value));
+            Check(((delegate* unmanaged<nint, void*, nint, long*, nint, int, out nint, nint>)_table[CreateTensorWithData])(_memory, numbers, bytes, sizes, shape.Length, kind, out var value));
             return value;
         }
     }
@@ -112,7 +115,7 @@ internal sealed unsafe partial class Onnx : IHearingModel
         try
         {
             fixed (nint* name = names, value = values, result = results)
-                Check(((delegate* unmanaged<nint, nint, nint*, nint*, nint, nint*, nint, nint*, nint>)_table[9])(session, 0, name, value, inputs.Length, name + inputs.Length, outputs.Length, result));
+                Check(((delegate* unmanaged<nint, nint, nint*, nint*, nint, nint*, nint, nint*, nint>)_table[RunSession])(session, 0, name, value, inputs.Length, name + inputs.Length, outputs.Length, result));
         }
         finally
         {
@@ -120,7 +123,7 @@ internal sealed unsafe partial class Onnx : IHearingModel
         }
     }
 
-    private void Release(nint value) => ((delegate* unmanaged<nint, void>)_table[96])(value);
+    private void Release(nint value) => ((delegate* unmanaged<nint, void>)_table[ReleaseValue])(value);
 
     private void Forget(ref nint value)
     {
@@ -132,8 +135,8 @@ internal sealed unsafe partial class Onnx : IHearingModel
     private void Check(nint status)
     {
         if (status == 0) return;
-        var message = Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(((delegate* unmanaged<nint, byte*>)_table[2])(status)));
-        ((delegate* unmanaged<nint, void>)_table[93])(status);
+        var message = Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(((delegate* unmanaged<nint, byte*>)_table[GetErrorMessage])(status)));
+        ((delegate* unmanaged<nint, void>)_table[ReleaseStatus])(status);
         throw new InvalidOperationException(message);
     }
 

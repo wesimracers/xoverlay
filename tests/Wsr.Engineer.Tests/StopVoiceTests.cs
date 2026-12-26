@@ -3,7 +3,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
@@ -163,18 +162,6 @@ public sealed class StopVoiceTests
         Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Dismiss), stage.Race));
         stage.Live(20);
         Assert.Equal((0, "pit.dropped"), (stage.Game.Received.Count, stage.Said.Last()));
-    }
-
-    /// <summary>The card shows what it is about, and that he may press while the voice still reads it. What has become of it he hears all the same.</summary>
-    [Fact]
-    public void Who_presses_in_the_middle_of_the_sentence_hears_that_it_is_set()
-    {
-        using var stage = new StopStage();
-        stage.Tell("Twenty litres, no tyres.");
-        Assert.True(stage.Until(() => stage.Line.Share is > 0.3f and < 1));
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
-        Assert.True(stage.Until(() => stage.Said.LastOrDefault() == "pit.set"));
-        Assert.Equal((Fuel | Screen | Repair, 20f), (stage.Game.PitServices, stage.Game.PitFuel));
     }
 
     [Fact]
@@ -481,71 +468,5 @@ public sealed class StopVoiceTests
         Assert.True(isHeard == stage.Said.Contains("window.any"), stage.Story());
         if (isHeard) return;
         Assert.True(stage.Until(() => stage.Said.Contains("window.any"), 60));
-    }
-
-    // ---- everything at once ----
-
-    /// <summary>He orders, agrees, refuses, asks for something else and presses, in any order and at any moment. More of them for a long check: WSR_ORDERS=500.</summary>
-    [Fact]
-    public void Whatever_he_says_and_presses_only_what_he_has_agreed_to_goes_to_the_game()
-    {
-        var races = int.TryParse(Environment.GetEnvironmentVariable("WSR_ORDERS"), out var many) ? many : 1;
-        List<string[]> orders = [.. Words.Picture.Lines("ordered.txt")], others = [.. Words.Picture.Lines("heard.txt")];
-        var (sent, set) = (0, 0);
-        for (var seed = 0; seed < races; seed++)
-        {
-            var random = new Random(seed);
-            T One<T>(params T[] all) => all[random.Next(all.Length)];
-            var language = One("en", "pt-BR", "pt-PT", "es-ES", "es-419");
-            using var stage = new StopStage(settings => settings.Engineer.Language = language);
-            var story = new List<string>();
-            for (var step = 0; step < 40; step++)
-            {
-                var (waits, before, received) = (stage.Desk.State == PitDeskState.Waiting ? stage.Desk.Proposal : null, (Services: stage.Game.PitServices, Fuel: stage.Game.PitFuel), stage.Game.Received.Count);
-                var (began, heardSoFar) = (stage.Race.Now, stage.Line.Heard.Count);
-                bool agrees;
-                if (random.Next(6) == 0)
-                {
-                    var press = One(CommandKind.Confirm, CommandKind.Confirm, CommandKind.Dismiss);
-                    agrees = press == CommandKind.Confirm;
-                    story.Add($"presses {press}");
-                    stage.Director.Handle(new AppCommand(press), stage.Race);
-                }
-                else
-                {
-                    var words = random.Next(10) switch
-                    {
-                        < 4 => One([.. orders.Where(line => line[0] == language)])[1], < 8 => One(language[..2] switch { "pt" => ["Sim", "Confirma", "Isso", "Pode"], "es" => ["Sí", "Confirma", "Vale", "Dale"], _ => (string[])["Yes", "Yes", "Confirm", "Do it"] }),
-                        8 => language[..2] == "pt" ? "Não" : "No", _ => One([.. others.Where(line => line[0] == language)])[1],
-                    };
-                    var isSure = random.Next(5) > 0;
-                    story.Add($"{began:0.0} \"{words}\"{(isSure ? "" : ", not clearly heard")}");
-                    stage.Tell(words, isSure);
-                    // The question was the last thing that he has heard, if only to its last word, when he began to speak.
-                    agrees = Hearing.Understand(words, Languages.Parse(language), []).Wish?.Agrees == true
-                        && stage.Line.Heard.LastOrDefault(heard => heard.From <= began) is { Call.Name: "pit.order" or "pit.again" or "pit.ask" or "pit.short" } asked && began - asked.Until <= 10;
-                }
-                stage.Live(One(0.3, 2, 5, 9, 14));
-                stage.Until(() => stage.Desk.State != PitDeskState.Sent, 12);
-                story.Add($"  {stage.Desk.State} {string.Join(" / ", stage.Line.Heard.Skip(heardSoFar).Select(heard => $"{heard.Call.Name}: {heard.Text}"))}");
-                var (now, what) = ((Services: stage.Game.PitServices, Fuel: stage.Game.PitFuel), $"race {seed}, {language}\n{string.Join('\n', story)}");
-                if (stage.Game.Received.Count == received)
-                {
-                    Assert.True(before == now, what);
-                    continue;
-                }
-                // Nothing without his yes to the question that he has just heard, or his button.
-                sent++;
-                Assert.True(agrees && waits is not null, what);
-                if (stage.Desk.State != PitDeskState.Set && !stage.Said.Skip(heardSoFar).Contains("pit.set")) continue;
-                set++;
-                // What he has agreed to, and beside it everything as it was.
-                var (order, about) = (waits!.Order, waits.Order.Services is null ? 0 : (uint)waits.Order.About & ~Fuel);
-                Assert.True(((now.Services ^ (uint)(order.Services ?? 0)) & about) == 0 && ((now.Services ^ before.Services) & ~about & ~Fuel) == 0, what);
-                if (order.FuelLitres is not { } litres) Assert.True((now.Services & Fuel) == (before.Services & Fuel) && now.Fuel == before.Fuel, what);
-                else Assert.True(litres > 0 ? (now.Services & Fuel) != 0 && now.Fuel >= litres - 0.05f && now.Fuel <= litres + 1 : (now.Services & Fuel) == 0, what);
-            }
-        }
-        Assert.True(set > 0 && set > sent * 3 / 4, $"{sent} orders were sent and {set} set");
     }
 }

@@ -15,10 +15,7 @@ internal static partial class TryShop
     /// <param name="own">The folder of this Windows user.</param>
     public static int Run(string folder, string own)
     {
-        const int output = -11;
-        const uint ofParent = uint.MaxValue;
-        // This program has no console of its own. When nobody listens through a pipe, it writes into the one it was started from.
-        if (GetStdHandle(output) is 0 or -1) AttachConsole(ofParent);
+        FindConsole();
         if (!Directory.Exists(folder))
         {
             Console.WriteLine($"There is no folder {folder}.");
@@ -42,6 +39,14 @@ internal static partial class TryShop
             Console.WriteLine("Stopped.");
             return 1;
         }
+    }
+
+    /// <summary>This program has no console of its own. When nobody listens through a pipe, it writes into the one it was started from.</summary>
+    public static void FindConsole()
+    {
+        const int output = -11;
+        const uint ofParent = uint.MaxValue;
+        if (GetStdHandle(output) is 0 or -1) AttachConsole(ofParent);
     }
 
     [LibraryImport("kernel32")]
