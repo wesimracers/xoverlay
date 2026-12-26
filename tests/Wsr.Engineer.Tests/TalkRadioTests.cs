@@ -130,7 +130,7 @@ public sealed class TalkRadioTests
 
         Assert.Equal(0, stage.Taps);
         Assert.Equal([Fuel], stage.Speaker.Said);
-        Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
+        Assert.Equal((1, 1), (stage.Brain.Started, stage.Microphone.Opened));
     }
 
     [Fact]
