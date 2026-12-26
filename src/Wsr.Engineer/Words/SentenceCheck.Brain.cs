@@ -43,6 +43,7 @@ public sealed partial class SentenceCheck
         }),
         new("says.comes-out", static (entry, _) => entry.Fact.Path == "stop.now_place", 1, Always: true, IsSure: false),
         new("says.gap", static (entry, whose) => IsOf(entry, whose, "gap_s"), 0.15, 0.06),
+        new("says.laps-apart", static (entry, whose) => IsOf(entry, whose, "apart_laps"), IsSure: false),
         new("says.rate", static (entry, whose) => (whose.Own & Meaning.Who) != 0 && IsOf(entry, whose, "_s_per_lap"), 0.2, 0.5),
         new("says.stop-in", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "stop.in_laps", 1, Always: true),
         new("says.fuel", static (entry, whose) => IsInTheCar(whose) && IsOfTheTank(entry, whose, "left_laps"), 0.5),
@@ -84,6 +85,8 @@ public sealed partial class SentenceCheck
         new("says.plan", static (entry, _) => entry.Fact.Path == "stop.on_lap"),
         new("says.opens", static (entry, _) => entry.Fact.Path == "stop.from_lap"),
         new("says.closes", static (entry, _) => entry.Fact.Path == "stop.to_lap"),
+        // "When do I stop?" "On lap 28."
+        new("says.on-lap", static (entry, whose) => whose.Asked.HasFlag(Subject.Stop) && entry.Fact.Path == "stop.on_lap"),
         new("says.box-on", static (entry, whose) => !whose.IsHis && entry.Fact.Kind == FactKind.LapNumber && entry.Subject.HasFlag(Subject.Stop)),
         new("says.tread", static (entry, whose) => entry.Fact.Kind == FactKind.Share && entry.Subject.HasFlag(Subject.Tyres) && entry.Cars == 0 && ((whose.About | whose.Asked) & Meaning.Topic) is Subject.None or Subject.Tyres
             && ((whose.Own & Meaning.Wheel) == 0 || (whose.Own & entry.Subject & Meaning.Wheel) != 0), 3),
@@ -279,6 +282,8 @@ public sealed partial class SentenceCheck
             // "Your last lap was" is how it was, everything else is about now.
             if (!state.Always && state.Words is not ("says.last-lap" or "says.best-lap" or "says.lap" or "says.did") && Find(clause, "past") is not null) continue;
             if (state.Words == "says.rate" && Find(clause, "somewhere") is not null) continue;
+            // "Two laps of fuel, so about ten litres" is what he shall put in.
+            if (state.Words == "says.fuel" && SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.Litres) && item.Number is { } litres && !litres.Meanings.Any(meaning => Math.Abs(meaning.Value - _facts.ValueOf("fuel.left_l")) < 1.5)))) continue;
             if (state.Words == "says.gap")
             {
                 // "Two tenths up in sector one" is no gap.
@@ -290,7 +295,8 @@ public sealed partial class SentenceCheck
             // "So you drop to the back, P14."
             if (state.Words == "says.place" && !whose.IsHis && Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Any(part => SubjectsOf(part.Items).HasFlag(Subject.AfterStop))) continue;
             // "You fell from sixth to eleventh", and "third" when he has asked for the gear.
-            if (state.Words == "says.place" && ((_asksGear && clause.Count <= 2) || (Stands(clause, index, "came-from") && clause.Skip(index + 1).Any(item => item.Number?.Can(FactKind.Place) == true)))) continue;
+            // And "on pace you're a P7" is what he could be.
+            if (state.Words == "says.place" && (Find(clause, "on-pace") is not null || (_asksGear && clause.Count <= 2) || (Stands(clause, index, "came-from") && clause.Skip(index + 1).Any(item => item.Number?.Can(FactKind.Place) == true)))) continue;
             if (state.Words == "says.comes-out" && !_asksAboutNow && !SentenceAround(read, at).Exists(part => IsCondition(part.Items) && Find(part.Items, "asks.now") is not null && (SubjectsOf(part.Items) & (Subject.Stop | Subject.AfterStop)) != 0) || state.Words == "says.speed" && !_asksPitSpeed || state.Words == "says.box-on" && _asksWhatIf || state.Words is "says.laps" or "says.number" && !_asksLaps) continue;
             var meant = _facts.Entries.FindAll(entry => !float.IsNaN(entry.Fact.Value) && (!isLap || entry.Fact.Kind == FactKind.LapTime) && state.IsIt(entry, whose) && number.Meanings.Any(meaning => Matching.SameKind(meaning, entry.Fact)));
             if (meant.Count == 0) continue;
@@ -298,7 +304,7 @@ public sealed partial class SentenceCheck
             {
                 // "Costa leads, Keller is 3.8 back."
                 "says.gap" => IsBetweenTwo(),
-                "says.box-on" => IsInWindow(number, 0), "says.stop-in" => IsInWindow(number, _facts.ValueOf("session.lap")), "says.place" => IsOnTheRoad(clause, number), "says.minutes" => IsSoManyLaps(read, at, number),
+                "says.box-on" or "says.on-lap" => IsInWindow(number, 0), "says.stop-in" => IsInWindow(number, _facts.ValueOf("session.lap")), "says.place" => IsOnTheRoad(clause, number), "says.minutes" => IsSoManyLaps(read, at, number),
                 "says.did" => number.Meanings.Any(meaning => meaning.Value > meant[0].Fact.Value),
                 // "When do I refuel?" "In twelve laps."
                 "says.lasts" => number.Meanings.Any(meaning => Math.Abs(meaning.Value - _facts.ValueOf("stop.in_laps")) <= 1),
@@ -521,6 +527,8 @@ public sealed partial class SentenceCheck
             // In a lesson "he" is nobody, and time lost somewhere is no gap that grows.
             if ((word & (AboutOneCar | Claim.FasterNow | Claim.SlowerNow | Claim.Gaining | Claim.Losing)) != 0 && view.Names == 0
                 && (_isLesson || word is Claim.Gaining or Claim.Losing && FirstActor(clause) != Actor.Other && Find(clause, "him-object") is null && !clause.Exists(item => IsKind(item, FactKind.SecondsPerLap)))) continue;
+            // "While Tanaka and Keller stand still you gain": not on them.
+            if (word is Claim.Gaining or Claim.Losing && ActorOf(clause, from, to) == Actor.Me && Find(clause[to..], "him-object") is null && !clause.Exists(item => IsKind(item, FactKind.SecondsPerLap))) continue;
             var isRanked = (word & KindsOfTyre) != 0 && claims.Exists(other => other.Meaning is Claim.FasterNow or Claim.SlowerNow);
             // "Slicks are worth six seconds" does not say that they are on the car.
             if ((word & KindsOfTyre) != 0 && !isRanked && !EndsAt(clause, "runs-on", from)) continue;
@@ -591,6 +599,8 @@ public sealed partial class SentenceCheck
         {
             if ((sides & (Subject.Ahead | Subject.RoadAhead | Subject.Leader)) == 0) Look("says.ahead", $"The facts have this car as {Name(sides)}.");
             if ((sides & (Subject.Behind | Subject.RoadBehind)) == 0) Look("says.behind", $"The facts have this car as {Name(sides)}.");
+            const float close = 4;
+            if (IsOneCar(named) && Math.Abs(From(named)) > close) Look("says.close", $"The gap to this car is {Math.Abs(From(named)):0.#} s.");
             // With his own gap: "Keller is 3.8 back" may be measured from the leader.
             if (IsOneCar(named) && clause.Exists(item => item.Number?.Meanings.Any(meaning => Math.Abs(meaning.Value - Math.Abs(From(named))) < 0.25) == true))
             {
