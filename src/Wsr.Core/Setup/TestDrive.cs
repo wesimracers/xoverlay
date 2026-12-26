@@ -100,6 +100,8 @@ internal interface ITestBench
     float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup);
     /// <summary>The same change on another setup, null when it is at its end there.</summary>
     Contender? OnTopOf(Contender change, SetupSheet setup);
+    /// <summary>What has just helped, one step more. Null when it is at its end, or when nobody knows whether it is.</summary>
+    Contender? Further(Contender change, SetupSheet setup);
     /// <summary>The driver has said something with a button, before any number was shown.</summary>
     void Note(Feeling feeling, FeelingPhase phase);
     /// <summary>By feel it was no better, or he does not want it.</summary>
@@ -362,7 +364,7 @@ internal sealed class TestDrive
         }
         if (Now == trial && first is not null) SeeWhetherItHelped(trial, first);
         // What has helped by feel goes one step further before anything else is tried.
-        if (_isByFeel && _answer == Feeling.Better && trial.SettingId.Length > 0 && _bench.OnTopOf(trial, _driven[trial].Sheet) is { } further) _turns.Insert(0, further);
+        if (_isByFeel && _answer == Feeling.Better && trial.SettingId.Length > 0 && _bench.Further(trial, _driven[trial].Sheet) is { } further) _turns.Insert(0, further);
         To(TestPhase.Choose);
         // What he does not feel to be better goes, and the next one comes.
         if (_isByFeel && _answer != Feeling.Better) Choose(CommandKind.WorseThanBefore);

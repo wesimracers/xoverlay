@@ -34,6 +34,7 @@ public sealed class SetupTestDriveTests
         public Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase) => null;
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
         public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, Facts);
+        public Contender? Further(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, Facts, isFurther: true);
         public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));
         public void Refuse(Contender change, Feeling complaint) => Refused.Add(change.SettingId);
         public void Check(Feeling answer, FeelingPhase phase, Evidence found) { }

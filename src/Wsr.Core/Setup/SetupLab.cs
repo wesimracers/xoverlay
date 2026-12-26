@@ -609,6 +609,8 @@ public sealed class SetupLab : ITestBench
 
     Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, _facts, id => _steps.GetValueOrDefault(id, float.NaN));
 
+    Contender? ITestBench.Further(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, _facts, id => _steps.GetValueOrDefault(id, float.NaN), isFurther: true);
+
     void ITestBench.Note(Feeling feeling, FeelingPhase phase) => Note(feeling, phase);
 
     void ITestBench.Refuse(Contender change, Feeling complaint) => _refused.Add((complaint, change.SettingId, change.Up));
