@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Wsr.Core.Doctor;
@@ -27,19 +28,34 @@ internal sealed record BrainRun(string How)
     public List<string> Calls { get; } = [];
     /// <summary>What was wrong with the answer before, in the words of our check. Empty = nothing.</summary>
     public string Because { get; init; } = "";
+    /// <summary>Why it did not come to its end. Null = it did.</summary>
+    public AiError? Fault { get; set; }
 }
 
+/// <summary>What the check has made of a sentence that an AI has written.</summary>
+/// <param name="Spoken">Empty = the driver has never heard it.</param>
+/// <param name="Why">What is wrong with it. Empty = nothing: then he has heard it as it was, or had listened long enough.</param>
+internal sealed record SentenceFate(string Written, string Spoken, string Why)
+{
+    public bool IsStopped => Spoken.Length == 0;
+    public bool IsChanged => Spoken.Length > 0 && Why.Length > 0;
+}
+
+/// <param name="Truth">What the data showed at the beginning of this moment: with it the answers can be judged.</param>
 /// <param name="Said">What the driver has heard.</param>
 /// <param name="By">The fixed answer of the PC, "answer.fuel". Empty = the AI has answered.</param>
-/// <param name="First">Seconds from letting go of the button until the first sentence can be spoken, NaN = nothing came. The ears and the voice come on top.</param>
-/// <param name="Last">The same for the last sentence.</param>
-/// <param name="Usd">Of everything that was asked for it.</param>
-internal sealed record TalkAnswer(TalkScene Scene, TalkMoment Moment, TalkQuestion Question, string Said, string By, double First, double Last, IReadOnlyList<BrainRun> Runs, IReadOnlyList<AiUsage> Used, decimal Usd)
+/// <param name="Ready">Seconds from letting go of the button until the first sentence can be spoken, NaN = nothing came. The ears and the voice come on top.</param>
+/// <param name="First">The same until he begins with it: he lets "one moment" come to its end, and waits for the end of a corner.</param>
+/// <param name="Last">The same until the last sentence can be spoken.</param>
+/// <param name="Cost">Of everything that was asked for it.</param>
+internal sealed record TalkAnswer(TalkScene Scene, TalkMoment Moment, FactSheet Truth, TalkQuestion Question, string Said, string By, double Ready, double First, double Last,
+    IReadOnlyList<BrainRun> Runs, IReadOnlyList<SentenceFate> Fates, IReadOnlyList<AiUsage> Used, Money Cost)
 {
-    /// <summary>What the check has made of every sentence that the AI has written.</summary>
-    public IReadOnlyList<SentenceFate> Fates { get; } = SentenceFate.Of([.. Runs.Select(run => run.Written.ToString())], Said, SpokenLanguage.Of(Question.Text, Languages.Parse(Scene.Language)).FirstOrDefault(Languages.Parse(Scene.Language)));
     /// <summary>He has asked and got nothing.</summary>
     public bool IsEmpty => Said.Length == 0;
+    public bool IsByAi => !IsEmpty && By.Length == 0;
+    /// <summary>Why the AI has not answered, or not to the end. Null when it has, or was not asked.</summary>
+    public AiError? Fault => Runs is [.., { Fault: { } why }] ? why : null;
 }
 
 /// <summary>
@@ -57,11 +73,14 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     private const double LongestSilence = 7, Afterwards = 0.3;
     /// <summary>"One moment": he hears it while an answer takes long, and it is none.</summary>
     private const string IsAtWork = "radio.checking";
+    /// <summary>After so many questions in a row that the AI has left without an answer nobody learns anything from the next one.</summary>
+    private const int MostFaults = 3;
     private readonly Purse _purse = new(limit);
 
     internal IReadOnlyList<TalkScene> Scenes { get; init; } = TalkPaper.Scenes;
 
     /// <param name="folder">Gets result.md and result.json, renewed after every question, and what the switch "Debug" keeps of a talk.</param>
+    /// <param name="worker">Writes down what "Debug" keeps, so it has to live until this is over.</param>
     /// <param name="tell">How far it is.</param>
     /// <returns>True when an AI was there and has got all the questions.</returns>
     public async Task<bool> RunAsync(string folder, IWorker worker, Action<string> tell, CancellationToken stop)
@@ -72,10 +91,11 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         var (paper, mouth) = (new PaperEars(), new Nowhere());
         var parts = make(_purse, mouth, book);
         var missing = parts.Quick.Part is null && parts.Deep.Part is null ? parts.Deep.Missing : "";
-        var sheet = new TalkSheet(folder, limit, missing);
-        sheet.Write([], _purse.Usd, "");
+        var sheet = new TalkSheet(folder, limit, missing, tell);
+        sheet.Write([], _purse.All, "");
         tell(missing.Length > 0 ? $"No AI is set up here, so only this PC answers. {missing}" : "It begins.");
         List<BrainRun> runs = [];
+        List<SentenceFate> fates = [];
         parts = parts with
         {
             Quick = Watched(parts.Quick), Deep = Watched(parts.Deep), Voice = new(new CascadeVoice(paper, "", mouth), "", ""), Mouth = new(mouth, "", ""), Ears = new(paper, "", ""), VoiceName = "", Checker = null,
@@ -83,36 +103,51 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         List<TalkAnswer> answers = [];
         foreach (var scene in Scenes)
         {
+            var own = Own(scene.Language);
             var lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance);
+            lab.Apply(own.SetupLab);
             using var race = new PlayedRace(scene.Script, scene.IsPractice, lab.Follow);
-            await using var talk = new Seat(race, lab, parts, mouth, Own(scene.Language), book);
+            await using var talk = new Seat(race, lab, parts, mouth, own, book, (written, result) => fates.Add(new SentenceFate(written, result.Text, result.Complaint)));
             foreach (var moment in scene.Moments)
             {
                 talk.Rest();
                 await race.GoToAsync(moment.At, moment.IsOut, stop).ConfigureAwait(false);
                 talk.Begin();
+                var truth = await talk.SeeAsync(stop).ConfigureAwait(false);
                 foreach (var question in moment.Questions)
                 {
-                    if (!_purse.MaySpend)
+                    if (WhyNoMore(answers) is { Length: > 0 } why)
                     {
-                        sheet.Write(answers, _purse.Usd, $"It has stopped after {answers.Count} questions, because {limit:0.00} dollars are spent.");
-                        tell("The money for this trial is spent.");
+                        sheet.Write(answers, _purse.All, $"It has stopped after {answers.Count} questions. {why}");
+                        tell(why);
                         return false;
                     }
                     runs.Clear();
+                    fates.Clear();
                     _purse.Turn();
                     (paper.Next, paper.Certainty) = (question.Text, question.Certainty);
-                    var (said, by, first, last) = await AskAsync(talk.Radio, stop).ConfigureAwait(false);
-                    answers.Add(new TalkAnswer(scene, moment, question, said, by, first, last, [.. runs], _purse.Used, _purse.Now));
-                    sheet.Write(answers, _purse.Usd, "");
-                    tell($"{answers.Count}. {question.Text} -> {(said.Length > 0 ? said : "(nothing)")}");
+                    var (said, by, ready, first, last) = await AskAsync(talk.Radio, mouth, stop).ConfigureAwait(false);
+                    answers.Add(new TalkAnswer(scene, moment, truth, question, said, by, ready, first, last, [.. runs], [.. fates], _purse.Used, _purse.Now));
+                    sheet.Write(answers, _purse.All, "");
+                    tell($"{answers.Count}. {question.Text} -> {(said.Length > 0 ? said : "(nothing)")}{(answers[^1].Fault is { } fault ? $" ({fault.Message})" : "")}");
                 }
             }
         }
-        sheet.Write(answers, _purse.Usd, "It has come to its end.");
+        sheet.Write(answers, _purse.All, "It has come to its end.");
         return missing.Length == 0;
 
         Chosen<IBrain> Watched(Chosen<IBrain> chosen) => chosen.Part is { } brain ? chosen with { Part = new WatchedBrain(brain, runs) } : chosen;
+    }
+
+    /// <summary>Why the next question is not asked any more. Empty = it is.</summary>
+    private string WhyNoMore(IReadOnlyList<TalkAnswer> answers)
+    {
+        if (!_purse.HasRoom) return string.Create(CultureInfo.InvariantCulture, $"One more could cost more than is left of the {limit * 100:0.##} cents.");
+        // The answers of the PC in between say nothing about the AI.
+        var failed = answers.Where(answer => answer.Runs.Count > 0).Reverse().TakeWhile(answer => answer.Fault is not null).ToList();
+        return failed is not [{ Fault: { } why }, ..] ? ""
+            : why.Kind is AiErrorKind.BadKey or AiErrorKind.SignInNeeded or AiErrorKind.NoCredit or AiErrorKind.LimitReached ? why.Message
+            : failed.Count >= MostFaults ? $"The AI has left the last {failed.Count} without a whole answer. {why.Message}" : "";
     }
 
     /// <summary>His own, except what would disturb: here he speaks only when he is asked.</summary>
@@ -126,11 +161,11 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     }
 
     /// <summary>One press of the button, and everything that comes of it.</summary>
-    private static async Task<(string Said, string By, double First, double Last)> AskAsync(Radio radio, CancellationToken stop)
+    private static async Task<(string Said, string By, double Ready, double First, double Last)> AskAsync(Radio radio, Nowhere mouth, CancellationToken stop)
     {
         var (before, answer) = (radio.Last, "");
         List<Spoken> said = [];
-        var (first, last, silent) = (double.NaN, double.NaN, 0.0);
+        var (ready, first, last, silent) = (double.NaN, double.NaN, double.NaN, 0.0);
         radio.Down();
         await Task.Delay(TimeSpan.FromSeconds(Held), stop).ConfigureAwait(false);
         radio.Up();
@@ -141,8 +176,9 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             if (radio.Talk.Answer is { Length: > 0 } now && now != answer)
             {
                 (answer, last) = (now, passed);
-                if (double.IsNaN(first)) first = passed;
+                if (double.IsNaN(ready)) ready = passed;
             }
+            if (double.IsNaN(first) && Stopwatch.GetElapsedTime(began, mouth.Began).TotalSeconds is var at && at >= ready) first = at;
             if (radio.Last is { } spoken && spoken != before)
             {
                 before = spoken;
@@ -150,28 +186,32 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             }
             silent = radio.State == LineState.Silent ? silent + Look : 0;
         }
-        return (string.Join(' ', said.Select(spoken => spoken.Text)), said is [{ Call: { } call }, ..] ? call.Name : "", first, last);
+        return (string.Join(' ', said.Select(spoken => spoken.Text)), said is [{ Call: { } call }, ..] ? call.Name : "", ready, first, last);
     }
 
     /// <summary>The seat of the driver: the engineer with everything he needs, put together as in the app.</summary>
     private sealed class Seat : IAsyncDisposable
     {
         private readonly PlayedRace _race;
+        private readonly PictureRules _rules;
         private readonly PitDesk _pits;
         private readonly Director _director;
 
-        public Seat(PlayedRace race, SetupLab lab, EngineerParts parts, Nowhere sound, AppSettings settings, DebugBook book)
+        public Seat(PlayedRace race, SetupLab lab, EngineerParts parts, Nowhere sound, AppSettings settings, DebugBook book, Action<string, Checked> judged)
         {
             _race = race;
             var garage = new GarageDesk(lab, () => settings) { Hears = true };
-            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, BoughtSetups: true, lab.Shelf) { BoughtLaps = true };
-            Radio = new Radio(sound, sound, race, new RadioSetup(parts, sound, settings.Engineer, rules) { Knows = garage.Knows }) { Book = book };
+            _rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, BoughtSetups: true, lab.Shelf) { BoughtLaps = true };
+            Radio = new Radio(sound, sound, race, new RadioSetup(parts, sound, settings.Engineer, _rules) { Knows = garage.Knows }) { Book = book, Judged = judged };
             _pits = new PitDesk(new Obedient(), () => race.Clock);
             _director = new Director(Radio, _pits, () => settings, garage) { Shelf = lab.Shelf, CanThink = parts.Quick.Part is not null || parts.Deep.Part is not null, Hears = true };
             Radio.Direct = _director.Handle;
         }
 
         public Radio Radio { get; }
+
+        /// <summary>The race as the data shows it now: what an AI gets with every question.</summary>
+        public Task<FactSheet> SeeAsync(CancellationToken stop) => _race.AskAsync(race => RacePicture.Whole(race, _rules), stop);
 
         /// <summary>He takes no part in the laps that are only played to get to a moment.</summary>
         public void Rest() => _race.Follow(null);
@@ -201,21 +241,28 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     /// <summary>What was used and what it costs, for one question and for all.</summary>
     private sealed class Purse(decimal limit) : ISpending
     {
+        /// <summary>Tokens. What a model thinks until it is cut off is paid for too, and nobody tells how much that was.</summary>
+        private const int ThinksPerSecond = 100;
         private readonly Lock _gate = new();
         private readonly List<AiUsage> _used = [];
-        private decimal _all, _now;
+        private Money _all, _now;
+        private decimal _dearest;
+        private long _turned;
 
-        public bool MaySpend => Usd < limit;
-        public decimal Usd { get { lock (_gate) return _all; } }
-        public decimal Now { get { lock (_gate) return _now; } }
+        public bool MaySpend => All.Usd < limit;
+        /// <summary>One more question like the dearest one so far can still be paid.</summary>
+        public bool HasRoom { get { lock (_gate) return _all.Usd < limit && _all.Usd + Math.Max(_dearest, _now.Usd) <= limit; } }
+        public Money All { get { lock (_gate) return _all; } }
+        public Money Now { get { lock (_gate) return _now; } }
         public IReadOnlyList<AiUsage> Used { get { lock (_gate) return [.. _used]; } }
 
         public void Add(AiUsage usage)
         {
-            var usd = PriceList.CostOf(usage, DateOnly.FromDateTime(DateTime.Now)).Usd;
             lock (_gate)
             {
-                (_all, _now) = (_all + usd, _now + usd);
+                if (usage.Guessed && _turned != 0) usage = usage with { OutputTokens = usage.OutputTokens + (long)(Stopwatch.GetElapsedTime(_turned).TotalSeconds * ThinksPerSecond) };
+                var cost = PriceList.CostOf(usage, DateOnly.FromDateTime(DateTime.Now));
+                (_all, _now) = (_all + cost, _now + cost);
                 _used.Add(usage);
             }
         }
@@ -225,7 +272,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         {
             lock (_gate)
             {
-                _now = 0;
+                (_dearest, _now, _turned) = (Math.Max(_dearest, _now.Usd), default, Stopwatch.GetTimestamp());
                 _used.Clear();
             }
         }
@@ -249,11 +296,26 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
                 Because = request.History.TakeLast(2).OfType<RaceFacts>().Select(facts => AiJson.TryParse(Encoding.UTF8.GetBytes(facts.Json), out var json) ? json.Text("because") : "").LastOrDefault(""),
             };
             runs.Add(run);
-            await foreach (var news in brain.RunAsync(request, stop).ConfigureAwait(false))
+            await using var events = brain.RunAsync(request, stop).GetAsyncEnumerator(stop);
+            while (true)
             {
-                if (news is BrainText words) run.Written.Append(words.Delta);
-                else if (news is BrainDone done) run.Calls.AddRange(done.Turn.Calls.Select(call => call.Name));
-                yield return news;
+                try
+                {
+                    if (!await events.MoveNextAsync().ConfigureAwait(false)) yield break;
+                }
+                catch (Exception error)
+                {
+                    run.Fault = error switch
+                    {
+                        AiException { Error: var why } => why,
+                        OperationCanceledException => AiFaults.New(AiErrorKind.Timeout, Provider, "too_slow").Error,
+                        _ => new AiError(AiErrorKind.Unknown, "", $"A fault of this app: {error.GetType().Name}, {error.Message}", null, false),
+                    };
+                    throw;
+                }
+                if (events.Current is BrainText words) run.Written.Append(words.Delta);
+                else if (events.Current is BrainDone done) run.Calls.AddRange(done.Turn.Calls.Select(call => call.Name));
+                yield return events.Current;
             }
         }
     }
@@ -280,13 +342,13 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     }
 
     /// <summary>A voice without a sound, a speaker that plays into nothing, much faster than anybody speaks, and a microphone that hears nobody.</summary>
-    private sealed class Nowhere : ITextToSpeech, ISpeaker, IMicrophone, IDisposable
+    internal sealed class Nowhere : ITextToSpeech, ISpeaker, IMicrophone, IDisposable
     {
         private const int Faster = 40, BytesPerLetter = 3000;
         private readonly Lock _gate = new();
         /// <summary>Seconds of sound that were given, and heard until <see cref="_at"/>.</summary>
         private double _given, _heard;
-        private long _at = Stopwatch.GetTimestamp();
+        private long _at = Stopwatch.GetTimestamp(), _began;
 
         public string Provider => "paper";
         public int SampleRate => Mixer.Rate;
@@ -302,11 +364,15 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
 
         public TimeSpan Heard { get { lock (_gate) return Go(); } }
 
+        /// <summary>When the last sound began that came after a silence.</summary>
+        public long Began { get { lock (_gate) return _began; } }
+
         public TimeSpan Play(ReadOnlySpan<byte> pcm, int sampleRate)
         {
             lock (_gate)
             {
                 Go();
+                if (_heard >= _given) _began = _at;
                 return TimeSpan.FromSeconds(_given += pcm.Length / 2.0 / sampleRate);
             }
         }
@@ -326,7 +392,18 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             while (Rest > 0) await Task.Delay(5, stop).ConfigureAwait(false);
         }
 
-        private double Rest { get { lock (_gate) return _given - Go().TotalSeconds; } }
+        /// <summary>From the same numbers as <see cref="Go"/>: what that returns is rounded, and then a rest of nearly nothing would never end.</summary>
+        private double Rest
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    Go();
+                    return _given - _heard;
+                }
+            }
+        }
 
         private TimeSpan Go()
         {

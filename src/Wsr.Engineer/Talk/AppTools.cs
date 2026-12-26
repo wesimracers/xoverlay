@@ -13,9 +13,6 @@ public interface IAppHands
     /// <summary>The settings that these words are about, the best first. When there are none: the places where settings are.</summary>
     Task<(IReadOnlyList<PageSetting> Found, string Places)> FindAsync(string words, CancellationToken stop);
 
-    /// <summary>Everything that can be set, one line for each, for somebody who cannot ask.</summary>
-    Task<string> ListAsync(CancellationToken stop);
-
     Task<PageChange> SetAsync(string id, string value, CancellationToken stop);
 
     /// <summary>Gives the workshop his wish.</summary>
@@ -43,7 +40,7 @@ public static class AppTools
     ];
 
     private static readonly ToolSpec Workshop = new(Repair,
-        "Lets an AI change the program itself: something in it is wrong, or he wants something that no setting can do. It takes some minutes and can cost him about half a dollar, and the program starts again with the change when he is out of the car. Only when he wants it changed.",
+        "Lets an AI change the program itself: something in it is wrong, or he wants something that no setting can do. It takes some minutes and costs him about half a dollar, and the program starts again with the change when he is out of the car. Only when he wants it changed.",
         JsonElement.Parse("""{"type":"object","properties":{"wish":{"type":"string","description":"His whole wish in his own language and words: which overlay or call it is about, what he sees, and what it should be."}},"required":["wish"],"additionalProperties":false}"""));
 
     public static bool Owns(string tool) => tool is Find or Change or Repair;
@@ -132,9 +129,6 @@ public static class AppTools
         var id = Given(call, "setting");
         return $"{id[(id.IndexOf(" / ", StringComparison.Ordinal) is > 0 and var page ? page + 3 : 0)..]}: {now}, it was {was}";
     }
-
-    /// <summary>All of them without their help, which would be five times as long.</summary>
-    public static string List(IEnumerable<PageSetting> settings) => string.Join('\n', settings.Select(static setting => Line(setting with { Help = "" })));
 
     private static string Line(PageSetting setting) => $"{setting.Id}{(setting.Value.Length > 0 ? $" = {setting.Value}" : "")} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();
 

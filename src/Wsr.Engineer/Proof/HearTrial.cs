@@ -28,7 +28,7 @@ public static class HearTrial
     /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. </param>
     /// <param name="settings">Those of the driver. Only read.</param>
     /// <param name="page">What it is written into, as *.md and as *.json.</param>
-    /// <returns>False when nobody can listen, or there is nothing to listen to.</returns>
+    /// <returns>False when nobody can listen, there is nothing to listen to, or not one file could be heard.</returns>
     public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop, string page = "heard")
     {
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.wav").Order(StringComparer.Ordinal).ToList() : [];
@@ -44,10 +44,10 @@ public static class HearTrial
         foreach (var file in files)
         {
             all.Add(await HearAsync(file).ConfigureAwait(false));
-            Write(Path.Combine(folder, page), listener.Provider, all);
-            tell($"{all.Count} of {files.Count}: {all[^1].Name} -> {(all[^1].Fault.Length > 0 ? all[^1].Fault : all[^1].Raw)}");
+            Save(Path.Combine(folder, page), listener.Provider, all, tell);
+            tell($"{all.Count} of {files.Count}: {all[^1].Name} -> {(all[^1].Fault.Length > 0 ? all[^1].Fault : Heard(all[^1]))}");
         }
-        return true;
+        return all.Exists(one => one.Fault.Length == 0);
 
         async Task<HeardFile> HearAsync(string file)
         {
@@ -76,12 +76,31 @@ public static class HearTrial
 
                 (int, int) Count(string heard) => said.Length == 0 ? default : WordCount.Of(said, heard, SpokenLanguage.Of(said, home).FirstOrDefault(home));
             }
-            catch (Exception error) when (error is AiException or InvalidDataException or IOException)
+            catch (Exception error) when (error is AiException or InvalidDataException)
             {
                 return new HeardFile(name, seconds, "", "", float.NaN, 0, "", said, error.Message);
             }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return new HeardFile(name, seconds, "", "", float.NaN, 0, "", said, "This file cannot be opened. Another program holds it, or it is closed to you.");
+            }
         }
     }
+
+    private static void Save(string place, string who, IReadOnlyList<HeardFile> all, Action<string> tell)
+    {
+        try
+        {
+            Write(place, who, all);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            tell($"{Path.GetFileName(place)}.md or .json cannot be replaced now, another program may have it open. The newest state is beside it, in a file that ends in .new.");
+        }
+    }
+
+    /// <summary>What was written down. Ears that have heard nothing at all say so.</summary>
+    private static string Heard(HeardFile one) => one.Raw.Length == 0 ? "(nothing)" : one.Other.Length > 0 ? $"{one.Raw} (or: {one.Other})" : one.Raw;
 
     private static void Write(string place, string who, IReadOnlyList<HeardFile> all)
     {
@@ -126,7 +145,7 @@ public static class HearTrial
         foreach (var one in all)
         {
             var sure = float.IsNaN(one.Certainty) ? "-" : $"{one.Certainty * 100:0} %";
-            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : one.Other.Length > 0 ? $"{one.Raw} (or: {one.Other})" : one.Raw)} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
+            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : Heard(one))} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
         }
         return page.ToString();
 
