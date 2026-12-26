@@ -52,7 +52,7 @@ public sealed class InputsOverlay : Overlay
         [
             new TicksOption(Yours, "Your lines", "While the ABS works the line of the brake has a yellow edge.", Lines),
             new ChoiceOption(Compare, "Compare with", "What that lap did at the same place. The optimum is made of your best sectors. Of this session there is one as soon as you have driven a clean lap. With both, your best lap is an area behind the lines.", "target",
-                [("target", "The lap you drive against"), ("session", "Your best lap of this session"), ("optimum", "Your optimum of this session"), ("own", "Your best lap here"), (File, "A lap file (VRS and others)"), (Both, "Your best lap here and a lap file"), (Nothing, "Nothing")]),
+                [("target", "The lap that is chosen below"), ("session", "Your best lap of this session"), ("optimum", "Your optimum of this session"), ("own", "Your best lap here"), (File, "A lap file (VRS and others)"), (Both, "Your best lap here and a lap file"), (Nothing, "Nothing")]),
             new TicksOption(Its, "Lines of that lap", "There is no steering wheel in a lap file. Its line shows where yours would be.", Lines) { MeansNothingWhile = (Compare, Nothing) },
             new NumberOption("line", "Thickness of your lines", "", 3, 1, 12, 0.5f, "px"),
             new NumberOption("its-line", "Thickness of its lines", "", 2, 1, 12, 0.5f, "px") { MeansNothingWhile = (Compare, Nothing) },

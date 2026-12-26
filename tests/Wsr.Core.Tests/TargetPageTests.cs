@@ -24,7 +24,7 @@ public sealed class TargetPageTests : WithFolder
         app.Save();
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [_laps, _cues, watch ?? _alone]);
-        return new Stage(app, WholeApp.Pages(), 1180, 2400).Open("Target lap").Send(default).Wait();
+        return new Stage(app, WholeApp.Pages(), 1180, 2400).Open("Overlays").Send(default).Click("Inputs").Wait();
     }
 
     /// <summary>He is faster than the lap he has chosen, so nothing is missing anywhere.</summary>
@@ -73,7 +73,7 @@ public sealed class TargetPageTests : WithFolder
             var stage = Open(watch: watch);
             ((StandInApp)stage.App).Status = AppStatus.Empty with { Sim = sim };
             stage.Send(default);
-            foreach (var word in (string[])["file", "iRacing"]) Assert.DoesNotContain(word, stage.Read()[stage.Read().IndexOf("Target lap", StringComparison.Ordinal)..], StringComparison.Ordinal);
+            foreach (var word in (string[])["file", "iRacing"]) Assert.DoesNotContain(word, stage.Read()[stage.Read().IndexOf("The lap\n", StringComparison.Ordinal)..], StringComparison.Ordinal);
             return stage;
         }
     }
@@ -133,7 +133,7 @@ public sealed class TargetPageTests : WithFolder
         Assert.Equal(looks, _laps.Looks);
         stage.Open("Home").Send(default);
         stage.Clock += 60;
-        stage.Open("Target lap").Send(default);
+        stage.Open("Overlays").Send(default);
         Assert.Equal(looks + 1, _laps.Looks);
     }
 
@@ -154,34 +154,20 @@ public sealed class TargetPageTests : WithFolder
         Assert.False(Open().Shows("An AI may know what it shows"));
     }
 
+    /// <summary>"The target lap is part of the overlay on the input that also shares into the dashboard": whoever chooses a lap sees it, whatever was compared before, and Dashboard draws the same one.</summary>
     [Fact]
-    public void One_switch_brings_the_overlay_and_the_target_in_it()
+    public void The_lap_that_is_chosen_is_the_one_that_Inputs_and_Dashboard_draw()
     {
         var inputs = new InputsOverlay().Spec;
-        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "none");
-        stage.Click("In the overlay Inputs");
-        var settings = stage.App.Settings.Overlay(inputs);
-        Assert.True(settings.On);
-        Assert.DoesNotContain("compare", settings.Options.Keys);
-        // Off again: his own lines stay on the screen as they were before.
-        stage.Click("In the overlay Inputs");
-        settings = stage.App.Settings.Overlay(inputs);
-        Assert.Equal((true, "none"), (settings.On, settings.Options["compare"]));
-    }
-
-    /// <summary>With the dashboard on he sees the target there, and a second Inputs beside it would only be in his way.</summary>
-    [Fact]
-    public void The_dashboard_will_do_for_the_target_too()
-    {
-        var (inputs, dashboard) = (new InputsOverlay().Spec, new DashboardOverlay().Spec);
-        var stage = Open(settings =>
-        {
-            settings.EditOverlay(inputs).Options["compare"] = "none";
-            (settings.EditOverlay(inputs).On, settings.EditOverlay(dashboard).On) = (false, true);
-        });
-        stage.Click("In the overlay Inputs");
-        var settings = stage.App.Settings.Overlay(inputs);
-        Assert.False(settings.On || settings.Options.ContainsKey("compare"));
+        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "session");
+        stage.Click("Always the fastest lap").Click($"{Util.Format.LapTime(stackalloc char[16], _laps.Fitting[1].Time).ToString()}  Another Example, 100002_testcar.blap");
+        Assert.Equal("other", stage.App.Settings.Race.Target.Lap);
+        Assert.DoesNotContain("compare", stage.App.Settings.Overlay(inputs).Options.Keys);
+        // There is one place for it: no page of its own, and Dashboard leads here.
+        Assert.False(stage.Open("Home").Send(default).Shows("Target lap"));
+        stage.Open("Overlays").Send(default).Click("Dashboard");
+        Assert.False(stage.Shows("Which lap"));
+        Assert.True(stage.Shows("What Inputs shows"));
     }
 
     [Fact]
@@ -340,6 +326,6 @@ public sealed class TargetPageTests : WithFolder
     {
         var stage = Open().Open("Home").Click("Find a setting").Type(word);
         Assert.False(stage.Shows("Nothing found."));
-        Assert.Contains("Target lap", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("Overlays", stage.Read(), StringComparison.Ordinal);
     }
 }

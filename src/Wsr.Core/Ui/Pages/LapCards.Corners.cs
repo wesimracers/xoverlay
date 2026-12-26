@@ -5,7 +5,7 @@ using Wsr.Core.Race;
 namespace Wsr.Core.Ui.Pages;
 
 /// <summary>Where the time is: the sum, the corners by what they are worth, and one of them as a graph of both laps.</summary>
-public sealed partial class TargetPage
+internal sealed partial class LapCards
 {
     /// <summary>One colour for each of the two in every graph. Checked for colour-blind eyes on the surface of a card. Purple is the fastest, as on every timing screen.</summary>
     private static readonly Rgba You = Rgba.Rgb(0x1FA892), Target = Rgba.Rgb(0x9085E9);
@@ -53,7 +53,7 @@ public sealed partial class TargetPage
     {
         var view = app.Service<TargetWatch>().Now;
         if (view.Track != track || view.Rows.Count == 0 || !view.HasCorners || !ui.Link("Call a corner by your own name")) return;
-        (ui.Kept<Wish>().Place, ui.GoTo) = (place, Name);
+        (ui.Kept<Wish>().Place, ui.GoTo) = (place, OverlaysPage.Name);
     }
 
     // ---- the sum ----

@@ -19,7 +19,11 @@ public sealed class OverlaysPage : Page
     /// <summary>What he has chosen himself, None = the one that runs, and the one that ran when we last looked.</summary>
     private Sim _game, _running;
 
-    public override string Title => "Overlays";
+    private readonly LapCards _lap = new();
+
+    public const string Name = "Overlays";
+    public override string Title => Name;
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners, in Inputs", "corner turn curve bend call rename")];
     public override int Icon => Shapes.Eye;
     public override bool StartsGroup => true;
     public override bool ManyResults => true;
@@ -145,6 +149,8 @@ public sealed class OverlaysPage : Page
             using (ui.Scroll("rule", right)) DrawRule(ui, app, layout);
             return;
         }
+        // Another page leads to a corner of the lap.
+        if (!float.IsNaN(ui.Kept<LapCards.Wish>().Place)) (_chosen, _column) = (InputsOverlay.Id, "");
         var overlay = app.Overlays.FirstOrDefault(known => known.Spec.Id == _chosen) ?? app.Overlays[0];
         using (ui.Scope(overlay.Spec.Id)) DrawOverlay(ui, app, new Edited(app, layout, game, overlay), right);
     }
@@ -262,6 +268,7 @@ public sealed class OverlaysPage : Page
                 if (it.Spec.Columns.Count > 0)
                     using (ui.Card("Columns")) DrawColumns(ui, it);
                 using (ui.Card()) DrawSettings(ui, app, it);
+                if (it.Spec.Id == InputsOverlay.Id) _lap.Draw(ui, app);
             }
         }
     }
@@ -469,8 +476,6 @@ public sealed class OverlaysPage : Page
                 else changed.Options[option.Id] = text;
             }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option));
         }
-        if (spec.Id == InputsOverlay.Id && now.Options.GetValueOrDefault(InputsOverlay.Compare) is InputsOverlay.File or InputsOverlay.Both
-            && ui.RowButton("Which lap file", "The fastest one for this car and track by itself, or the one that you choose on the page Target lap.", "Choose")) ui.GoTo = "Target lap";
         var held = it.Overlay.Holds(now);
         foreach (var other in app.Overlays)
             if (held.Contains(other.Spec.Id) && ui.RowButton($"What {other.Spec.Title} shows", "Its own page says it, also for here.", "Open")) (_chosen, _column) = (other.Spec.Id, "");
@@ -684,6 +689,7 @@ public sealed class OverlaysPage : Page
                 DrawSettings(ui, app, it);
                 if (it.Changed && ui.Button("Reset")) Reset(ui, app, it);
             }
+            if (it.Spec.Id == InputsOverlay.Id) _lap.Draw(ui, app);
         }
     }
 }

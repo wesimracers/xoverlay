@@ -236,7 +236,7 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal("turn 1", rows[0].Words);
     }
 
-    private Stage Open(TargetWatch watch, string page = "Target lap", int height = 2400, Action<StandInApp>? prepare = null)
+    private Stage Open(TargetWatch watch, string page = "Inputs", int height = 2400, Action<StandInApp>? prepare = null)
     {
         var app = new StandInApp();
         app.Settings.General.FirstRunDone = true;
@@ -244,7 +244,8 @@ public sealed class CornerNameTests : IDisposable
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [TargetPages.Found(watch, TargetPages.Coach), new StandInCues(), watch]);
         prepare?.Invoke(app);
-        return new Stage(app, WholeApp.Pages(), 1180, height).Open(page).Send(default).Wait();
+        var stage = new Stage(app, WholeApp.Pages(), 1180, height).Open(page == "Inputs" ? "Overlays" : page).Send(default);
+        return (page == "Inputs" ? stage.Click("Inputs") : stage).Wait();
     }
 
     /// <summary>He does not press Enter, and he clicks on another corner while the cursor is still in the box.</summary>

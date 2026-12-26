@@ -208,7 +208,7 @@ public sealed class BeforeRacePage : Page
             ui.List.Text(new Box(row.Right - right, text.Y, right, text.Height), times, ui.Body, UiTheme.Text, TextAlign.Right);
             ui.Describe(ui.Id($"trouble {where}"), UiRole.Text, $"{title}: {times}. {together}", row, focusable: false);
         }
-        TargetPage.DrawWayToName(ui, app, now.Track, now.Trouble[0].Spot.Fraction);
+        LapCards.DrawWayToName(ui, app, now.Track, now.Trouble[0].Spot.Fraction);
     }
 
     /// <summary>What these moments have in common.</summary>

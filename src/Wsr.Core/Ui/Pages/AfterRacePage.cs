@@ -225,7 +225,7 @@ public sealed class AfterRacePage : Page
         }
         ui.List.Fill(new Box(box.X, zero, box.Width, Math.Max(1, ui.Px(1))), UiTheme.InputBorder);
         DrawPlaces(ui, bill, ui.Take(ui.Px(22)));
-        if (bill.Places is [var worst, ..]) TargetPage.DrawWayToName(ui, app, race.Track, worst.Fraction);
+        if (bill.Places is [var worst, ..]) LapCards.DrawWayToName(ui, app, race.Track, worst.Fraction);
     }
 
     /// <summary>Under the worst columns what people call these places, and the ends of the lap where there is room.</summary>

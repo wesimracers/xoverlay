@@ -102,7 +102,7 @@ public static class ButtonWords
     /// <param name="scripts">Id and name of his scripts and programs.</param>
     public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts, IEnumerable<(string Id, string Name)>? scripts = null)
     {
-        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
+        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Braking points", app = "This app";
         return
         [
             new(new(CommandKind.Talk), engineer, "Talk to the engineer"),

@@ -40,7 +40,7 @@ public sealed class SmallPagesTests : WithFolder
     public static TheoryData<string, int, int, float> Windows()
     {
         var data = new TheoryData<string, int, int, float>();
-        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Target lap", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
+        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (1920, 1080, 1f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -115,7 +115,7 @@ public sealed class SmallPagesTests : WithFolder
 
     // ---- the keyboard ----
 
-    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Target lap", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
+    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
 
     [Theory]
     [MemberData(nameof(Places))]

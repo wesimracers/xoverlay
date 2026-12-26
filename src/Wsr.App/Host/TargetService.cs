@@ -25,7 +25,8 @@ internal sealed class TargetService(IAppModel app, RaceLoop loop, OverlayContext
     /// <summary>How often somebody wanted to hear it.</summary>
     private int _turn;
 
-    public string Name => "Target lap";
+    public string Name => "The lap in Inputs";
+    public string Page => "Overlays";
 
     public ServiceState State
     {

@@ -42,11 +42,23 @@ function Show-Toast([string]$text) {
   "setting: $($n.Setting)"
   $n.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 }
+
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Keys2 { [DllImport("user32")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e); }'
+$A = [Windows.Automation.AutomationElement]
 New-Item -ItemType Directory -Force out | Out-Null
-[Probe]::Run(500); [Probe]::All('before')
+# On this machine Windows is set to "do not disturb": switch it off as a person would, in the notification centre.
+function Open-Centre { [Keys2]::keybd_event(0x5B,0,0,0); [Keys2]::keybd_event(0x4E,0,0,0); [Keys2]::keybd_event(0x4E,0,2,0); [Keys2]::keybd_event(0x5B,0,2,0) }
+Open-Centre; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/0-centre.png"); [Probe]::All('centre')
+$all = $A::RootElement.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)
+$found = @($all | Where-Object { $_.Current.Name -match 'disturb' })
+$found | ForEach-Object { "$($_.Current.Name) / $($_.Current.ControlType.ProgrammaticName) / $($_.Current.AutomationId)" }
+foreach ($one in $found) { try { $t = $one.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern); "was $($t.Current.ToggleState)"; if ($t.Current.ToggleState -eq 'On') { $t.Toggle(); 'switched' }; break } catch { try { $one.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; break } catch { "$_" } } }
+[Probe]::Run(800); [Probe]::Shot("$PWD/out/0-after.png"); Open-Centre; [Probe]::Run(1500)
+[Probe]::Said.Clear(); [Probe]::All('before')
 Show-Toast 'First'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/1-first.png"); [Probe]::All('first'); [Probe]::Run(6000)
 [Probe]::Said.Add('--- now moving away'); [Probe]::MoveAway = $true
 Show-Toast 'Second'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/2-second.png"); [Probe]::All('second'); [Probe]::Run(6000)
 [Probe]::Said.Add('--- not any more'); [Probe]::MoveAway = $false
-Show-Toast 'Third'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/3-third.png"); [Probe]::All('third'); [Probe]::Run(3000)
+Show-Toast 'Third'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/3-third.png"); [Probe]::All('third'); [Probe]::Run(2000)
 [Probe]::Said

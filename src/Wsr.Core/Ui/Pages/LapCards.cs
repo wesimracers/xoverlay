@@ -21,13 +21,14 @@ public interface ICueDesk
 }
 
 /// <summary>
-/// Driving against another lap: which one and why, help on the screen and by sound, and where the time is. The corners stand there
+/// The lap that Inputs draws beside his own lines, on the page of that overlay: which one and why, help by sound, and where the time is. The corners stand there
 /// by what they are worth, and one of them is open as a graph.
 /// </summary>
-public sealed partial class TargetPage : Page
+internal sealed partial class LapCards
 {
     /// <summary>Seconds. A corner worth less than this is not worth a line.</summary>
     private const float Little = 0.02f;
+    private const double LooksAfter = 3;
     /// <summary>Seconds of the countdown that are shown before and after the line while it plays.</summary>
     private const float HeardAhead = 1.6f, HeardBehind = 0.8f;
 
@@ -45,28 +46,12 @@ public sealed partial class TargetPage : Page
         public float Place = float.NaN;
     }
 
-    public const string Name = "Target lap";
-    public override string Title => Name;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners", "corner turn curve bend call rename")];
-    public override int Icon => Shapes.Stopwatch;
-    public override double RefreshEvery => 1;
-
-    public override void Draw(Ui ui, IAppModel app)
+    public void Draw(Ui ui, IAppModel app)
     {
         var (laps, view, settings) = (app.Service<ITargetLaps>(), app.Service<TargetWatch>().Now, app.Settings.Race.Target);
-        // Whoever comes back to the page may have put a file into the folder meanwhile.
-        if (ui.Host.Clock - _drawnAt > 3 * RefreshEvery) laps.Look();
+        // Whoever comes back to it may have put a file into the folder meanwhile.
+        if (ui.Host.Clock - _drawnAt > LooksAfter) laps.Look();
         _drawnAt = ui.Host.Clock;
-        if (ui.Filter.Length == 0)
-        {
-            ui.PageTitle(Title, view.Car.Length > 0 ? $"{view.Car}, {view.Track}" : "");
-            if (view.Car.Length == 0)
-            {
-                ui.Paragraph(HasFiles(app) ? "Get into a car once. The app then finds the lap files for this car and track by itself, and the fastest one becomes your target. Without a file it is your own best lap."
-                    : "Get into a car once. Your best clean lap there becomes your target.");
-                ui.Space();
-            }
-        }
         DrawLap(ui, app, laps, view, settings);
         // As soon as he has driven, the comparison is what he comes for. Before that he looks for the switches.
         if (view.IsCompared) DrawCorners(ui, app, laps, view);
@@ -81,16 +66,26 @@ public sealed partial class TargetPage : Page
 
     private void DrawLap(Ui ui, IAppModel app, ITargetLaps laps, TargetView view, TargetSettings settings)
     {
-        using var card = ui.Card(ui.Filter.Length > 0 ? "The lap" : "");
+        using var card = ui.Card("The lap");
         var (now, fitting) = (laps.Now, laps.Fitting);
         if (ui.Filter.Length == 0 && view.Car.Length > 0) DrawNow(ui, now, fitting, view, settings, HasFiles(app));
+        else if (ui.Filter.Length == 0)
+        {
+            ui.Paragraph(HasFiles(app) ? "Get into a car once. The app then finds the lap files for this car and track by itself, and the fastest one is taken. Without a file it is your own best lap."
+                : "Get into a car once. Your best clean lap there is taken.");
+            ui.Space();
+        }
         if (ui.Filter.Length == 0 && laps.Problem.Length > 0) ui.Notice(laps.Problem, UiTheme.Warn, Shapes.Info);
         // What was chosen for another car or track is not in this list: there the fastest one counts.
         var lap = settings.Lap == TargetSettings.None || fitting.Any(one => one.Id == settings.Lap) ? settings.Lap : "";
         IReadOnlyList<(string, string)> choices = [("", "Always the fastest lap"), .. fitting.Select(one => (one.Id, NameOf(one))), (TargetSettings.None, "No target")];
-        if (ui.Choice("Drive against", ref lap, choices))
+        if (ui.Choice("Which lap", ref lap, choices))
         {
             settings.Lap = lap;
+            // Whoever chooses one wants to see it.
+            var inputs = app.Overlays.First(static one => one.Spec.Id == InputsOverlay.Id).Spec;
+            if (lap != TargetSettings.None && app.Settings.Overlay(inputs, null, app.Status.Sim).Options.GetValueOrDefault(InputsOverlay.Compare) is not (null or InputsOverlay.File or InputsOverlay.Both))
+                app.Settings.EditOverlay(inputs).Options.Remove(InputsOverlay.Compare);
             app.Save();
         }
         if (now is { Bought: true } || (ui.Filter.Length > 0 && settings.BoughtAllowed)) DrawBought(ui, app, settings);
@@ -172,7 +167,6 @@ public sealed partial class TargetPage : Page
     private void DrawHelp(Ui ui, IAppModel app, TargetSettings settings, TargetView view)
     {
         using var card = ui.Card("While you drive");
-        DrawGraphSwitch(ui, app);
         var changed = ui.Toggle("Ticks before the braking point", ref settings.Sound, "Three ticks and a fourth one exactly where you brake. Silent in the pits, on the lap out of them, behind another car and under yellow. A button of your wheel can do this too: \"Braking sound on or off\".");
         if (settings.Sound && !view.IsCompared) ui.Paragraph("You hear them after three clean laps: first the app has to see how you brake.", UiTheme.Soft);
         if (settings.Sound || ui.Filter.Length > 0)
@@ -191,24 +185,6 @@ public sealed partial class TargetPage : Page
         }
         if (changed) app.Save(ui.SameStep);
         DrawLetMeHear(ui, app);
-    }
-
-    private static void DrawGraphSwitch(Ui ui, IAppModel app)
-    {
-        var overlay = app.Overlays.First(one => one.Spec.Id == InputsOverlay.Id);
-        var now = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim);
-        // Another one that shows Inputs in itself will do.
-        var isThere = now.On || app.Overlays.Any(one => app.Settings.Overlay(one.Spec, null, app.Status.Sim) is { On: true } its && one.Holds(its).Contains(InputsOverlay.Id));
-        var on = isThere && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;
-        if (!ui.Toggle("In the overlay Inputs", ref on, "Beside your own lines what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;
-        var options = app.Settings.EditOverlay(overlay.Spec).Options;
-        if (on)
-        {
-            options.Remove(InputsOverlay.Compare);
-            if (!isThere) app.Settings.Switch(overlay.Spec, true);
-        }
-        else options[InputsOverlay.Compare] = InputsOverlay.Nothing;
-        app.Save();
     }
 
     /// <summary>One countdown to listen to, and a picture of it that runs along: ears and eyes together tell whether the headphones are late.</summary>

@@ -246,9 +246,9 @@ internal static class PageSheet
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
         ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
-        ("target", at => Open(at, "Target lap")),
-        ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
-        ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
+        ("target", at => Inputs(at)),
+        ("target-corners", at => Inputs(at, app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
+        ("target-help", at => Inputs(at, app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
         ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
         ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
         ("target-names", at =>
@@ -260,12 +260,12 @@ internal static class PageSheet
             watch.Call(worst[0], "Where I always go wide");
             return stage.Send(default).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3);
         }),
-        ("target-none", at => Open(at, "Target lap", app =>
+        ("target-none", at => Inputs(at, app =>
         {
             app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs in ROA." });
             app.Extras.Insert(0, TargetPages.Watch(laps: 0, target: false));
         })),
-        ("target-first", at => Open(at, "Target lap", app =>
+        ("target-first", at => Inputs(at, app =>
         {
             app.Settings.Race.Target.Sound = true;
             app.Extras.InsertRange(0, [new StandInLaps(), new TargetWatch()]);
@@ -416,8 +416,12 @@ internal static class PageSheet
         app.Extras.Insert(0, memory);
     });
 
+    /// <summary>The page of Inputs, with the lap that it draws.</summary>
+    private static Stage Inputs((int Width, int Height, float Scale) at, Action<StandInApp>? prepare = null) =>
+        Open(at, "Overlays", prepare).Click("Inputs").Turn(at, 2).ScrollTo("The lap", (int)(600 * at.Scale), (int)(480 * at.Scale));
+
     /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
-    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Open(at, "Target lap", app =>
+    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Inputs(at, app =>
     {
         var watch = TargetPages.Watch(laps, target.Bought);
         app.Extras.InsertRange(0, [TargetPages.Found(watch, target), watch]);
