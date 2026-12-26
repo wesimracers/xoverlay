@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at " | tail -25; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "\[FAIL\]|Total|Passed:|Failed:|ThinkingTests"
+dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | grep -vE "^\s+at " | tail -25; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|IL[0-9]{4}" | sort -u | head; ls -la out/app/wesimracers.exe; mkdir -p out/check; timeout 90 out/app/wesimracers.exe --check "$(cygpath -w $PWD/out/check)"; echo "ended $?"; cat out/check/check.txt; rm -rf out/app
