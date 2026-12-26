@@ -439,8 +439,8 @@ public sealed class TipTalkTests
             Assert.Matches($"(?i){against}", text);
             // "Best by eight point nine" is what everybody does on his second lap, and "just" it is not.
             if (off < -2) Assert.DoesNotMatch("(?i)eight|just|touch|hair", text);
-            // The first time he does not know the minute yet.
-            if (float.IsNaN(off) && counts) Assert.Contains("one forty-three", text, StringComparison.OrdinalIgnoreCase);
+            // The first time he does not know the minute yet, also when there is no room for more.
+            if (float.IsNaN(off) && counts) Assert.All([text, phrases.Say("lap.time", sheet, room: 2)!.Text], words => Assert.Contains("one forty-three", words, StringComparison.OrdinalIgnoreCase));
         }
     }
 
