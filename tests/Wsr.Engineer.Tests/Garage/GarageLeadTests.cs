@@ -845,7 +845,8 @@ public sealed class GarageLeadTests
         Say(stage, "I can't tell.", "lead.why");
         Assert.Equal("Try this: move the brake bias forward, from fifty-two point five to fifty-three point five.", Text(stage, "lead.try"));
         Assert.Equal("That's for a calmer rear. Two laps, then tell me.", Text(stage, "lead.why"));
-        Assert.Equal([new CardStep("Brake bias", "52.5", "53.5", false)], stage.Desk.Card.Steps);
+        // Open, and no warning: that is for a setting that the game shows otherwise.
+        Assert.Equal([new CardStep("Brake bias", "52.5", "53.5", null)], stage.Desk.Card.Steps);
         dials[InCarControl.BrakeBias] = 53.5f;
         var (from, laps) = (stage.Line.Heard.Count, stage.Laps.Count);
         Hear(stage, "lead.how", from, 400);
@@ -916,7 +917,7 @@ public sealed class GarageLeadTests
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
         Press(CommandKind.WorseThanBefore, "lead.why");
         Assert.Equal(["lead.off", "lead.try", "lead.why"], stage.Said.TakeLast(3));
-        Assert.Equal([new CardStep("Traction control", "4", "5", false), new CardStep("Brake bias", "53.5", "52.5", false)], stage.Desk.Card.Steps);
+        Assert.Equal([new CardStep("Traction control", "4", "5", null), new CardStep("Brake bias", "53.5", "52.5", null)], stage.Desk.Card.Steps);
         (dials[InCarControl.BrakeBias], dials[InCarControl.TractionControl]) = (52.5f, 5);
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
         Press(CommandKind.BetterThanBefore, "lead.copy");

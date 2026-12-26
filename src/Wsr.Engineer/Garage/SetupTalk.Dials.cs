@@ -170,8 +170,8 @@ internal sealed partial class SetupTalk
     /// <summary>For the garage: what goes where, and what his buttons mean now.</summary>
     private GarageCard CardOf(DialTrial dial)
     {
-        List<CardStep> steps = [StepOf(dial.Turn, dial.Turn.From, dial.Turn.To, dial.State > DialState.Told)];
-        if (dial.Back is { } back) steps.Add(StepOf(back, back.To, back.From, dial.IsBackDone));
+        List<CardStep> steps = [StepOf(dial.Turn, dial.Turn.From, dial.Turn.To, dial.State > DialState.Told ? true : null)];
+        if (dial.Back is { } back) steps.Add(StepOf(back, back.To, back.From, dial.IsBackDone ? true : null));
         return new GarageCard(steps, "", "", dial.State switch
         {
             DialState.Asked => Keys((CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse")),
@@ -179,6 +179,6 @@ internal sealed partial class SetupTalk
             _ => [],
         });
 
-        static CardStep StepOf(DialTurn turn, float from, float to, bool isDone) => float.IsNaN(turn.To) ? new CardStep(turn.Change.Name, "", turn.Change.Words, isDone) : new CardStep(turn.Change.Name, GarageFacts.OnTheDial(from), GarageFacts.OnTheDial(to), isDone);
+        static CardStep StepOf(DialTurn turn, float from, float to, bool? isDone) => float.IsNaN(turn.To) ? new CardStep(turn.Change.Name, "", turn.Change.Words, isDone) : new CardStep(turn.Change.Name, GarageFacts.OnTheDial(from), GarageFacts.OnTheDial(to), isDone);
     }
 }
