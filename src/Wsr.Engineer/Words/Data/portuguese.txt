@@ -27,9 +27,9 @@ six-or-half = meia
 whole = meio tanque=50% | metade do tanque=50% | metade do deposito=50% | metade da energia=50% | metade do combustivel=50% | meio deposito=50% | meia duzia=6 | uma duzia=12 | um par=2
 
 unit.seconds = segundo | segundos | s | seg
-unit.tenths = decimo | decimos | decimo de segundo | decimos de segundo
-unit.hundredths = centesimo | centesimos | centesimos de segundo
-unit.thousandths = milesimo | milesimos | milesimos de segundo
+unit.tenths = decimo | decimos | decimo de segundo | decimos de segundo | decima | decimas | decima de segundo | decimas de segundo
+unit.hundredths = centesimo | centesimos | centesimos de segundo | centesima | centesimas | centesimas de segundo
+unit.thousandths = milesimo | milesimos | milesimos de segundo | milesima | milesimas | milesimas de segundo
 unit.laps = volta | voltas
 unit.litres = litro | litros | l
 unit.gallons = galao | galoes | gal
@@ -416,7 +416,7 @@ ordinal-ending = º | ª | o | a
 ordinals-spoken = primeiro=1 | segundo=2 | terceiro=3 | quarto=4 | quinto=5 | sexto=6 | sétimo=7 | oitavo=8 | nono=9 | décimo=10
 to = a
 plus = mais
-feminine-noun = volta | voltas | posicao | posicoes | parada | paradas | paragem | paragens | hora | horas | vez | vezes | curva | curvas | milhas | milha | mudancas | marchas | libras | classes | equipes | rodadas
+feminine-noun = volta | voltas | posicao | posicoes | parada | paradas | paragem | paragens | hora | horas | vez | vezes | curva | curvas | milhas | milha | mudancas | marchas | libras | classes | equipes | rodadas | decima | decimas | centesima | centesimas | milesima | milesimas
 acronym = abs | tc | drs | gt | gte | gtp | gtd | lmp | lmh | lmdh | lmgt | fcy | vsc | wec | imsa | bmw | amg | p | dnf
 # A value that starts like this takes the verb in singular.
 is-one = um | uma | meio | meia | menos
@@ -685,10 +685,10 @@ say = brakes a touch early 1=você freia um tiquinho cedo / travas um nadinha ce
   | brakes early 1=você freia cedo demais / travas cedo demais | brakes early 2=cedo demais no freio / cedo demais no travão | brakes early 3=tá freando cedo / estás a travar cedo
   | slow inside 1=lento demais no meio / lento demais a meio | slow inside 2=você tá lento no meio / estás lento a meio | slow inside 3=falta velocidade no meio / falta velocidade a meio
   | late throttle 1=tarde demais no acelerador | late throttle 2=você acelera tarde / aceleras tarde | late throttle 3=tá demorando pra acelerar / demoras a acelerar
-  | rolls 1=muito tempo sem pedal / muito tempo sem pedais | rolls 2=você deixa rolar demais / deixas rolar demais | rolls 3=tá rolando demais / o carro rola demais
+  | rolls 1=muito tempo sem pedal / demasiado tempo sem pedais | rolls 2=você demora entre os pedais / demoras entre os pedais | rolls 3=você fica tempo demais sem pedal / ficas tempo demais sem pedais
   | lifts 1=você tira o pé antes de frear / levantas o pé antes de travar | lifts 2=você alivia cedo / alivias cedo | lifts 3=você tira o pé cedo demais / levantas o pé cedo demais
   | slow exit 1=lento demais na saída | slow exit 2=você perde tempo na saída / perdes tempo na saída | slow exit 3=você sai lento pra reta / sais lento para a reta
-  | brake later 1=freia mais tarde / trava mais tarde | brake later 2=mais tarde no freio / mais tarde no travão | brake later 3=freia mais lá dentro / trava mais lá dentro
-  | more speed 1=mais velocidade no meio / mais velocidade a meio | more speed 2=deixa rolar | more speed 3=leva mais velocidade
-  | throttle earlier 1=acelera antes / acelera mais cedo | throttle earlier 2=mais cedo no acelerador | throttle earlier 3=volta antes pro acelerador / volta mais cedo ao acelerador
+  | brake later 1=freia mais tarde / trava mais tarde | brake later 2=mais tarde no freio / mais tarde no travão | brake later 3=freia mais lá dentro / atrasa a travagem
+  | more speed 1=mais velocidade no meio / mais velocidade a meio | more speed 2=deixa o carro rolar | more speed 3=leva mais velocidade
+  | throttle earlier 1=acelera antes / acelera mais cedo | throttle earlier 2=mais cedo no acelerador | throttle earlier 3=volta mais cedo pro acelerador / volta mais cedo ao acelerador
   | keep down 1=pé embaixo até a freada / a fundo até à travagem | keep down 2=não tira o pé antes / não levantes antes de travar | keep down 3=só tira o pé pra frear / só levantas para travar

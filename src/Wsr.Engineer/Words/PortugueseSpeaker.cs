@@ -15,9 +15,10 @@ internal sealed class PortugueseSpeaker : Speaker
 
     private protected override Noun Lap => new("volta", "voltas", true);
     private protected override Noun Second => new("segundo", "segundos");
-    private protected override Noun Tenth => new("décimo", "décimos");
-    private protected override Noun Hundredth => new("centésimo", "centésimos");
-    private protected override Noun Thousandth => new("milésimo", "milésimos");
+    /// <summary>"Três décimos" in Brazil, "três décimas" in Portugal, and so on.</summary>
+    private protected override Noun Tenth => _brazil ? new("décimo", "décimos") : new("décima", "décimas", true);
+    private protected override Noun Hundredth => _brazil ? new("centésimo", "centésimos") : new("centésima", "centésimas", true);
+    private protected override Noun Thousandth => _brazil ? new("milésimo", "milésimos") : new("milésima", "milésimas", true);
     private protected override Noun Minute => new("minuto", "minutos");
     private protected override Noun Hour => new("hora", "horas", true);
     private protected override Noun Litre => new("litro", "litros");

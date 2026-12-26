@@ -1116,7 +1116,7 @@ es    any  En la parada estuviste {pit.late_go_s} más de lo que duró el trabaj
 [sum.next-laps] 4
 en    any  Do it again like this. The last tenths are mostly where you brake.
 pt-BR any  Repete isso. Os últimos décimos costumam estar nas freadas.
-pt-PT any  Repete isto. Os últimos décimos costumam estar nas travagens.
+pt-PT any  Repete isto. As últimas décimas costumam estar nas travagens.
 es    any  Repítelo así. Las últimas décimas suelen estar en las frenadas.
 
 [sum.learned-fuel] 4 fuel.use_l_per_lap

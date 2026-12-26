@@ -164,10 +164,10 @@ es    any  No pelees con {fight.place}, va con vuelta perdida.
 en    calm  He's lapping you. Let him go. | He's lapping you. Not your race, let him go on the straight.
 en    warm  He's lapping you. Give him room. | He's lapping you, not your race. Give him room on the straight.
 en    tough He's lapping you. Let him by. | He's lapping you. Not your race. Let him by on the straight.
-pt-BR calm  Ele está te dando uma volta. Deixa ir. | Ele está te dando uma volta. Não é a sua corrida, deixa ele ir na reta.
+pt-BR calm  Ele está te dando uma volta. Deixa passar. | Ele está te dando uma volta. Não é a sua corrida, deixa ele ir na reta.
 pt-BR warm  Ele está te dando uma volta. Dá espaço. | Ele está te dando uma volta, não é a sua corrida. Dá espaço na reta.
 pt-BR tough Ele está te dando uma volta. Libera. | Ele está te dando uma volta. Não é a sua corrida. Libera na reta.
-pt-PT calm  Está a dar-te uma volta. Deixa-o ir. | Está a dar-te uma volta. Não é a tua corrida, deixa-o ir na reta.
+pt-PT calm  Está a dar-te uma volta. Deixa-o passar. | Está a dar-te uma volta. Não é a tua corrida, deixa-o ir na reta.
 pt-PT warm  Está a dar-te uma volta. Dá-lhe espaço. | Está a dar-te uma volta, não é a tua corrida. Dá-lhe espaço na reta.
 pt-PT tough Está a dar-te uma volta. Que passe. | Está a dar-te uma volta. Não é a tua corrida. Que passe na reta.
 es    calm  Te está doblando. Deja que pase. | Te está doblando. No es tu carrera, deja que pase en la recta.

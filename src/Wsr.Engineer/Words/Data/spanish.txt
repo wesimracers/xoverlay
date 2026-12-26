@@ -666,13 +666,13 @@ racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift
 # ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. Spain / Latin America. "Lento en el centro" could be an
 # order: what he does has a verb or "demasiado".
 say = brakes a touch early 1=frenas un pelín pronto / frenas un poquito temprano | brakes a touch early 2=vas un pelín pronto al freno / vas un poquito temprano al freno | brakes a touch early 3=estás frenando un pelín pronto / estás frenando un poquito temprano
-  | brakes early 1=frenas demasiado pronto / frenas demasiado temprano | brakes early 2=demasiado pronto en el freno / demasiado temprano en el freno | brakes early 3=estás frenando pronto / estás frenando temprano
-  | slow inside 1=demasiado lento en el centro | slow inside 2=vas lento en el centro | slow inside 3=falta velocidad en el centro
+  | brakes early 1=frenas demasiado pronto / frenas demasiado temprano | brakes early 2=vas demasiado pronto al freno / vas demasiado temprano al freno | brakes early 3=estás frenando muy pronto / estás frenando muy temprano
+  | slow inside 1=demasiado lento en el centro | slow inside 2=vas lento en el centro | slow inside 3=te falta paso por curva / te falta velocidad en el centro
   | late throttle 1=demasiado tarde al gas / demasiado tarde al acelerador | late throttle 2=aceleras tarde | late throttle 3=tardas en dar gas / tardas en acelerar
   | rolls 1=demasiado tiempo sin pedales | rolls 2=lo dejas rodar demasiado | rolls 3=mucho rato sin gas / mucho rato sin acelerar
   | lifts 1=levantas antes de frenar | lifts 2=levantas demasiado pronto / levantas demasiado temprano | lifts 3=sueltas el gas antes de tiempo / sueltas el acelerador antes de tiempo
   | slow exit 1=demasiado lento a la salida | slow exit 2=pierdes tiempo a la salida | slow exit 3=sales lento a la recta
-  | brake later 1=frena más tarde | brake later 2=más tarde al freno | brake later 3=aguanta la frenada
-  | more speed 1=más velocidad en el centro | more speed 2=déjalo correr | more speed 3=lleva más velocidad
+  | brake later 1=frena más tarde | brake later 2=más tarde al freno | brake later 3=apura la frenada / frena más adentro
+  | more speed 1=más paso por curva / más velocidad en el centro | more speed 2=deja correr el coche / deja correr el auto | more speed 3=lleva más velocidad
   | throttle earlier 1=gas antes / acelera antes | throttle earlier 2=antes al gas / antes al acelerador | throttle earlier 3=vuelve antes al gas / vuelve antes al acelerador
   | keep down 1=a fondo hasta la frenada | keep down 2=no levantes antes | keep down 3=aguanta a fondo hasta frenar
