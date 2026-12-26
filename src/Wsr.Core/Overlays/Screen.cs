@@ -12,6 +12,12 @@ public sealed record Screen(nint Handle, string Id, Box Area, Box Work, bool Pri
 {
     private const float ArcMinutes = 16, DigitHeight = 0.7f;
 
+    /// <summary>From corner to corner, NaN when the monitor does not tell.</summary>
+    public float Inches => MathF.Sqrt(((float)Area.Width * Area.Width) + ((float)Area.Height * Area.Height)) * Pitch / 25.4f;
+
+    /// <summary>How far away he probably sits, in centimetres. The screen of a notebook is nearer than a monitor: drawn for an outstretched arm, the overlays would cover each other on it.</summary>
+    public int UsualDistance => Inches < 18.5f ? 50 : 65;
+
     /// <summary>Font size at text size 1: the digits then cover 16 arc minutes for the driver's eyes, whatever the monitor.</summary>
     public float ValuePixels(LookSettings look)
     {

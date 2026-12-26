@@ -138,7 +138,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void PlaceNewOverlays()
     {
-        var screen = Screens.Primary(Screens.All()).Area;
+        var primary = Screens.Primary(Screens.All());
+        var screen = primary.Area;
+        // Nobody has said yet how far away he sits.
+        if (FirstStart && Settings.Look.EyeDistance == new LookSettings().EyeDistance) Settings.Look.EyeDistance = primary.UsualDistance;
         for (var i = 0; i < Overlays.Count; i++)
         {
             var settings = Settings.EditOverlay(Overlays[i].Spec);

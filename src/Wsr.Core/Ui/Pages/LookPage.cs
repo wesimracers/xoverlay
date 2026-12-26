@@ -159,7 +159,7 @@ public sealed class LookPage : Page
         var screen = app.Service<IDesktop>().Screens[0];
         var pitch = look.ScreenInches > 0 || float.IsNaN(screen.Pitch) ? float.NaN : screen.Pitch;
         var digits = OverlayStyle.SizeOf(screen.ValuePixels(look), OverlaySpec.Ordinary) * 0.7f * pitch;
-        return float.IsNaN(pitch) ? "" : $" With 100 % digits are {digits:F1} mm tall on your {MathF.Sqrt(((float)screen.Area.Width * screen.Area.Width) + ((float)screen.Area.Height * screen.Area.Height)) * pitch / 25.4f:F0} inch monitor.";
+        return float.IsNaN(pitch) ? "" : $" With 100 % digits are {digits:F1} mm tall on your {screen.Inches:F0} inch monitor.";
     }
 
     private static List<(string, string)> FontNames(IAppModel app)

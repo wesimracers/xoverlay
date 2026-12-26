@@ -6,11 +6,11 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 ## What it does
 
-**Overlays that stay calm.** Relative, standings, fuel, tyres, sectors, weather, strategy, map and eleven more. Grey is normal, colour means something. Gaps between classes are right, because each one is measured with the pace of the car behind. The lap count says how many laps you will really have done at the finish. Every game keeps its own places on your screen.
+**Overlays that stay calm.** Relative, standings, fuel, tyres, sectors, weather, strategy, map and eleven more. Grey is normal, colour means something. Relative counts its seconds the way iRacing's own does, in every game, and when a faster class really reaches you is told apart from that. The lap count says how many laps you will really have done at the finish. Every game keeps its own places on your screen.
 
 **One panel for right now.** It shows the single thing that matters in this minute: a faster class coming, your box, a slippery corner, a duel, the stop window.
 
-**A race engineer.** After every lap in practice he tells you which corner cost you most, reminds you right before it, and says whether it worked; in a race he tells you the gaps and how they move. He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything. English, Portuguese and Spanish.
+**A race engineer.** After every lap in practice he tells you which corner cost you most, reminds you right before it, and says whether it worked; in a race he tells you the gaps and how they move. He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything. What the data prove wrong he does not say. English, Portuguese and Spanish.
 
 **Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
 
@@ -30,10 +30,10 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 | With all overlays on | |
 |---|---|
-| Processor | about 0.5 % of the whole PC |
-| Memory | about 30 MB, about 50 while its own window is open |
+| Processor | about 0.6 % of the whole PC |
+| Memory | 30 to 40 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
-| Program | one file, 27 MB |
+| Program | one file, 33 MB |
 | Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
