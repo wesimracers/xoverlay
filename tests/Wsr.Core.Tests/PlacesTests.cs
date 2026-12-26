@@ -55,8 +55,8 @@ public sealed class PlacesTests
         var settings = TwoGames();
         settings.Change(Relative, Sim.LeMansUltimate, now => now.TextSize = 1.3f);
         settings.Change(Fuel, Sim.IRacing, now => now.TextSize = 0.8f);
-        Assert.Equal((1, 1.3f), (settings.Overlay(Relative, null, Sim.IRacing).TextSize, settings.Overlay(Relative, null, Sim.LeMansUltimate).TextSize));
-        Assert.Equal((0.8f, 1), (settings.Overlay(Fuel, null, Sim.IRacing).TextSize, settings.Overlay(Fuel, null, Sim.LeMansUltimate).TextSize));
+        Assert.Equal((Relative.HundredPercent, 1.3f), (settings.Overlay(Relative, null, Sim.IRacing).TextSize, settings.Overlay(Relative, null, Sim.LeMansUltimate).TextSize));
+        Assert.Equal((0.8f, Fuel.HundredPercent), (settings.Overlay(Fuel, null, Sim.IRacing).TextSize, settings.Overlay(Fuel, null, Sim.LeMansUltimate).TextSize));
         // The third game begins with a copy of the first one.
         settings.Meet(Sim.RFactor2);
         Assert.Equal(0.8f, settings.Copy().Overlay(Fuel, null, Sim.RFactor2).TextSize);

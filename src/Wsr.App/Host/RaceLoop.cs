@@ -4,6 +4,7 @@ using Wsr.App.Native;
 using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
@@ -48,7 +49,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly ReplayRace? _replay;
     private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
+    private readonly List<Action> _artists = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
+    private Action<IGameReader?, bool>? _looks;
     /// <summary>The game we follow. / One that runs but gives nothing.</summary>
     private IGameReader? _reader, _silent;
     /// <summary>How often each game had news since ours stands still.</summary>
@@ -97,10 +100,21 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     public void Watch(Action<RaceState> watcher) => _watchers.Add(watcher);
 
     /// <summary>
+    /// Has his turn after the overlays in every pass of the race thread, also between two readings of the game: for whoever draws what glides. Must be quick. Only before <see cref="Start"/>.
+    /// </summary>
+    public void DrawAlong(Action artist) => _artists.Add(artist);
+
+    /// <summary>
     /// Gets every frame just before the race state does: the recorder, which rounds the numbers so that a replay works with
     /// the same ones. It must be quick and must not throw. Only before <see cref="Start"/>.
     /// </summary>
     public void WatchFirst(Action<RaceState, Frame, RaceInfo> watcher) => _first = watcher;
+
+    /// <summary>
+    /// Sees the game itself after every reading, whether that has brought news or not, and null when it has gone: for whoever writes down what the game hands out.
+    /// It must be quick. Only before <see cref="Start"/>.
+    /// </summary>
+    public void WatchGame(Action<IGameReader?, bool> looks) => _looks = looks;
 
     /// <summary>Runs something on the race thread soon.</summary>
     public void Post(Action action)
@@ -180,6 +194,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
+            if (!CatchesUp && Clock - _givenAt < OverlayContext.LongestWait)
+                foreach (var artist in _artists) Try("pages", artist);
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             if (started < _nextStatus) continue;
             Publish(started);
@@ -232,6 +248,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             Log.Info($"connected to {reader.Sim}");
             return;
         }
+        if (_silent is not null) ShowGame(_silent, hasNews: false);
     }
 
     private static bool Runs(IGameReader reader, IReadOnlyCollection<string> running) => reader.ProcessNames.Count == 0 || reader.ProcessNames.Any(running.Contains);
@@ -267,7 +284,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Step()
     {
         var frame = _frame;
-        switch (_reader!.Read(frame))
+        var result = _reader!.Read(frame);
+        ShowGame(_reader, result == ReadResult.Fresh);
+        switch (result)
         {
             case ReadResult.Nothing:
                 if (Clock - _race.Frame.Clock < 2) return;
@@ -305,6 +324,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         Log.Info($"{_reader!.Sim} {why}");
         _reader.Close();
         _reader = next;
+        ShowGame(null, hasNews: false);
         ForgetOthers();
         _race.GoSilent();
         if (!CatchesUp) _race.Keep();
@@ -329,6 +349,18 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         catch (Exception error)
         {
             Log.Error("watcher", error);
+        }
+    }
+
+    private void ShowGame(IGameReader? game, bool hasNews)
+    {
+        try
+        {
+            _looks?.Invoke(game, hasNews);
+        }
+        catch (Exception error)
+        {
+            Log.Error("watching the game", error);
         }
     }
 

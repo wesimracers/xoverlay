@@ -23,7 +23,7 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (420, 12),
+        FreeSize = (420, 12), Least = (0.5f, 0.7f),
     };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
@@ -52,7 +52,7 @@ public sealed class RpmOverlay : Overlay
         }
         var level = (share - WakesAt) / (1 - WakesAt) * Blocks;
         if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
-        const int gap = 2;
+        var gap = Math.Max(1, style.Unit * 2 / 3);
         var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
         for (var i = 0; i < Blocks; i++)
         {

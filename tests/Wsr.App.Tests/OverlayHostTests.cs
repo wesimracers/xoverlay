@@ -58,9 +58,9 @@ public sealed class OverlayHostTests
         }
     }
 
-    /// <summary>iRacing's first picture in the car does not say yet that he drives. That one made the table of the garage, with a heading for each class, stay for the whole stint.</summary>
+    /// <summary>iRacing's first picture in the car does not say yet that he drives: what is larger in the garage stayed so for the whole stint. The table of the race is the same in the car and out of it.</summary>
     [Fact]
-    public void Who_drives_never_keeps_the_table_of_the_garage()
+    public void Who_drives_never_keeps_the_size_of_the_garage_and_who_gets_out_keeps_his_table()
     {
         var race = new RaceState(NoKnowledge.Instance);
         using var host = new OverlayHost([new StandingsOverlay()]);
@@ -78,15 +78,17 @@ public sealed class OverlayHostTests
         simulator.RunUntil(300.1, 0.05, frame, now => race.Update(now, simulator.Info));
         for (var clock = 1.05; clock < 2; clock += 0.05) host.Step(clock);
         Assert.False(host.Context.Garage);
-        Assert.DoesNotContain(host.Shown(), shown => shown.Text.Contains("CARS", StringComparison.Ordinal));
+        var driving = host.Shown();
+        // The two other classes have a heading of their own.
+        Assert.Equal(2, driving.Count(shown => shown.Text.Contains("CARS", StringComparison.Ordinal)));
 
-        // He gets out: after two seconds everybody is there, also those who come later.
         for (var clock = 2.0; clock < 8; clock += 0.05)
         {
             (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
             host.Step(clock);
         }
-        Assert.Equal(2, host.Shown().Count(shown => shown.Text.Contains("CARS", StringComparison.Ordinal)));
+        Assert.True(host.Context.Garage);
+        Assert.Equal(driving, host.Shown());
     }
 
     /// <summary>Drivers come and go while he arranges his overlays. The window jumped back under his hand, and the old place was saved.</summary>
@@ -99,24 +101,26 @@ public sealed class OverlayHostTests
         host.Apply(new AppSettings());
         host.Edit(true, "");
         var simulator = new RaceSimulator(DemoScript.Busy);
-        var frame = new Frame();
+        var (frame, info) = (new Frame(), simulator.Info with { Drivers = [.. simulator.Info.Drivers.Take(12)] });
         var clock = 1.0;
         Go(3);
         var window = User32.FindWindow("wesimracers.overlay", "wesimracers Standings");
         Assert.NotEqual(0, window);
-        var places = new List<Box>();
-        host.Moved += (_, place, _) => places.Add(place);
-        Drag(0);
-        Drag(12);
-        Assert.Equal((places[0].X, places[0].Y), (places[1].X, places[1].Y));
-        Assert.True(places[1].Height > places[0].Height, $"{places[0].Height} and then {places[1].Height}");
+        var before = Drag(0);
+        info = simulator.Info with { Version = 2 };
+        var after = Drag(12);
+        Assert.Equal((before.Left, before.Top), (after.Left, after.Top));
+        Assert.True(after.Height > before.Height, $"{before.Height} and then {after.Height}");
 
-        void Drag(double seconds)
+        Rect32 Drag(double seconds)
         {
-            User32.SendMessage(window, User32.WM_LBUTTONDOWN, 1, 0);
+            // Not at an edge: there he would pull it larger.
+            User32.SendMessage(window, User32.WM_LBUTTONDOWN, 1, (60 << 16) | 60);
             User32.SendMessage(window, User32.WM_MOUSEMOVE, 1, 0);
             Go(seconds);
             User32.SendMessage(window, User32.WM_LBUTTONUP, 0, 0);
+            User32.GetWindowRect(window, out var place);
+            return place;
         }
 
         void Go(double seconds)
@@ -125,7 +129,7 @@ public sealed class OverlayHostTests
             {
                 simulator.Step(0.05, frame);
                 (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
-                race.Update(frame, simulator.Info);
+                race.Update(frame, info);
                 host.Step(clock);
             }
         }
@@ -188,6 +192,150 @@ public sealed class OverlayHostTests
         }
     }
 
+    /// <summary>"Chat stays showing all the time even after I close the session or quit the game."</summary>
+    [Fact]
+    public void The_chat_comes_with_a_session_in_and_out_of_the_car_and_goes_with_the_game()
+    {
+        using var evening = new ChatEvening();
+        Assert.False(evening.IsThere(1, plays: false));
+        Assert.True(evening.IsThere(1));
+        // In the garage, and as somebody who only watches.
+        Assert.True(evening.IsThere(4, drives: false));
+        evening.HasCar = false;
+        Assert.True(evening.IsThere(4, drives: false));
+        // The game closes. With the next step it is gone, and what somebody writes after that brings nothing back.
+        evening.Race.GoSilent();
+        Assert.False(evening.IsThere(0.05, plays: false));
+        evening.Host.Context.Chat = new ChatPanel([new ChatLine("Twitch", "", "late_lucy", "are you still there?", false, false)], "", false, "", "");
+        Assert.False(evening.IsThere(5, plays: false));
+        // A replay from a file has no session beside it.
+        var (film, frame, simulator) = (new RaceState(NoKnowledge.Instance) { IsPast = true }, new Frame(), new RaceSimulator(DemoScript.Dry));
+        simulator.RunUntil(20, 0.5, frame, now => film.Update(now, simulator.Info));
+        evening.Host.Follow(film, late: false, watched: -1);
+        Assert.True(evening.IsThere(1, plays: false));
+        evening.Host.Follow(evening.Race, late: false, watched: -1);
+        Assert.False(evening.IsThere(0.05, plays: false));
+        // And the next evening it is there again.
+        Assert.True(evening.IsThere(1));
+    }
+
+    /// <summary>"Then does not disable any more."</summary>
+    [Theory]
+    [InlineData("Show in the garage")]
+    [InlineData("the overlay itself")]
+    [InlineData("the switch of the page Chat")]
+    [InlineData("the last chat, or its login")]
+    [InlineData("all overlays")]
+    [InlineData("everything in the pit box")]
+    public void Whatever_he_switches_off_takes_the_chat_away_with_the_next_step(string what)
+    {
+        using var evening = new ChatEvening();
+        var (settings, chat) = (evening.Settings, evening.Chat);
+        Assert.True(evening.IsThere(4, drives: false));
+        switch (what)
+        {
+            case "Show in the garage": settings.Change(chat, Sim.IRacing, now => now.ShowInGarage = false); break;
+            case "the overlay itself": settings.Change(chat, Sim.IRacing, now => now.On = false); break;
+            case "the switch of the page Chat": settings.Switch(chat, false); break;
+            case "the last chat, or its login": evening.Host.Context.Chat = ChatPanel.Empty; break;
+            case "all overlays": evening.Host.Hidden = true; break;
+            default: (settings.Look.HideInPitBox, evening.InPitBox) = (true, true); break;
+        }
+        evening.Host.Apply(settings.Copy());
+        Assert.False(evening.IsThere(0.05, drives: false));
+        Assert.False(evening.IsThere(3, drives: false));
+        // Without the garage it is still there while he drives.
+        Assert.Equal(what == "Show in the garage", evening.IsThere(1));
+    }
+
+    /// <summary>A button on the wheel had switched it on. From then on the switch in the settings did nothing until the next session.</summary>
+    [Fact]
+    public void The_switch_in_the_settings_counts_also_after_a_button_on_the_wheel()
+    {
+        using var evening = new ChatEvening();
+        Switch(false);
+        Assert.False(evening.IsThere(1));
+        evening.Host.Toggle(evening.Chat.Id);
+        Assert.True(evening.IsThere(1));
+        // The page shows it as off, so his first click switches it on.
+        Switch(true);
+        Assert.True(evening.IsThere(1));
+        Switch(false);
+        Assert.False(evening.IsThere(0.05));
+        // Another setting is no answer to the button.
+        evening.Host.Toggle(evening.Chat.Id);
+        evening.Settings.Look.TextSize = 1.2f;
+        evening.Host.Apply(evening.Settings.Copy());
+        Assert.True(evening.IsThere(1));
+
+        void Switch(bool on)
+        {
+            evening.Settings.Change(evening.Chat, Sim.IRacing, now => now.On = on);
+            evening.Host.Apply(evening.Settings.Copy());
+        }
+    }
+
+    [Fact]
+    public void Without_a_game_the_chat_is_only_there_while_he_moves_it()
+    {
+        using var evening = new ChatEvening();
+        evening.Host.Edit(true, "");
+        Assert.True(evening.IsThere(1, plays: false));
+        evening.Settings.Switch(evening.Chat, false);
+        evening.Host.Apply(evening.Settings.Copy());
+        Assert.False(evening.IsThere(0.05, plays: false));
+        evening.Settings.Switch(evening.Chat, true);
+        evening.Host.Apply(evening.Settings.Copy());
+        Assert.True(evening.IsThere(0.05, plays: false));
+        evening.Host.Edit(false, "");
+        Assert.False(evening.IsThere(0.05, plays: false));
+    }
+
+    /// <summary>One evening with the chat as it is after it was switched on, and nothing else on the screen.</summary>
+    private sealed class ChatEvening : IDisposable
+    {
+        private readonly RaceSimulator _simulator = new(DemoScript.Busy);
+        private readonly Frame _frame = new();
+        private double _clock = 1;
+
+        public ChatEvening()
+        {
+            Host.Attach(Race);
+            Host.Context.Chat = SampleRace.Chat;
+            Settings.Meet(Sim.IRacing);
+            Settings.Switch(Chat, true);
+            Assert.True(Settings.Overlay(Chat).ShowInGarage);
+            Host.Apply(Settings.Copy());
+        }
+
+        public OverlaySpec Chat { get; } = new ChatOverlay().Spec;
+        public OverlayHost Host { get; } = new([new ChatOverlay()]);
+        public RaceState Race { get; } = new(NoKnowledge.Instance);
+        public AppSettings Settings { get; } = new();
+        public bool HasCar { get; set; } = true;
+        public bool InPitBox { get; set; }
+
+        /// <summary>Is it on the screen after so many seconds? As long as a window is there, the host does not let the race thread sleep.</summary>
+        public bool IsThere(double seconds, bool plays = true, bool drives = true)
+        {
+            for (var until = _clock + seconds; _clock < until; _clock += 0.05)
+            {
+                if (plays)
+                {
+                    _simulator.Step(0.05, _frame);
+                    if (!drives) (_frame.Player.Driving, _frame.Player.Speed) = (false, float.NaN);
+                    if (!HasCar) _frame.PlayerIndex = -1;
+                    _frame.Player.InPitStall = InPitBox;
+                    Race.Update(_frame, _simulator.Info);
+                }
+                Host.Step(_clock);
+            }
+            return Host.WaitAtMost != uint.MaxValue;
+        }
+
+        public void Dispose() => Host.Dispose();
+    }
+
     /// <summary>Pixels of an overlay on which nothing has ever been painted: our own black is never that dark.</summary>
     private static int Unpainted(string title)
     {
@@ -223,27 +371,28 @@ public sealed class OverlayHostTests
         Assert.Equal(window, User32.FindWindow("wesimracers.overlay", "wesimracers Standings"));
     }
 
+    /// <summary>"When out of the car, the standing is showing unlimited cars, should still showing only the set number of cars."</summary>
     [Fact]
-    public void The_table_of_the_garage_grows_with_the_field()
+    public void Out_of_the_car_the_table_grows_with_the_field_and_never_beyond_the_rows_he_has_set()
     {
         var race = new RaceState(NoKnowledge.Instance);
         using var host = new OverlayHost([new StandingsOverlay()]);
         host.Attach(race);
         host.Apply(new AppSettings());
-        var simulator = new RaceSimulator(DemoScript.Busy);
-        var frame = new Frame();
+        var simulator = new RaceSimulator(DemoScript.Busy with { Player = 2 });
+        var (frame, first) = (new Frame(), simulator.Info with { Drivers = [.. simulator.Info.Drivers.Take(4)] });
         var rows = new List<int>();
-        // The session has just begun: for six seconds nothing is known about anybody.
-        for (var clock = 1.0; clock < 14; clock += 0.05)
+        // The session has just begun: for six seconds nothing is known about anybody. Four are there, and then all 64.
+        for (var clock = 1.0; clock < 18; clock += 0.05)
         {
             simulator.Step(0.05, frame);
             (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
-            race.Update(frame, simulator.Info);
+            race.Update(frame, clock < 12 ? first : simulator.Info with { Version = 2 });
             host.Step(clock);
             rows.Add(host.Shown().Count(shown => shown.Text == "DEM"));
         }
-        Assert.Equal(0, rows[20]);
-        // While he drives there are twelve.
-        Assert.True(rows[^1] > 20, $"{rows[^1]} rows");
+        Assert.Equal((0, 4), (rows[20], rows[200]));
+        // Three from the top, three ahead, he, three behind, and the first one of the two other classes.
+        Assert.Equal(12, rows[^1]);
     }
 }

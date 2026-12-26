@@ -20,7 +20,7 @@ public sealed class IRacingCommandTests : WithFolder
         return evening;
     }
 
-    private static Task<PitOrderResult> Order(IRacingEvening evening, float? litres, PitService? services = null, int? tyre = null, Action? beforeEachLook = null) => new PitDialog(litres, services, tyre, () =>
+    private static Task<PitOrderResult> Order(IRacingEvening evening, float? litres, PitService? services = null, int? tyre = null, Action? beforeEachLook = null, PitService about = PitDialog.Everything) => new PitDialog(litres, services, tyre, () =>
     {
         beforeEachLook?.Invoke();
         return Task.FromResult(PitState.Of(evening.Race));
@@ -28,7 +28,7 @@ public sealed class IRacingCommandTests : WithFolder
     {
         evening.Step();
         return Task.CompletedTask;
-    }).RunAsync(default);
+    }, about).RunAsync(default);
 
     [Fact]
     public async Task An_order_is_done_when_the_game_shows_it()
@@ -125,14 +125,39 @@ public sealed class IRacingCommandTests : WithFolder
         Assert.InRange(evening.Truth.SessionTime, 107, 109);
     }
 
-    [Fact]
-    public async Task An_order_the_car_cannot_fulfil_comes_to_an_end()
+    /// <summary>Which wheels a car can change one by one nobody tells us: it shows with the first message, and then everything is as it was.</summary>
+    [Theory]
+    [InlineData(true, PitService.LeftFront, 0x0u)]
+    [InlineData(true, PitService.LeftFront | PitService.LeftRear, 0xFu)]
+    [InlineData(false, PitService.LeftFront | PitService.RightFront, 0x0u)]
+    [InlineData(false, PitService.RightRear, 0xFu)]
+    [InlineData(false, PitService.LeftFront, 0x5u)]
+    public async Task Tyres_that_the_car_cannot_change_alone_leave_the_others_as_they_were(bool isOneSwitch, PitService ordered, uint before)
     {
         var evening = Racing();
-        evening.Game.ChangesAllTyres = true;
-        Assert.Equal(PitOrderResult.NotAccepted, await Order(evening, null, PitService.LeftFront));
-        Assert.InRange(evening.Game.Received.Count, 2, 20);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null, AllFour));
+        (evening.Game.ChangesAllTyres, evening.Game.ChangesSides, evening.Game.PitServices) = (isOneSwitch, !isOneSwitch, before | 0x30);
+        evening.Wait(3);
+        Assert.Equal(PitOrderResult.NotThoseTyres, await Order(evening, 45, ordered, about: AllFour));
+        // Neither the tyres nor the fuel behind them.
+        Assert.Equal((before | 0x30, 30f), (evening.Game.PitServices, evening.Game.PitFuel));
+        Assert.InRange(evening.Game.Received.Count, 2, 5);
+        Assert.Equal(PitOrderResult.Done, await Order(evening, null, AllFour, about: AllFour));
+        if (!isOneSwitch) Assert.Equal(PitOrderResult.Done, await Order(evening, null, PitService.LeftFront | PitService.LeftRear, about: AllFour));
+    }
+
+    /// <summary>"Clean the windscreen" says nothing about fuel and tyres, and by the time he says yes they may be others than when he ordered it.</summary>
+    [Fact]
+    public async Task What_the_order_is_not_about_stays_as_the_game_has_it()
+    {
+        var evening = Racing();
+        evening.Game.PitServices = 0x5F;
+        evening.Wait(3);
+        Assert.Equal(PitOrderResult.Done, await Order(evening, null, PitService.Windscreen, about: PitService.Windscreen));
+        Assert.Equal((0x7Fu, 30f), (evening.Game.PitServices, evening.Game.PitFuel));
+        Assert.Equal(PitOrderResult.Done, await Order(evening, 20, PitService.LeftFront | PitService.LeftRear, about: AllFour));
+        Assert.Equal((0x75u, 20f), (evening.Game.PitServices, evening.Game.PitFuel));
+        Assert.Equal(PitOrderResult.Done, await Order(evening, 0, PitService.None, about: PitDialog.Everything));
+        Assert.Equal(0u, evening.Game.PitServices);
     }
 
     [Fact]

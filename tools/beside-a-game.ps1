@@ -52,6 +52,7 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     $log
     if (-not ($log -match 'connected to')) { $failed += "${name}: the app did not find the game" }
     if ($log -match ' error ') { $failed += "${name}: there are errors in the log" }
+    if (-not (Get-ChildItem "$data/debug/*/game-*.look" -ErrorAction SilentlyContinue | Where-Object Length)) { $failed += "${name}: Debug is on and has kept nothing of the game" }
 }
 
 # A replay that somebody has saved: nobody drives, and the overlays follow the picture all the same.
