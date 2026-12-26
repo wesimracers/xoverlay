@@ -78,6 +78,28 @@ public sealed class StreamSettings
     public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);
 }
 
+public enum ClipQuality : byte { Normal, High }
+
+/// <summary>The film of the last seconds, see <see cref="Clips.ClipRing"/>.</summary>
+public sealed class ClipSettings
+{
+    /// <summary>Record while a game has a session. The graphics card does the work, and only the last seconds are kept, in memory.</summary>
+    public bool On;
+    public int Seconds = 30;
+    /// <summary>Pictures.</summary>
+    public int PerSecond = 30;
+    public ClipQuality Quality;
+    /// <summary>What the PC plays.</summary>
+    public bool Sound = true;
+    public bool Microphone;
+    /// <summary>In a race a clip saves itself after every incident of his, see <see cref="Clips.IncidentWatch"/>.</summary>
+    public bool Incidents;
+    /// <summary>See <see cref="Overlays.Screen.Id"/>. Empty = the main one.</summary>
+    public string Screen = "";
+    /// <summary>Empty = "wesimracers" in his folder for videos.</summary>
+    public string Folder = "";
+}
+
 public sealed class RecordingSettings
 {
     /// <summary>Keep the race data so that the review, the engineer and learning can use it. Off = no recording, no entry in the list of races, nothing learned; only what the driver marks or records by hand.</summary>

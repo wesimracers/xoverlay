@@ -250,7 +250,8 @@ public sealed partial class ChatDesk
         {
             var known = clientFile.Length > 0 ? GoogleSignIn.ReadFile(await File.ReadAllBytesAsync(clientFile, stop.Token).ConfigureAwait(false)) : _google is { } old ? (old.Client, old.ClientSecret) : null;
             if (known is not var (client, clientSecret)) throw new ChatException("This is not the file of a Google client of the type \"Desktop app\". Please choose the one you have just downloaded.");
-            var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, Show, _world.Time, stop.Token).ConfigureAwait(false);
+            // var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, Show, _world.Time, stop.Token).ConfigureAwait(false);  // 261226-110601 CLA
+            var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, GoogleSignIn.Rights, Show, _world.Time, stop.Token).ConfigureAwait(false);  // 261226-110601 CLA
             Login.Store(_world.Secrets, YouTubeChat.Secret, answer, client, clientSecret, GoogleSignIn.Rights);
             Post(() => SecretChanged(YouTubeChat.Secret));
         }

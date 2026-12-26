@@ -60,7 +60,21 @@ public sealed class DayOneHostTests : WithFolder
         void Say(string words) => loop.Post(() => overlays.Context.Card = EngineerCard.Empty with { Text = words, Clock = ((IRaceAccess)loop).Clock });
         Say("Three laps of fuel.");
         Wait(() => overlay.Last is { IsPast: false, Said: "Three laps of fuel." }, "he says something about the race");
+
+        // He has crashed and looks at it, while the race goes on: that is like the garage.
         game.Replay = new ReplayMoment(game.Info.EventKey, 200, 5);
+        Wait(() => !IsThere(overlay), "it goes as in the garage");
+        double asked = 0;
+        loop.Post(() => asked = overlays.Context.Race.OnScreen.Frame.SessionTime);
+        Wait(() => { loop.Post(() => asked = overlays.Context.Race.OnScreen.Frame.SessionTime); return asked is > 199.8 and < 200.1; }, "the engineer knows the moment in the picture");
+        Wait(() => loop.Status is { Problem: "", Note: "You look at a replay, so the overlays are as in the garage. Your engineer knows the moment in it: ask him." }, "Home says it");
+        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } }));
+        Wait(() => IsThere(overlay) && overlay.Last is { IsPast: false, Time: > 300 }, "what he wants in the garage stays, with the race that goes on");
+        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } }));
+        Wait(() => !IsThere(overlay), "and goes when he does not want it");
+
+        // The same race from a file: there is nothing beside it, and everything follows.
+        game.PlaysFile = true;
         Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5, Said: "" }, "the replay is followed");
         Say("There you braked too late.");
         Wait(() => overlay.Last is { IsPast: true, Said: "There you braked too late." }, "his answer stands beside the replay");
@@ -69,7 +83,8 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => overlay.Last is { IsPast: true, Time: > 59.8 and < 60.1, Pointed: 1 }, "it goes back");
         game.Replay = new ReplayMoment("iracing-9-0", 60, 1);
         Wait(() => !IsThere(overlay), "nothing to show of another event");
-        game.Replay = ReplayMoment.None;
+        // game.Replay = ReplayMoment.None;  // 261226-112429 CLA
+        (game.Replay, game.PlaysFile) = (ReplayMoment.None, false);  // 261226-112429 CLA
         Wait(() => IsThere(overlay) && overlay.Last is { IsPast: false, Time: > 300, Pointed: -1 }, "back in the car");
     }
 
@@ -202,7 +217,8 @@ public sealed class DayOneHostTests : WithFolder
         private readonly Lock _gate = new();
         private long _last = Stopwatch.GetTimestamp(), _session = 100;
         private ReplayMoment _replay = ReplayMoment.None;
-        private volatile bool _hasGone, _isSilent;
+        // private volatile bool _hasGone, _isSilent;  // 261226-112429 CLA
+        private volatile bool _hasGone, _isSilent, _playsFile;  // 261226-112429 CLA
 
         public bool HasGone
         {
@@ -213,6 +229,12 @@ public sealed class DayOneHostTests : WithFolder
         public bool IsSilent
         {
             set => _isSilent = value;
+        }
+
+        /// <summary>No session beside it, so no cars either.</summary>
+        public bool PlaysFile
+        {
+            set => _playsFile = value;
         }
 
         public double Time => _race.Time;
@@ -250,6 +272,9 @@ public sealed class DayOneHostTests : WithFolder
             _last = Stopwatch.GetTimestamp();
             Fill(frame, Math.Min(passed, 0.25));
             if (Replay.EventKey.Length > 0) (frame.Player.InReplay, frame.Player.Driving) = (true, false);
+            if (!_playsFile) return ReadResult.Fresh;
+            frame.Clear();
+            (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, 1, true);
             return ReadResult.Fresh;
         }
 

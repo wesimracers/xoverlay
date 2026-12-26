@@ -46,6 +46,7 @@ public sealed class GeneralPage : Page
     private static readonly (float, string)[] Processor = [(1, "1 %"), (2, "2 %"), (5, "5 %"), (10, "10 %"), (20, "20 %")];
     private static readonly (int, string)[] Memory = [(256, "256 MB"), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (8192, "8 GB")];
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
+    internal const string StartTitle = "Start with Windows", StartHelp = "It sleeps beside the Windows clock until a game runs, and makes your backup when the PC shuts down.";
     internal const string ShareKeys = "Share your keys too",
         WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";
     private readonly DebugCard _debug = new();
@@ -65,7 +66,8 @@ public sealed class GeneralPage : Page
         var desk = app.Service<IHelpDesk>();
         if (desk.StartsWithWindows is { } starts)
             using (ui.Card())
-                if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);
+                // if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);  // 261226-110601 CLA
+                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);  // 261226-110601 CLA
         changed |= _debug.Draw(ui, app);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))

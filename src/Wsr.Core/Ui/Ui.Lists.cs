@@ -132,8 +132,11 @@ public sealed partial class Ui
     {
         var (clicked, groups) = (-1, 0);
         foreach (var (_, _, starts) in entries) groups += starts ? 1 : 0;
-        var apart = groups == 0 ? 0 : Math.Clamp((room - (entries.Length * Px(24))) / groups, 0, Px(12));
-        var height = Math.Clamp((room - (groups * apart)) / Math.Max(1, entries.Length), Px(24), Px(40));
+        var least = room / Math.Max(1, entries.Length) < Px(24) ? Px(20) : Px(24);
+        // var apart = groups == 0 ? 0 : Math.Clamp((room - (entries.Length * Px(24))) / groups, 0, Px(12));  // 261226-110601 CLA
+        var apart = groups == 0 ? 0 : Math.Clamp((room - (entries.Length * least)) / groups, 0, Px(12));  // 261226-110601 CLA
+        // var height = Math.Clamp((room - (groups * apart)) / Math.Max(1, entries.Length), Px(24), Px(40));  // 261226-110601 CLA
+        var height = Math.Clamp((room - (groups * apart)) / Math.Max(1, entries.Length), least, Px(40));  // 261226-110601 CLA
         var menu = Id("menu");
         Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, (entries.Length * height) + (groups * apart)), focusable: false);
         using var stop = OneStop("menu", follows: true);
@@ -141,7 +144,8 @@ public sealed partial class Ui
         {
             if (entries[i].StartsGroup) Take(apart);
             var line = Take(height);
-            var box = line.Inset(Px(8), Px(2));
+            // var box = line.Inset(Px(8), Px(2));  // 261226-110601 CLA
+            var box = line.Inset(Px(8), height < Px(24) ? 0 : Px(2));  // 261226-110601 CLA
             var on = i == selected;
             var touch = Interact(Id(entries[i].Title), box, chosen: on);
             Describe(Id(entries[i].Title), UiRole.Entry, entries[i].Title, box, on: on, parent: menu);
@@ -150,7 +154,8 @@ public sealed partial class Ui
             if (on) List.Fill(new Box(box.X, box.Y + (box.Height / 4), Px(3), box.Height / 2), UiTheme.Accent, Px(1.5f));
             if (touch.Hover) Cursor = UiCursor.Hand;
             if (touch.Focused) FocusRing(box, Px(6));
-            var icon = Px(20);
+            // var icon = Px(20);  // 261226-110601 CLA
+            var icon = Math.Min(Px(20), height - Px(4));  // 261226-110601 CLA
             List.Shape(new Box(box.X + Px(12), box.Y + ((box.Height - icon) / 2), icon, icon), entries[i].Icon, on ? UiTheme.Accent : UiTheme.Soft);
             List.Text(new Box(box.X + Px(42), box.Y, box.Width - Px(46), box.Height), entries[i].Title, on ? BodyBold : Body, on ? UiTheme.Strong : UiTheme.Text);
             if (touch.Clicked) clicked = i;

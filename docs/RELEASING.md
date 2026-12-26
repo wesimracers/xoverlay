@@ -4,6 +4,8 @@ You need Windows, the .NET SDK (`winget install Microsoft.DotNet.SDK.10`) and th
 
 **Once:** `dotnet run --project tools/Wsr.Sign -- new-key E:\` makes your key, and a spare one on a USB stick (here E:). Commit `update-keys.txt`. Keys and password stay with you: the apps install only what they have signed.
 
+**Once, for the backup to Google Drive:** Google wants to know which app asks. In the [Google Cloud console](https://console.cloud.google.com) make a project, switch on the *Google Drive API*, fill in the consent screen (*External*, the only right it needs is `drive.file`, then *In production*: with *Testing* every sign-in ends after seven days) and create a client of the kind *Desktop app*. Then put `id|secret` of it into the repository secret `GOOGLE_CLIENT` (Settings, Secrets and variables, Actions). It never goes into the source: Google forbids that. Without it everybody can still use a client of his own, or a folder.
+
 1. Set `<Version>` in `Directory.Build.props`, write what is new into `docs/CHANGES.md`, merge to main.
 2. On GitHub: Actions, release, Run workflow. It builds, runs all tests and makes a draft that only you can see.
 3. Download `wesimracers.exe` from the draft and drive a race with it.

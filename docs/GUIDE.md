@@ -11,8 +11,11 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Buttons](#buttons)
 - [Before and after a race](#before-and-after-a-race)
 - [Quiet while racing](#quiet-while-racing)
+- [Clip of the last seconds](#clip-of-the-last-seconds)
 - [Stream, phone and door](#stream-phone-and-door)
 - [Chat and heart rate](#chat-and-heart-rate)
+- [Backup](#backup)
+- [Scripts and links](#scripts-and-links)
 - [Sharing a PC](#sharing-a-pc)
 - [When something is wrong](#when-something-is-wrong)
 
@@ -32,7 +35,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
+Installed, it starts with Windows and sleeps until a game runs; *General* switches that off. The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 
@@ -239,13 +242,25 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay, so *Fuel*, *Tyres* and *Strategy* stay away. How long the race still lasts is told once you have played it over the green flag.
 
-**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
+**Pause the replay and ask (iRacing):** while you look at a replay in a running session, the screen is as in the garage: only what is set to *Show in the garage*. But the engineer knows the moment in the picture and answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 
 ## Quiet while racing
 
 Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
 
 Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
+
+## Clip of the last seconds
+
+*Stream and phone*, *Film the last seconds*. While a game has a session your graphics card films the screen, and the last 30 seconds stay in memory. Something happens, you press a button, and the film of it lies in your folder *Videos*, *wesimracers*, with the date, the time and the track in its name. The engineer does it too: "Save the clip."
+
+- **Choose the button** right there. A key works as well, also one that another program presses for you, for example F13 from JoyToKey.
+- **What it films:** everything on that screen, with your overlays, and what the PC plays. Your microphone only when you want that. 15 seconds to two minutes, 30 or 60 pictures a second.
+- **After an incident too:** in a race a clip then saves itself some seconds after your incident points went up. It shows how it came to that, and what came of it.
+- **What it costs:** a part of the graphics card that games do not use, and memory: about 115 MB for 30 seconds on a screen of 3440 x 1440. The page says how much it is on yours.
+- **It does not film?** The page says why. It needs a graphics card that can make films, as nearly all of NVIDIA, AMD and Intel can, with the driver of its maker. The editions N of Windows need the *Media Feature Pack* from the optional features.
+
+You had OBS only for this? Then you do not need it any more.
 
 ## Stream, phone and door
 
@@ -266,6 +281,34 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 - **It is not in the list?** A strap talks to one device at a time. Close Pulsoid, or what else holds it on your phone. Watches and bands send their pulse only when that is switched on: with Amazfit it is "Heart rate push" in the app Zepp. Wear it, on the table it may be silent.
 - **The strap must stay with the phone?** *Another way* takes the address of a widget of Pulsoid; its free plan is enough. Whoever used Overlay Manager has one already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
+
+## Backup
+
+A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want. A folder of your own can go along.
+
+**Where it goes**
+
+- **Into a folder.** The one of Google Drive, OneDrive or Dropbox on your PC is found by itself, and one click takes it: then your backup lies in the cloud too. Another disk or a stick works as well.
+- **Straight into Google Drive** (*Google Drive, without its program*). You sign in at Google, and the app sees only the files that it has made there. As long as this version is not registered at Google you need a project of your own; the page shows the five steps, they cost nothing.
+
+**When.** Once a day when the PC shuts down, in a few seconds: only what has changed is packed. If that was not possible, two minutes after the next start. Never beside a game. The last seven days and one for each month of a year are kept.
+
+**Your code.** Keys and files with logins go along when you switch on *Keep them too, locked*. They are locked with a code of 25 letters that nobody but you has. *A page for your drawer* writes it down together with everything else that a new PC needs. Print it. Without the code nobody can open that part, we neither.
+
+**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, and what you want back. Nothing of what is there now is lost: *Undo* brings it back. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
+
+When something looks much smaller than the last time, the app keeps the old one and asks you: an empty folder shall not push out a good backup.
+
+## Scripts and links
+
+The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day while nobody plays. They run one after the other, in the order of the list, and the page shows what each one said.
+
+- *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment.
+- Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it.
+- A script starts only after you have allowed it, and again when its file has changed. No AI can add one or start one.
+- One that ends with an error or takes too long says so on *Home*.
+
+**Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed.
 
 ## Sharing a PC
 
@@ -290,7 +333,7 @@ Needs a key for an AI (page *Engineer*).
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. While *Debug* is on, the report says what every overlay costs.
-- **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
+- **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute for a report*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 **It happens only while you drive, and nobody can say why?** Switch on *Debug* on the page *General* before you go out. From then on every session gets a folder with all of it: what the game handed out, your voice and what was understood of it, every word of the engineer, what he held back and why, what an AI was asked, what the overlays showed, and the log. Begin with `talk.txt` in it. An hour takes about 100 MB, so *Debug* is off at first, the menu and *Home* say so as long as it is on, and when your limit is reached the oldest sessions go. Switch it off, and it asks whether to delete what was saved. The files stay on this PC. They hold your voice and the names of everybody who was there: give them only to somebody you trust.

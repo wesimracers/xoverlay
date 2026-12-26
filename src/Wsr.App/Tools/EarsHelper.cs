@@ -63,7 +63,8 @@ internal static partial class EarsHelper
     }
 
     /// <summary>Should it fall over, it is simply gone: no window of Windows over the game, no picture of our memory on the drive or on its way to Microsoft.</summary>
-    private static void EndQuietly()
+    // private static void EndQuietly()  // 261226-110601 CLA
+    internal static void EndQuietly()  // 261226-110601 CLA
     {
         const uint noQuestions = 1 | 2, withoutOurMemory = 1, withoutWindow = 0x20;
         SetErrorMode(noQuestions);

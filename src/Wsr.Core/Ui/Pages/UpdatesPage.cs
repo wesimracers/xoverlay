@@ -44,7 +44,17 @@ public interface IHelpDesk
     /// <summary>The version that is installed while another copy runs, empty = none.</summary>
     string InstalledVersion { get; }
     /// <summary>Copies the program into its place and goes on from there.</summary>
-    void Install();
+    /// <param name="starts">With Windows.</param>
+    // void Install();  // 261226-110601 CLA
+    void Install(bool starts);  // 261226-110601 CLA
+    /// <summary>What the question about it begins with.</summary>
+    bool WillStart => true;
+    /// <summary>It starts with Windows since this version, and he does not know it yet.</summary>
+    bool TellsOfStart => false;
+    /// <summary>His answer to that.</summary>
+    void TakeStart(bool on)
+    {
+    }
     void StayHere();
     /// <summary>Starts the removal, which asks its own question about the data.</summary>
     void Remove();
@@ -156,7 +166,8 @@ public sealed class UpdatesPage : Page
         };
         if (pressed == 0) ui.Host.OpenLink(desk.DataFolder);
         else if (pressed == 1 && desk.Home == ProgramHome.Installed) desk.Remove();
-        else if (pressed == 1) desk.Install();
+        // else if (pressed == 1) desk.Install();  // 261226-110601 CLA
+        else if (pressed == 1) desk.Install(desk.WillStart);  // 261226-110601 CLA
     }
 
     private void DrawReport(Ui ui, IAppModel app, IHelpDesk desk)
@@ -196,6 +207,7 @@ public sealed class UpdatesPage : Page
 public sealed class InstallPage : Page
 {
     private bool _install = true;
+    private bool? _starts;
 
     public override string Title => "Welcome";
     public override int Icon => -1;
@@ -211,7 +223,9 @@ public sealed class InstallPage : Page
         var left = (ui.List.Width - width) / 2;
         Logo.Draw(ui.List, new Box(left, ui.Px(24), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
         ui.List.Text(new Box(left + ui.Px(40), ui.Px(5), ui.Px(200), ui.Px(76)), "wesimracers", ui.Heading, UiTheme.Strong);
-        using (ui.Column(new Box(left, ui.Px(130), width, ui.List.Height)))
+        // In the smallest window it begins higher, so that nothing lies under the button.
+        // using (ui.Column(new Box(left, ui.Px(130), width, ui.List.Height)))  // 261226-110601 CLA
+        using (ui.Column(new Box(left, Math.Clamp(ui.List.Height - ui.Px(460), ui.Px(80), ui.Px(130)), width, ui.List.Height)))  // 261226-110601 CLA
         {
             if (older.Length > 0) ui.PageTitle(older == desk.Version ? $"Replace the installed {older} with this build?" : $"Replace {itsName} with {desk.Version}?", "Your overlays, buttons and laps stay as they are.");
             else ui.PageTitle("Install wesimracers?", "It is one small file. No administrator rights are needed.");
@@ -223,12 +237,20 @@ public sealed class InstallPage : Page
                 $"It stays where it is now, and nothing is added to Windows.{(older.Length > 0 ? $" {Format.Capital(itsName)} stays installed." : "")}", Shapes.Play, !_install)) _install = false;
             ui.Space();
             using (ui.Card())
+            {
+                if (_install)
+                {
+                    var starts = _starts ??= desk.WillStart;
+                    if (ui.Toggle(GeneralPage.StartTitle, ref starts, GeneralPage.StartHelp)) _starts = starts;
+                }
                 if (ui.Toggle(UpdatesPage.LookTitle, ref app.Settings.General.CheckForUpdates, UpdatesPage.LookHelp)) app.Save();
+            }
             if (desk.Note.Length > 0) ui.Notice(desk.Note, UiTheme.Warn, Shapes.Warning);
         }
         var next = ui.ButtonWidth("Next", -1) + ui.Px(16);
         if (!ui.ButtonAt(new Box(left + width - next, ui.List.Height - ui.Px(60), next, ui.Px(40)), "Next", ButtonLook.Primary)) return;
-        if (_install) desk.Install();
+        // if (_install) desk.Install();  // 261226-110601 CLA
+        if (_install) desk.Install(_starts ?? true);  // 261226-110601 CLA
         else desk.StayHere();
         ui.Changed();
     }

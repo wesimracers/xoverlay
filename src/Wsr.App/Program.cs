@@ -1,10 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
+using Wsr.App.Clips;
 using Wsr.App.Host;
 using Wsr.App.Native;
 using Wsr.App.Sound;
 using Wsr.App.Tools;
+using Wsr.App.Windows;
+using Wsr.Core.Backup;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Settings;
 using Wsr.Core.Update;
@@ -32,6 +35,10 @@ internal static class Program
 
     private static string Shortened(string version) => version.IndexOf('+') is >= 0 and var plus && version.Length > plus + 8 ? version[..(plus + 8)] : version;
 
+    /// <summary>With what this program asks Google for the backup: a release brings it along, because its rules forbid it in public source. Null = whoever wants it makes one for himself.</summary>
+    public static (string Id, string Secret)? GoogleClient { get; } =
+        typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(static note => note.Key == "GoogleClient")?.Value?.Split('|') is [{ Length: > 0 } id, { Length: > 0 } secret] ? (id, secret) : null;
+
     /// <summary>A file "portable.txt" lies beside the program: then everything stays there.</summary>
     public static bool IsPortable { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt"));
 
@@ -52,11 +59,13 @@ internal static class Program
         // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it, whatever this was started for.
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
-        // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
-        if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
+        // The helpers that hear and film stay for hours without ever asking for messages, so they must not have a window, not even one of Windows' own.
+        // if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);  // 261226-110601 CLA
+        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);  // 261226-110601 CLA
         var result = args switch
         {
             [EarsHelper.Command] => EarsHelper.Run(),
+            [ClipHelper.Command, var order] => ClipHelper.Run(order),
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
@@ -102,6 +111,8 @@ internal static class Program
         Crash.Begin();
         using var trial = OnTrial();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
+        // What he has brought back from his backup takes its place before anything of it is open.
+        BackupDesk.Finish(folders.Own, new BackupPlaces(new UserFolders(IsTest ? OwnFolder : ""), folders, IsTest ? OwnFolder : ""), DateTime.UtcNow);
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
             sound: args.Contains("--no-sound") ? new NoSound(args.SkipWhile(arg => arg != "--spoken").ElementAtOrDefault(1)) : new CoreAudio()))
