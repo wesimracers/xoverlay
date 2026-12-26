@@ -38,7 +38,7 @@ internal sealed class FactIndex
             // In a list of cars the driver's own may be one of them.
             if (Text(owner + ".is") == "me" || (mine is not null && fact.Text == mine)) known[owner] = Subject.None;
             // The next car has a block of its own, and its row tells more of it: the best lap.
-            else if (owner.StartsWith(Rows, StringComparison.Ordinal) && Blocks.FirstOrDefault(block => Text(block + ".car") == fact.Text) is { } block) known[owner] = known[block];
+            else if (owner.StartsWith(Rows, StringComparison.Ordinal) && Blocks.FirstOrDefault(block => Text(block + ".car") == fact.Text) is { } block) known[owner] = _rows[owner] = known[block];
             else if (others.TryDequeue(out var other))
             {
                 known[owner] = other;
@@ -94,7 +94,7 @@ internal sealed class FactIndex
         foreach (var (row, car) in _rows)
         {
             var isHim = Slower("pace_lap_time") is >= 0.35f;
-            if (!isHim && Slower("pace_lap_time") is not <= -0.35f || Slower("best_lap_time") * (isHim ? 1 : -1) <= 0 || Slower("last_lap_time") * (isHim ? 1 : -1) <= 0) continue;
+            if (Entries.Exists(entry => entry.Cars == car && entry.Fact.Path.EndsWith(".faster", StringComparison.Ordinal)) || !isHim && Slower("pace_lap_time") is not <= -0.35f || Slower("best_lap_time") * (isHim ? 1 : -1) <= 0 || Slower("last_lap_time") * (isHim ? 1 : -1) <= 0) continue;
             Entries.Add(new FactEntry(new Fact($"{row}.faster", FactKind.Word, float.NaN, isHim ? "him" : "me", Trust.Estimated), car | Subject.Faster, isHim ? Claim.HimFaster : Claim.MeFaster));
 
             // By how much the driver's own lap is slower than his, NaN when one of them is not known.

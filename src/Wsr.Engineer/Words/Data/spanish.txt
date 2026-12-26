@@ -89,7 +89,7 @@ no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | p
 # sentence. A pronoun at the end of a verb is a word of its own: "alcanzarte" is "alcanzar te".
 split = y | e | pero | mientras | porque | pues | asi | entonces | aunque
 together = stop and go | lift and coast | los cuatro | las cuatro
-if = si no | asi | con eso | de esa forma | de esa manera | de ese modo | ^ parando ahora | ^ entrando ahora | si | cuando | hasta que | en cuanto | siempre que | en caso | siempre y cuando | ^ parando | ^ entrando | ^ quedandote
+if = sin rebufo | sin el rebufo | sin su rebufo | si no | asi | con eso | de esa forma | de esa manera | de ese modo | ^ parando ahora | ^ entrando ahora | si | cuando | hasta que | en cuanto | siempre que | en caso | siempre y cuando | ^ parando | ^ entrando | ^ quedandote
 nobody = ninguno | ninguna | ningun | nadie
 not = no | nunca | nadie | ni | sin | nada | ningun | ninguno | ninguna | tampoco
 hedge = unos | unas | cerca de | creo | creo que | pienso | probablemente | quizas | quiza | tal vez | mas o menos | aproximadamente | alrededor de | sobre | deberia | deberias | deberian | debe | estimado | estimada | estimacion | parece | podria | calculo | calculamos | seguramente | casi
@@ -167,7 +167,7 @@ target = con #use llegamos | con #use * llegamos | con #use alcanza | con #use *
 stint = llevo con est~ | cuanto llevo con | #laps encima | con estos neumaticos | juego lleva #laps | juego * lleva #laps | juego tiene #laps | juego * tiene #laps | despues de #laps | tras #laps | en estos neumaticos | stint | llevan ya #laps | tienen #laps | ya tienen #laps | de uso | de vida | desde la parada | edad | relevo
   | han hecho #laps | hicieron #laps | han rodado #laps | neumaticos de #laps | neumaticos con #laps | llevan #laps | lleva #laps | con los suyos | con las suyas | con los tuyos | con las tuyas | las tuyas #laps | los tuyos #laps
 good-for = =aguantar | dura~ | aun aguantan | duran | mas # con estos | dan para | da para mas | vida | =rendir | rinden | les quedan | resisten | neumaticos para #laps | neumatico para #laps
-to-go = para el final | para hacer lo | carrera le quedan # | carrera le queda # | carrera * tiene # * mas | carrera aun tiene # | carrera todavia tiene # | hasta el final | #laps de carrera | #min de carrera | para la meta | hasta la meta | restantes | por delante $ | por hacer | para la bandera | hasta la bandera | para terminar | para acabar
+to-go = ^ cuanto tiempo $ | para el final | para hacer lo | carrera le quedan # | carrera le queda # | carrera * tiene # * mas | carrera aun tiene # | carrera todavia tiene # | hasta el final | #laps de carrera | #min de carrera | para la meta | hasta la meta | restantes | por delante $ | por hacer | para la bandera | hasta la bandera | para terminar | para acabar
   | por recorrer | hasta la bandera a cuadros | para el fin | faltan * para el final | por disputar
 total = en total | carrera de | total | la carrera tiene | la carrera es de | distancia de carrera
 limit = limite | sancion con | sancion a los | penalizacion a los | maximo
@@ -219,7 +219,7 @@ steady = estable | estabiliz~ | mantiene en | se mantiene | mantiene la <gaps> |
   | no hay novedad~ | sin novedad | sin novedades | nada nuevo
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = te lleva #laps | le llevas #laps | ir hasta el final | mejor que @ | mejor que tu | va mejor | anda mejor | esta mejor | tienes el coche mas rapido | tienes el auto mas rapido | te quedas sin | nos quedamos sin | en torno a la vuelta # | cerca de la vuelta # | alrededor de la vuelta # | sobre la vuelta #
-no-claim = te vas a | acercate al | acercate a | otra marcha | juego dejo | juego ha dejado | dejo de enviar | ha dejado de enviar | paro de enviar | ^ no te alcanza | desde que paro | desde que ha parado | desde que paraste | desde que has parado | no pierdas | =quitar el puesto | =quitar la posicion | =quitar el lugar | =quitar la plaza | =alcanzar el combustible | =alcanzar la gasolina | =alcanzar la nafta | =alcanzar la energia | =aumentar el ritmo | =aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | =abrir la curva | =abrir la trazada | =abrir el volante | =abrir la entrada | =abrir la salida | =abrir paso | =alcanzar el limite | =alcanzar la temperatura | =alcanzar para | =alcanzar hasta
+no-claim = =perder la delantera | =perder el tren | lo mismo que | igual que hace | te vas a | acercate al | acercate a | otra marcha | juego dejo | juego ha dejado | dejo de enviar | ha dejado de enviar | paro de enviar | ^ no te alcanza | desde que paro | desde que ha parado | desde que paraste | desde que has parado | no pierdas | =quitar el puesto | =quitar la posicion | =quitar el lugar | =quitar la plaza | =alcanzar el combustible | =alcanzar la gasolina | =alcanzar la nafta | =alcanzar la energia | =aumentar el ritmo | =aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | =abrir la curva | =abrir la trazada | =abrir el volante | =abrir la entrada | =abrir la salida | =abrir paso | =alcanzar el limite | =alcanzar la temperatura | =alcanzar para | =alcanzar hasta
   | nos alcanza | no alcanza | te alcanza para | te alcanza hasta | =recortar la curva | =acortar la frenada | =acercar el coche | =acercar el auto | se va largo | te vas largo | se va de atras | se va de delante | se va de adelante | se te va de atras | se te va el coche | se te va el auto | se te va la trasera | se te va la cola
   | =coger la curva | =coger el ritmo | =coger aire | =coger temperatura | =pierder la trasera | =llegar a la ventana | =llegar bien a la ventana | =llegar hasta la ventana | se te van | se te va el tiempo | se me va el tiempo | va el tiempo | pierde igual | pierdes igual | pierde lo mismo | pierdes lo mismo | en seco | al seco | que en seco
 gaining = =ganar | =quitar | =recuperar | sacando | =sacar #rate
@@ -409,7 +409,7 @@ says.comes-out = sales .. #place | saldrias .. #place | vuelves .. #place | volv
 says.short = faltan .. #laps de gasolina | faltan .. #laps de combustible | faltan .. #laps de energia
 says.spare = te sobran .. #laps | sobran .. #laps | sobra .. #laps | #laps de sobra | #laps de margen | #laps de mas
 says.it = ^ .. #sec .. $ | es de .. #sec | son .. #sec | esta .. #sec
-says.alone = ^ .. # .. $
+says.alone = ^ .. # .. $ | ^ con .. # $
 says.rate = #rate | #sec mas rapido | #sec mas lento | #sec mas rapida
 says.use = gastas .. #use | consumes .. #use | consumo es .. #use | gastando .. #use
 says.use-energy = gastas .. #pct por vuelta | usas .. #pct por vuelta | gastando .. #pct por vuelta | consumes .. #pct por vuelta
@@ -418,7 +418,7 @@ says.fuel = gasolina para .. #laps | combustible para .. #laps | #laps de gasoli
   | energia para .. #laps | #laps de energia | energia dura .. #laps | sin energia en .. #laps | energia da para .. #laps
 says.laps = ^ .. #laps .. $
 says.number = ^ .. # $
-says.lasts = ^ .. da para .. #laps | ^ no da para .. #laps | ^ .. te da para .. #laps
+says.lasts = ^ en .. #laps $ | ^ dentro de .. #laps $ | ^ .. da para .. #laps | ^ no da para .. #laps | ^ .. te da para .. #laps
 says.stop-in = #laps para la parada | #laps hasta la parada | parada en .. #laps | paramos en .. #laps | paramos dentro de .. #laps | entramos en .. #laps | entramos dentro de .. #laps | entras en .. #laps
 says.litres = #litres en el deposito | #litres en el tanque | te quedan .. #litres | quedan .. #litres | tienes .. #litres | llevas .. #litres | #litres a bordo | gasolina es .. #litres | combustible es .. #litres
 says.tank = deposito caben .. #litres | tanque caben .. #litres | caben .. #litres | deposito lleno son .. #litres | tanque lleno son .. #litres
@@ -446,13 +446,13 @@ says.it-ends = ^ .. #min $ | ^ .. #min mas | ^ .. para en .. #min | ^ .. acaba e
 says.rain-chance = #pct de probabilidad~ | #pct de posibilidad~ | probabilidad de lluvia es .. #pct | probabilidad es .. #pct
 says.points = vas .. #points | tienes .. #points | llevas .. #points | estas .. #points | # de #points | # de los #points
 says.points-of = vas .. # de # | tienes .. # de # | llevas .. # de # | estas .. # de # | ^ .. # de # $ | son .. # de #
-says.points-left = te quedan .. #points | quedan .. #points | te faltan .. #points | #points de margen | #points antes de la sancion | #points hasta la sancion | #points para la sancion
+says.points-left = te quedan .. #points | #points antes del drive through | #points hasta el limite | #points antes del limite | quedan .. #points | te faltan .. #points | #points de margen | #points antes de la sancion | #points hasta la sancion | #points para la sancion
 says.lap-now = estamos en la .. #lap | vas en la .. #lap | esta es la .. #lap | es la .. #lap ahora | vamos en la .. #lap
 says.plan = plan es .. #lap | plan es parar .. #lap | parada es .. #lap | parada esta prevista para .. #lap | parada * prevista para .. #lap | prevista para .. #lap | parada esta marcada para .. #lap | parada toca en la .. #lap | parada es en la .. #lap | parada esta programada para .. #lap
 says.opens = ventana se abre .. #lap | ventana * abre .. #lap | se abre en .. #lap | abre en .. #lap
 says.closes = ventana se cierra .. #lap | ventana * cierra .. #lap | se cierra en .. #lap | cierra en .. #lap
 says.box-on = paras .. #lap | paramos .. #lap | ^ box en la .. #lap | ^ para en la .. #lap | ventana es .. #lap | ventana va .. #lap | #stops en la .. #lap | #stops .. #lap
-says.tread = neumaticos estan .. #pct | llantas estan .. #pct | ruedas estan .. #pct | delanteros estan .. #pct | traseros estan .. #pct | ^ estan .. #pct | izquierdo esta .. #pct | derecho esta .. #pct | #pct de goma
+says.tread = ^ al .. #pct | neumaticos estan .. #pct | medios estan .. #pct | blandos estan .. #pct | duros estan .. #pct | llantas estan .. #pct | ruedas estan .. #pct | delanteros estan .. #pct | traseros estan .. #pct | ^ estan .. #pct | izquierdo esta .. #pct | derecho esta .. #pct | #pct de goma
   | izquierdo .. #pct | derecho .. #pct | izquierda esta .. #pct | derecha esta .. #pct | derecha va .. #pct | izquierda va .. #pct | estan .. #pct | tuyo .. esta .. #pct
 says.tyre-age = neumatico tiene .. #laps | neumaticos tienen .. #laps | neumaticos * llevan .. #laps | llantas tienen .. #laps | ruedas tienen .. #laps | neumaticos llevan .. #laps | #laps en estos neumaticos | #laps con estos neumaticos | #laps con este juego | #laps de uso | #laps en sus neumaticos | tienen .. #laps | #laps de stint
 says.stop-costs = parada cuesta .. #sec | parada te cuesta .. #sec | parada nos cuesta .. #sec
