@@ -66,7 +66,7 @@ public sealed partial class Radio
         /// <summary>0 to 1, NaN when the ears do not say.</summary>
         public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure => Noise.IsSure(Text, AsHeard, Certainty);
+        public bool IsSure => Noise.IsSure(Certainty);
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -123,7 +123,6 @@ public sealed partial class Radio
         var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
         await Wait(Touch);
         // Until now it could have been a touch only. A line is not opened for that.
-        if (press.IsUp) await Wait(Tail);
         if (_press != press) return;
         if (_setup.Line is not { } voice)
         {
@@ -167,21 +166,19 @@ public sealed partial class Radio
     private void LetGo(Press press)
     {
         (press.IsUp, press.Moves) = (true, press.Moves + 1);
-        var isTouch = Now - press.Since < Touch;
-        if (!isTouch && press.IsHeard) _speaker.Click(down: false);
+        if (Now - press.Since < Touch)
+        {
+            End(press);
+            Book.Say(You, "(a short tap)");
+            Tapped?.Invoke();
+            return;
+        }
+        if (press.IsHeard) _speaker.Click(down: false);
         Go(async () =>
         {
             var moves = press.Moves;
             await Wait(Tail);
             if (_press != press || press.Moves != moves) return;
-            // A touch can be a yes. A finger that has slipped off, or a worn button, is back by now.
-            if (isTouch)
-            {
-                End(press);
-                Book.Say(You, "(a short tap)");
-                Tapped?.Invoke();
-                return;
-            }
             if (press.Line is { } line) line.Do(session => session.EndListenAsync(answer: true, default));
             End(press);
             KeepSound(press);

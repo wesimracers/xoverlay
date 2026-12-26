@@ -89,7 +89,7 @@ On the page *Overlays* a click on a name shows what else can be changed, with th
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
-**The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
+**The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line, on an oval from 1 to 4 as everybody does, and at the Nordschleife only every fifth turn has one. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags, RPM and the map never wait.
 
@@ -124,7 +124,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 - Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
 - Portuguese from Portugal he understands worse than the other languages.
 - If you got his ears with an earlier version, the page offers better ones. He understands more with them, above all when you mumble or speak English with an accent. The former ones may stay: remove the better ones, and he uses them again.
-- While you drive the ears need about 650 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
+- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
 
 **With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. He goes on with the free Windows voice until you choose another one beside the key. What he does not know by heart the AI thinks about. Claude only thinks: with that key alone he does not hear you, so he needs his free ears too.
 
@@ -138,15 +138,13 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
-**Which AI thinks, and how hard**, you choose on the page *Engineer* under *His brain*: the company, the model, the effort, and for models that can do it an answer without thinking, or a faster one for more money. It starts with the middle model of the company at medium effort. Below it stands what an answer really takes and costs. *Another AI while I drive* is for a quicker one at the wheel. The workshop uses the same AI until you choose another one there.
-
 **He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own: only what is important and a word after your best laps; in practice something after every lap and in a race about two calls a lap when there is something to tell; or everything he has. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
 
 **He works on your lap with you.** In practice he says after every lap what it was and which one corner cost you most: "Twenty-seven seven, two tenths off. Turn four: you brake early." On the straight before that corner he reminds you: "Turn four now, ten metres later." And behind it: "Better. That's a tenth." He stays with one corner until it works, for three tries. You need no target lap for that: he compares with the best you have done there yourself. "Not this again" ends it for that corner.
 
 **He finds your lost time in a race too.** About every third lap he picks one corner. From the positions of all cars he also works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." And he tells you how far the next car is and what becomes of it: "One point four to the car ahead, you take three tenths a lap." "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
 
-**What he says about your race is checked** against the data before you hear it. A wrong number is put right, and a sentence that the data prove wrong is not spoken. Advice, reasons and estimates are his own, as with every engineer: ask him how sure he is. *Why? Show the numbers* puts on the screen what a sentence rests on.
+**Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
 
 Good things to try:
 
@@ -250,7 +248,7 @@ Everything comes from your own PC, nothing goes to the internet.
 
 ## Chat and heart rate
 
-Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI. On your screen it comes and goes with the game, also with *Show in the garage*. The pit wall keeps it before and after a race too, on a phone or as a browser source in OBS.
+Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI. On your screen it comes and goes with the game, also with *Show in the garage*; the pit wall on a phone keeps it before and after a race too.
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 

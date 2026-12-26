@@ -22,7 +22,6 @@ internal sealed partial class Blocks
 
     public void For(string call, in CallSubject subject)
     {
-        _told = subject.Told;
         foreach (var block in NeedsOf(call)) Write(block, call, subject);
     }
 
@@ -102,12 +101,6 @@ internal sealed partial class Blocks
 
     private void Write(string block, string call, in CallSubject subject)
     {
-        // Whoever has given up is not the next car any more, but the driver knows him as that.
-        if (call == "rival.retired")
-        {
-            if (subject.Event.Value == (float)(block == "ahead" ? Side.Ahead : Side.Behind)) Sheet.Block(block).Word("status", "out_of_the_race");
-            return;
-        }
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);

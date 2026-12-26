@@ -39,9 +39,12 @@ public sealed class FieldShapeTests
         public bool Drives { get; set; }
         /// <summary>It is a practice: at first everybody comes out of the pit lane.</summary>
         public bool IsPractice { get; init; }
+        /// <summary>What his own car does otherwise than the road.</summary>
+        public Action<PlayerSample, float>? Drive { get; init; }
 
         private void Show(Frame frame)
         {
+            Drive?.Invoke(frame.Player, frame.Cars[0].LapFraction);
             for (var car = 0; car < frame.CarCount; car++)
             {
                 ref var sample = ref frame.Cars[car];
@@ -181,6 +184,41 @@ public sealed class FieldShapeTests
         }
         Assert.True(evening.Track.Ready);
         Assert.InRange(changes, 0, 2);
+    }
+
+    /// <summary>
+    /// The list of the circuit fitted to the road that the others had drawn, and not to his first lap at Fuji, on which one long bend was two: all numbers changed at the line, and changed back after his next lap.
+    /// Here he swerves in the same place in his first laps, as if there was a chicane that nobody else drives.
+    /// </summary>
+    [Fact]
+    public void A_lap_on_which_the_list_does_not_fit_changes_no_number()
+    {
+        var evening = new Evening { Drive = (player, place) => player.YawRate += player.Speed * (place is > 0.26f and < 0.27f ? 0.03f : place is > 0.28f and < 0.29f ? -0.03f : place is > 0.30f and < 0.31f ? 0.03f : 0) };
+        evening.Laps.Run(130);
+        evening.Drives = true;
+        for (var time = 130; time < 700; time += 2)
+        {
+            evening.Laps.Run(time);
+            AssertNumbers(evening.Track);
+        }
+        Assert.True(evening.Track.Ready);
+    }
+
+    /// <summary>On a track that is on no list his own lap showed two corners where the road of the others had one. From there on every number was one higher, on the map and in the ear.</summary>
+    [Fact]
+    public void One_bend_that_becomes_two_shifts_no_number_behind_it()
+    {
+        var bend = DemoTrack.Default.Bends[4];
+        var middle = bend.Start + (bend.Length / 2 / Metres);
+        // In the middle of the fifth turn he goes nearly straight on.
+        var evening = new Evening(isListed: false) { Drive = (player, place) => player.YawRate *= Math.Abs(place - middle) * Metres < 15 ? 0.05f : 1 };
+        evening.Laps.Run(130);
+        AssertNumbers(evening.Track);
+        evening.Drives = true;
+        evening.Laps.Run(700);
+        Assert.True(evening.Track.Ready);
+        Assert.Equal([1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11], evening.Track.Corners.Select(corner => corner.Official));
+        Assert.Equal(Enumerable.Range(1, 11), On(evening).Select(number => int.Parse(number.Text)).Order());
     }
 
     /// <summary>In iRacing the road comes from his own laps, and with each of them it is known a little better. As long as nobody would see a difference the picture stays as it is.</summary>

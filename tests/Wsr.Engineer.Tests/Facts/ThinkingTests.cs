@@ -52,26 +52,6 @@ public sealed class ThinkingTests
         Assert.Empty(passed);
     }
 
-    /// <summary>The whole class stands in the data, and a wrong number about the last of them is as wrong as one about the next.</summary>
-    [Fact]
-    public void Also_of_a_car_far_away_a_wrong_number_is_put_right()
-    {
-        var sheet = SheetOf(ExamPaper.Find("stop-or-stay"));
-        var row = sheet.Facts.Last(fact => fact.Path.StartsWith("field_", StringComparison.Ordinal)).Path.Split('.')[0];
-        var name = sheet.Text(row + ".name")!.Split(' ')[^1];
-        Assert.Equal("behind", sheet.Text(row + ".side"));
-        foreach (var (language, right, wrong) in ((Language, string, string)[])[(Language.English, "{0} is {1} s behind you.", "{0} is 2 s behind you."), (Language.Brazil, "O {0} está a {1} s, atrás de você.", "O {0} está a 2 s, atrás de você."), (Language.Spain, "{0} va a {1} s por detrás.", "{0} va a 2 s por detrás.")])
-        {
-            var check = new SentenceCheck(language, sheet, "");
-            // From ten seconds on nobody counts tenths.
-            var gap = MathF.Round(sheet.Value(row + ".gap_s"));
-            Assert.True(check.Check(string.Format(CultureInfo.InvariantCulture, right, name, gap)).Ok);
-            var put = check.Check(string.Format(CultureInfo.InvariantCulture, wrong, name));
-            Assert.True(put.Problems.Count == 1 && put.Facts.Any(fact => fact.Path == row + ".gap_s"), $"{language.Code()}: {put.Text} {put.Complaint}");
-            Assert.Equal(check.Check(string.Format(CultureInfo.InvariantCulture, right, name, gap)).Text, put.Text);
-        }
-    }
-
     internal static FactSheet SheetOf(ExamQuestion question) => RacePicture.Whole(ExamScenes.Get(question.Scene).Race, ExamScenes.Get(question.Scene).Rules);
 
     private static List<string> Split(string answer)

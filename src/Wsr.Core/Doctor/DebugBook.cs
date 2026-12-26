@@ -509,7 +509,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
                       EARS                  What the free ears have written down, how sure they were, and what the app made of it.
                       HE                    The engineer.
                       HELD BACK, CUT OFF    What he kept to himself or did not finish, and why. Of an AI too: what the check did not let through.
-                      PUT RIGHT             A sentence of the AI with something wrong in it, and what the data says.
                       CAME TRUE, WAS WRONG  What became of something that he had said about the race to come.
                       CHAT                  That a message was read aloud, or an answer spoken. The words are not kept.
         voice         What the driver said while he held the talk button.

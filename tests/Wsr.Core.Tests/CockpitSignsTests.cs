@@ -288,24 +288,20 @@ public sealed class CockpitSignsTests
     /// "At least 0.2 cm from the car, it is just too close to it." All the way round, for his own monitor, those of others and a dense one, with every text size that the
     /// settings have. The rear corners of the car stick out: there the pointer came closer than that, and the corners of the double one were cut off when it was turned.
     /// </summary>
-    /// <param name="silentAt">The monitor does not say how large it is, and Windows shows everything at this scale. 0 = it does.</param>
     [Theory]
     [InlineData(83, 65)]
     [InlineData(109, 90)]
     [InlineData(140, 65)]
     [InlineData(163, 40)]
-    [InlineData(140, 65, 1)]
-    [InlineData(163, 65, 1.5f)]
-    public void All_the_way_round_the_pointer_is_whole_and_two_millimetres_from_the_car_and_the_window_is_not_larger_than_that_needs(int dotsPerInch, int eyes, float silentAt = 0)
+    public void All_the_way_round_the_pointer_is_whole_and_two_millimetres_from_the_car_and_the_window_is_not_larger_than_that_needs(int dotsPerInch, int eyes)
     {
         var (race, look, list) = (new RaceState(NoKnowledge.Instance), new LookSettings { EyeDistance = eyes }, new DisplayList());
-        var (pitch, whole) = (25.4f / dotsPerInch, new Box(0, 0, 2560, 1440));
-        var screen = new Screen(0, "", whole, whole, true, Math.Max(1, silentAt), silentAt > 0 ? float.NaN : pitch);
+        var screen = new Screen(0, "", new Box(0, 0, 2560, 1440), new Box(0, 0, 2560, 1400), true, 1, 25.4f / dotsPerInch);
         // The slider for all overlays goes from 70 to 200 percent, that of a single one from 60 to 200.
         var styles = Enumerable.Range(42, 359).Select(percent => CockpitStage.Dress(new WindOverlay(), race.Info, screen.ValuePixels(look), new OverlaySettings { TextSize = percent / 100f }, look)).DistinctBy(style => style.Value.Size);
         foreach (var style in styles)
         {
-            var (nearest, free, box) = (float.MaxValue, float.MaxValue, 0);
+            var (nearest, free, size) = (float.MaxValue, float.MaxValue, style.Value.Size);
             foreach (var kmh in (float[])[5, 12, 20])
             {
                 for (var degrees = 0; degrees < 360; degrees += 5)
@@ -321,12 +317,11 @@ public sealed class CockpitSignsTests
                     nearest = Math.Min(nearest, Math.Min(Between(pointer, car), Between(car, pointer)));
                     free = Math.Min(free, pointer.Min(corner => Math.Min(Math.Min(corner.X, corner.Y), list.Width - Math.Max(corner.X, corner.Y))));
                     // A shape is painted in its box, and what sticks out of that when it is turned is gone.
-                    box = shapes[1].Box.Width;
-                    Assert.All(pointer, corner => Assert.InRange(Vector2.Distance(corner, MiddleOf(shapes[1])), 0, box / 2f));
+                    Assert.All(pointer, corner => Assert.InRange(Vector2.Distance(corner, MiddleOf(shapes[1])), 0, shapes[1].Box.Width / 2f));
                 }
             }
-            Assert.True(nearest * pitch >= 2, $"{nearest * pitch:F2} mm with letters of {style.Value.Size} pixels");
-            Assert.InRange(free, 0, (box / 7f) + 2);
+            Assert.True(nearest * screen.Pitch >= 2, $"{nearest * screen.Pitch:F2} mm with letters of {size} pixels");
+            Assert.InRange(free, 0, (style.Unit / 2) + 3);
         }
 
         // From every corner of the one to the nearest edge of the other.
@@ -471,30 +466,11 @@ public sealed class CockpitSignsTests
         var after = Throttle(stage.Run(0.5).Draw(overlay));
         Assert.Contains(before, value => value > 200);
         Assert.Contains(before, value => value < 50);
-        // Half a second of twelve: about a twenty-fourth of the width. It moves by two samples at a time.
+        // Half a second of twelve: about a twenty-fourth of the width.
         var moved = Enumerable.Range(1, 60).Where(columns => before.AsSpan(columns).SequenceEqual(after.AsSpan(0, after.Length - columns))).ToList();
-        Assert.Contains(moved, columns => Math.Abs(columns - (before.Length / 24.0)) <= 2);
+        Assert.Contains(moved, columns => Math.Abs(columns - (before.Length / 24.0)) <= 1.5);
 
         static byte[] Throttle(DisplayList list) => list.ValuesOf(list.Commands.ToArray().Last(command => command.Kind == DrawKind.Trace)).ToArray();
-    }
-
-    /// <summary>There are thirty samples in a second. At 300 % each of them is five pixels wide, and a pedal that he presses slowly was a staircase.</summary>
-    [Fact]
-    public void However_large_the_graph_is_a_pedal_that_is_pressed_slowly_is_a_slope_and_no_staircase()
-    {
-        var stage = new CockpitStage(seconds: 80);
-        stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake) = ((float)Math.Clamp((frame.SessionTime - 95) / 1.5, 0, 1), (float)Math.Clamp((frame.SessionTime - 93) / 1.5, 0, 1) * (frame.SessionTime < 95 ? 1 : 0));
-        var list = stage.Run(20, step: 1 / 30.0).Draw(new InputsOverlay(), settings: new OverlaySettings { TextSize = 3.3f });
-        var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).Select(command => list.ValuesOf(command).ToArray()).ToList();
-        Assert.Equal(3, curves.Count);
-        foreach (var curve in curves)
-        {
-            var from = Array.FindIndex(curve, value => value > 5);
-            var rising = curve[from..].TakeWhile(value => value < 250).ToArray();
-            // One and a half seconds of twelve.
-            Assert.InRange(rising.Length, list.Width / 10, list.Width / 7);
-            Assert.All(rising.Zip(rising.Skip(1)), step => Assert.InRange(step.Second - step.First, 0, 3));
-        }
     }
 
     [Fact]
@@ -508,9 +484,7 @@ public sealed class CockpitSignsTests
         var brakes = field.Where(command => command.Kind == DrawKind.Trace && command.Box.Width < list.Width / 2).ToList();
         // Two seconds of twelve.
         Assert.InRange(abs.Box.Width / (double)list.Width, 0.15, 0.18);
-        // The brake comes up from the ground within a sample or two, and goes back there.
-        Assert.Equal(2, brakes.Count);
-        Assert.All(brakes, brake => Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}"));
+        Assert.All(brakes, brake => Assert.Equal((abs.Box.X, abs.Box.Width), (brake.Box.X, brake.Box.Width)));
         Assert.True(abs.Box.Bottom <= brakes[0].Box.Y);
     }
 

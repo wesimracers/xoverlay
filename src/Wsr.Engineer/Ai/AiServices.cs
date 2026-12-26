@@ -150,6 +150,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     {
         var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
+        // How it works belongs to the model he has chosen. Whoever leaves everything to us gets the usual one.
         var model = choice is { Provider.Length: > 0, Model.Length: > 0 } ? choice.Model : brain.Recommended(quick) is [var best, ..] ? best : "";
         return new(brain, model, "") { Manner = new Manner(choice.Effort, choice.Still, choice.Fast) };
     }

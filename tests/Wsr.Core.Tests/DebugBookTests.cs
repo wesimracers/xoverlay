@@ -627,8 +627,7 @@ public sealed class DebugBookTests : WithFolder
         var (frame, news) = (new Frame(), 0);
         while (played.Next())
             if (played.Reader.Read(frame) == ReadResult.Fresh) news++;
-        // It looks after its file once a minute, and with every line that it writes: one of the log, where other tests write too, and nothing of these ninety seconds is lost.
-        Assert.InRange(news, 500, 1810);
+        Assert.InRange(news, 500, 1700);
     }
 
     /// <summary>With every line of the talk it is seen that the folder has gone, and then the game's own data need a new file too.</summary>

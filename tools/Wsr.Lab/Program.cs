@@ -72,7 +72,7 @@ static int Usage()
     Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72] [live=yes]");
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
-    Console.WriteLine("wsr-lab strategy dry|two|together|long|day|busy|traffic|drying|rain|lmu|<recording.wsr or old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
+    Console.WriteLine("wsr-lab strategy dry|two|together|long|day|busy|traffic|drying|rain|lmu|<old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [size=100] [only=relative,fuel] [rows=1.4] [padding=0.5] [moving=yes]");
     Console.WriteLine("wsr-lab sizes <folder> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel] (each one from 50 to 300 percent, and pulled wider, narrower, higher and lower)");
     Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3]");

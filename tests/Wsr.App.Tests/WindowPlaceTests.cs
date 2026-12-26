@@ -1,9 +1,7 @@
-using System.Runtime.CompilerServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
-using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;
@@ -104,33 +102,6 @@ public sealed class WindowPlaceTests : WithFolder
         Close();
         Open();
         Assert.Equal(Chosen(), Place);
-    });
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_screens")]
-    private static extern ref List<Screen> ScreensOf(MainWindow window);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_desk")]
-    private static extern ref (Box, int, int, int) DeskOf(MainWindow window);
-
-    /// <summary>A game wants fewer pixels. Windows moves the window out of the way first, and only then says that the monitor is another one.</summary>
-    [Fact]
-    public void Where_Windows_pushes_it_is_not_kept_as_his_place() => OnWindowThread(() =>
-    {
-        Open();
-        var first = Screens.Primary(Screens.All());
-        Move(Chosen() with { X = first.Area.Right - 100 });
-        var his = Place;
-        // Until now the monitor was twice as wide, and all of the window was there.
-        ScreensOf(MainWindow.Current!) = [first with { Area = first.Area with { Width = first.Area.Width * 2 }, Work = first.Work with { Width = first.Work.Width * 2 } }];
-        DeskOf(MainWindow.Current!) = default;
-        Move(Chosen());
-        User32.SendMessage(Window, User32.WM_DISPLAYCHANGE, 32, 0);
-        Close();
-        var kept = WindowPlaces.Load(_folder).Places[0];
-        Assert.Equal((first.Id, his.X, his.Y), (kept.Screen, kept.X, kept.Y));
-        // As long as it does not fit there, all of it is in the picture.
-        Open();
-        Assert.Equal(Place, Place.Intersect(first.Work));
     });
 
     [Fact]

@@ -169,7 +169,7 @@ public static class OldImport
         // Rows follow the text by themselves now. Only somebody who had set them wanted them closer or wider.
         const double usual = 18 / 10.0;
         if (Number(ui, "row_height") is { } rows && rows != 18 && rows / (Number(ui, "font_size") ?? 10) / usual is var wider && Math.Abs(wider - 1) > 0.1) look.RowSpacing = Math.Clamp(MathF.Round((float)wider * 1.42f, 2), 1.1f, 2.2f);
-        if (Number(ui, "padding_x") is { } padding && padding != 3) look.Padding = Math.Clamp((float)padding / 3, 0.5f, 2);
+        if (Number(ui, "padding_x") is { } padding && padding != 3) look.Padding = Math.Clamp((float)padding / 3, 0.5f, 3);
     }
 
     // ---- overlays ----
