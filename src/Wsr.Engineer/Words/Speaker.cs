@@ -54,6 +54,8 @@ public abstract class Speaker
     private protected abstract Noun MetricSpeed { get; }
     private protected abstract Noun ImperialSpeed { get; }
 
+    /// <summary>He hears it more often than any other value.</summary>
+    private protected virtual string ATenth => Count(1, Tenth);
     private protected abstract string PerLap { get; }
     private protected abstract string Percent { get; }
     private protected abstract string Zero { get; }
@@ -88,6 +90,13 @@ public abstract class Speaker
     private protected abstract string About(string words, double value, bool feminine, bool countable);
     /// <summary>"Two laps ago" from "two laps".</summary>
     private protected abstract string Ago(string words);
+    /// <summary>The name of a corner in a language that has another article: "Carousel" for "The Carousel". And "the 90" of the one is "curva 90" to the other.</summary>
+    private protected static string WithoutThe(string name)
+    {
+        var own = name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
+        return char.IsAsciiDigit(own[0]) ? "curva " + own : own;
+    }
+
     /// <summary>For the end of a sentence with an old value.</summary>
     public abstract string MeasuredAgo(string ago);
     /// <summary>For the end of a sentence that would otherwise sell a forecast as a fact.</summary>
@@ -127,7 +136,7 @@ public abstract class Speaker
     internal string CountOf(long value, string noun)
     {
         var lexicon = Lexicon.For(Language);
-        return Number(value, lexicon["feminine-noun"].Contains(noun) ? Form.Feminine : lexicon.Numbers.Units.ContainsKey(noun) ? Form.Masculine : Form.Alone);
+        return Number(value, lexicon["feminine-noun"].Contains(noun) ? Form.Feminine : lexicon.Numbers.Units.ContainsKey(noun) || lexicon["masculine-noun"].Contains(noun) ? Form.Masculine : Form.Alone);
     }
 
     /// <summary>A fact with its unit. Null when it cannot be said: not reported, or a word of ours that is not meant for the driver.</summary>
@@ -144,6 +153,7 @@ public abstract class Speaker
             FactKind.LapNumber => $"{Lap.One} {Number((long)value)}",
             FactKind.Place => Place((int)value),
             FactKind.Places => Count((long)value, Position),
+            FactKind.Litres when value < 2 && Meaning.IsToSave(fact.Path) => Halves(value, Litre),
             FactKind.Litres => Amount(value, Meaning.IsImperial(fact.Path) ? Gallon : Litre, Meaning.RoundingOf(fact.Path)),
             FactKind.LitresPerLap => $"{Decimal(value, 2, Meaning.IsImperial(fact.Path) ? Gallon : Litre)} {PerLap}",
             FactKind.Celsius or FactKind.Angle => Decimal(value, 1, Degree),
@@ -213,11 +223,12 @@ public abstract class Speaker
 
     public string Seconds(double value)
     {
-        if (value == 0) return $"{LessThan} {Count(1, Tenth)}";
+        if (value == 0) return $"{LessThan} {ATenth}";
         if (Round(value * 1000) is < 100 and var thousandths && thousandths % 10 != 0) return Count(thousandths, Thousandth);
         if (Round(value * 100) is < 10 and var hundredths) return Count(hundredths, Hundredth);
         var tenths = Round(value * 10);
         if (tenths == 5) return Half(Second);
+        if (tenths == 1) return ATenth;
         if (tenths < 10) return Count(tenths, Tenth);
         if (tenths < 100 && tenths % 10 != 0) return Decimal(tenths / 10.0, 1);
         var whole = Round(tenths / 10.0);
@@ -234,6 +245,14 @@ public abstract class Speaker
         var start = minutes == 0 || (brief && seconds >= 10) ? "" : Number(minutes) + " ";
         var middle = seconds < 10 && minutes > 0 ? $"{Zero} {Number(seconds)}" : Number(seconds);
         return start + middle + " " + (tenth == 0 ? Flat(false, false) : seconds >= 20 && seconds % 10 == 0 ? $"{Comma} {Number(tenth)}" : Number(tenth));
+    }
+
+    /// <summary>A time without tenths: of a lap "one forty-two", and what is longer than any lap in minutes and seconds.</summary>
+    public string Clock(double value)
+    {
+        const int longestLap = 600;
+        var (minutes, seconds) = ((long)value / 60, (long)value % 60);
+        return value >= longestLap || minutes == 0 || seconds == 0 ? Seconds(value) : $"{Number(minutes)} {(seconds < 10 ? Zero + " " : "")}{Number(seconds)}";
     }
 
     private protected string Laps(double value, Rounding rounding)
@@ -272,6 +291,14 @@ public abstract class Speaker
 
     /// <summary>A whole number where it is large, one decimal where it is small.</summary>
     private string Amount(double value, Noun noun, Rounding rounding) => value >= 10 ? Count(Round(value, rounding), noun) : Decimal(value, 1, noun);
+
+    /// <summary>"Half a litre", "a litre and a half", never too little: nobody can save "zero point two litres" with his foot.</summary>
+    private string Halves(double value, Noun noun) => Round(value * 2, Rounding.Up) switch
+    {
+        <= 1 => Half(noun),
+        var halves when halves % 2 == 0 => Count(halves / 2, noun),
+        var halves => AndHalf(halves / 2, noun),
+    };
 
     private protected string Count(long value, Noun noun) => $"{Number(value, noun.Feminine ? Form.Feminine : Form.Masculine)} {(value == 1 ? noun.One : noun.Many)}";
 

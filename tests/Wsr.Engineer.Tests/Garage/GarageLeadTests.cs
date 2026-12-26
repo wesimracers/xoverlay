@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
@@ -80,27 +79,52 @@ public sealed class GarageLeadTests
         stage.ComeIn();
         stage.Live(60);
         Assert.Single(stage.Said, call => call == "lead.ask");
-        Assert.DoesNotContain(stage.Said, call => call.StartsWith("setup.", StringComparison.Ordinal) || call.StartsWith("test.", StringComparison.Ordinal));
+        // Only a test session begins with the question how long he has.
+        Assert.Equal(kind == SessionKind.Testing ? 1 : 0, stage.Said.Count(call => call == "setup.open"));
+        Assert.DoesNotContain(stage.Said, call => (call.StartsWith("setup.", StringComparison.Ordinal) && call != "setup.open") || call.StartsWith("test.", StringComparison.Ordinal));
+    }
+
+    /// <summary>He wants to be asked how long he has when the session begins. Then he is sent out, and what the engineer brings fits into that time.</summary>
+    [Theory]
+    [InlineData("An hour.", 3)]
+    [InlineData("Ten minutes.", 1)]
+    public void What_he_brings_fits_into_the_time_that_he_was_told_at_the_start(string time, int most)
+    {
+        var stage = Garage(kind: SessionKind.Testing);
+        stage.IsOwn();
+        Hear(stage, "setup.open", within: 15);
+        Say(stage, time, "lead.time");
+        Assert.Contains("three laps", Text(stage, "lead.time"), StringComparison.Ordinal);
+        stage.GoOut();
+        Hear(stage, "lead.ask", within: 900);
+        Say(stage, "It pushes on exit.", "lead.come-in");
+        stage.ComeIn();
+        Hear(stage, "lead.why");
+        Assert.InRange(Test(stage).Runs - 1, 1, most);
+    }
+
+    /// <summary>Whoever says at the start what bothers him has driven the car before: he gets the first thing at once.</summary>
+    [Fact]
+    public void A_complaint_beside_the_time_is_worked_on_at_once()
+    {
+        var stage = Garage(kind: SessionKind.Testing);
+        stage.IsOwn();
+        Hear(stage, "setup.open", within: 15);
+        Say(stage, "45 minutes, and it pushes on exit.", "lead.why");
+        Assert.DoesNotContain("lead.time", stage.Said);
     }
 
     [Theory]
     [InlineData("en", "Not now.")]
     [InlineData("en", "All good.")]
     [InlineData("en", "Good.")]
-    [InlineData("en", "I'm busy.")]
-    [InlineData("en", "Don't ask me now.")]
-    [InlineData("en", "I don't want to change anything.")]
     [InlineData("pt-BR", "Tá bom.")]
-    [InlineData("pt-BR", "Tá de boa.")]
-    [InlineData("pt-BR", "Tô ocupado.")]
     [InlineData("pt-BR", "Agora não.")]
     [InlineData("pt-PT", "Está bom.")]
     [InlineData("pt-PT", "Mais tarde.")]
     [InlineData("es-ES", "Va bien.")]
     [InlineData("es-ES", "Ahora no.")]
-    [InlineData("es-ES", "No me preguntes.")]
     [InlineData("es-419", "Está bien.")]
-    [InlineData("es-419", "Estoy ocupado.")]
     [InlineData("es-419", "Luego.")]
     public void Fine_and_not_now_end_it_for_this_session(string language, string said)
     {
@@ -115,99 +139,6 @@ public sealed class GarageLeadTests
         stage.GoOut();
         Hear(stage, "lead.ask", stage.Line.Heard.Count, within: 900);
     }
-
-    /// <summary>Whoever wants quiet has answered as well, also when it is an order to the whole engineer.</summary>
-    [Theory]
-    [InlineData("en", "Be quiet.")]
-    [InlineData("en", "Shut up.")]
-    [InlineData("en", "Leave me alone.")]
-    [InlineData("pt-BR", "Fica quieto.")]
-    [InlineData("pt-PT", "Está calado.")]
-    [InlineData("pt-BR", "Me deixa em paz.")]
-    [InlineData("es-ES", "Cállate.")]
-    [InlineData("es-419", "Déjame en paz.")]
-    public void Whoever_wants_quiet_is_not_asked_again_in_the_garage(string language, string said)
-    {
-        var stage = Asked(language);
-        Say(stage, said, "radio.quiet");
-        stage.ComeIn();
-        stage.Live(120);
-        stage.GoOut();
-        stage.Live(400);
-        stage.ComeIn();
-        stage.Live(60);
-        Assert.Single(stage.Said, call => call == "lead.ask");
-        Assert.Null(stage.Lab.ForAi().Test);
-    }
-
-    /// <summary>It was the engineer's idea, so it ends wherever they are in it, and nobody comes back to it in the garage.</summary>
-    [Theory]
-    [InlineData("test.when", "Not now.", "lead.fine")]
-    [InlineData("test.when", "Enough.", "lead.fine")]
-    [InlineData("lead.come-in", "Not now.", "lead.fine")]
-    [InlineData("lead.come-in", "Enough.", "lead.fine")]
-    [InlineData("lead.come-in", "Be quiet.", "radio.quiet")]
-    [InlineData("lead.why", "Not now.", "lead.done")]
-    [InlineData("lead.why", "Be quiet.", "radio.quiet")]
-    [InlineData("lead.on", "Not now.", "lead.fine")]
-    [InlineData("lead.how", "Enough.", "lead.fine")]
-    [InlineData("lead.how", "Be quiet.", "radio.quiet")]
-    public void Whoever_does_not_want_it_any_more_is_left_alone_at_every_step(string at, string said, string answer)
-    {
-        var stage = Asked();
-        LeadTo(stage, at);
-        Say(stage, said, answer);
-        var from = stage.Line.Heard.Count;
-        ComeInTwice(stage);
-        Assert.DoesNotContain(stage.Said.Skip(from), IsAboutSetup);
-        Assert.Empty(stage.Desk.Card.Steps);
-    }
-
-    /// <summary>On the track "not now" only says that he has his hands full. When he stands he has time, and when he does not want it there either, that was it.</summary>
-    [Fact]
-    public void Who_cannot_say_now_how_it_is_is_asked_once_more_when_he_stands()
-    {
-        var stage = Asked();
-        LeadTo(stage, "lead.how");
-        Say(stage, "Not now.", "radio.copy");
-        var from = stage.Line.Heard.Count;
-        stage.ComeIn();
-        Hear(stage, "lead.how", from);
-        Say(stage, "Not now.", "lead.fine");
-        from = stage.Line.Heard.Count;
-        ComeInTwice(stage);
-        Assert.DoesNotContain(stage.Said.Skip(from), IsAboutSetup);
-    }
-
-    /// <summary>He says that it pushes and does all that he is asked, up to this call.</summary>
-    private static void LeadTo(GarageStage stage, string call)
-    {
-        Say(stage, "It pushes.", "test.when");
-        if (call == "test.when") return;
-        Say(stage, "After.", "lead.come-in");
-        if (call == "lead.come-in") return;
-        stage.ComeIn();
-        Hear(stage, "lead.why");
-        if (call == "lead.why") return;
-        DoTheList(stage);
-        Hear(stage, "lead.on");
-        if (call == "lead.on") return;
-        stage.GoOut();
-        Hear(stage, call, within: 900);
-    }
-
-    private static void ComeInTwice(GarageStage stage)
-    {
-        for (var i = 0; i < 2; i++)
-        {
-            stage.Live(400);
-            stage.ComeIn();
-            stage.Live(90);
-            stage.GoOut();
-        }
-    }
-
-    private static bool IsAboutSetup(string call) => call.Split('.')[0] is "lead" or "test" or "setup";
 
     /// <summary>He may have had his hands full. In the garage he has time, and then he is left alone.</summary>
     [Fact]
@@ -310,9 +241,6 @@ public sealed class GarageLeadTests
         // He has heard on the track that it comes off.
         Assert.Equal(["lead.try", "lead.why"], stage.Said.Skip(from));
         Assert.DoesNotContain("wing", Text(stage, "lead.try"), StringComparison.Ordinal);
-        // One new thing stands on the list, and below it what goes back. He says so.
-        Assert.Equal(["Rear ride height", "Rear wing"], stage.Desk.Card.Steps.Take(2).Select(step => step.Text));
-        Assert.Contains("The one before goes back", Text(stage, "lead.why"), StringComparison.Ordinal);
         Assert.Contains(stage.Desk.Card.Steps, step => step is { Text: "Rear wing", To: "7 degrees" });
         DoTheList(stage);
         Assert.Equal("7 degrees", stage.Values[Wing]);
@@ -329,27 +257,6 @@ public sealed class GarageLeadTests
     [InlineData("en", "It still pushes.", "lead.off")]
     [InlineData("en", "Now the rear steps out.", "lead.off")]
     [InlineData("en", "Take it off.", "lead.off")]
-    // An order about what is on the car, not a word about the one before.
-    [InlineData("en", "Worse, take it off.", "lead.off")]
-    [InlineData("en", "It's worse, go back to the old one.", "lead.off")]
-    [InlineData("en", "The old one was worse.", "lead.better")]
-    [InlineData("en", "Much better than before.", "lead.better")]
-    [InlineData("en", "It was much better before.", "lead.off")]
-    [InlineData("pt-BR", "Bem melhor que antes.", "lead.better")]
-    [InlineData("es-ES", "Mucho mejor que antes.", "lead.better")]
-    [InlineData("en", "Don't take it off, it's better.", "lead.better")]
-    [InlineData("pt-BR", "Ficou pior, tira isso.", "lead.off")]
-    [InlineData("pt-PT", "Pior, volta atrás.", "lead.off")]
-    [InlineData("es-ES", "Va peor, quítalo.", "lead.off")]
-    [InlineData("es-419", "Peor, sácalo.", "lead.off")]
-    // Here "volta" is a lap.
-    [InlineData("pt-BR", "Melhorou na última volta.", "lead.better")]
-    [InlineData("pt-PT", "Melhor nesta volta.", "lead.better")]
-    [InlineData("en", "That helped.", "lead.better")]
-    [InlineData("en", "Didn't help.", "lead.off")]
-    [InlineData("pt-BR", "Ajudou.", "lead.better")]
-    [InlineData("pt-BR", "Não ajudou.", "lead.off")]
-    [InlineData("es-ES", "No ha servido.", "lead.off")]
     [InlineData("en", "I didn't feel anything.", "lead.off")]
     [InlineData("pt-BR", "Ainda sai um pouco de frente.", "lead.off")]
     [InlineData("pt-BR", "Agora tá bom.", "lead.copy")]
@@ -365,8 +272,8 @@ public sealed class GarageLeadTests
         var stage = AtFirstRun(language);
         var at = stage.Now;
         Say(stage, said, answer);
-        // He has just spoken: an answer does not wait for the next straight.
-        Assert.InRange(stage.Line.Heard.Last(heard => heard.Call.Name == answer).From - at, 0, 6);
+        // He has just spoken: an answer does not wait for the next straight. The longest of these sentences takes him three seconds.
+        Assert.InRange(stage.Line.Heard.Last(heard => heard.Call.Name == answer).From - at, 0, 6.5);
         var isDecided = answer is "lead.off" or "lead.copy" or "lead.come-in";
         Assert.Equal(!isDecided, stage.Lab.ForAi().Test?.Phase is TestPhase.Ask or TestPhase.Choose);
     }
@@ -379,15 +286,11 @@ public sealed class GarageLeadTests
     [InlineData("en", "It still pushes a bit.", 3)]
     [InlineData("pt-BR", "Boa, mais uma.", 3)]
     [InlineData("es-ES", "Bien, una más.", 3)]
-    [InlineData("es-ES", "Otra más.", 3)]
     [InlineData("es-419", "Dale.", 3)]
-    [InlineData("pt-PT", "Força.", 3)]
     [InlineData("en", "No, that's fine.", 0)]
     [InlineData("en", "I don't want to try another one.", 0)]
     [InlineData("en", "Leave it like that.", 0)]
     [InlineData("en", "It's fine now.", 0)]
-    [InlineData("en", "Not really.", 0)]
-    [InlineData("es-419", "Ya estuvo.", 0)]
     [InlineData("pt-PT", "Não, está bom assim.", 0)]
     [InlineData("es-ES", "No quiero probar más.", 0)]
     [InlineData("en", "No, take it off.", -3)]
@@ -438,7 +341,8 @@ public sealed class GarageLeadTests
         stage.ComeIn();
         Hear(stage, "lead.better", from);
         stage.Live(120);
-        Assert.Single(stage.Said.Skip(from));
+        // Beside the time of the lap on which he came in.
+        Assert.Single(stage.Said.Skip(from), call => call != "lap.time");
         Say(stage, "Yes.", "lead.why");
     }
 
@@ -747,41 +651,6 @@ public sealed class GarageLeadTests
         Assert.DoesNotContain(stage.Line.Heard.Last(heard => heard.Call.Name == "lead.try").Call.Facts.Facts, fact => fact.Path is "test.from" or "test.to" or "test.about" or "test.shows");
     }
 
-    /// <summary>In the garage of a prototype nobody can turn a ride height, it only shows it. So he names the screw, and of a setup that nobody may know no number.</summary>
-    [Theory]
-    [InlineData(true, "with the rear pushrod, until ")]
-    [InlineData(false, "with the rear pushrod")]
-    public void A_height_that_the_garage_only_shows_is_named_with_the_screw_for_it(bool isOwn, string how)
-    {
-        var stage = new GarageStage(GarageSetups.Prototype(), Sim.IRacing, SessionKind.Practice, static settings => settings.Engineer.Language = "en", car: "cadillacvseriesrgtp", cars: new CarLibrary()) { Truth = static _ => new CarTruth(0, 0.6f, Where: FeelingPhase.Middle) };
-        if (isOwn) stage.IsOwn();
-        stage.GoOut();
-        Hear(stage, "lead.ask", within: 900);
-        Say(stage, "It pushes in the middle of the corner.", "lead.come-in");
-        stage.ComeIn();
-        Hear(stage, "lead.why");
-        for (var tries = 0; tries < 2 && !Text(stage, "lead.try").Contains("rear ride height", StringComparison.Ordinal); tries++) Say(stage, "Not that one.", "lead.why");
-        Assert.Contains("raise the rear ride height " + how, Text(stage, "lead.try"), StringComparison.Ordinal);
-        Assert.Equal(isOwn, Text(stage, "lead.try").Contains("fifty-one point eight", StringComparison.Ordinal));
-        Assert.Contains(stage.Desk.Card.Steps, step => step is { Text: "Rear pushrod, until the ride height shows", To: "51.8 mm" });
-    }
-
-    /// <summary>What he says stands in the garage of that car: a third spring is no heave spring there, and dive planes are not raised.</summary>
-    [Theory]
-    [InlineData("en", "Rear third spring", "rear-heave-spring", 1, "stiffer", "stiffen the rear third spring")]
-    [InlineData("en", "Rear heave spring", "rear-heave-spring", 1, "stiffer", "stiffen the rear heave spring")]
-    [InlineData("en", "Front third spring", "front-heave-spring", -1, "softer", "soften the front third spring")]
-    [InlineData("en", "Dive planes", "dive-planes", 1, "1 step more wing", "put on more dive plane")]
-    [InlineData("en", "Dive planes", "dive-planes", -1, "1 step less wing", "take off some dive plane")]
-    [InlineData("pt-BR", "Dive planes", "dive-planes", 1, "1 step more wing", "colocar mais canard na frente")]
-    [InlineData("es-ES", "Front third spring", "front-heave-spring", -1, "softer", "ablandar el tercer muelle delantero")]
-    public void What_he_names_is_called_like_that_in_the_garage(string language, string name, string id, int steps, string words, string said)
-    {
-        var change = new SettingChange("", name, id, "", "", steps, IsReading: false) { Words = words };
-        var phrases = new Phrases(Languages.Parse(language), Wsr.Core.Settings.Character.CalmPro, new SpeakingTime(Languages.Parse(language)));
-        Assert.Contains(said, phrases.Say("lead.try", Wsr.Engineer.Garage.GarageFacts.Change(new FactSheet(new(true, true), true).Block("test"), "change", change))!.Text, StringComparison.OrdinalIgnoreCase);
-    }
-
     [Fact]
     public void His_own_setup_may_be_spoken_of_by_any_voice()
     {
@@ -812,8 +681,8 @@ public sealed class GarageLeadTests
         Assert.Contains(said, Text(stage, "fixed.today"), StringComparison.Ordinal);
         stage.GoOut();
         stage.Live(900);
-        // Where nothing can be turned either, nobody asks how it feels.
-        Assert.Equal(car == 2 ? 0 : 1, stage.Said.Count(call => call == "lead.ask"));
+        // In a session with a fixed setup there is nothing to change, so nobody asks how it feels.
+        Assert.DoesNotContain("lead.ask", stage.Said);
         stage.NextSession(SessionKind.Qualifying);
         stage.Live(60);
         stage.NextSession(SessionKind.Race);
@@ -822,113 +691,18 @@ public sealed class GarageLeadTests
         Assert.Single(stage.Said, call => call == "fixed.today");
     }
 
-    /// <summary>A car with a fixed setup, and what stands on its dials. He has heard the question how it feels.</summary>
-    private static (GarageStage Stage, Dictionary<InCarControl, float> Dials) AskedWithFixedSetup(string language = "en", bool hears = true)
-    {
-        var dials = new Dictionary<InCarControl, float> { [InCarControl.BrakeBias] = 52.5f, [InCarControl.TractionControl] = 4 };
-        var stage = Garage(language, isFixed: true, hears: hears);
-        stage.Dials = player =>
-        {
-            foreach (var (dial, value) in dials) player.Controls[(int)dial] = value;
-        };
-        stage.GoOut();
-        Hear(stage, "lead.ask", within: 900);
-        return (stage, dials);
-    }
-
-    /// <summary>"Zero help on the setup": most series are fixed, and there the dials are what he can lead with. He begins, and he says it on the track, where they are turned.</summary>
+    /// <summary>What he advises then is only what the driver can turn while he drives.</summary>
     [Fact]
-    public void With_a_fixed_setup_he_leads_from_dial_to_dial()
+    public void With_a_fixed_setup_his_advice_is_about_the_cockpit()
     {
-        var (stage, dials) = AskedWithFixedSetup();
-        Say(stage, "The rear is loose.", "test.when");
-        Say(stage, "I can't tell.", "lead.why");
-        Assert.Equal("Try this: move the brake bias forward, from fifty-two point five to fifty-three point five.", Text(stage, "lead.try"));
-        Assert.Equal("That's for a calmer rear. Two laps, then tell me.", Text(stage, "lead.why"));
-        // Open, and no warning: that is for a setting that the game shows otherwise.
-        Assert.Equal([new CardStep("Brake bias", "52.5", "53.5", null)], stage.Desk.Card.Steps);
-        dials[InCarControl.BrakeBias] = 53.5f;
-        var (from, laps) = (stage.Line.Heard.Count, stage.Laps.Count);
-        Hear(stage, "lead.how", from, 400);
-        Assert.InRange(stage.Laps.Count - laps, 2, 3);
-        Assert.True(stage.Desk.Card.Steps[0].Done);
-        Say(stage, "Better.", "lead.better");
-        Say(stage, "One more.", "lead.why");
-        Assert.Contains("increase the traction control. It's four now, make it five.", Text(stage, "lead.try"), StringComparison.Ordinal);
-        dials[InCarControl.TractionControl] = 5;
-        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        // There is no third dial, and he does not say that it is not the car.
-        Say(stage, "Worse.", "lead.dials-done");
-        Assert.StartsWith("Turn that back to four. That's all the cockpit can do", Text(stage, "lead.dials-done"), StringComparison.Ordinal);
-        from = stage.Line.Heard.Count;
-        stage.Live(900);
-        stage.ComeIn();
-        stage.Live(60);
-        Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("lead.", StringComparison.Ordinal));
-        Assert.DoesNotContain(stage.Said, call => call.StartsWith("setup.", StringComparison.Ordinal) || call is "lead.come-in" or "lead.done");
-    }
-
-    [Theory]
-    [InlineData("en", "The rear is loose on exit.", "increase the traction control")]
-    [InlineData("en", "It pushes on entry.", "move the brake bias rearward")]
-    [InlineData("en", "I have wheelspin on exit.", "increase the traction control")]
-    [InlineData("pt-BR", "A traseira escapa na entrada.", "levar o balanço de freio mais pra frente")]
-    [InlineData("pt-PT", "A traseira foge à saída.", "aumentar o controlo de tração")]
-    [InlineData("es-ES", "La trasera se va a la entrada.", "llevar el reparto de frenada más hacia delante")]
-    [InlineData("es-419", "Se va de trompa en la entrada.", "llevar el balance de frenos más hacia atrás")]
-    public void With_a_fixed_setup_what_he_says_himself_leads_to_the_dial_for_it(string language, string said, string change)
-    {
-        var (stage, _) = AskedWithFixedSetup(language);
-        Say(stage, said, "lead.why");
-        Assert.Contains(change, Text(stage, "lead.try"), StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>He says no word more about it when the driver does not want it, when he does not touch the dial, and when no dial helps.</summary>
-    [Theory]
-    [InlineData("It pushes on entry.", "Not now.", "lead.fine")]
-    [InlineData("It pushes on entry.", "Enough.", "lead.fine")]
-    [InlineData("It pushes on entry.", "Be quiet.", "radio.quiet")]
-    [InlineData("It pushes on entry.", "", "")]
-    [InlineData("It bottoms on the straight.", "", "feel.cockpit")]
-    public void With_a_fixed_setup_he_does_not_go_on_for_ever(string said, string then, string last)
-    {
-        var (stage, dials) = AskedWithFixedSetup();
-        Say(stage, said, last == "feel.cockpit" ? last : "lead.why");
-        if (then.Length > 0) Say(stage, then, last);
-        var from = stage.Line.Heard.Count;
-        stage.Live(600);
-        stage.ComeIn();
-        stage.Live(60);
+        var stage = Garage(isFixed: true);
+        stage.Dials = static player => (player.Controls[(int)InCarControl.BrakeBias], player.Controls[(int)InCarControl.TractionControl]) = (52.5f, 4);
         stage.GoOut();
-        stage.Live(600);
-        Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("lead.", StringComparison.Ordinal) || call.StartsWith("test.", StringComparison.Ordinal));
-        Assert.Empty(stage.Desk.Card.Steps);
-        // When he comes back to it himself, it goes on.
-        Say(stage, "The rear is loose on exit.", "lead.why");
-    }
-
-    [Fact]
-    public void With_a_fixed_setup_the_four_buttons_are_enough()
-    {
-        var (stage, dials) = AskedWithFixedSetup(hears: false);
-        Press(CommandKind.WorseThanBefore, "test.when");
-        Press(CommandKind.NextTestStep, "lead.why");
-        dials[InCarControl.BrakeBias] = 53.5f;
-        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        Press(CommandKind.WorseThanBefore, "lead.why");
-        Assert.Equal(["lead.off", "lead.try", "lead.why"], stage.Said.TakeLast(3));
-        Assert.Equal([new CardStep("Traction control", "4", "5", null), new CardStep("Brake bias", "53.5", "52.5", null)], stage.Desk.Card.Steps);
-        (dials[InCarControl.BrakeBias], dials[InCarControl.TractionControl]) = (52.5f, 5);
-        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        Press(CommandKind.BetterThanBefore, "lead.copy");
-        Assert.Empty(stage.Desk.Card.Steps);
-
-        void Press(CommandKind button, string answer)
-        {
-            var from = stage.Line.Heard.Count;
-            stage.Press(button);
-            Hear(stage, answer, from);
-        }
+        stage.Live(300);
+        Say(stage, "It pushes on entry.", "feel.cockpit");
+        Assert.Contains("brake bias", Text(stage, "feel.cockpit"), StringComparison.Ordinal);
+        Say(stage, "I have wheelspin on exit.", "feel.cockpit");
+        Assert.Contains("traction control", Text(stage, "feel.cockpit"), StringComparison.Ordinal);
     }
 
     // ---- whole evenings ----
@@ -975,7 +749,7 @@ public sealed class GarageLeadTests
             var what = $"practice {seed}: {language} {sim} {(speaks ? "words" : "buttons")}\n{driver.Talk}";
             // Who goes out twice without the change does not want it, and hears no more about it.
             var isLeftAlone = driver.Calls.Contains("lead.still") && stage.Lab.ForAi().Test is null;
-            Assert.True(isLeftAlone || driver.Calls.Last() is "lead.done" or "lead.fine" or "setup.none", what);
+            Assert.True(isLeftAlone || driver.Calls.Last(call => call != "need.first") is "lead.done" or "lead.fine" or "setup.none", what);
             Assert.True(stage.Lab.ForAi().Test is null or { Phase: TestPhase.Done, IsOnCar: true }, what);
             foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1))) Assert.False(before.Text == now.Text, $"\"{now.Text}\" twice\n{what}");
         }

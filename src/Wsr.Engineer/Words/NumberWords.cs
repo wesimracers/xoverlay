@@ -34,7 +34,7 @@ internal sealed class NumberWords
     /// <summary>What an ordinal belongs to: third "gear", second "stop". Null = no fact of ours.</summary>
     public readonly FrozenDictionary<string, FactKind?> OrdinalNouns;
     public readonly FrozenDictionary<string, Limit> Limits;
-    public readonly FrozenSet<string> Hundred, Thousand, And, Point, Half, Articles, Double, Minus, Fillers, Range, Quarters, Thirds, Flat, Low, High, InPlace, BeforePlace, Models, MayBeOrdinary, BeforeCar, BeforeLap;
+    public readonly FrozenSet<string> Hundred, Thousand, And, Point, Half, Articles, Double, Minus, Fillers, Range, Quarters, Thirds, Flat, Low, High, InPlace, BeforePlace, Models, MayBeOrdinary, BeforeCar, BeforeLap, OrdinalEndings;
     /// <summary>Phrases with a number word that mean no number, and phrases that are one.</summary>
     public readonly string[][] NoNumbers, PerLap;
     /// <summary>After an ordinal they make it a place: first "in class".</summary>
@@ -63,7 +63,7 @@ internal sealed class NumberWords
         (Hundred, Thousand, And, Point, Half, Articles, Double, Minus) = (Set("hundred"), Set("thousand"), Set("and"), Set("point"), Set("half"), Set("article"), Set("double"), Set("minus"));
         (Fillers, Range, Quarters, Thirds, Flat, Low, High) = (Set("filler"), Set("range"), Set("quarters"), Set("thirds"), Set("flat"), Set("low"), Set("high"));
         (InPlace, BeforePlace, Models, MayBeOrdinary) = (Set("in-place"), Set("before-place"), Set("model"), Set("often-no-place"));
-        (BeforeCar, BeforeLap) = (Set("before-car"), Set("before-lap"));
+        (BeforeCar, BeforeLap, OrdinalEndings) = (Set("before-car"), Set("before-lap"), Set("ordinal-ending"));
         NoNumbers = [.. words["no-number"].Select(Split)];
         PerLap = [.. words["per-lap"].Select(Split)];
         PlaceAfter = [.. words["place-after"].Select(Split)];

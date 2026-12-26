@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Ai.Google;
 
@@ -10,7 +11,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
     /// <summary>Models for other things than talking about a race. Those of the second generation do not know the levels of thinking.</summary>
     private static readonly string[] Others = ["gemini-2", "image", "omni", "banana", "tts", "live", "audio", "transcribe", "embedding", "robotics", "computer", "decision", "customtools"];
 
-    public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["gemini-helium", "gemini-3.5-flash-lite"] : ["gemini-4-neon", "gemini-4-carbon"];
+    public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["gemini-helium", "gemini-3.5-flash-lite"] : ["gemini-4-neon", "gemini-4-carbon", "gemini-helium", "gemini-3.5-flash-lite"];
 
     protected override string ModelsAddress => Home + "/models?pageSize=1000";
 
@@ -32,8 +33,8 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
         json.WriteBoolean("stream", true);
         json.WriteString("system_instruction", $"{request.Rules}\n\n{Marks}");
         json.WriteStartObject("generation_config");
-        json.WriteString("thinking_level", LevelOf(request.Model, request.Depth));
-        json.WriteNumber("max_output_tokens", request.MaxOutputTokens + RoomToThink(request.Depth));
+        if (HowFor(request) is { } how) json.WriteString("thinking_level", how.Still ? "minimal" : how.Effort switch { Effort.Low => "low", Effort.Medium => "medium", Effort.High => "high", _ => "xhigh" });
+        json.WriteNumber("max_output_tokens", request.MaxOutputTokens + RoomToThink(request.Manner.Effort));
         if (!request.MayLookUp) json.WriteString("tool_choice", "none");
         json.WriteEndObject();
         if (request.AnswerSchema is { } schema)
@@ -52,7 +53,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
     }
 
     /// <summary>Its look-ups are left out here and come as data: Gemini refuses look-ups without its own signature.</summary>
-    protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls)
+    protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls, bool lasts)
     {
         if (HasText(text)) WriteTexts(json, "model_output", [text]);
     }
@@ -79,15 +80,6 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
         if (texts.Length > 0) WriteTexts(json, "user_input", texts);
         else if (between.Asked.Count == 0) WriteTexts(json, "user_input", [Silence]);
     }
-
-    private static string LevelOf(string model, ThinkDepth depth) => depth switch
-    {
-        ThinkDepth.High => "high",
-        ThinkDepth.Medium => "medium",
-        // The other models cannot go below "low".
-        ThinkDepth.Off when model.Contains("flash-lite", StringComparison.Ordinal) || model.Contains("helium", StringComparison.Ordinal) => "minimal",
-        _ => "low",
-    };
 
     private static void WriteTexts(Utf8JsonWriter json, string kind, IEnumerable<string> texts)
     {

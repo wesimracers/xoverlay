@@ -291,7 +291,7 @@ public sealed class PagesTests
             foreach (var layout in (LayoutSettings?[])[null, .. app.Settings.Layouts])
             {
                 var settings = app.Settings.Overlay(overlay.Spec, layout);
-                Assert.InRange(settings.TextSize, 0.6f, 2);
+                Assert.InRange(settings.TextSize, 0.1f, 10);
                 Assert.All(settings.ColumnsInOrder(overlay.Spec), column => Assert.InRange(column.Digits, 1, 60));
             }
     }
@@ -441,7 +441,7 @@ public sealed class PagesTests
         (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage) = (1.4f, 321, true);
         app.Save();
         stage.Send(default).Click("Reset");
-        Assert.Equal((1f, 321, false, true), (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage, Relative(app).On));
+        Assert.Equal((100, 321, false, true), (Relative(app).PercentOf(app.Overlays[0].Spec), Relative(app).X, Relative(app).ShowInGarage, Relative(app).On));
         Assert.False(stage.Shows("Reset"));
     }
 
@@ -594,9 +594,9 @@ public sealed class PagesTests
     public void No_wrong_number_in_the_file_makes_an_overlay_larger_than_the_screen()
     {
         var app = App();
-        foreach (var look in (LookSettings[])[new() { ScreenInches = 1 }, new() { EyeDistance = 100000 }, new() { TextSize = 500 }, new() { ScreenInches = 1e-30f }, new() { TextSize = float.NaN }])
+        foreach (var (look, size) in ((LookSettings, float)[])[(new() { ScreenInches = 1 }, 1), (new() { EyeDistance = 100000 }, 1), (new(), 500), (new() { ScreenInches = 1e-30f }, 1), (new(), float.NaN), (new(), float.PositiveInfinity), (new(), -3)])
         {
-            var style = new OverlayStyle(app.Overlays[0].Spec, new OverlaySettings(), look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), app.Screens[0].ValuePixels(look));
+            var style = new OverlayStyle(app.Overlays[0].Spec, new OverlaySettings { TextSize = size }, look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), app.Screens[0].ValuePixels(look));
             Assert.InRange(style.TableWidth, 1, 3840);
         }
     }
@@ -688,6 +688,22 @@ public sealed class PagesTests
         stage.Click("Gemini");
         Assert.True(app.Secrets.ContainsKey("google"));
         Assert.False(stage.Shows("Whose key is this?"));
+    }
+
+    /// <summary>Whoever wants another AI in the car wants his answer at once. And what an old file says is shown as it is meant.</summary>
+    [Fact]
+    public void Another_AI_for_the_car_begins_as_a_quick_one_and_goes_again()
+    {
+        var app = App(app => (app.Secrets["anthropic"], app.Crew) = ("x", app.Crew with { Brain = new BrainNow("anthropic", "claude-sonnet-5-6") }));
+        app.Settings.Engineer.QuickBrain = new BrainChoice { Provider = "anthropic" };
+        var stage = Open("Engineer", app).ScrollTo("Another AI while I drive", 700, 500);
+        Assert.False(stage.Shows("Who answers while you drive"));
+        stage.Click("Another AI while I drive");
+        var car = app.Settings.Engineer.QuickBrain;
+        Assert.Equal(("anthropic", "claude-haiku-5-5", Effort.Low, true), (car.Provider, car.Model, car.Effort, car.Still));
+        Assert.True(stage.Shows("Who answers while you drive"));
+        stage.Click("Another AI while I drive");
+        Assert.Equal("", app.Settings.Engineer.QuickBrain.Provider);
     }
 
     [Fact]

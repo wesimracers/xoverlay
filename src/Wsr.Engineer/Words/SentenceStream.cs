@@ -8,9 +8,10 @@ namespace Wsr.Engineer.Words;
 /// </summary>
 public sealed class SentenceStream
 {
-    /// <summary>Shorter ones wait for the next: a voice sounds chopped when every "Copy." is a request of its own.</summary>
+    /// <summary>Shorter ones wait for the next: a voice sounds chopped when every "Copy." is a request of its own. The first one waits for nothing: the driver does.</summary>
     private const int Shortest = 25;
     private readonly StringBuilder _open = new();
+    private bool _hasBegun;
 
     /// <summary>Takes the next words and returns the sentences that are complete now.</summary>
     public IReadOnlyList<string> Add(string words)
@@ -23,9 +24,9 @@ public sealed class SentenceStream
         {
             if (_open[at] is '{' or '}') inPath = _open[at] == '{';
             if (inPath || !(_open[at] == '\n' || (_open[at] is '.' or '!' or '?' or '\u2026' && char.IsWhiteSpace(_open[at + 1]) && !IsShortForm(at, start)))) continue;
-            if (at + 1 - start < Shortest) continue;
+            if (_hasBegun && at + 1 - start < Shortest) continue;
             Take(done, start, at + 1);
-            start = at + 1;
+            (start, _hasBegun) = (at + 1, true);
         }
         _open.Remove(0, start);
         return done;
@@ -52,7 +53,9 @@ public sealed class SentenceStream
         var from = dot;
         while (from > start && char.IsLetterOrDigit(_open[from - 1])) from--;
         var word = _open.ToString(from, dot - from);
-        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "No" or "Dr" or "Mr"
+        // "No. 5" is a number, and "No. He's slower" an answer that shall be heard at once.
+        if (word == "No") return dot + 2 < _open.Length && char.IsAsciiDigit(_open[dot + 2]);
+        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "Dr" or "Mr"
             || (word.Length is 1 or 2 && word.All(char.IsAsciiDigit) && (from == start || _open[from - 1] == '\n'));
     }
 }

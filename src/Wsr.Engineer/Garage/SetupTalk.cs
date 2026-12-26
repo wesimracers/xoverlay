@@ -14,7 +14,7 @@ namespace Wsr.Engineer.Garage;
 /// The engineer beside the car: he makes a plan with the driver, leads him through the test and says honestly what came out of it. The
 /// <see cref="SetupLab"/> knows the setups, plans the runs and does the counting; this class only talks about it. Every question can be
 /// answered with words or with the buttons for tests, so all of it works without any AI. Belongs to the race thread.
-/// <para>This file: what he says and when. SetupTalk.Lead.cs: he begins it, and brings one thing after the other. SetupTalk.Dials.cs: the same with a fixed setup, in the cockpit. SetupTalk.Plan.cs: the plan of a real test. SetupTalk.Answers.cs: what the driver answers. SetupTalk.Words.cs: what the driver means by a word of his own.</para>
+/// <para>This file: what he says and when. SetupTalk.Lead.cs: he begins it, and brings one thing after the other. SetupTalk.Plan.cs: the plan of a real test. SetupTalk.Answers.cs: what the driver answers. SetupTalk.Words.cs: what the driver means by a word of his own.</para>
 /// </summary>
 /// <param name="isReading">A passage of the manual is on his screen.</param>
 internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings, Func<bool> isReading) : DeskNotice("setup")
@@ -24,6 +24,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private const double Settled = 3, StaysOpen = 150, IsLate = 600, AsksAgain = 25;
     /// <summary>What belongs to this moment on the track, what is right for the whole run, and what can wait until he listens.</summary>
     private const double OnTrack = 40, InThisRun = 120, InPeace = 600;
+    /// <summary>Metres per second: from here on he is on his way.</summary>
+    private const float Rolls = 3;
     /// <summary>LMU shows a new setup some seconds after he has left the garage: until then what looks like the old one may be the new one.</summary>
     private const double SetupIsKnownAfter = 12;
     /// <summary>Laps. Whatever needs more than these is too small to be worth a proof.</summary>
@@ -54,6 +56,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private LabForAi _lab = new();
     private bool _isLooking;
     private double _outSince = double.NaN, _wentOutAt;
+    /// <summary>He has driven in this session. Whoever comes back then may be about to leave, and is not asked how much time he has.</summary>
+    private bool _wasOut;
 
     // The running test.
     private TestForAi? _test;
@@ -84,19 +88,19 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private volatile bool _takesButtons;
 
     /// <summary>One press of "yes" is an answer now.</summary>
-    public bool WantsYes => _dial is { State: DialState.Liked } || _asks is Asks.Offer or Asks.Time || (_asks == Asks.Feels && _seen.What != Feeling.Good) || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
+    public bool WantsYes => _asks is Asks.Offer or Asks.Time || (_asks == Asks.Feels && _seen.What != Feeling.Good) || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
 
     /// <summary>He has asked something, and what the driver says now is most likely the answer.</summary>
-    public bool Expects => _asks != Asks.Nothing || (AsksForDial && _awaits) || (_test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load } test && (!test.IsByFeel || _awaits));
+    public bool Expects => _asks != Asks.Nothing || (_test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load } test && (!test.IsByFeel || _awaits));
 
     /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before. By feel only for the two laps, and for a moment after the question.</summary>
-    public bool KeepsTimesBack => _dial is { State: DialState.Turned or DialState.Asked } || _test?.Phase.KeepsTimesBack() == true && (!_test.IsByFeel || _test.Phase == TestPhase.Drive || (_test.Phase == TestPhase.Ask && _awaits));
+    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true && (!_test.IsByFeel || _test.Phase == TestPhase.Drive || (_test.Phase == TestPhase.Ask && _awaits));
 
     /// <summary>A new setup is on trial and he has not said yet how it feels. Then he gets no times either when he asks for them.</summary>
     public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1, IsByFeel: false };
 
     /// <summary>They are in the middle of something: whatever else there is to say in the garage waits.</summary>
-    public bool IsAtWork => _asks != Asks.Nothing || _dial is not null || _isPlanning || _next.Count > 0 || Waits is not null || _test is { Phase: not TestPhase.Done };
+    public bool IsAtWork => _asks != Asks.Nothing || _isPlanning || _next.Count > 0 || Waits is not null || _test is { Phase: not TestPhase.Done };
 
     /// <summary>His last clicks in the cockpit brought nothing.</summary>
     public bool ClicksDoNotHelp => _lab.ClicksDoNotHelp;
@@ -116,9 +120,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (isByFeel) lab.Stop();
         ForgetPlan();
         ForgetLead();
-        _dial = null;
-        _dialsTried.Clear();
-        (_toldTrust, _explained, _ignored) = (false, ("", null, double.NegativeInfinity), 0);
+        (_wasOut, _toldTrust, _explained, _ignored) = (false, false, ("", null, double.NegativeInfinity), 0);
         _askedAbout.Clear();
         Close();
     }
@@ -126,14 +128,22 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public override void Look(RaceState race)
     {
         var drives = race.Frame.Player.Driving;
+        var rolls = drives && race.Frame.Player.Speed > Rolls;
+        // He was asked in the car and has driven off. He may still say it.
+        if (rolls && !_wasOut && _asks == Asks.Time)
+        {
+            Close();
+            _unanswered = Asks.Time;
+        }
+        _wasOut |= rolls || (race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted > 0);
         if (drives && !double.IsNaN(_outSince))
         {
             (_outSince, _wentOutAt) = (double.NaN, race.Now);
             // Every time he goes out with the wrong setup he has to hear it.
             _told &= ~Told.Wrong;
-            // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
+            // He goes out without an answer. The plan is not forgotten, but he is not asked again before he is back. How much time he has he can say in the car too, as long as it stands.
             if (_word is { } open) _askedAbout.Remove(open.Word);
-            Close();
+            if (_asks != Asks.Time || _wasOut) Close();
         }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
@@ -152,7 +162,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
-        FollowDial(race);
         LeadOn(race);
         if (Waits is null && _next.TryDequeue(out var next)) Say(race, next.Call, next.Facts, next.Lasts, next.Urgency);
         ShowCard();
@@ -164,8 +173,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (remark.Fate == Fate.CutOff) _next.Clear();
         if (remark.Fate != Fate.HeldBack) _saidLast = race.Now;
         if (remark.Call == "lead.ask" && race.Frame.Player.Driving) HasAsked(race, remark);
-        // There was no quiet place for the question: he asks again.
-        if (remark is { Call: "lead.how", Fate: Fate.HeldBack } && _dial is { State: DialState.Asked } dial) _dial = dial with { State = DialState.Turned, Since = dial.Since - ToFeel };
     }
 
     // ---- saying something ----
@@ -442,9 +449,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>The list of the lab and what the buttons mean now. Made anew only when something has changed.</summary>
     private void ShowCard()
     {
-        if (ReferenceEquals(_shownFor.News, _news) && ReferenceEquals(_shownFor.Dial, _dial) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
-        _shownFor = (_news, _asks, _plan.Minutes, _ideas, _dial);
-        _takesButtons = AsksForDial || _asks is Asks.Feels or Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Word;
+        if (ReferenceEquals(_shownFor.News, _news) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
+        _shownFor = (_news, _asks, _plan.Minutes, _ideas);
+        _takesButtons = _asks is Asks.Feels or Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Word;
         const CommandKind better = CommandKind.BetterThanBefore, same = CommandKind.SameAsBefore, worse = CommandKind.WorseThanBefore, next = CommandKind.NextTestStep;
         Card = _asks switch
         {
@@ -455,7 +462,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             Asks.Origin => new GarageCard([], "", "", Keys((better, "My own"), (worse, "Bought"), (next, "Decide later"))),
             Asks.Offer => new GarageCard(_ideas, _manual.Length == 0 ? "WORTH TRYING" : $"WORTH TRYING, by the manual: {_manual}", $"Quick tests, {Minutes(_plan.Minutes)}", _plan.Sure is null ? [] : Keys((worse, "One of them, properly"))),
             Asks.Word => new GarageCard([], "", "", _word is { Guess: not Feeling.Good } ? Keys((better, "Yes"), (worse, "No")) : Keys((better, "The front slides"), (worse, "The rear slides"), (same, "Something else"))),
-            _ when _dial is { } dial => CardOf(dial),
             _ => _test switch
             {
                 { Phase: TestPhase.Load } test => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, test.Next)) : []),
@@ -479,7 +485,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         static string NameOf(CommandKind button) => button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" };
     }
 
-    private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas, DialTrial? Dial) _shownFor = (new object(), Asks.Nothing, 0, [], null);
+    private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas) _shownFor = (new object(), Asks.Nothing, 0, []);
 }
 
 /// <summary>What stands on the engineer's card beside his words while he works on the setup. For the screen of this PC only: the list may hold values of a restricted setup.</summary>

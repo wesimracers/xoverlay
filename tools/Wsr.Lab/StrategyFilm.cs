@@ -2,12 +2,13 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
 
 /// <summary>
-/// A race that can be played again and again with another car in the place of the player: an invented one, or an old recording, where the
+/// A race that can be played again and again with another car in the place of the player: an invented one, or a recording of the old app or of ours, where the
 /// fuel of that car is made up from the stops it really made.
 /// </summary>
 internal sealed class StrategyFilm
@@ -17,11 +18,13 @@ internal sealed class StrategyFilm
     private readonly List<(Frame Facts, CarSample[] Cars, RaceInfo Info)> _frames = [];
     private readonly bool _obeys;
     private readonly DemoScript? _script;
+    /// <summary>Our own recordings of one race, one behind the other: they hold everything that the game has told about the driver.</summary>
+    private string[] _own = [];
     /// <summary>Of the recorded cars: litres that go into a tank, litres that the rules allow in it, and litres per lap.</summary>
     private float _whole = 100, _tank = 100, _use = 3;
 
     /// <summary>What was learned in the races before, in memory.</summary>
-    public IKnowledge Knowledge { get; } = new KeptKnowledge();
+    public IKnowledge Knowledge { get; private set; } = new KeptKnowledge();
     public int Player { get; private set; } = -1;
     public int CarCount { get; private set; }
     public double RaceSeconds { get; private set; }
@@ -37,7 +40,7 @@ internal sealed class StrategyFilm
         (Player, RaceSeconds, CarCount) = (script.Player, script.RaceSeconds, script.Field.Sum(group => group.Cars));
     }
 
-    /// <param name="name">An invented race, or an old recording with its next parts behind a +.</param>
+    /// <param name="name">An invented race, or a recording with its next parts behind a +.</param>
     public static StrategyFilm Of(string name, bool obeys)
     {
         DemoScript? script = name switch
@@ -70,7 +73,8 @@ internal sealed class StrategyFilm
 
     public void Play(RaceState race, int me, Action<Frame> each)
     {
-        if (_script is null) PlayFrames(race, me, each);
+        if (_own.Length > 0 && me == Player) PlayOwn(race, each);
+        else if (_script is null) PlayFrames(race, me, each);
         else if (PlayScript(_script, race, me, each) is var words && _obeys) Console.WriteLine(words);
     }
 
@@ -105,8 +109,13 @@ internal sealed class StrategyFilm
     private void Read(string[] files)
     {
         var track = "";
+        if (files.All(IsOurs))
+        {
+            using var first = new ReplayReader(files[0]);
+            (_own, Knowledge) = (files, first.Knowledge);
+        }
         foreach (var file in files)
-            foreach (var (frame, info) in new OldRecording(file).Read())
+            foreach (var (frame, info) in IsOurs(file) ? ReadOurs(file) : new OldRecording(file).Read())
             {
                 if (track.Length == 0) track = info.Track.Key;
                 if (info.Track.Key == track) Keep(frame, info);
@@ -120,12 +129,33 @@ internal sealed class StrategyFilm
         for (var i = 0; i < _frames.Count; i++)
         {
             var (facts, cars, info) = _frames[i];
-            var sessions = info.Sessions.Select(session => session with { TimeLimit = length }).ToArray();
+            var sessions = info.Sessions.Select(session => _own.Length > 0 ? session : session with { TimeLimit = length }).ToArray();
             _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank, WholeTankLitres = _whole } });
         }
         // Cars of a class use about the same, and each of them has used less than it could have: one of the lowest numbers is nearest to the truth.
         var classId = race[^1].Info.Driver(Player)?.ClassId;
         if (Enumerable.Range(0, CarCount).Where(car => race[^1].Info.Driver(car)?.ClassId == classId).Select(MostUse).Where(use => use > 0).Order().ToArray() is { Length: > 0 } uses) _use = uses[uses.Length / 10];
+    }
+
+    private static bool IsOurs(string file) => file.EndsWith(".wsr", StringComparison.Ordinal);
+
+    private static IEnumerable<(Frame Frame, RaceInfo Info)> ReadOurs(string file)
+    {
+        using var replay = new ReplayReader(file) { Step = Step };
+        var frame = new Frame();
+        while (replay.Read(frame) == Core.Games.ReadResult.Fresh) yield return (frame, replay.Info);
+    }
+
+    private void PlayOwn(RaceState race, Action<Frame> each)
+    {
+        foreach (var file in _own)
+        {
+            using var replay = new ReplayReader(file) { Step = Step };
+            var frame = new Frame();
+            while (!replay.Feed(race, frame, each: _ => each(frame)))
+            {
+            }
+        }
     }
 
     private void Keep(Frame frame, RaceInfo info)
@@ -135,11 +165,11 @@ internal sealed class StrategyFilm
         var facts = new Frame();
         Copy(frame, facts);
         var cars = frame.Cars.AsSpan(0, frame.CarCount).ToArray();
-        if (_frames.Count > 0) AddSpeeds(cars, _frames[^1].Cars, frame.SessionTime - _frames[^1].Facts.SessionTime, info.Track.LengthMetres);
+        if (_frames.Count > 0 && _own.Length == 0) AddSpeeds(cars, _frames[^1].Cars, frame.SessionTime - _frames[^1].Facts.SessionTime, info.Track.LengthMetres);
         _frames.Add((facts, cars, info));
     }
 
-    /// <summary>The recordings do not hold the speed of other cars.</summary>
+    /// <summary>Those of the old app do not hold the speed of other cars.</summary>
     private static void AddSpeeds(CarSample[] cars, CarSample[] before, double seconds, float metres)
     {
         if (seconds is not (> 0.2 and < 2)) return;
