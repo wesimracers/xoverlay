@@ -28,7 +28,7 @@ public sealed class GarageDesk
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
         var textOf = manual ?? (static _ => "");
-        _setup = new SetupTalk(lab, settings);
+        _setup = new SetupTalk(lab, settings, () => _manual!.Card is not null);
         // One question at a time.
         _race = new RaceTalk(archive, settings, () => _setup.AsksForWord);
         _manual = new ManualTalk(textOf, settings, () => _setup.Card);
@@ -99,6 +99,9 @@ public sealed class GarageDesk
     internal IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies() => _setup.AsksForWord ? [.. _race.TakeReplies(), .. _setup.TakeReplies()] : [.. _setup.TakeReplies(), .. _race.TakeReplies()];
 
     internal void BeginsToSpeak(RaceState race) => _setup.BeginsToSpeak(race);
+
+    /// <summary>The driver has asked for quiet.</summary>
+    internal void LeaveAlone() => _setup.LeaveAlone();
 
     internal bool Handle(CommandKind command, RaceState race) => _setup.Handle(command, race);
 

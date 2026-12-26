@@ -107,15 +107,19 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
         var isGuessed = heard.Kind == HeardKind.Unsure;
         if (isGuessed && Hearing.Nearest(asked, language) is { } topic) heard = new Heard(HeardKind.Question, topic);
         // "Say again" repeats what was said last, and that is known only in the app.
-        var call = question.Call.Length > 0 ? question.Call : heard.Kind switch
+        IReadOnlyList<(string Call, int Car)> calls = question.Call.Length > 0 ? [(question.Call, -1)] : heard.Kind switch
         {
-            HeardKind.Question => "answer." + heard.Topic, HeardKind.RadioCheck => "radio.check", HeardKind.SayAgain when question.After.Length > 0 => "answer.fuel", _ => "radio.unknown",
+            HeardKind.Question => NearAnswers.For(heard.Topic, scene.Race, ""), HeardKind.RadioCheck => [("radio.check", -1)], HeardKind.SayAgain when question.After.Length > 0 => [("answer.fuel", -1)], _ => [("radio.unknown", -1)],
         };
-        var sheet = RacePicture.For(call, scene.Race, scene.Rules);
-        var line = heard.Kind == HeardKind.Order ? null : phrases.Say(call, sheet) ?? phrases.Say("radio.unknown", Nothing);
-        var held = Phrases.Find(line?.Call ?? "radio.unknown").Cases.First(part => part.Conditions.All(condition => Phrases.Holds(condition, sheet))).Conditions;
-        var paths = (line?.Facts.Select(fact => fact.Path) ?? []).Concat(held.Select(condition => condition.Split('=')[0]));
-        var text = line?.Text ?? "";
+        var (text, paths) = ("", new List<string>());
+        foreach (var (call, car) in heard.Kind == HeardKind.Order ? [("radio.unknown", -1)] : calls)
+        {
+            var sheet = RacePicture.For(call, scene.Race, scene.Rules, new CallSubject(car));
+            var line = heard.Kind == HeardKind.Order ? null : phrases.Say(call, sheet) ?? phrases.Say("radio.unknown", Nothing);
+            var held = Phrases.Find(line?.Call ?? "radio.unknown").Cases.First(part => part.Conditions.All(condition => Phrases.Holds(condition, sheet))).Conditions;
+            paths.AddRange((line?.Facts.Select(fact => fact.Path) ?? []).Concat(held.Select(condition => condition.Split('=')[0])));
+            text = $"{text} {line?.Text}".Trim();
+        }
         if (!scene.Race.Live) text = $"{phrases.Say("radio.old-data", Nothing)!.Text} {text}";
         var (mark, faults) = Judge(question, language, text, [.. paths], heard.Order is { } order ? [order] : []);
         return new ExamResult(question, language, mark, text.Length > 0 ? text : $"({heard.Order})", faults, [], isGuessed ? ["guessed"] : [], 0, 0);

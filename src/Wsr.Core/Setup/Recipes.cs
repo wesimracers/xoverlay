@@ -66,7 +66,7 @@ internal static class Recipes
             wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
-        return [.. wanted.Where(pair => pair.Up != 0).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
+        return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && MayGo(sheet, pair.Line.Meaning.Id, -1, car))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
@@ -103,13 +103,36 @@ internal static class Recipes
         }
     }
 
+    /// <summary>The same change on another setup, or once more on top of itself. Null when it is at its end there, or would be too low.</summary>
+    public static Contender? OnTopOf(Contender change, SetupSheet sheet, CarFacts? car, Func<string, float>? learned = null) =>
+        MayGo(sheet, change.SettingId, change.Up, car) ? Make(sheet, change.SettingId, change.Up, car, learned) : null;
+
+    private static bool MayGo(SetupSheet sheet, string id, int up, CarFacts? car) => up > 0 || !id.EndsWith("-ride-height", StringComparison.Ordinal) || MayGoDown(sheet, EndOf(id), car);
+
+    /// <summary>
+    /// A car that is lower than the rules allow does not leave the garage, and most setups have the front as low as it may be. So nobody is told to lower it where the
+    /// lowest height is not known, or where there is no room for a step that can be felt; at the rear there mostly is. LMU says by itself how far it goes.
+    /// </summary>
+    private static bool MayGoDown(SetupSheet sheet, string end, CarFacts? car)
+    {
+        var lines = SetupReader.Read(sheet).All;
+        if (lines.FirstOrDefault(line => line.Meaning.Id == end + "-ride-height") is not { Position: < 0 } height) return true;
+        if (SetupDifference.FactsOf(height, car) is not { Min: var least } || float.IsNaN(least)) return end == "rear";
+        // The splitter hangs lower than the car.
+        var lowest = end == "rear" ? height.Number : lines.Where(line => line.Path.EndsWith("FrontSplitterHeight", StringComparison.Ordinal) && line.Number > 0).Select(line => line.Number).Append(height.Number).Min();
+        return lowest - least >= DropOf(end) * SetupReader.PerMillimetre(height.Unit);
+    }
+
+    /// <summary>Millimetres that can be felt.</summary>
+    private static int DropOf(string end) => end == "front" ? 2 : 3;
+
     // ---- ride heights that the garage only shows ----
 
     /// <summary>Another ride height: two millimetres in front, three at the rear.</summary>
     private static Contender? Aim(SetupSheet sheet, string id, int up)
     {
         if (!id.EndsWith("-ride-height", StringComparison.Ordinal) || HeightOf(sheet, EndOf(id)) is not { } now) return null;
-        var millimetres = EndOf(id) == "front" ? 2 : 3;
+        var millimetres = DropOf(EndOf(id));
         var way = up > 0 ? now.Meaning.Up : now.Meaning.Down;
         return AimAt(sheet, now, now.Number + (up * millimetres * SetupReader.PerMillimetre(now.Unit))) is not { } change ? null
             : new Contender($"{SettingNames.NameOf(id)}: {millimetres} mm {way}", sheet, [change with { Words = way }], FeelFor(Area.RideHeight), id, up);
@@ -213,7 +236,7 @@ internal static class Recipes
         var size = line.Meaning.Area switch
         {
             Area.Wing => 1,
-            Area.RideHeight when line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => (line.Meaning.Id[0] == 'f' ? 2 : 3) * millimetre,
+            Area.RideHeight when line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => DropOf(EndOf(line.Meaning.Id)) * millimetre,
             Area.RideHeight or Area.Springs or Area.Bars when line.Unit is "N/mm" or "lbf/in" => MathF.Abs(line.Number) * 0.1f,
             Area.Bars or Area.Springs or Area.RideHeight => (facts is { Min: var least, Max: var most } && most - least >= 6 ? 2 : 1) * millimetre,
             Area.Differential => line.Unit switch { "Nm" => 20, "ft" => 15, "%" => 10, _ => 2 },

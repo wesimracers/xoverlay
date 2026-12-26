@@ -25,11 +25,11 @@ public sealed class Shape
     public float PenWidth => _pen;
 
     /// <summary>Writes the coverage of the shape, turned clockwise by <paramref name="turn"/> radians.</summary>
-    internal void Render(Rasterizer rasterizer, byte[] mask, int width, int height, float turn)
+    /// <param name="size">How large its field becomes, and where in the mask its middle lies.</param>
+    internal void Render(Rasterizer rasterizer, byte[] mask, int width, int height, float turn, float size, float middleX, float middleY)
     {
-        var scale = Math.Min(width, height) / Field;
+        var scale = size / Field;
         var (sin, cos) = MathF.SinCos(turn);
-        float middleX = width * 0.5f, middleY = height * 0.5f;
         IOutlineSink sink = rasterizer;
         if (_pen > 0)
         {

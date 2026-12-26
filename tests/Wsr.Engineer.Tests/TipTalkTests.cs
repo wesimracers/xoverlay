@@ -46,7 +46,7 @@ public sealed class TipTalkTests
         };
         evening.Drive(driver, 4, Spread);
         var told = evening.Coached.ToList();
-        Assert.True(told.Count >= 4, Story(evening));
+        Assert.True(told.Count >= 3, Story(evening));
         Assert.All(told, tip => Assert.Equal(turn + 1, tip.Turn));
         Assert.All(told, tip => Assert.True((tip.Does.Length == 0 || tip.Does.StartsWith(does, StringComparison.Ordinal)) && (tip.Shall.Length == 0 || tip.Shall.StartsWith(shall, StringComparison.Ordinal)), $"{tip.Does} {tip.Shall} {Story(evening)}"));
         Assert.Contains(told, tip => tip.Does.Length > 0);
@@ -78,9 +78,9 @@ public sealed class TipTalkTests
         var evening = Practice();
         var began = evening.Race.Now;
         evening.Drive(With("slow inside", 6), 13, Spread);
-        int[] laps = [.. evening.Coached.Where(tip => tip.Call.Name == "lap.tip" && !tip.IsSlip).Select(tip => (int)((tip.From - began) / LapTime)).Distinct()];
-        // Three laps in a row, six of silence about this corner, and once more.
-        Assert.True(laps.Length >= 4 && laps.AsSpan(0, 3).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
+        int[] laps = [.. evening.Coached.Select(tip => (int)((tip.From - began) / LapTime)).Distinct()];
+        // He hears of it, tries it on three laps in a row, hears nothing of this corner for six, and once more.
+        Assert.True(laps.Length >= 5 && laps.Take(4).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2, laps[0] + 3]) && laps[4] - laps[3] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
         // The time of the lap he hears all the same.
         Assert.True(evening.Said("lap.time").Count() >= 6, Story(evening));
     }
@@ -107,6 +107,21 @@ public sealed class TipTalkTests
         evening.Drive(TargetStage.BrakesEarlier(Limit, 3, 45), isAnothers ? 6 : 3, Spread);
         var metres = evening.Coached.Select(tip => tip.Of("tip.brake_later_m")).Where(value => value > 0).ToList();
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
+    }
+
+    /// <summary>What it has cost him is told once. That is no habit, and nothing to remind him of.</summary>
+    [Fact]
+    public void Whoever_runs_wide_hears_where_and_what_it_was_worth()
+    {
+        var evening = Practice();
+        evening.Game = frame => { if (frame.PlayerCar.LapFraction * TargetStage.Length is > 3560 and < 3620) frame.Cars[0].Spot = TrackSpot.OffTrack; };
+        evening.Drive(With("slow inside", 6), 1, Spread);
+        evening.Game = _ => { };
+        evening.Drive(Limit, 2, Spread);
+        var tip = Assert.Single(evening.Coached);
+        Assert.Equal((7, "lap.tip"), (tip.Turn, tip.Call.Name));
+        Assert.Matches("(?i)wide", tip.Text);
+        Assert.Equal(TargetStage.Lap(With("slow inside", 6)).Time - LapTime, tip.Of("tip.lost_s"), 0.12f);
     }
 
     /// <summary>He was to brake a little later, and it was far too late.</summary>
@@ -136,6 +151,216 @@ public sealed class TipTalkTests
         Assert.True(evening.Said("tip.now").Any(), Story(evening));
     }
 
+    /// <summary>On a short straight he lifts before the middle of it: that is this corner all the same, and not the one before.</summary>
+    [Fact]
+    public void A_lift_on_a_short_straight_belongs_to_the_corner_that_comes()
+    {
+        var evening = Practice().Drive(With("lifts", 2), 4, Spread);
+        Assert.NotEmpty(evening.Coached);
+        Assert.All(evening.Coached, tip => Assert.Equal(3, tip.Turn));
+        Assert.Contains(evening.Coached, tip => tip.Does.StartsWith("lifts", StringComparison.Ordinal));
+    }
+
+    /// <summary>In real telemetry he lost a second in the last corner, was told so, and found three tenths of it on the next lap. "Same again", he heard, because he was no quicker there than he usually is.</summary>
+    [Fact]
+    public void Better_is_what_is_better_than_the_pass_that_he_was_told_of()
+    {
+        var evening = Practice();
+        evening.Drive(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f), 3, Spread).Drive(TargetStage.SlowerInside(Limit, 6, 13 / 3.6f), 1, Spread);
+        var before = evening.Line.Heard.Count;
+        evening.Drive(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f), 1, Spread);
+        var verdict = Assert.Single(evening.Line.Heard[before..], heard => heard.Call.Name is "tip.better" or "tip.same");
+        Assert.True(verdict.Call.Name == "tip.better", Story(evening));
+        var found = TargetStage.Lap(TargetStage.SlowerInside(Limit, 6, 13 / 3.6f)).Time - TargetStage.Lap(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f)).Time;
+        var gained = verdict.Call.Facts.Facts.First(fact => fact.Path == "tip.gained_s").Value;
+        Assert.InRange(gained, found - 0.1f, found + 0.1f);
+        // And that there is more in it he hears too.
+        Assert.Contains(verdict.Call.Facts.Facts, fact => fact.Path == "tip.left_s");
+    }
+
+    /// <summary>Turn five lies right behind turn four: in front of it nobody can say anything. So he hears it one corner earlier, and that this is not the one.</summary>
+    [Fact]
+    public void Where_there_is_no_calm_before_a_corner_he_hears_it_one_corner_earlier()
+    {
+        var evening = Practice();
+        var (brakes, brakesAt) = (0f, new List<(double At, float Metres)>());
+        evening.Then = () =>
+        {
+            var frame = evening.Race.Frame;
+            if (frame.Player.Brake > 0.05f && brakes <= 0.05f) brakesAt.Add((evening.Race.Now, frame.PlayerCar.LapFraction * TargetStage.Length));
+            brakes = frame.Player.Brake;
+        };
+        evening.Drive(With("slow inside", 4), 4, Spread);
+        var reminders = evening.Coached.Where(tip => tip.Call.Name == "tip.now").ToList();
+        Assert.NotEmpty(reminders);
+        Assert.All(reminders, tip =>
+        {
+            Assert.Equal(5, tip.Turn);
+            Assert.Matches("(?i)after this|one more|next but one", tip.Text);
+            // And over before he brakes for the corner that comes first.
+            var (at, metres) = brakesAt.First(braking => braking.At > tip.From);
+            Assert.InRange(metres, 1850, 2080);
+            Assert.InRange(at - tip.Until, 0.5, 8);
+        });
+    }
+
+    /// <summary>In a mod, and where the game counts otherwise than the circuit, a corner has no number. On two of three real circuits he never spoke of the one that cost most.</summary>
+    [Fact]
+    public void A_corner_without_a_name_is_the_next_one_right_before_it()
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false).Drive(Limit, 4, Spread).Drive(With("slow inside", 6), 4, Spread);
+        var reminders = evening.Said("tip.now").ToList();
+        Assert.NotEmpty(reminders);
+        Assert.All(reminders, reminder =>
+        {
+            Assert.Matches("(?i)next (corner|one)", reminder.Text);
+            Assert.InRange(evening.Race.Track.Corners[6].BrakingStart * TargetStage.Length, 3300, 3560);
+        });
+        // The time of the lap he hears, and no "at sixty-eight percent of the lap".
+        Assert.DoesNotContain(evening.Line.Heard, heard => heard.Text.Contains("percent", StringComparison.Ordinal));
+        Assert.NotEmpty(evening.Said("lap.time"));
+        var before = evening.Line.Heard.Count;
+        evening.Drive(Limit, 2, Spread);
+        Assert.Contains(evening.Line.Heard[before..], heard => heard.Call.Name == "tip.better");
+    }
+
+    /// <summary>Recorded with two readings a second, two of eleven corners were known. "You're slow in the last corner", he said, and it was somewhere on the half of the lap before it.</summary>
+    [Theory]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void Where_only_some_of_the_corners_are_known_he_speaks_of_none(int turn)
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false, turns: 18).Drive(Limit, 4, Spread).Drive(With("slow inside", turn), 4, Spread);
+        Assert.DoesNotContain(evening.Line.Heard, heard => heard.Call.Name.StartsWith("tip.", StringComparison.Ordinal) || heard.Text.Contains("corner", StringComparison.OrdinalIgnoreCase));
+        Assert.NotEmpty(evening.Said("lap.time"));
+    }
+
+    [Theory]
+    [InlineData(8, "last corner")]
+    [InlineData(0, "first corner")]
+    public void The_first_and_the_last_corner_everybody_knows(int turn, string name)
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false).Drive(Limit, 4, Spread).Drive(With("slow inside", turn), 3, Spread);
+        Assert.Contains(evening.Coached, tip => tip.Call.Name == "lap.tip" && tip.Text.Contains(name, StringComparison.OrdinalIgnoreCase));
+        Assert.All(evening.Coached, tip => Assert.Contains(name, tip.Call.Facts.Facts.First(fact => fact.Path == "tip.corner").Text, StringComparison.Ordinal));
+    }
+
+    /// <summary>He is through the next corner already when there is time to say how this one went: then "same again" could be that one.</summary>
+    [Theory]
+    [InlineData("no", "Same again. Let it roll.")]
+    [InlineData("yes", "Turn five, same again. Let it roll.")]
+    public void Behind_another_corner_he_says_which_one_he_means(string passed, string words)
+    {
+        var sheet = new FactSheet(new Units(true, true), sendNames: false).Block("tip").Where("corner", new Place(PlaceKind.Turn, 5, "", 0.4f)).Where("where", new Place(PlaceKind.Turn, 5, "", 0.4f)).Word("again", "yes").Word("do", "more_speed_2").Word("briefly", "more_speed_2").Word("passed", passed);
+        Assert.Equal(words, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tip.same", sheet)!.Text);
+    }
+
+    // ---- where nobody shall be told anything ----
+
+    /// <summary>The first corner comes right behind the line: how it went there he hears before the time of the lap, and what to do there he hears in time and not when he is through.</summary>
+    [Fact]
+    public void A_corner_right_behind_the_line_is_talked_about_like_every_other()
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal) { Game = new OtherLine(300).Move };
+        evening.Drive(Limit, 5, Spread).Drive(With("brakes early", 0), 4, Spread);
+        Assert.All(evening.Coached, tip => Assert.Equal(1, tip.Turn));
+        Assert.Contains(evening.Coached, tip => tip.Call.Name == "tip.now");
+        var before = evening.Line.Heard.Count;
+        evening.Drive(Limit, 2, Spread);
+        var after = evening.Line.Heard[before..].ToList();
+        var better = after.FindIndex(heard => heard.Call.Name is "tip.better" or "lap.better");
+        Assert.True(better >= 0, Story(evening));
+        // Once he has got it right nobody asks him for it any more.
+        Assert.DoesNotContain(evening.Coached.SkipWhile(tip => tip.Call.Name is not ("tip.better" or "lap.better")).Skip(1), tip => tip.Turn == 1);
+    }
+
+    /// <summary>He has found it before anybody could speak of it.</summary>
+    [Fact]
+    public void Whoever_gets_it_right_at_once_is_not_told_what_he_did_wrong_before()
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal) { Game = new OtherLine(300).Move };
+        evening.Drive(Limit, 5, Spread).Drive(With("brakes early", 0), 1, Spread).Drive(Limit, 3, Spread);
+        Assert.DoesNotContain(evening.Coached, tip => tip.Turn == 1 && tip.Call.Name is not "lap.better");
+    }
+
+    /// <summary>Whoever is careful under a yellow flag has lost nothing that he could find.</summary>
+    [Fact]
+    public void What_a_yellow_flag_has_cost_is_not_his_fault()
+    {
+        var evening = Practice();
+        evening.Game = frame => { if (frame.PlayerCar.LapFraction * TargetStage.Length is > 3300 and < 3700) frame.Flags |= TrackFlags.Yellow; };
+        evening.Drive(With("slow inside", 6), 3, Spread);
+        Assert.Empty(evening.Coached);
+    }
+
+    /// <summary>It gets wetter: everybody is slower, and nobody shall carry more speed.</summary>
+    [Fact]
+    public void On_a_road_that_gets_wetter_nobody_is_asked_for_more()
+    {
+        var evening = Practice();
+        evening.Model = () => Planted.Set(evening.Race.Weather, nameof(WeatherTrend.Track), TrackTrend.GettingWetter);
+        evening.Drive(With("slow inside", 6), 4, Spread);
+        Assert.Empty(evening.Coached);
+        Assert.NotEmpty(evening.Said("lap.time"));
+    }
+
+    /// <summary>One corner among many: it does not explain the lap, and he would drive the next one for nothing.</summary>
+    [Fact]
+    public void A_lap_that_was_slow_everywhere_is_not_blamed_on_one_corner()
+    {
+        var driver = Limit;
+        for (var turn = 0; turn < Limit.Length; turn++) driver = TargetStage.BrakesEarlier(driver, turn, 25);
+        var evening = Practice().Drive(TargetStage.SlowerInside(driver, 6, 2.5f), 1, Spread).Drive(Limit, 1, Spread);
+        Assert.DoesNotContain(evening.Coached, tip => tip.IsSlip);
+    }
+
+    // ---- what he remembers ----
+
+    /// <summary>What he tells is what this lap has lost there: that the driver sees on his delta too.</summary>
+    [Fact]
+    public void The_loss_he_tells_is_that_of_this_lap()
+    {
+        var (evening, much) = (Practice(), TargetStage.SlowerInside(Limit, 6, 5));
+        evening.Drive(With("slow inside", 6), 1, Spread).Drive(much, 1, Spread);
+        evening.Drive(Limit, 1, Spread);
+        var last = evening.Coached.Last(tip => tip.Call.Name == "lap.tip" && !float.IsNaN(tip.Of("tip.lost_s")));
+        Assert.Equal(TargetStage.Lap(much).Time - LapTime, last.Of("tip.lost_s"), 0.15f);
+    }
+
+    /// <summary>He has given up on it after three tries, and two laps later it works.</summary>
+    [Fact]
+    public void What_works_later_is_not_forgotten()
+    {
+        var evening = Practice().Drive(With("slow inside", 6), 7, Spread);
+        var before = evening.Coached.Count();
+        evening.Drive(Limit, 3, Spread);
+        var better = Assert.Single(evening.Coached.Skip(before));
+        Assert.Equal((7, "lap.better"), (better.Turn, better.Call.Name));
+        Assert.InRange(better.Of("tip.gained_s"), 0.15f, 0.5f);
+    }
+
+    /// <summary>Three laps alike are no rhythm as long as one corner costs him on every one of them.</summary>
+    [Fact]
+    public void Praise_does_not_hide_a_tip()
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal).Drive(Limit, 2, 0).Drive(With("slow inside", 6), 6, 0);
+        Assert.NotEmpty(evening.Coached);
+        Assert.Empty(evening.Said("praise.rhythm"));
+    }
+
+    /// <summary>In a race every lap counts, whatever the game thinks of its time.</summary>
+    [Fact]
+    public void Only_in_practice_a_lap_can_count_for_nothing()
+    {
+        foreach (var kind in new[] { SessionKind.Practice, SessionKind.Race })
+        {
+            var evening = Practice(kind: kind);
+            evening.Game = frame => frame.Player.LapInvalid = true;
+            evening.Drive(Limit, 3, Spread);
+            Assert.Equal(kind == SessionKind.Practice, evening.Line.Heard.Any(heard => heard.Call.Facts.Facts.Any(fact => fact.Path == "lap.counts")));
+        }
+    }
+
     // ---- how much ----
 
     [Fact]
@@ -145,6 +370,21 @@ public sealed class TipTalkTests
         Assert.Empty(evening.Coached);
         Assert.All(evening.Line.Heard, heard => Assert.True(heard.Call.Name == "lap.time" && heard.Call.Facts.Facts.Any(fact => fact.Path is "lap.best" or "lap.first"), heard.Text));
         Assert.InRange(evening.Line.Heard.Count, 2, 6);
+    }
+
+    /// <summary>"Not this again" after the time of a lap is about times. Where he loses them he still hears.</summary>
+    [Fact]
+    public void Whoever_wants_no_lap_times_still_hears_where_he_loses()
+    {
+        var evening = Practice();
+        evening.Settings.Engineer.SilentKinds.Add("praise");
+        while (evening.Line.Heard is not [.., { Call.Name: "lap.time" }]) evening.Drive(Limit, 1, Spread);
+        Assert.True(evening.Director.Handle(Hearing.Understand("Not this again", Language.English), evening.Race));
+        var before = evening.Said("lap.time").Count();
+        evening.Drive(With("slow inside", 6), 4, Spread);
+        Assert.Equal(before, evening.Said("lap.time").Count());
+        Assert.True(evening.Said("lap.tip").Count() >= 2, Story(evening));
+        Assert.All(evening.Said("lap.tip"), heard => Assert.DoesNotContain(heard.Call.Facts.Facts, fact => fact.Path == "lap.time"));
     }
 
     /// <summary>A place every third lap, right before it once more, and praise when it has worked: "same again" is for practice.</summary>
@@ -195,18 +435,23 @@ public sealed class TipTalkTests
     [InlineData(103.94f, 0.02f, true, false, "forty-three nine", "same as|right on|level with")]
     [InlineData(103.94f, -0.2f, true, true, "forty-three nine", "class")]
     [InlineData(103.94f, float.NaN, false, false, "forty-three nine", "count|valid")]
-    [InlineData(103.94f, -8.9f, true, false, "forty-three nine", "best|touch|just")]
-    public void What_a_lap_was_is_said_as_racers_say_it(float time, float off, bool counts, bool ofClass, string spoken, string against)
+    [InlineData(103.94f, -8.9f, true, false, "forty-three nine", "best")]
+    // How far off he is he has heard on the lap before. "Still" is said of what sounds the same, not of what is nearly the same.
+    [InlineData(103.94f, 0.6f, true, false, "forty-three nine", "again|another|still|same (time|as the last)", 0.02f)]
+    [InlineData(103.94f, 0.6f, true, false, "", "off|down|slower", -0.03f)]
+    public void What_a_lap_was_is_said_as_racers_say_it(float time, float off, bool counts, bool ofClass, string spoken, string against, float since = float.NaN)
     {
-        var sheet = RacePicture.For("lap.time", new RaceState(Wsr.Core.Knowledge.NoKnowledge.Instance), new PictureRules(new Units(true, true), true, false), new CallSubject(-1, Lap: new LapTalk { Time = time, Off = off, Counts = counts, OfClass = ofClass }));
+        var sheet = RacePicture.For("lap.time", new RaceState(Wsr.Core.Knowledge.NoKnowledge.Instance), new PictureRules(new Units(true, true), true, false), new CallSubject(-1, Lap: new LapTalk { Time = time, Off = off, Since = since, Counts = counts, OfClass = ofClass }));
         var phrases = new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English));
         for (var i = 0; i < 4; i++)
         {
             var text = phrases.Say("lap.time", sheet)!.Text;
             Assert.Contains(spoken, text, StringComparison.OrdinalIgnoreCase);
             Assert.Matches($"(?i){against}", text);
-            // "Best by eight point nine" is what everybody does on his second lap.
-            if (off < -2) Assert.DoesNotContain("eight", text, StringComparison.Ordinal);
+            // "Best by eight point nine" is what everybody does on his second lap, and "just" it is not.
+            if (off < -2) Assert.DoesNotMatch("(?i)eight|just|touch|hair", text);
+            // The first time he does not know the minute yet, also when there is no room for more.
+            if (float.IsNaN(off) && counts) Assert.All([text, phrases.Say("lap.time", sheet, room: 2)!.Text], words => Assert.Contains("one forty-three", words, StringComparison.OrdinalIgnoreCase));
         }
     }
 

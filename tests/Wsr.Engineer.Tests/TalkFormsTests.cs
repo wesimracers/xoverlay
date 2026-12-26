@@ -169,6 +169,52 @@ public sealed class TalkFormsTests
     [InlineData("Is there anything on the radar this lap?", null)]
     public void Without_a_brain_he_answers_only_what_is_named(string question, string? topic) => Assert.Equal(topic, Hearing.Nearest(question, Language.English));
 
+    /// <summary>What drivers ask in ordinary words. "I didn't get that" to "when should I stop?" makes nobody want to ask again.</summary>
+    [Theory]
+    [InlineData("en", "pit", "When should I stop?|Should I pit now or later?|Do I have to stop again?|Should I stay out?|Is my stop soon?")]
+    [InlineData("en", "rejoin", "What position will I be in after the stop?|Where will I be when I come out?")]
+    [InlineData("en", "goal", "Should I push?|Can I push now?|Push or save?|What should I do now?|What do I do?|Should I defend?")]
+    [InlineData("en", "update", "How am I doing?|Give me an update.|How are we looking?|What's the situation?|How's my race going?")]
+    [InlineData("en", "pace", "How's my pace?|Am I fast?|How is my pace compared to the leader?")]
+    [InlineData("en", "traffic", "Is there a faster class coming?|Any traffic?|Is anyone lapping me?")]
+    [InlineData("en", "laps", "How long until the end?|Is the race over soon?")]
+    [InlineData("en", "gap-behind", "Is the guy behind faster?|Is the car behind getting closer?")]
+    [InlineData("en", "gap-ahead", "Am I faster than the car ahead?|Is the car in front pulling away?|Is he pulling away?")]
+    [InlineData("en", "gap-him", "Is he faster than me?|Can I catch him?")]
+    [InlineData("en", "stops-ahead", "Has the car ahead stopped?|Did the guy in front pit already?")]
+    [InlineData("en", "stops-leader", "Has the leader made his pit stop?|Is the leader in the pits?")]
+    [InlineData("en", "stops-him", "Has he stopped yet?|Is he in the pits?")]
+    [InlineData("pt-BR", "pit", "Quando eu devo parar?|Paro agora ou depois?|Tenho que parar de novo?")]
+    [InlineData("pt-BR", "goal", "Devo acelerar?|Posso forçar?|O que eu faço agora?|Ataco ou economizo?")]
+    [InlineData("pt-BR", "update", "Como eu estou?|Como estamos?|Me atualiza.|Como está a corrida?")]
+    [InlineData("pt-BR", "pace", "Como está o meu ritmo?")]
+    [InlineData("pt-BR", "rejoin", "Em que posição eu volto depois da parada?")]
+    [InlineData("pt-BR", "gap-him", "Ele é mais rápido que eu?|É mais rápido do que eu?|Dá pra alcançar ele?")]
+    [InlineData("pt-BR", "stops-leader", "O líder já parou?")]
+    [InlineData("pt-PT", "update", "Como é que estamos?|Ponto da situação?")]
+    [InlineData("pt-PT", "goal", "Devo poupar?|O que é que faço?")]
+    [InlineData("pt-PT", "stops-behind", "O de trás já parou?")]
+    [InlineData("es-ES", "pit", "¿Cuándo debo parar?|¿Paro ahora o después?")]
+    [InlineData("es-ES", "goal", "¿Debo apretar?|¿Puedo atacar?|¿Qué hago ahora?")]
+    [InlineData("es-ES", "update", "¿Cómo voy?|Ponme al día.|¿Cómo va la carrera?")]
+    [InlineData("es-ES", "gap-him", "¿Es más rápido que yo?|¿Puedo alcanzarlo?")]
+    [InlineData("es-419", "stops-ahead", "¿Ya paró el de adelante?")]
+    [InlineData("es-419", "laps", "¿Cuánto falta hasta el final?")]
+    public void Without_a_brain_ordinary_words_are_understood_too(string language, string topic, string questions)
+    {
+        var spoken = Languages.Parse(language);
+        // With a brain it is his question, so nothing of it may be taken for something simpler before.
+        Assert.All(questions.Split('|'), question => Assert.Equal((question, topic), (question, Hearing.Understand(question, spoken) is { Kind: HeardKind.Question, Topic: var heard } ? heard : Hearing.Nearest(question, spoken))));
+    }
+
+    /// <summary>He tells something, or asks for what nobody here can know: an answer to another question would be worse than none.</summary>
+    [Theory]
+    [InlineData("en", "The rear is loose when I push.|I lost the car in traffic.|The front slides more in the faster corners.|Is there anybody in the pits?|What does the leader eat?|I think he is slower.|My mate wants an update of the app.")]
+    [InlineData("pt-BR", "A traseira solta quando eu forço.|Eu perdi muito no tráfego.|O carro está mais lento de frente.|Tem alguém nos boxes?")]
+    [InlineData("es-ES", "La trasera se va cuando aprieto.|Perdí mucho en el tráfico.|¿Hay alguien en boxes?")]
+    public void Without_a_brain_nothing_is_read_into_other_words(string language, string sentences) =>
+        Assert.All(sentences.Split('|'), said => Assert.Equal((said, null), (said, Hearing.Nearest(said, Languages.Parse(language)))));
+
     [Theory]
     [InlineData("You are P four, two point three behind.", "Okay, you're in P4 now, 2.3 behind him.", true)]
     [InlineData("You are P four, two point three behind.", "Okay, you're in P5 now, 2.3 behind him.", false)]

@@ -275,9 +275,11 @@ internal sealed class CockpitStage
         foreach (var seconds in (float[])[260, 300, 330])
             yield return ("Delta with everything", new DeltaOverlay(), new CockpitStage(seconds: seconds), new OverlaySettings { Options = { ["lap"] = "on", ["last-race"] = "on" } });
         yield return ("Inputs", new InputsOverlay(), new CockpitStage(seconds: 160), null);
-        foreach (var from in (float[])[0, 40, 170, 250])
-            yield return ($"Wind from {from}", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, from, from == 0 ? 9 : 4)), null);
-        yield return ("Wind in one line", new WindOverlay(), At(), new OverlaySettings { Options = { ["look"] = "line" } });
+        foreach (var (kmh, from) in ((float, float)[])[(7, 250), (12, 40), (18, 170), (18, 0)])
+            yield return ($"Wind {kmh} km/h from {from}", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, from, kmh / 3.6f)), null);
+        yield return ("Wind with its speed", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, 300, 12 / 3.6f)), new OverlaySettings { Options = { ["number"] = "on" } });
+        foreach (var number in (string[])["off", "on"])
+            yield return ($"Wind, pointer only, speed {number}", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, 300, 12 / 3.6f)), new OverlaySettings { Options = { ["look"] = "line", ["number"] = number } });
         yield return ("Heart, for comparison", new HeartOverlay(), With(At(), context => context.Heart = new HeartRate(142, context.Race.Now)), null);
     }
 
