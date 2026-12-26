@@ -670,6 +670,20 @@ en    any  I don't have the weather.
 pt    any  Não tenho informação do tempo.
 es    any  No tengo datos del tiempo.
 
+[answer.temperature] 1
+? weather.track_c weather.air_c
+en    any  Track {weather.track_c}, air {weather.air_c}.
+pt    any  Pista a {weather.track_c}, ar a {weather.air_c}.
+es    any  Pista a {weather.track_c}, aire a {weather.air_c}.
+? weather.track_c
+en    any  Track {weather.track_c}.
+pt    any  Pista a {weather.track_c}.
+es    any  Pista a {weather.track_c}.
+?
+en    any  I don't have the temperature.
+pt    any  Não tenho a temperatura.
+es    any  No tengo la temperatura.
+
 [answer.forecast] 1
 ? weather.rain=yes weather.rain_ends_in_min
 en    any  I think the rain goes on for {weather.rain_ends_in_min}.

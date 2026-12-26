@@ -594,7 +594,8 @@ hear.last = ultima volta | boa volta | bela volta | volta boa | otima volta | gr
   | qual é a ultima volta | qual é a ultima | essa volta | quanto eu virei | quanto virei | virei quanto | fiz quanto | tempos de volta | tempos por volta
   | que tempo eu fiz | que tempo fiz | qual foi meu tempo | qual foi o meu tempo | volta foi boa | a volta foi boa | foi boa a volta | foi boa essa volta | foi boa esta volta | boa a volta
 hear.best = melhor volta | minha melhor | melhor tempo | minha melhor volta | volta mais rapida | meu melhor tempo
-hear.weather = chovendo | esta chovendo | tempo na pista | clima | pista | temperatura | condicoes | temperatura da pista | molhada | seca | meteorologia | temperatura do ar | como esta o tempo
+hear.weather = chovendo | esta chovendo | tempo na pista | clima | pista | condicoes | molhada | seca | meteorologia | como esta o tempo
+hear.heat = temperatura | temperatura da pista | temperatura na pista | temperatura do ar | quantos graus
 hear.rain = chuva | chover | previsao | vai chover | comecar chovendo | comeca chovendo | previsao do tempo | comecar a chuva | vem chuva | chovendo | para de chover | parar de chover | deixa de chover | deixar de chover | chuva para
   | chuva parar | parar a chuva | para a chuva $ | vai parar de chover | vai deixar de chover | chuva vai parar | vai parar a chuva
 hear.damage = inteiro | dano | danificado | quebrado | quebrou | estragado | partido | avaria

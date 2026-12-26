@@ -595,7 +595,8 @@ hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tie
   | cual es la ultima vuelta | cual es mi ultima vuelta | cual es la ultima | esa vuelta | que tal la vuelta | que tal mi vuelta | tiempos de vuelta | tiempos por vuelta | tiempos por la vuelta
   | buena vuelta | ha sido buena la vuelta | fue buena la vuelta | ha sido buena vuelta | fue buena vuelta | ha sido buena esa vuelta | fue buena esa vuelta
 hear.best = mejor vuelta | mi mejor | mejor tiempo | mi mejor vuelta | vuelta rapida | mi mejor tiempo
-hear.weather = lloviendo | esta lloviendo | llueve | clima | pista | temperatura | condiciones | temperatura de pista | mojada | seca | temperatura de la pista | tiempo en pista | temperatura del aire | tiempo hace
+hear.weather = lloviendo | esta lloviendo | llueve | clima | pista | condiciones | mojada | seca | tiempo en pista | tiempo hace
+hear.heat = temperatura | temperatura de pista | temperatura de la pista | temperatura en la pista | temperatura del aire | cuantos grados
 hear.rain = lluvia | llover | prevision | pronostico | va a llover | empiece a llover | empieza a llover | llueva | viene lluvia | empiece la lluvia | cuando llueve | para de llover | parar de llover | deja de llover | dejar de llover
   | lluvia para | parar la lluvia | para la lluvia $ | va a parar de llover | va a dejar de llover | va a parar la lluvia
 hear.damage = danos | danado | roto | averia | golpeado

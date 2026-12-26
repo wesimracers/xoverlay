@@ -96,7 +96,7 @@ en | how much further | Unsure
 en | is he catching me | gap-behind
 en | how many laps have I done | lap-now
 en | what's the weather like | weather
-en | track temp | weather
+en | track temp | temperature
 en | gap front | gap-ahead
 en | gap back | gap-behind
 en | behind? | gap-behind
@@ -1187,7 +1187,10 @@ en | was that a good lap? | last-lap
 pt-BR | a frente não vira | Unsure
 pt-BR | qual é o tempo do líder | Unsure
 pt-BR | tem um carro na pista | Unsure
-pt-BR | quanto tá a temperatura na pista | weather
+pt-BR | quanto tá a temperatura na pista | temperature
+en | how hot is the track | temperature
+en | track temperature | temperature
+es-ES | qué temperatura tiene la pista | temperature
 pt-BR | a volta foi boa? | last-lap
 es-ES | hay un coche en la pista | Unsure
 

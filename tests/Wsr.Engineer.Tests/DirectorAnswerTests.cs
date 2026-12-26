@@ -255,6 +255,17 @@ public sealed class DirectorAnswerTests
         Assert.Equal(["answer.catch-behind"], CallsFor(race, "catch-behind", 1));
     }
 
+    /// <summary>"The track is dry, no rain" is no answer to "how hot is the track?".</summary>
+    [Fact]
+    public void Who_asks_how_hot_the_track_is_hears_degrees()
+    {
+        var race = OnTrack();
+        race.Game = frame => (frame.Weather.TrackTemp, frame.Weather.AirTemp) = (31, 22);
+        race.Run(1);
+        Assert.Equal(["answer.temperature"], CallsFor(race, Hearing.Understand("How hot is the track?", Language.English).Topic, 1));
+        Assert.Equal("Track thirty-one degrees, air twenty-two degrees.", race.Line.Heard[^1].Text);
+    }
+
     /// <summary>"Should I push?" After the flag he hears that it is over, and no gaps.</summary>
     [Fact]
     public void After_the_flag_nobody_is_told_to_push_or_to_save()

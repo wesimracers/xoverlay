@@ -574,8 +574,9 @@ hear.position = position | place | where am i | where are we | what p | which pl
 hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap | lap times
   | good lap | nice lap | great lap | lovely lap | how was this lap | was this lap | is this lap good
 hear.best = best lap | my best | fastest lap | personal best | best time | my best lap
-hear.weather = weather | raining | is it raining | track | track temperature | temperature | conditions | track temp | wet | dry | air temperature
-  | how hot is the track | how cold is the track | how warm is the track
+hear.weather = weather | raining | is it raining | track | conditions | wet | dry
+hear.heat = temperature | track temperature | temperature of the track | track temp | air temperature | air temp | how hot is the track | how cold is the track | how warm is the track | how hot is it | how cold is it | degrees
+ 
 hear.rain = rain | forecast | going to rain | rain coming | rains | starts raining | starts to rain | stop raining | stops raining | rain stop | rain stops | rain to stop | rain going to stop | be wet | be dry | stay dry
 hear.damage = damage | damaged | car ok | broken | car alright | hurt
   | the car ok | is the car ok | is my car ok | my car ok | the car broken | the car damaged | my car damaged | wrong with my car | wrong with the car | wrong with our car
