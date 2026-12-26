@@ -86,6 +86,12 @@ internal sealed record LabView
 /// <param name="Changes">Null when one of the two setups is restricted.</param>
 public sealed record ResultForAi(string Setup, Evidence Time, IReadOnlyList<SettingChange>? Changes);
 
+/// <summary>One dial in the cockpit that is worth a try.</summary>
+/// <param name="Dial">Null when no game shows it.</param>
+/// <param name="From">As the game shows it now, NaN when it does not.</param>
+/// <param name="To">Where it should stand, NaN when there is no number for it.</param>
+public sealed record DialTurn(InCarControl? Dial, SettingChange Change, float From, float To);
+
 /// <summary>What the driver has said about a setup, in his own words. It may have been weeks ago.</summary>
 public sealed record WordsForAi(string Setup, FeelingNote Note);
 

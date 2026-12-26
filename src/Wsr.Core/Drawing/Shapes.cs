@@ -50,9 +50,6 @@ public static class Shapes
     /// <summary>Adds a picture of one's own, filled or drawn with the pen of the other icons. Call it once, from a static field.</summary>
     public static int Add(string path, bool stroked = false) => stroked ? Stroked(path) : Filled(path);
 
-    /// <param name="pen">Its width in the field of 24 x 24.</param>
-    public static int Add(string path, float pen) => Add(new Shape(path, pen));
-
     private static int Filled(string path) => Add(new Shape(path));
 
     private static int Stroked(string path) => Add(new Shape(path, Pen));

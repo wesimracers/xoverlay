@@ -19,7 +19,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then. The beginning of a session is known this well.</summary>
     private const double UsualLap = 100, LapIsKnownAfter = 10, SameSession = 60;
     /// <summary>Laps after which a driver can say whether a change is better.</summary>
-    public const int LapsToFeel = 2;
+    private const int LapsToFeel = 2;
     private static readonly KnowledgeKey PlacesKey = new("setup-places", Sim.None);
     private readonly IKnowledge _knowledge;
     private readonly ICarLibrary _cars;
@@ -293,7 +293,9 @@ public sealed class SetupLab : ITestBench
         var view = _view;
         if (view.IsFixed || Proposals.First(view) is not { } first) return null;
         var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where);
-        IReadOnlyList<Contender> chosen = [.. others.Where(other => !byFeel || !view.Refused.Contains((complaint, other.SettingId, other.Up))).Take(most)];
+        // By feel one thing from every part of the car comes first: three kinds of wing are one and the same try, and after them nobody can say that it is not the car.
+        if (byFeel) others = [.. others.GroupBy(other => other.Changes[0].Area).SelectMany(part => part.Index()).Where(one => !view.Refused.Contains((complaint, one.Item.SettingId, one.Item.Up))).OrderBy(one => one.Index).Select(one => one.Item)];
+        IReadOnlyList<Contender> chosen = [.. others.Take(most)];
         var route = byFeel ? new Route(Proposals.Whole(first), chosen, LapsToFeel, float.NaN, float.NaN, minutes) { ByFeel = true } : Proposals.Plan(view, Proposals.Whole(first), chosen, minutes, thorough);
         if (route.Turns.Count == 0) return null;
         var plan = route.Plan;
@@ -322,6 +324,23 @@ public sealed class SetupLab : ITestBench
     /// <summary>What is asked for now, the main thing first, also on top of a restricted setup: only what, which way and how many clicks, never a value. On a restricted one no more than the voice of this PC may say it.</summary>
     public IReadOnlyList<SettingChange> Asked => _view.Test is { Phase: TestPhase.Load } test ? [.. test.Now.Changes.Select(WithoutValues)] : [];
 
+    /// <summary>
+    /// With a fixed setup the dials are all there is: what to turn in the cockpit, the most promising first, and from where to where. Such a setup is no secret. Empty where the setup is
+    /// open. No dial goes past its end, and none to zero, where a driving aid is mostly switched off.
+    /// </summary>
+    public IReadOnlyList<DialTurn> AtTheDials(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
+    {
+        var view = _view;
+        if (!view.IsFixed || view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
+        var ideas = Proposals.Changes(view, onCar, complaint, where);
+        return [.. InTheCar(complaint, where, shown).Select(turn =>
+        {
+            var (idea, dial) = (ideas.First(idea => idea.SettingId == turn.SettingId).Changes[0], car.DialOf(turn.SettingId));
+            var from = dial is { } known ? shown[(int)known] : float.NaN;
+            return new DialTurn(dial, turn, from, from + SetupReader.Number(idea.To).Number - SetupReader.Number(idea.From).Number);
+        }).Where(turn => car.Settings.FirstOrDefault(setting => setting.Id == turn.Change.SettingId) is var facts && !(turn.To <= 0 || turn.To < facts?.Min || turn.To > facts?.Max || turn.To == facts?.Off))];
+    }
+
     private IReadOnlyList<SettingChange> WithoutValues(Feeling complaint, FeelingPhase where, Func<CarFacts, string, bool> isAllowed)
     {
         var view = _view;
@@ -329,7 +348,8 @@ public sealed class SetupLab : ITestBench
         return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => WithoutValues(idea.Changes[0]) with { Steps = float.NaN })];
     }
 
-    private static SettingChange WithoutValues(SettingChange change) => change with { Path = "", From = "", To = "", Until = ("", float.NaN) };
+    /// <summary>Which height a screw is turned for is no value, and without it nobody could say which way.</summary>
+    private static SettingChange WithoutValues(SettingChange change) => change with { Path = "", From = "", To = "", Until = change.Until with { Number = float.NaN } };
 
     /// <summary>The driver has agreed to it.</summary>
     public void Start(PlanForAi plan) => Start(plan.Route, plan.Minutes, plan.Complaint, plan.Where);

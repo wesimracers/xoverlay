@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ai;
@@ -237,20 +236,20 @@ public sealed class LocalEarsTests : WithFolder
         _scripts.Enqueue((input, output) =>
         {
             EarsLine.Write(output, EarsLine.Ready, []);
-            while (EarsLine.Read(input) is { Content: var question })
+            while (EarsLine.Read(input) is { Content: var sound })
             {
                 go.Wait();
-                Say(output, $"{question.Length - 2} bytes in {Encoding.ASCII.GetString(question.AsSpan(0, 2))}");
+                Say(output, $"question of {sound.Length} bytes");
             }
         });
         using var over = new CancellationTokenSource();
         var first = AskAsync(_ears, Voice(1));
         var second = AskAsync(_ears, Voice(2), stop: over.Token);
-        var third = AskAsync(_ears, Voice(3), "pt-BR");
+        var third = AskAsync(_ears, Voice(3));
         await over.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
         go.Set();
-        Assert.Equal(("32000 bytes in en", "96000 bytes in pt"), (await first, await third));
+        Assert.Equal(("question of 32000 bytes", "question of 96000 bytes"), (await first, await third));
     }
 
     [Theory]
@@ -259,9 +258,6 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Thank you.", 0.75f, "")]
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
-    [InlineData("Obrigado.", 0.8f, "")]
-    [InlineData("\u3046\u3093\u3002", 0.97f, "")]
-    [InlineData("50.", 0.9f, "50.")]
     [InlineData("I'm not sure", 0.3f, "")]
     // "Nope" and "pior", when they are not understood.
     [InlineData("Yep.", 0.8f, "")]
@@ -434,47 +430,6 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal("Se va de tumba.", NearSounds.Repair("Se va de tumba.", Language.Spain, ["tumba"]));
     }
 
-    /// <summary>He says "it may have been this" to the AI, which knows better what makes sense.</summary>
-    [Fact]
-    public async Task What_it_may_have_been_instead_comes_along()
-    {
-        _scripts.Enqueue((input, output) =>
-        {
-            EarsLine.Write(output, EarsLine.Ready, []);
-            EarsLine.Read(input);
-            EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(0.8f, "How are my gunners?", "How are my tyres?"));
-            EarsLine.Read(input);
-        });
-        await using var session = await _ears.OpenAsync("", "en", [], default);
-        session.Send(Voice());
-        Assert.Equal("How are my gunners?", await session.FinishAsync(default));
-        Assert.Equal(("How are my tyres?", "", 0.8f), (session.Other, session.AsHeard, session.Certainty));
-    }
-
-    /// <summary>The better ones arrive while he hears with the former ones, and later he takes them away again.</summary>
-    [Fact]
-    public async Task He_hears_with_the_former_ones_as_long_as_the_better_ones_are_missing()
-    {
-        const string file = "a model";
-        _web.On("https://ears.example/", 200, file);
-        using var better = new EarsStore(_web, Path.Combine(_folder, "better"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file)))))], TimeProvider.System);
-        List<string> folders = [];
-        using var ears = new LocalEars(better, folder =>
-        {
-            folders.Add(Path.GetFileName(folder));
-            return new PretendHelper(Hears("Box this lap.", "Box this lap."));
-        }, () => "", TimeProvider.System) { Former = _store };
-        Assert.Equal("Box this lap.", await AskAsync(ears));
-        Assert.Equal("Box this lap.", await AskAsync(ears));
-        better.Get();
-        await better.Work;
-        Assert.Equal("Box this lap.", await AskAsync(ears));
-        better.Remove();
-        await better.Work;
-        Assert.Equal("Box this lap.", await AskAsync(ears));
-        Assert.Equal(["ears", "better", "ears"], folders);
-    }
-
     /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>
     [Fact]
     public void No_near_sound_answers_a_question_of_the_engineer()
@@ -487,7 +442,7 @@ public sealed class LocalEarsTests : WithFolder
     }
 
     /// <summary>What it is told to do runs on a thread of its own, as in the real one.</summary>
-    internal sealed class PretendHelper : IEarsHelper
+    private sealed class PretendHelper : IEarsHelper
     {
         private readonly AnonymousPipeServerStream _in = new(PipeDirection.Out), _out = new(PipeDirection.In);
 

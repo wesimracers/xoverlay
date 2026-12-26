@@ -6,7 +6,6 @@ using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
-using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ears;
 using Wsr.Tests;
 
@@ -76,30 +75,6 @@ public sealed class EarsServiceTests : WithFolder
         (_settings.Engineer.On, _listensHere) = (true, true);
         Pass(62);
         Assert.Equal((true, 2), (_service.Local.IsAwake, _starts));
-    }
-
-    /// <summary>He got them with an earlier version, and nothing that he has is taken away before he wants it.</summary>
-    [Fact]
-    public void The_former_ears_go_on_hearing_him_until_he_removes_them()
-    {
-        // None of the better ones is here.
-        var better = new EarsStore(new FakeWeb(), Path.Combine(_folder, "better"), EarsParts.All, _clock);
-        var former = new EarsStore(new FakeWeb(), Path.Combine(_folder, "former"), [], _clock);
-        List<string> folders = [];
-        using var service = new EarsService(new EarsSurroundings { GameRuns = () => true, HasSession = () => true, InUse = () => true, FreeMemory = () => _free }, better, folder =>
-        {
-            folders.Add(Path.GetFileName(folder));
-            return new Quiet();
-        }, _clock, former);
-        IEarsDesk desk = service;
-        service.Apply(_settings);
-        service.Check();
-        Assert.Equal((true, true, EarsStep.Missing), (service.Local.IsAwake, desk.HasFormer, desk.State.Step));
-        Assert.True(SpinWait.SpinUntil(() => folders.Count > 0, 10_000));
-        Assert.Equal(["former"], folders);
-        desk.RemoveFormer();
-        service.Check();
-        Assert.Equal((false, false), (service.Local.IsAwake, desk.HasFormer));
     }
 
     [Fact]

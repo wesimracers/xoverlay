@@ -29,12 +29,7 @@ internal static class ViewSheet
         }
     }
 
-    /// <summary>At the size that it starts with.</summary>
-    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, float scale, OverlaySettings? settings = null)
-    {
-        settings?.TextSize = overlay.Spec.HundredPercent;
-        return CockpitStage.Dress(overlay, race.Info, 15 * scale, settings, look);
-    }
+    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, float scale, OverlaySettings? settings = null) => CockpitStage.Dress(overlay, race.Info, 15 * scale, settings, look);
 
     private static IEnumerable<(string, DisplayList)> Cards(OverlayContext context, LookSettings look, float scale)
     {

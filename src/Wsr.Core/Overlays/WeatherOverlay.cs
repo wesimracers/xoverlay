@@ -21,12 +21,12 @@ public sealed class WeatherOverlay : Overlay
         Id = "weather", Title = "Weather", Purpose = "What does the track do, and is it time for other tyres?", Rate = 1, OnByDefault = true, InGarageByDefault = true,
         Columns =
         [
-            new("air", "AIR", "Air temperature", 4, Align: TextAlign.Left) { Before = 3.8f },
-            new("track", "TRACK", "Track temperature (an arrow: it changes)", 4.4f, Align: TextAlign.Left) { Before = 5 },
-            new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.3f, Align: TextAlign.Center) { Before = 5.6f },
-            new("condition", "STATE", "The game's own word for it", 12.2f, OnByDefault: false, Align: TextAlign.Left) { Before = 11 },
-            new("rain", "RAIN", "How hard it rains (or in how many minutes)", 5.6f, Align: TextAlign.Left) { Before = 5.8f },
-            new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 7.4f) { Before = 9.4f },
+            new("air", "AIR", "Air temperature", 3.8f, Align: TextAlign.Left),
+            new("track", "TRACK", "Track temperature (an arrow: it changes)", 5, Align: TextAlign.Left),
+            new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.6f, Align: TextAlign.Center),
+            new("condition", "STATE", "The game's own word for it", 11, OnByDefault: false, Align: TextAlign.Left),
+            new("rain", "RAIN", "How hard it rains (or in how many minutes)", 5.8f, Align: TextAlign.Left),
+            new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 9.4f, Align: TextAlign.Left),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
@@ -70,10 +70,10 @@ public sealed class WeatherOverlay : Overlay
                 case "rubber" when race.Info.Sim == Sim.RFactor2:
                     // It says nothing about rubber: there the place is always for the tyres.
                     var kind = race.Me < 0 ? TyreKind.Unknown : race.Tyres.Kind(race.Me);
-                    list.Text(cell, kind switch { TyreKind.Wet => "WET", TyreKind.Dry => "DRY", _ => Format.Missing }, style.Value, kind switch { TyreKind.Wet => theme.Wet, TyreKind.Dry => theme.Text, _ => theme.Off }, TextAlign.Right);
+                    list.Text(cell, kind switch { TyreKind.Wet => "WET", TyreKind.Dry => "DRY", _ => Format.Missing }, style.Value, kind switch { TyreKind.Wet => theme.Wet, TyreKind.Dry => theme.Text, _ => theme.Off });
                     title = "TYRES";
                     break;
-                case "rubber": list.Text(cell, Short(race.Weather.Rubber, heading), style.Value, race.Weather.Rubber.Length > 0 ? theme.Text : theme.Off, TextAlign.Right); break;
+                case "rubber": list.Text(cell, Short(race.Weather.Rubber, heading), style.Value, race.Weather.Rubber.Length > 0 ? theme.Text : theme.Off); break;
             }
             if (y > 0) TableParts.Header(list, style, column, 0, title, color);
         }
@@ -126,17 +126,17 @@ public sealed class WeatherOverlay : Overlay
         list.Text(Box.FromEdges(minutes.Right + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
     }
 
-    /// <summary>"DRY −1.2": so many seconds a lap on the other tyres would be shorter. The heading says on how many cars that rests.</summary>
+    /// <summary>"DRY −1.2 s": what a lap on the other tyres would be shorter. The heading says on how many cars that rests.</summary>
     private static ReadOnlySpan<char> OtherTyres(DisplayList list, OverlayStyle style, Box cell, Crossover crossover, TyreKind mine, Span<char> heading)
     {
-        Span<char> number = stackalloc char[12];
+        Span<char> text = stackalloc char[24], number = stackalloc char[12];
         var theme = style.Theme;
-        var word = mine == TyreKind.Wet ? "DRY" : "WET";
-        var width = (int)MathF.Ceiling(style.ValueBold.Measure(word)) + 1;
-        list.Text(cell with { Width = width }, word, style.ValueBold, theme.Key);
-        width += style.Unit;
-        TableParts.Value(list, style, cell with { X = cell.X + width, Width = cell.Width - width }, Format.Signed(number, -crossover.Gain), crossover.Trust, theme.ForDelta(-crossover.Gain, 0.05f), style.ValueBold);
-        return Format.Line(heading, $"{Math.Max(0, crossover.Cars)}{(crossover.Cars == 1 ? " CAR" : " CARS")}");
+        var word = mine == TyreKind.Wet ? "DRY " : "WET ";
+        list.Text(cell, word, style.ValueBold, theme.Key);
+        var width = (int)MathF.Ceiling(style.ValueBold.Measure(word));
+        TableParts.Value(list, style, cell with { X = cell.X + width, Width = cell.Width - width }, Format.Line(text, $"{Format.Signed(number, -crossover.Gain)} s"), crossover.Trust, theme.ForDelta(-crossover.Gain, 0.05f),
+            style.ValueBold, TextAlign.Left);
+        return crossover.Cars <= 0 ? "NOBODY YET" : Format.Line(heading, $"{crossover.Cars}{(crossover.Cars == 1 ? " CAR" : " CARS")}");
     }
 
     /// <summary>iRacing's and our words for the rubber, short enough for a glance. A word we do not know is shown as far as it fits.</summary>

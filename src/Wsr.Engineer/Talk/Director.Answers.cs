@@ -63,15 +63,9 @@ public sealed partial class Director
 
     private enum TapMeaning : byte { Mark, Confirm, Copy, WhatWasThat, WhatDidIMiss, SayAgain }
 
-    /// <summary>
-    /// What a short press of the talk button does now, for the card: only while the engineer speaks or waits for an answer. After a spin and after a break it asks "what was that" and "what did
-    /// I miss" too, but there nothing is shown: to a driver who had said nothing it looked as if he had.
-    /// </summary>
+    /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special, it marks the moment.</summary>
     public string Tap => _call is { } call && !(AsksForPress(call.Name) && _tap == TapMeaning.Confirm) ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
-        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.SayAgain => "say again", _ => "" };
-
-    /// <summary>The same for whoever wants to know all of it.</summary>
-    internal string TapMeans => _tap switch { TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", _ => Tap };
+        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", TapMeaning.SayAgain => "say again", _ => "" };
 
     /// <summary>What the last sentence rests on, in up to three short lines, for some seconds after the driver has asked for it. Else empty.</summary>
     public IReadOnlyList<string> Proof { get; private set; } = [];
@@ -119,9 +113,6 @@ public sealed partial class Director
         }
     }
 
-    /// <summary>Questions with one short answer that stands in the data.</summary>
-    private static readonly string[] JustNumbers = ["gap-ahead", "gap-behind", "gap-leader", "gaps", "who-ahead", "who-behind", "who-leads", "position", "lap-now", "laps", "last-lap", "best-lap", "fuel", "energy", "battery", "incidents"];
-
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
     {
@@ -134,8 +125,7 @@ public sealed partial class Director
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
-        // With an AI there is somebody who understands more of it than a list of words can. Only what a word of his own means is asked for here: then it is known for good.
-        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (desk.Expects(race) || !(isClear || (CanThink && words.Puzzle.Length == 0))) && desk.Take(words, race, CanThink))
+        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;
@@ -157,8 +147,10 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            // One number needs no AI. Whatever has to be weighed does.
-            case HeardKind.Question when CanThink && !heard.IsLast && !JustNumbers.Contains(heard.Topic): return false;
+            // In a race the time is lost to others too, and a brain can weigh that.
+            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
+            // Without a target lap a brain can still say what he loses there against himself.
+            case HeardKind.Question when heard.Topic == "target-corner" && race.Target.Lap is null && CanThink && !heard.IsLast: return false;
             case HeardKind.Question: return Ask(race, heard.Topic, float.IsNaN(heard.At) ? heard.Corner > 0 ? race.Track.PlaceOf(heard.Corner) : default : race.Track.PlaceAt(heard.At));
             case HeardKind.NameCorner: NameCorner(race, heard.Corner, heard.Topic); return true;
             case HeardKind.SayAgain: SayAgain(race); return true;
@@ -345,6 +337,7 @@ public sealed partial class Director
     private void BeQuiet(RaceState race, bool quiet)
     {
         (_quiet, _quietUntil) = (quiet, double.NegativeInfinity);
+        if (quiet) _desk?.LeaveAlone();
         Answer(race, quiet ? "radio.quiet" : "radio.talk");
     }
 
@@ -439,7 +432,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
     };
 
     // ---- one touch ----
@@ -458,6 +451,12 @@ public sealed partial class Director
         }
         // An answer that he has silenced.
         if (cut.Remark is null && _last is { Whole: false } && _now - _silentSince < JustCut) return true;
+        // A press that has slipped off was to become a "no" as well as a yes. What he orders by voice is set by a word or by Confirm: he hears the question once more.
+        if (HasMyOrder)
+        {
+            ReadBack(race, isAgain: true);
+            return true;
+        }
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
@@ -476,7 +475,7 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark)) Mute(race, notice.KindOf(remark));
+        if (!notice.Forget(remark)) Mute(race, notice.Kind);
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
     }
@@ -493,7 +492,8 @@ public sealed partial class Director
     {
         if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
         if (race.Track.Busy && !_moment.Free) return;
-        var meaning = _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
+        var meaning = HasMyOrder ? TapMeaning.SayAgain
+            : _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss
