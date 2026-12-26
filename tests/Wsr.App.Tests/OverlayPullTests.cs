@@ -353,8 +353,8 @@ public sealed partial class OverlayPullTests : IDisposable
         Assert.InRange((float)there.Height / start.Height, 1.15f, 1.35f);
         Assert.True(there.X >= half && there.Right <= all.Right, $"{there}");
 
-        // To the left, over the border.
-        Pull(there.X + 3, there.Y + (there.Height / 2), -200, 0);
+        // To the left, over the border: how far that is depends on the size of the screen and of the table.
+        Pull(there.X + 3, there.Y + (there.Height / 2), half - there.X - 60, 0);
         var wide = Place(overlay);
         Assert.Equal((half, there.Right, there.Height), (wide.X, wide.Right, wide.Height));
         Save(_moved[^1]);
@@ -366,7 +366,7 @@ public sealed partial class OverlayPullTests : IDisposable
         Steps(3);
         var back = Place(overlay);
         Assert.True(back.Right <= half && back.Width < wide.Width, $"{back} after {wide}");
-        Pull(back.Right - 3, back.Y + (back.Height / 2), 400, 0);
+        Pull(back.Right - 3, back.Y + (back.Height / 2), half - back.Right + 60, 0);
         Assert.Equal((back.X, half), (Place(overlay).X, Place(overlay).Right));
     }
 
