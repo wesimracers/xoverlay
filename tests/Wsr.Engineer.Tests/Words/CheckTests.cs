@@ -293,18 +293,6 @@ public sealed class CheckTests
         Assert.Contains("behind.gap_s is 6.1", complaint);
     }
 
-    /// <summary>"The six point six in front of him as well" is what a driver would have heard on trial.</summary>
-    [Theory]
-    [InlineData("en", "Moreau ahead of you, by 2 tenths a lap, and the nine in front of him as well.", "Moreau ahead of you, by two tenths a lap, and the nine in front of him as well.")]
-    [InlineData("en", "The 41 behind you is no danger.", "The forty-one behind you is no danger.")]
-    [InlineData("pt-BR", "O 41 atrás de você não é perigo.", "O quarenta e um atrás de você não é perigo.")]
-    [InlineData("es-ES", "El 41 detrás de ti no es peligro.", "El cuarenta y uno detrás de ti no es peligro.")]
-    [InlineData("en", "The gap ahead is 9.", "The gap ahead is three point eight.")]
-    [InlineData("en", "Ruiz is 12 behind you.", "Ruiz is six point one behind you.")]
-    [InlineData("pt-BR", "O da frente está a 6,1.", "O da frente está a três vírgula oito.")]
-    public void Whoever_counts_cars_or_calls_one_by_its_number_speaks_of_no_gap(string language, string written, string said) =>
-        Assert.Equal(said, new SentenceCheck(Languages.Parse(language), Picture.Fixed().Among(["27", "8", "41", "3", "116", "18", "19", "77", "Moreau", "Ruiz", "Weber"], [])).Check(written).Text);
-
     [Fact]
     public void A_wrong_number_is_put_right_unless_something_follows_from_it()
     {
@@ -312,6 +300,9 @@ public sealed class CheckTests
         Assert.Equal("Fuel for eleven and a half laps.", Said("Fuel for 19 laps."));
         Assert.Equal("", Said("Fuel for 19 laps, so you can push."));
         Assert.Equal("", Said("He's catching you."));
+        // "You're P9" can be put right. Whose place the other one shall be, nobody knows: better nothing than a second wrong one.
+        Assert.Equal("You're P four.", Said("You're P9."));
+        Assert.Equal("", Said("P9, and quicker than everybody."));
 
         static string Said(string sentence) => new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Text;
     }

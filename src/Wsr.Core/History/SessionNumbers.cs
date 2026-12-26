@@ -46,10 +46,6 @@ internal sealed record SessionNumbers
     public required IReadOnlyList<Slide> Slides { get; init; }
     public required IReadOnlyList<Placed<IncidentRecord>> Incidents { get; init; }
     public required IReadOnlyList<Placed<HotSpot>> HotSpots { get; init; }
-    /// <summary>Which piece of the road counts for which turn.</summary>
-    public required IReadOnlyList<TurnZone> Zones { get; init; }
-    /// <summary>What he usually loses in a turn against his own best.</summary>
-    public required IReadOnlyList<(int Turn, float Seconds)> LostByTurn { get; init; }
 
     /// <summary>Copies everything out of the race state: on the race thread, before the session is forgotten. Then the frame belongs to the next one already, where another car index can be ours.</summary>
     public static SessionNumbers Of(RaceState race, int me, SessionRecord session) => new()
@@ -59,13 +55,7 @@ internal sealed record SessionNumbers
         FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Me == me ? race.Driving.LossBySection() : [], BestLapDriving = race.Driving.BestLap,
         Corners = WithPlaces(race, race.Driving.Corners, corner => race.Track.Corners.FirstOrDefault(known => known.Number == corner.Corner)?.Apex ?? float.NaN), Slides = [.. race.Driving.Slides],
         Incidents = WithPlaces(race, race.Incidents.Session, incident => incident.Fraction), HotSpots = WithPlaces(race, race.Incidents.HotSpots, spot => spot.Fraction),
-        Zones = TurnZones.Of(race.Track.Corners, race.Info.Track.LengthMetres, NumberOf),
-        LostByTurn = [.. race.Driving.Corners.Select(corner => (Corner: race.Track.Corners.FirstOrDefault(known => known.Number == corner.Corner), corner.TypicalLoss)).Where(one => one.Corner is not null && one.TypicalLoss > 0)
-            .GroupBy(one => NumberOf(one.Corner!)).Select(turn => (turn.Key, turn.Sum(one => one.TypicalLoss)))],
     };
-
-    /// <summary>The number that everybody knows it by, else our own: every turn has one.</summary>
-    private static int NumberOf(Corner corner) => corner.Official > 0 ? corner.Official : corner.Number;
 
     private static List<Placed<T>> WithPlaces<T>(RaceState race, IReadOnlyList<T> all, Func<T, float> where) =>
         [.. all.Select(one => (One: one, Fraction: where(one))).Select(one => new Placed<T>(one.One, one.Fraction, WordsFor(race.Track.PlaceAt(one.Fraction))))];

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -25,17 +26,16 @@ internal static partial class EarsHelper
         using var input = Console.OpenStandardInput();
         using var output = Console.OpenStandardOutput();
         IReadOnlyList<FileStream> held;
-        IRecogniser ears;
+        Sherpa ears;
         try
         {
-            var isFormer = File.Exists(Path.Combine(folder, EarsParts.Engine));
-            held = EarsParts.Hold(folder, (isFormer ? EarsParts.Former : EarsParts.All).SelectMany(download => download.Kept), out var wrong);
+            held = EarsParts.Hold(folder, EarsParts.All.SelectMany(download => download.Kept), out var wrong);
             if (wrong.Length > 0)
             {
                 EarsLine.Write(output, EarsLine.Damaged, Encoding.UTF8.GetBytes(wrong));
                 return 1;
             }
-            ears = isFormer ? new Sherpa(folder, Threads) : new WordWriter(new Onnx(folder, Threads), File.ReadLines(Path.Combine(folder, EarsParts.Vocabulary)));
+            ears = new Sherpa(folder, Threads);
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
@@ -45,16 +45,19 @@ internal static partial class EarsHelper
         EarsLine.Write(output, EarsLine.Ready, []);
         while (EarsLine.Read(input) is { Kind: EarsLine.Sound, Content: var question })
         {
-            var (language, sound) = (Encoding.ASCII.GetString(question.AsSpan(0, 2)), SamplesOf(question.AsSpan(2)));
-            var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part), language)).ToArray();
-            var other = heard.Any(part => part.Other.Length > 0) ? string.Join(' ', heard.Select(part => part.Other.Length > 0 ? part.Other : part.Text)) : "";
-            EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]), string.Join(' ', heard.Select(part => part.Text)), other));
+            var sound = SamplesOf(question);
+            var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part))).ToArray();
+            var text = string.Join(' ', heard.Select(part => part.Text));
+            var answer = new byte[sizeof(float) + Encoding.UTF8.GetByteCount(text)];
+            BinaryPrimitives.WriteSingleLittleEndian(answer, Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]));
+            Encoding.UTF8.GetBytes(text, answer.AsSpan(sizeof(float)));
+            EarsLine.Write(output, EarsLine.Text, answer);
         }
         GC.KeepAlive(held);
         return 0;
     }
 
-    private static float[] SamplesOf(ReadOnlySpan<byte> pcm)
+    private static float[] SamplesOf(byte[] pcm)
     {
         var sound = MemoryMarshal.Cast<byte, short>(pcm);
         var samples = new float[sound.Length];

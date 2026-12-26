@@ -28,8 +28,6 @@ internal sealed partial class SetupTalk
     /// <summary>What was agreed so far. Null and 0 = not asked yet.</summary>
     private sealed class Plan
     {
-        /// <summary>No test evening: he brings one thing after the other, see SetupTalk.Lead.cs.</summary>
-        public bool IsLed;
         public int Minutes;
         public Feeling? Complaint;
         public FeelingPhase Where = FeelingPhase.Everywhere;
@@ -50,11 +48,38 @@ internal sealed partial class SetupTalk
     private IReadOnlyList<CardStep> _ideas = [];
     /// <summary>What the manual of the car changes first, and then.</summary>
     private string _manual = "";
-    private bool _isPlanning;
+    private bool _opened, _isPlanning;
+
+    /// <summary>What the driver has told outside of a test: in the garage he comes back to it.</summary>
+    private FeelingNote? _feeling;
 
     private int PlannedMinutes => UsualMinutes + _longer;
 
     private void ForgetPlan() => (_plan, _longer, _isPlanning) = (new Plan(), 0, false);
+
+    /// <summary>He may begin himself: in the garage he comes back to a complaint, and before the first lap of a test session he asks for the plan, in the garage or in the car.</summary>
+    private void Begin(RaceState race)
+    {
+        if (IsAtWork || _news is null || !_lab.IsReady || _lab.IsFixed || race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing) || race.Frame.Player.InReplay) return;
+        if (_feeling is { } felt)
+        {
+            if (race.Frame.Player.Driving) return;
+            _feeling = null;
+            var known = DataShows(felt);
+            _plan = new Plan { Complaint = felt.Feeling, Where = felt.Phase };
+            var facts = Sheet().Feel(felt.Feeling, FeelingPhase.Everywhere);
+            if (known is { } agrees) facts.Word("agrees", agrees ? "yes" : "no");
+            Ask(race, Asks.Something, "feel.data", facts);
+        }
+        // Only where somebody can answer him, only once, and never when the driver comes back: he may be about to leave.
+        else if (!_opened && !_wasOut && race.Session.Kind == SessionKind.Testing && (Hears || HasButtons(settings())))
+        {
+            _opened = true;
+            Ask(race, Asks.Time, "setup.open");
+        }
+    }
+
+    private bool? DataShows(FeelingNote felt) => _lab.Feelings.LastOrDefault(check => check.Note.Feeling == felt.Feeling && check.Note.Phase == felt.Phase)?.Agrees;
 
     /// <summary>One of the buttons for tests, or that for "yes", is on the wheel.</summary>
     private static bool HasButtons(AppSettings settings) =>
@@ -66,20 +91,13 @@ internal sealed partial class SetupTalk
     /// <summary>Asks for the next thing that is missing. When nothing is, he says what he would do.</summary>
     private void GoOn(RaceState race, bool isNew = false)
     {
-        _hasSpoken = true;
         if (race.Session.IsRace) Say("setup.race");
         else if (!_lab.IsReady) Say(("setup.no-car", _lab.Place.Car.Length == 0 ? Sheet() : race.Info.Sim switch
         {
             // It never shows a setup. LMU writes it down when the car leaves the garage.
             Sim.RFactor2 => Sheet().Word("seen", "never"), Sim.LeMansUltimate => Sheet().Word("seen", "outside"), _ => Sheet(),
         }));
-        else if (_lab.IsFixed && _plan is not { IsLed: true, Complaint: not null }) Say("setup.fixed");
-        else if (_plan is { IsLed: true, Complaint: { } bothers })
-        {
-            if (!_plan.KnowsWhere && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));
-            else WorkOnIt(race);
-        }
-        else if (_plan is { IsLed: true, Minutes: > 0 }) TakeTime(race);
+        else if (_lab.IsFixed) Say("setup.fixed");
         else if (_plan.Minutes == 0)
         {
             // What he has just told is heard, before he asks for the time.
@@ -168,11 +186,6 @@ internal sealed partial class SetupTalk
 
     private void Later(string call = "setup.later", FactSheet? facts = null)
     {
-        if (_plan.IsLed)
-        {
-            EndLead(isLater: true);
-            return;
-        }
         Close();
         ForgetPlan();
         Say((call, facts ?? Sheet()));

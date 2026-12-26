@@ -86,11 +86,10 @@ internal static class AskReport
                 Print($"noted: {heard.Order}");
                 return true;
             }
-            var calls = heard.Kind switch { HeardKind.Question => NearAnswers.For(heard.Topic, race, ""), HeardKind.RadioCheck => [("radio.check", -1)], _ => [("radio.copy", -1)] };
-            var lines = calls.Select(answer => phrases.Say(answer.Call, RacePicture.For(answer.Call, race, rules, new CallSubject(answer.Car)))).OfType<Line>().ToList();
-            if (lines.Count == 0) return false;
+            var call = heard.Kind switch { HeardKind.Question => $"answer.{heard.Topic}", HeardKind.RadioCheck => "radio.check", _ => "radio.copy" };
+            if (!Phrases.Calls.Contains(call) || phrases.Say(call, RacePicture.For(call, race, rules)) is not { } line) return false;
             Print($"without a brain: {heard.Kind} {heard.Topic}");
-            foreach (var line in lines) Say(line.Text, line.Facts);
+            Say(line.Text, line.Facts);
             return true;
         }
     }

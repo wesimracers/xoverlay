@@ -111,12 +111,11 @@ him = he | him | his | they | them | one after | one after that | following car 
   | next car | next one | rival~ | leader | leaders | lead car | leading car | car up ahead | next one up | the other car | first place | p one
 feminine-place = turn
 masculine-place = straight
-# Last words of names that take the article: "the Outer Loop", "the Esses".
-plural-place = loop | hairpin | esses | chicane | stop | boot | corkscrew | curves | horseshoe | triangle | kink | arena | carousel | keyhole | snake | coaster | museum | champions | s
+plural-place =
 
-ahead = behind @ | ahead | clear of you | #sec clear of you | out front | has * #sec on you | is got #sec on you | in front | up the road | next car | next one up | next in class | you are * #sec behind | you are * #sec back | you are * #sec down | you are * #sec off | you are behind | #sec behind @ | #sec off @ | #sec back from @ | ahead of you | in front of you | chasing @ | hunting @
+ahead = #sec to the front | behind @ | ahead | clear of you | #sec clear of you | out front | has * #sec on you | is got #sec on you | in front | up the road | next car | next one up | next in class | you are * #sec behind | you are * #sec back | you are * #sec down | you are * #sec off | you are behind | #sec behind @ | #sec off @ | #sec back from @ | ahead of you | in front of you | chasing @ | hunting @
   | you are chasing | next place up
-behind = ahead of @ | behind | #sec up on @ | you have * #sec on @ | #sec back | chasing you | following | mirror~ | on your tail | you are * #sec ahead | you are * #sec clear | you are * #sec in front | #sec ahead of @ | #sec clear of @ | behind you | hunting you | on your gearbox | from behind | #sec clear | you are * ahead of @ | a gap back
+behind = #sec to the back | ahead of @ | behind | #sec up on @ | you have * #sec on @ | #sec back | chasing you | following | mirror~ | on your tail | you are * #sec ahead | you are * #sec clear | you are * #sec in front | #sec ahead of @ | #sec clear of @ | behind you | hunting you | on your gearbox | from behind | #sec clear | you are * ahead of @ | a gap back
   | #sec in hand | after you
 leader = leader~ | lead car | leading car | first place | p one car | the front of the class | class lead | the lead
   | # off the leader | # behind the leader | # back from the leader | # down on the leader | # from the leader | # off the lead | # off pole | pole
@@ -340,7 +339,7 @@ the = the | another | your | his | those | these | last | next | other | all
 
 # The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
 # lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
-place-article = in on_the at at at | - the - - - | at at_the at at at
+place-article = in on_the - at at | - the - - - | at at_the at at at
 place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
 
 # ---- What an AI says: only what the facts prove wrong is stopped, see SentenceCheck.Brain. ".." stands for up to four of the words in "little".
@@ -366,6 +365,8 @@ explains = explain | what does | what do * do | what is a | what is an | what is
 asks.pit-speed = pit speed | pit lane speed | pit limit | pit lane limit | speed limit | speed in the pit~ | speed in the lane | limiter | fast in the pit~ | limit in the pit~ | limit in the lane
 asks.now = now | this lap | right away | straight away
 asks.laps = how far does the energy | how far does the fuel | how long does the fuel | how long does the energy | how many laps | how many labs | how manny laps | how manny labs | how many more laps | laps of fuel | labs of fuel | laps of energy | laps do i have | how much fuel do i have | how much fuel have i got | how much fuel is left | how much energy do i have | how much energy have i got | how much energy is left
+asks.later = #laps like that | # more like that | and then $ | what then $ | after that $
+in-laps = in #laps | within #laps | after #laps
 asks.may = can i | could i | may i | do i have to | must i | what happens
 asks.when = when do | when does | when is | when are | when should | when will | when can
 they = they | those | these
@@ -389,7 +390,7 @@ stranger-before = #place is | behind | ahead of | gap to | catching | catch | pa
 stranger-after = is .. behind | is .. ahead | is .. #sec | is .. #place | is closing | is catching | is pulling | is coming | is getting | is .. faster | is .. quicker | is .. slower | is losing | is gaining | is in the pits | is pitting | is leading | is out | has pitted | has stopped | has boxed | pitted | boxed | stopped | leads | pits | boxes | did a # | behind you | ahead of you | is a lap | is lapping | crashed | retired
 
 says.place = you are .. #place | we are .. #place | ^ #place .. $ | ^ still #place | ^ currently #place | @ is .. #place | you hold .. #place | stay .. #place | staying .. #place | place is .. #place | he is .. #place | ^ #place overall | ^ #place in class | ^ #place in your class | ^ #place in the class | you have dropped .. #place | you dropped .. #place | you have fallen .. #place | you have slipped .. #place | you have moved .. #place | you have climbed .. #place | you are out .. #place | you came out .. #place | #place is @
-says.gap = @ has .. #sec on you | @ has .. #sec over you | you have .. #sec over @ | we have .. #sec over @ | @ is .. #sec .. $ | @ is .. #sec behind | @ is .. #sec ahead | @ is .. #sec back | @ is .. #sec in front | @ is .. #sec up | @ is .. #sec down | @ is .. #sec away | @ is .. #sec clear | @ .. #sec behind | @ .. #sec ahead | @ .. #sec back
+says.gap = it is .. #sec to @ | ^ .. #sec to the front | ^ .. #sec to the back | @ has .. #sec on you | @ has .. #sec over you | you have .. #sec over @ | we have .. #sec over @ | @ is .. #sec .. $ | @ is .. #sec behind | @ is .. #sec ahead | @ is .. #sec back | @ is .. #sec in front | @ is .. #sec up | @ is .. #sec down | @ is .. #sec away | @ is .. #sec clear | @ .. #sec behind | @ .. #sec ahead | @ .. #sec back
   | <gaps> is .. #sec | <gaps> * is .. #sec | the <gaps> of .. #sec | your <gaps> of .. #sec | is .. <gaps> of .. #sec | have .. <gaps> of .. #sec | got .. <gaps> of .. #sec | is .. #sec <gaps> | have .. #sec <gaps> | got .. #sec <gaps> | you are .. #sec behind | you are .. #sec ahead | you are .. #sec back | you are .. #sec clear | you are .. #sec in front | #sec behind @ | #sec ahead of @ | #sec clear of @ | #sec in front of @
   | ^ .. #sec ahead | ^ .. #sec behind | ^ .. #sec back | @ behind is .. #sec | @ ahead is .. #sec | @ #sec $ | @ at .. #sec $ | #sec to #place | #sec off #place | #sec up the road | ^ .. #sec to @ | you are .. #sec to @ | #sec off the lead | #sec off the leader | #sec behind the leader | <gaps> ** at .. #sec | #place is .. #sec .. $ | #place is .. #sec ahead | #place is .. #sec behind | #place is .. #sec up | #place is .. #sec away | #place is .. #sec back | #place is .. #sec in front
 on-pace = on pace | by pace | on merit | pace wise
@@ -441,7 +442,7 @@ says.rain-chance = #pct chance | chance of rain is .. #pct | chance is .. #pct |
 says.points = you are .. #points | you have .. #points | you have got .. #points | sitting on .. #points | # of #points | # out-of #points
 says.points-of = you are on .. # of # | you are at .. # of # | you have .. # of # | sitting on .. # of # | ^ .. # of # $
 says.points-left = #points left | #points before the drive through | #points before a drive through | #points before the limit | #points to the limit | #points until the limit | #points to go | #points before the penalty | #points before a penalty | #points until a penalty | #points until the penalty | #points in hand | #points to spare
-says.lap-now = we are on .. #lap | you are on .. #lap | ^ this is .. #lap | it is .. #lap now | currently .. #lap
+says.lap-now = it is .. #lap of # | we are on .. #lap | you are on .. #lap | ^ this is .. #lap | it is .. #lap now | currently .. #lap
 says.plan = plan is .. #lap | plan says .. #lap | stop is .. #lap | stop is planned for .. #lap | stop * planned .. #lap | planned for .. #lap | stop is set for .. #lap | stop is due .. #lap | stop is scheduled for .. #lap
 says.opens = window opens .. #lap | window opens * .. #lap | window from .. #lap | it opens .. #lap
 says.closes = window closes .. #lap | window closes * .. #lap | it closes .. #lap | window shuts .. #lap
@@ -450,7 +451,7 @@ says.box-on = you stop on .. #lap | we stop on .. #lap | you box on .. #lap | we
 says.tread = ^ at .. #pct | they are .. #pct | mediums are .. #pct | softs are .. #pct | hards are .. #pct | slicks are .. #pct | wets are .. #pct | tyres are .. #pct | fronts are .. #pct | rears are .. #pct | front left .. #pct | front right .. #pct | rear left .. #pct | rear right .. #pct | left front .. #pct | right front .. #pct | left rear .. #pct | right rear .. #pct | front left is .. #pct | front right is .. #pct | rear left is .. #pct | rear right is .. #pct | left front is .. #pct | right front is .. #pct | left rear is .. #pct | right rear is .. #pct | worst is .. #pct | worst one is .. #pct | #pct left | #pct of tread | #pct rubber | #pct tread | yours are .. #pct | yours is .. #pct
 says.tyre-age = they have .. done .. #laps | #laps old | #laps on these | #laps on them | #laps on this set | #laps on your tyres | #laps on the tyres | #laps on those | tyres have .. #laps | have .. #laps on them | has .. #laps on them | #laps on his tyres | #laps into his stint | #laps into your stint | #laps into the stint
 says.stop-costs = stop costs .. #sec | stop costs you .. #sec | stop costs us .. #sec
-says.pit-speed = #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed
+says.pit-speed = ^ # in the lane | ^ # in the pit lane | #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed
 says.speed = ^ .. #speed .. $ | ^ it is .. #speed | ^ .. # $ | ^ it is .. # $
 says.corner = #sec * #turn | #sec in .. #turn | #sec at .. #turn | #sec out-of .. #turn | #turn .. costs .. #sec | #turn .. costs you .. #sec | #turn .. is .. #sec | #turn alone costs .. #sec | #turn alone costs you .. #sec | #turn you lose .. #sec
 says.target = #sec off the target | #sec behind the target | #sec to the target | #sec down on the target | #sec slower than the target | #sec off the reference | #sec off your target | #sec off target
@@ -496,15 +497,13 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
   | entry=on the way in | kerbs=on the kerbs | straight=on the straight | no grip=no grip, front and rear | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
   | locks rear=locking rears | no traction=wheelspin | bottoms=touching the ground | bouncy=a car that jumps
-  | slow corners=in slow corners | medium corners=in medium corners | fast corners=in fast corners | against understeer=more grip at the front | against oversteer=a calmer rear | against snappy=a rear that warns you | against slow to react=a quicker front | against unstable braking=a calm car on the brakes
-  | against locks front=less locking at the front | against locks rear=less locking at the rear | against no traction=more traction | against bottoms=more room under the car | against bouncy=a calmer car over the bumps | against no grip=more grip all round
 title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track | race=Race | practice=Practice | testing=Testing | qualifying=Qualifying | warmup=Warm-up
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
 # name goes. What is missing here is never said, the list on the card has it.
 setting = rear-wing=the rear wing | front-wing=the front wing | rear-flap=the wing flap | dive-planes=the dive planes | wing-gurney=the wing gurney | deck-gurney=the deck gurney | downforce-trim=the downforce trim
-  | front-ride-height=the front ride height | rear-ride-height=the rear ride height | front-pushrod=the front pushrod | rear-pushrod=the rear pushrod | front-heave-spring=the front heave spring | rear-heave-spring=the rear heave spring | front-third-spring=the front third spring | rear-third-spring=the rear third spring
-  | front-heave-perch=the front heave perch | rear-heave-perch=the rear heave perch | front-third-perch=the front third perch | rear-third-perch=the rear third perch | front-roll-spring=the front roll spring | front-bar=the front bar | rear-bar=the rear bar | front-bar-size=the front bar size | rear-bar-size=the rear bar size
+  | front-ride-height=the front ride height | rear-ride-height=the rear ride height | front-pushrod=the front pushrod | rear-pushrod=the rear pushrod | front-heave-spring=the front heave spring | rear-heave-spring=the rear third spring
+  | front-heave-perch=the front heave perch | rear-heave-perch=the rear third perch | front-roll-spring=the front roll spring | front-bar=the front bar | rear-bar=the rear bar | front-bar-size=the front bar size | rear-bar-size=the rear bar size
   | diff-preload=the diff preload | front-diff-preload=the front diff preload | diff-ramps=the diff ramps | diff-coast=the coast side of the diff | diff-drive=the power side of the diff | diff-plates=the friction plates
   | front-spring=the front springs | rear-spring=the rear springs | front-perch=the front perches | rear-perch=the rear perches | front-torsion-bar=the front torsion bars | rear-torsion-bar=the rear torsion bars
   | front-torsion-turns=the front torsion bar turns | rear-torsion-turns=the rear torsion bar turns | front-bump-gap=the front bump rubber gap | rear-bump-gap=the rear bump rubber gap | front-packer=the front packers | rear-packer=the rear packers
@@ -515,7 +514,7 @@ setting = rear-wing=the rear wing | front-wing=the front wing | rear-flap=the wi
   | traction-control-slip=the traction control slip | abs=the ABS | throttle-shape=the throttle map | engine-map=the engine map | engine-braking=the engine braking | steering-lock=the steering lock | track-bar=the track bar | fuel=the fuel | tyres=the tyres
 way = raise=raise _ | lower=lower _ | stiffen=stiffen _ | soften=soften _ | increase=increase _ | reduce=reduce _ | forward=move _ forward | rearward=move _ rearward | up=turn _ up | down=turn _ down
   | front-toe toe-in=add some toe-in at the front | front-toe toe-out=add some toe-out at the front | rear-toe toe-in=add some toe-in at the rear | rear-toe toe-out=take off some toe-in at the rear
-  | rear-wing raise=add some rear wing | rear-wing lower=take off some rear wing | front-wing raise=add some front wing | front-wing lower=take off some front wing | dive-planes raise=put on more dive plane | dive-planes lower=take off some dive plane
+  | rear-wing raise=add some rear wing | rear-wing lower=take off some rear wing | front-wing raise=add some front wing | front-wing lower=take off some front wing
 
 # Short forms in writing. The units only after a number.
 short-unit = s | sec | secs | l | gal | km / h | kmh | mph | m | km | mm | min | mins | h | x | c | f | ° c | ° f | ° | pct | %
@@ -635,44 +634,23 @@ hear.other = what lap are | which lap are | what lap is | laps have i done | lap
   | on my lap | on the same lap | on the lead lap | on a good lap | time do i need | lap time do i need | lap times do i need | leader is time | leader is times | leader is lap | leader is lap time | leader is pace | leader is best | time is the leader | car on the track | car on track | i am on the track | i am on track | back on track | off track
 hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
-# ---- What he asks in ordinary words, for when no AI can be asked: then the nearest thing that is known by heart helps him more than "I didn't get that". "asks" begins a question that has
-# no question mark; "stopped" and "faster" need another car, and "him" is one that is not named. The first list that fits counts, in the order of Hearing.InOtherWords.
-near.asks = am | are | is | was | do | does | did | have | has | can | could | should | shall | will | would | how | what | when | where | which | who | any | anybody | anyone | give | tell | talk
-near.him = than me
-near.stopped = has ** stopped | have ** stopped | did ** stop | does ** stop | will ** stop | has ** pitted | have ** pitted | did ** pit | will ** pit | did ** box | stopped yet | pitted yet | already stopped | been in the pits | made his stop | made his pit stop | made their stop | still has to stop | still have to stop
-  | still has to pit | still to stop | stop again | how many stops has | how many stops did | how many stops have | in the pits | in the pit lane | still out
-near.rejoin = after the stop | after my stop | after our stop | after the pit stop | after my pit stop | after i stop | after i pit | after i box | after stopping | after pitting | will i be when i come out | when i come out | when i come back out | when i rejoin
-near.goal = should i push | should we push | can i push | do i push | do i need to push | do i have to push | shall i push | push or | push now | push harder | go full push | flat out | should i save | do i save | save or | should i attack | do i attack | attack or | should i defend | defend or | what should i do | what do i do
-  | what shall i do | what can i do now | what now | how hard should i | how hard do i | do you want me to | take it easy | hold the pace
-near.update = how am i doing | how are we doing | how is it going | how is it looking | how are things | how are we looking | how do we look | how does it look | how is my race | how is our race | how is the race | update | status | summary | overview | where do we stand | where do i stand | what is going on | what is happening
-  | what is the situation | the situation | talk me through | am i ok | are we ok | are we good
-near.pace = my pace | our pace | the pace | am i fast | am i quick | am i slow | how fast am i | how quick am i | how slow am i | my times | my laps | my speed
-near.traffic = faster class | faster classes | faster cars | traffic | class coming | lapping me | being lapped | anybody coming | anyone coming | somebody coming | prototype | prototypes | hypercar | hypercars
-near.pit = should i stop | should we stop | should i pit | should we pit | should i box | should we box | do i stop | do we stop | when to stop | when to pit | when to box | must i stop | have to stop | need to stop | want me to stop | stop now | stop later | stop or | pit or | box or | stay out | next stop | my stop | our stop | the stop
-near.faster = faster | quicker | slower | catch | catching | reach | closing in | gaining on | pulling away | getting away | closer | drop | beat | pass | overtake | get past
-near.laps = until the end | till the end | to the end | until the finish | till the finish | until the flag | till the flag | to the flag | race over | race end | race finish | when is it over | when does it end | how much longer
-
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
-garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct | ^ good $ | ^ great $ | ^ perfect $ | ^ ready $ | of course | please do
-  | right | that works
-garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | never mind | nevermind | another time | do not bother | rather not | not really
-garage.notnow = not now | not today | ^ later $ | maybe later | another time | not in this session | not right now | i am busy | do not ask me | do not ask me now | do not ask me that | ask me later | ask me another time | do not want to change anything | do not want to change it | do not want to touch anything
-  | do not want to talk | not in the mood | no setup today | no setup now
-garage.wait = another lap | give me another lap | wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
-garage.better = does not push | not pushing any more | push is gone | push has gone | no more push | less push | better | improved | improvement | nicer | good change | i like it | i like that | like it better | easier to drive | liked | prefer | better than * before | better than * first | better than * old | better than * last
-  | that helped | it helped | it helps | that helps | helped a lot | it works | that works | it worked | that worked | did the trick | love it
-garage.same = same | do not feel anything | did not feel anything | can not feel anything | feel nothing | do not notice anything | did not notice anything | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same
-  | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before | not really | did not help | does not help | no help | did not do anything | does not do anything | did not do much | did not make * difference | makes no difference | made no difference
-  | nothing changed
+garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct
+  | of course | please do | right
+garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | never mind | nevermind | another time | do not bother | rather not
+garage.wait = wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
+garage.better = better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive | liked | prefer
+  | better than * before | better than * first | better than * old | better than * last
+garage.same = same | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before
 garage.worse = worse | not as good | no good | not good | not great | i hate it | i do not like it | do not like it | do not like that | did not like it | did not like that | horrible | terrible | awful | horrendous | dreadful | atrocious | harder to drive
   | worse than * before | worse than * first | worse than * old | worse than * last
 garage.unsure = not sure | dunno | bit of both | little of both | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | none of them | none of those | something else | friend | friends | somebody else | someone else
 garage.leave = does not matter | not important | not that important | leave it | tell you later | explain later | explain it later | explain that later | talk later | talk about it later | talk about that later | i am going out | i am heading out | i am going back out | let me drive | i want to drive
-garage.nothing = ^ ok $ | ^ alright $ | ^ all right $ | it is ok | feels ok | car is ok | it is alright | it is all right | feels alright | feels all right | not bad | ^ none $ | ^ fine $ | ^ good $ | ^ great $ | ^ perfect $ | ^ really good $ | ^ pretty good $ | ^ very good $ | fine now | good now | it is great | it is perfect | feels great | car is great | nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
+garage.nothing = nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
   | well balanced | nicely balanced | balance is good | predictable | responsive | planted | on rails | hooked up | dialed in | dialled in
 # The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
-garage.understeer = understeer~ | ^ still pushing $ | under steer~ | plow~ | plough~ | will not turn | refuse~ to turn | refuse~ to rotate | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | slid~ wide | no front | front slides
+garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | refuse~ to turn | refuse~ to rotate | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | slid~ wide | no front | front slides
   | front goes | front is going | front gives up | front lets go | front washes | lacks front | lack of front | no bite | front will not bite | will not rotate | does not rotate | not enough rotation | front grip is missing
   | front is sliding | front end slides | front is gone | no front end | not feel the front | not trust the front | no grip * front | front does not grip | front does not bite | front does not hold | it push | it pushing | car push~ | car is pushing | it is pushing | front push~ | front is pushing | she is pushing | still pushes | pushy
   | pushing on exit | pushing on entry | pushing on the way | pushing in the middle | pushing mid~ | pushing everywhere | of push | much push | more push | some push | corner push | exit push | entry push | car is tight
@@ -712,22 +690,20 @@ garage.after = after | the second one | second | second one | after it | afterwa
 garage.quick = quick | quickly | quick one~ | quick test~ | short one~ | direction | several | more of them | more changes
 garage.thorough = thorough~ | proper | properly | proof | prove it | for sure | just one | only one | one change | a single one | single | long one
 garage.keep = keep | keep it | keep that | leave it on | leave it in | stay with it | stick with it | we keep it | the new one | new one | new version | the new version | the new setup | new setup | with the change
-garage.stay = ^ leave it $ | leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
+garage.stay = leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
   | keep it like that | keep it as it is | keep the car like this | keep the car as it is | stay like this | stay with this | stay with this one | stick with this | stick with this one | as it is now
 garage.repeat = once more | again | one more time | repeat it | try it again | run it again | another run | do it again | one more run
-garage.back = back | old one | old setup | old version | the first setup | first setup | lose it | the one before | from before | without it
-garage.undo = go back | back to the first | back to the old | undo | revert | take it off | take it out | drop it | keep * old | keep * first | keep * one before | keep * from before | stay with * old | stay with * first | stick with * old | stick with * first | take * old | take * first | back to what it was
-  | back to how it was | back to before | take that off | take this off | take that out | take this out | put it back | put that back | get rid of it | get rid of that
+garage.back = back | go back | back to the first | back to the old | undo | revert | take it off | take it out | old one | old setup | old version | the first setup | first setup | drop it | lose it | the one before | from before | without it
+  | keep * old | keep * first | keep * one before | keep * from before | stay with * old | stay with * first | stick with * old | stick with * first | take * old | take * first
 garage.test = test~ * setup | setup * test~ | setup work | work on the setup | work on the car | work on the balance | start a test | start testing | let is test | let us test | want to test | do some testing | make a plan | test plan | try something | what should i change
   | what can i change | what can we change | what should we change | what would you change | change the setup | improve the setup | improve the car | fix the car | tune the car | tune the setup | help me with the setup | setup help | can we fix that | can we fix it | fix that | do something about it
   | what can we do about it | what can we do about that | testing | setup changes | some testing
 garage.compare = compare * setups | compare * setup | which setup is | which setup is better | which setup is best | which setup is the best | which setup is faster | which setup is quicker | which of my setups | setups against each other | best setup | better setup | which setup
 garage.stop = stop * test~ | end * test~ | cancel * test~ | abort | no more testing | finish * test~ | quit * test~ | test is over | done testing | done with testing | enough testing | stop testing
 garage.done = done | it is done | ready | all set | it is on the car | is on the car | it is on | changed it | i have changed it | i changed it | i have done it | i did it | it is in | i have done that | loaded | it is loaded | done it
-garage.enough = enough | that is enough | enough laps
-garage.coming = coming in | i am coming in | i will come in | on my way in
+garage.enough = enough | that is enough | coming in | i am coming in | enough laps
 garage.skip = skip | skip it | skip this one | skip that one | leave * out | not this one | next one | not that one
-garage.next = one more | one more thing | another one | another thing | try another | try something else | next thing | the next | what else | carry on | what is next | what now | what next | what do i do | what do i have to do | what do you want | how is the test | how is the testing | what was the change | what do i change | what am i changing | list again | what is the plan | what is the question | where are we with the test
+garage.next = what is next | what now | what next | what do i do | what do i have to do | what do you want | how is the test | how is the testing | what was the change | what do i change | what am i changing | list again | what is the plan | what is the question | where are we with the test
   | what do i have to change
 garage.helped = did that help | did it help | has that helped | has it helped | is that better | is it better now | did that click help | did that do anything | did that do something | was that better | did the change help | does that help | did that change help | did that make * difference | any better
 garage.own = my own | mine | i made it | own setup | i built it | i did it myself | myself | own | my setup
@@ -749,7 +725,7 @@ garage.others = i am * nervous | i was * nervous | i got * nervous | he | him | 
 garage.long = all evening | all night | all day | whole evening | whole night | as long as you need | as long as it takes | as long as you like | no limit | plenty of time | all the time in the world
 garage.little = bit | little | slightly | somewhat | kind of | sort of | a bit | a little
 garage.much = does not stop | will not stop | never stops | lot | much | very | really | massively | badly | heavily | horribly | completely | way too | too much | a lot | super
-garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | had | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess
+garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess
   | maybe | like | about | around | say | said | uh | um | er | eh | hey | mate | please | be | bit of | some | thing | time | minutes | minute | hour | would | will | let | us | are | was | were | do | did | as | if | or | an | off | up | out | over | into | through | all | fast | slow | medium | speed | long | tight | hairpin | chicane | especially | mostly
   | mainly | always | sometimes | often | most | more | than | wants | want | keeps | starts | goes | going | comes | makes | bothers | biggest | problem | issue | main | complaint | laps | lap | only | also | yeah | actually | probably | roughly | left | right | side | end | those | these | they | them | its | thanks | thank | copy | good
 
@@ -805,23 +781,18 @@ car.plain = great | awesome | amazing | incredible | unbelievable | fantastic | 
 
 # ---- What he orders for his next stop, see StopWords. "Keep" and "same" mean that something stays, "without" denies what comes next, and what stands in "filler" says nothing here.
 pit.fuel = fuel | petrol | gas | gasoline | tank | fuel load
-pit.fill = add | put in | put | fill | fill in | fill it up with | fill up with | take on | fuel up with | refuel with | top up with | throw in | chuck in | pour in | stick in | load | bring | bung in | whack in | lob in | dump in | fill it with | fuel it with | load up | load up with | top it up with | give it | give her
-  | set the fuel to | put the fuel to | set fuel to
-pit.refuel = refuel | fuel up | fuel me up | fuel it up | refuel it | gas and go | gas it up | gas me up | full service | the full service | the works
-pit.end = to the end | to the finish | to the flag | to the chequered flag | to finish | until the end | till the end | until the finish | to the end of the race | until the end of the race | to make it to the end | to get to the end | to make the end | to make the finish | to make it to the finish | to get to the finish
-  | to get home | to see the flag | to see the finish | for the rest of the race | for the rest | for the whole race | what it takes | whatever it takes | as much as it takes | what we need | what i need | whatever we need | whatever i need | as much as we need | as much as i need | as needed | enough | just enough
-  | enough to finish | enough to the end | enough to get to the end | enough to make it to the end | enough to make the end | enough to make it to the finish | enough to get home | a splash | splash | a splash of fuel | splash of fuel | splash and dash | a splash and dash | splash and go | until the flag | till the flag
-  | till the finish | to finish the race | to finish this race | to get us home | to get me home | to get us to the end | to get me to the end | until the race is over | enough fuel | enough fuel to finish | enough fuel to finish the race | enough fuel to get home | enough fuel to get to the end | enough fuel to make it
-  | enough fuel to make it to the end | enough fuel to see the flag | enough to make it | enough to make it home | enough to finish the race | enough to see the flag | what is needed | whatever is needed | what it needs | as much as needed | as required
-pit.full = full tank | full tanks | tank full | full of fuel | full fuel | full load | fill it up | fill her up | fill me up | fill up | fill it | fill the tank | fill up the tank | fill the tank up | top it up | top it off | top her up | top up the tank | to the brim | brim it | brim her | maximum fuel | max fuel | all the fuel
-  | as much as fits | as much fuel as fits | the whole tank | to the top | to the max | all the way up | full to the top | full up | full fuel load | fill it to the top | fill her to the top | fill it to the brim | fill up to the top | fuel it to the top | top her off | top off | top up | top me up | with a full tank
-  | out with a full tank | send me out with a full tank
-pit.tyres = tyres | tyre | rubber | boots | wheels | lefts | rights | fronts | rears | left side | right side | left sides | right sides | front axle | rear axle | wet tyres | rain tyres | slick tyres | dry tyres | soft tyres | medium tyres | hard tyres | change them | swap them | replace them | keep them | leave them
-  | leave them on | leave them alone | stay on them | double stint | double stint them | double stinting | triple stint | all-four | full set | new set | fresh set | a new set | another set | a set
-pit.new = new | fresh | all-four | full set of | set of | a set of | new set of | fresh set of | full set | new set | fresh set | a new set | another set | another set of | a fresh set of | a set | full service | the full service | the works
-pit.all = all | every | all the | all around | all round | all the way round | on all corners | on every corner | everywhere
+pit.fill = add | put in | put | fill | fill in | fill it up with | fill up with | take on | fuel up with | refuel with | top up with | throw in | chuck in | pour in | stick in | load | bring
+pit.refuel = refuel | fuel up | fuel me up | fuel it up | refuel it
+pit.end = to the end | to the finish | to the flag | to the chequered flag | to finish | until the end | till the end | until the finish | to the end of the race | until the end of the race | to make it to the end | to get to the end | to make the end | to make the finish
+  | to make it to the finish | to get to the finish | to get home | to see the flag | to see the finish | for the rest of the race | for the rest | for the whole race | what it takes | whatever it takes | as much as it takes | what we need | what i need | whatever we need
+  | whatever i need | as much as we need | as much as i need | as needed | enough | just enough | enough to finish | enough to the end | enough to get to the end | enough to make it to the end | enough to make the end | enough to make it to the finish | enough to get home
+pit.full = full tank | full tanks | tank full | full of fuel | full fuel | full load | fill it up | fill her up | fill me up | fill up | fill it | fill the tank | fill up the tank | fill the tank up | top it up | top it off | top her up | top up the tank | to the brim | brim it | brim her
+  | maximum fuel | max fuel | all the fuel | as much as fits | as much fuel as fits | the whole tank | to the top
+pit.tyres = tyres | tyre | rubber | boots | wheels | lefts | rights | fronts | rears | left side | right side | left sides | right sides | front axle | rear axle | wet tyres | rain tyres | slick tyres | dry tyres | soft tyres | medium tyres | hard tyres
+pit.new = new | fresh | all-four | full set of | set of | a set of | new set of | fresh set of | full set | new set | fresh set | a new set
+pit.all = all | every | all the
 pit.left = left | lefts | left side | left sides | left hand side | left hand | driver side
-pit.right = right | rights | right side | right sides | right hand side | right hand | the right | the right one | the right ones
+pit.right = right | rights | right side | right sides | right hand side | right hand
 pit.front = front | fronts | front axle | front end
 pit.rear = rear | rears | back | backs | rear axle | rear end
 pit.wet = wets | wet | wet tyres | full wets | rains | rain tyres
@@ -830,56 +801,44 @@ pit.soft = softs | soft | soft tyres
 pit.medium = mediums | medium | medium tyres
 pit.hard = hards | hard | hard tyres
 pit.screen = windscreen | wind screen | windshield | wind shield | screen | visor | tear off | tear offs | tearoff | tearoffs | the glass | window clean
-pit.repair = fast repair | fast repairs | quick repair | quick repairs | repair | repairs | the damage | bodywork | fix the car | fix my car | fix the damage | repair the car | repair my car | fix it up | repair it | repair the damage | save the fast repair | save my fast repair | save the repair | save fast repair
+pit.repair = fast repair | fast repairs | quick repair | quick repairs | repair | repairs | the damage | bodywork
 pit.no = no
-pit.without = without | do not | not | neither | nor | skip | leave out | take off | take out | leave off | drop | remove | do not want | do not need | no need for | never mind the | forget the | forget about the | zero | do not bother with | do not bother | do not touch | do not need to | no need to | do not need any
-  | do not want any | do not change any | not any | let us not | let us skip | no need of | turn off | switch off | untick | uncheck | deselect | tick off | not good | let is not | let is skip | that is not | it is not | this is not
-pit.keep = keep | leave | same | the same | old | stay on | stick with | hold on to | stay on these | stay on this | stay on my | staying on | we will stay on | i will stay on | we are staying on | i am staying on | double stint | double stinting | double stint on | double stint with | double stint them | triple stint
-  | another stint on | second stint on | one more stint on | leave on | keeping | keep using | carry on with | continue on | continue with | keep them | leave them | leave them on | leave them alone | stay on them | save the fast repair | save my fast repair | save the repair | save fast repair
+pit.without = without | do not | not | neither | nor | skip | leave out | take off | take out | leave off | drop | remove | do not want | do not need | no need for | never mind the | forget the | forget about the | zero
+pit.keep = keep | leave | same | the same | old | stay on | stick with | hold on to | save
 pit.or = or | nor
-pit.only = only | just | nothing but | nothing else | and nothing else | that is all | and that is all | that is it | and that is it | gas and go | splash and dash | a splash and dash | splash and go
-pit.more = more | extra | additional | another | plus | on top | a further
-pit.less = less | fewer | minus | take out | take off | remove | drop
-pit.nothing = cancel the stop | cancel the pit stop | cancel my stop | cancel my pit stop | cancel our stop | cancel our pit stop | cancel the service | cancel the services | cancel the pit service | cancel everything | cancel all of it | cancel it all | clear the stop | clear the pit stop | clear everything | clear it all
-  | clear all of it | no service | no services | no pit service | no service at all | do nothing | do nothing at all | everything off | take everything off | turn everything off | switch everything off | all off | turn it all off | reset the stop | reset the pit stop | drive through | just drive through | just a drive through
-  | empty stop | nothing at the stop | nothing at all at the stop | nothing at this stop | nothing at the next stop | nothing for the stop | nothing for the next stop | scrap the stop | scrap the pit stop | scrap everything
+pit.only = only | just | nothing but | nothing else | and nothing else | that is all | and that is all | that is it | and that is it | alone
+pit.more = more | extra | additional | another | plus | on top
+pit.less = less | fewer | minus
+pit.nothing = cancel the stop | cancel the pit stop | cancel my stop | cancel my pit stop | cancel our stop | cancel our pit stop | cancel the service | cancel the services | cancel the pit service | cancel everything | cancel all of it | cancel it all | clear the stop | clear the pit stop | clear everything
+  | clear it all | clear all of it | no service | no services | no pit service | no service at all | do nothing | do nothing at all | everything off | take everything off | turn everything off | switch everything off | all off | turn it all off | reset the stop | reset the pit stop | drive through | just drive through
+  | just a drive through | empty stop | nothing at the stop | nothing at all at the stop | nothing at this stop | nothing at the next stop | nothing for the stop | nothing for the next stop
 pit.naught = nothing | nothing at all
 pit.do = change | replace | swap | fit | do | use | take | give me | get me | i want | i need | we need | we want | want | need | i would like | i will take | we take | i take | make it | make that | make | set | set it | set it to | change it to | go with | go for | go to | clean | wipe | put on | put me on | bolt on | with
-  | fix | fix it | get | fix the car | fix my car | repair the car | repair my car | fix it up | repair it | change them | swap them | replace them | swap out | throw on | slap on | stick on | chuck on | get me on | get on | we will go to | we are going to | i am going to | going to | we will go with | i will go with
-  | i will have | we will have | we will take | we will do | i will do | let me have | gimme | set the fuel to | put the fuel to | bring it to | up it to | raise it to | lower it to | drop it to | change to | switch to | move to | fix the damage | repair the damage | set fuel to
-pit.ask = can you | could you | can i get | can i have | could i have | could i get | would you | will you | let us | let us have | let us do | let us go with | let us take | let is | let is have | let is do | let is go with | let is take | lets | let us go | let us make it | let us put | let us add | let us change | let is go
-  | let is make it | let is put | let is add | let is change
-pit.maybe = can we | could we | can we have | can we get | can we do | can we go to | can we go with | can i | shall we | how about | what about | what if we | shall we do | may i have
-pit.yes = yes | yep | yup | sure | sure thing | of course | affirmative | correct | that is correct | that is right | is right | exactly | confirm | confirmed | i confirm | confirm it | confirm that | do it | do that | set it $ | send it | go ahead | go for it | ok | alright | all right | fine | that is fine | good | sounds good
-  | that is good | perfect | please do | agreed | absolutely | definitely | aye | right | i said yes | yes i said | yes sir | go on | go on then | ^ go $ | go do it | that works | works for me | exactly like that | just like that | like that | set it please | set that | affirm | make it so | get it done | good to go
-  | that is what i want | that is what i said | i want that | i want it | all good | it is all good | that is all good | all fine | that is all | that is it | and that is all | and that is it
-pit.leave = nope | nah | negative | cancel | cancel that | cancel it | cancel this | cancel the order | cancel that order | forget it | forget that | forget about it | leave it | leave that | leave it like that | leave it as it is | never mind | scrap that | scrap it | drop it | drop that | not now | not yet | later | wrong
-  | that is wrong | not that | not right | that is not right | stop | do not do it | do not do that | do not set it | do not send it | no way | undo that | undo it | i said no | not like that | that is not what i said | not what i said | that is not what i want | not what i want | i did not say that | i did not say yes
-  | i do not want that | i do not want it | do not want that | not correct | not exactly | not sure | not ok | not good | that is not good | no good | hell no | never | do not $ | scratch that | strike that | ignore that | delete that
-pit.other = do i | do we | should i | should we | have i | have we | i have | we have | i have got | we have got | did i | did we | how | what | which | why | when | in front | get front | get back | the car in | the car at | the car behind | no fuel left $ | no tyres left $ | no more fuel | no more tyres | to go
-pit.off = off
-pit.open = but | and | wait | wait a second | wait a moment | wait a minute | hang on | hang on a second | hold on | hold on a second | one second | one moment | just a second | a second | a moment | actually | instead | rather | sorry | i mean | the | a | an | of | to | on | in | at | for | up to | up
-pit.why = it is gone | they are gone | is gone | are gone | it is dead | they are dead | is dead | are dead | it is worn | they are worn | is worn | are worn | it is finished | they are finished | is finished | are finished | it is flat | it is destroyed | it is cooked | they are cooked
-pit.filler = please | mate | also | too | as well | it | me | my | us | our | we | i | you | them | those | these | this | that | both | side | sides | ones | then | so | now | hey | engineer | well | uh | um | er | listen | copy | copy that | roger | right now | for the stop | at the stop | for the next stop | at the next stop
-  | on the next stop | next stop | this stop | at this stop | for this stop | for the pit stop | at the pit stop | for my stop | at my stop | in the pits | for the pits | in the box | when i come in | when i stop | when i box | when i pit | when we stop | when we box | box | box box | box this lap | boxing this lap | i am boxing
-  | i am boxing this lap | i am coming in | i am coming in this lap | coming in | coming in this lap | i am pitting | i am pitting this lap | pit this lap | pitting this lap | this lap | next lap | next time | in total | the car | my car | car | there | thanks | thank you | order | an order | pit order | service | crew | guys
-  | boys | team | sir | boss | buddy | bro | man | dude | chief | pal | my friend | needed | required | necessary | cleaned | this time | this time around | for now | for this one | at this one | the next one | the pit stop | pit stop | my pit stop | the stop | my stop | the next stop | my next stop | the next pit stop
-  | next pit stop | change of plan | change of plans | new plan | i said | about | around | roughly | approximately | at least | or so | something like | at most | maximum of | no more than | as they are | as it is | as is | as they were | right away | straight away | quickly | if you can | if possible | for me | the race
-  | this race | at all | in all | all in all | should do it | should do | will do | that will do | should be enough | is enough | alone | hmm | hm | mm | mmm | uhm | umm | uhh | erm | ehm | eh | ah | aah | oh | yo | go $ | go go $ | go go go $
+  | fix | fix it | get
+pit.ask = can you | could you | can i get | can i have | could i have | could i get | would you | will you | let us | let us have | let us do | let us go with | let us take | let is | let is have | let is do | let is go with | let is take | lets
+pit.maybe = can we | could we | can we have | can we get | can we do | can we go to | can we go with | can i | shall we
+pit.yes = yes | yep | yup | sure | sure thing | of course | affirmative | correct | that is correct | that is right | is right | exactly | confirm | confirmed | i confirm | confirm it | confirm that | do it | do that | set it $ | send it | go ahead | go for it | ok | alright | all right | fine
+  | that is fine | good | sounds good | that is good | perfect | please do | agreed | absolutely | definitely | aye
+pit.leave = nope | nah | negative | cancel | cancel that | cancel it | cancel this | cancel the order | cancel that order | forget it | forget that | forget about it | leave it | leave that | leave it like that | leave it as it is | never mind | scrap that | scrap it | drop it | drop that | not now | not yet | later
+  | wrong | that is wrong | not that | not right | that is not right | stop | do not $ | do not do it | do not do that | do not set it | do not send it | no way | undo that | undo it
+pit.other = do i | do we | should i | should we | have i | have we | i have | we have | i have got | we have got | did i | did we | how | what | which | why | when | in front | get front | get back | the car in | the car at | the car behind
+pit.filler = please | mate | the | a | an | of | to | on | in | at | for | and | also | too | as well | it | me | my | us | our | we | i | you | them | those | these | this | that | both | side | sides | ones | then | so | now | hey | engineer | actually | instead | but | rather | well | sorry | wait | hang on
+  | i mean | uh | um | er | listen | copy | copy that | roger | right now | for the stop | at the stop | for the next stop | at the next stop | on the next stop | next stop | this stop | at this stop | for this stop | for the pit stop | at the pit stop | for my stop | at my stop | in the pits | for the pits | in the box
+  | when i come in | when i stop | when i box | when i pit | when we stop | when we box | box | box box | box this lap | boxing this lap | i am boxing | i am boxing this lap | i am coming in | i am coming in this lap | coming in | coming in this lap | i am pitting | i am pitting this lap | pit this lap | pitting this lap
+  | this lap | next lap | next time | up to | up | in total | the car | my car | car | there | thanks | thank you | order | an order | pit order | service | crew | guys | boys | team
 
 # Racing words a recogniser should expect.
 racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height
   | downforce | kerb | chicane | apex | hairpin | marbles | dirty air | slipstream | safety car | pace car | full course yellow | blue flag | backmarker | lapped car | class leader | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go | incident points | track limits
   | virtual energy | fuel save | gallons | litres | P one | setup | rear wing | third spring | heave spring | differential | preload | bump stops
 
-# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. "Early on the brake" could be an order: what he does
-# begins with "you" or "too".
-say = brakes a touch early 1=you brake a touch early | brakes a touch early 2=a touch too early on the brake | brakes a touch early 3=you're a touch early on the brake
-  | brakes early 1=you brake too early | brakes early 2=too early on the brake | brakes early 3=you're early on the brake
-  | slow inside 1=too slow in the middle | slow inside 2=you're slow in the middle | slow inside 3=too slow through the middle
-  | late throttle 1=too late on the throttle | late throttle 2=you're late on the throttle | late throttle 3=you wait with the throttle
-  | rolls 1=you roll too long | rolls 2=you coast too long | rolls 3=too long off the pedals | lifts 1=you lift before the brake | lifts 2=you lift too early | lifts 3=you're off the throttle too soon
-  | slow exit 1=too slow onto the straight | slow exit 2=you lose time on the way out | slow exit 3=you're slow onto the straight
+# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there.
+say = brakes a touch early 1=you brake a touch early | brakes a touch early 2=a touch early on the brake | brakes a touch early 3=you're a touch early on the brake
+  | brakes early 1=you brake early | brakes early 2=early on the brake | brakes early 3=you're early on the brake
+  | slow inside 1=slow in the middle | slow inside 2=you're slow in the middle | slow inside 3=too slow through the middle
+  | late throttle 1=late on the throttle | late throttle 2=you're late on the throttle | late throttle 3=you wait with the throttle
+  | rolls 1=you roll too long | rolls 2=you coast too long | rolls 3=too long off the pedals | lifts 1=you lift before the brake | lifts 2=you lift early | lifts 3=off the throttle too soon
+  | slow exit 1=slow onto the straight | slow exit 2=you lose it on the way out | slow exit 3=slow down the straight after it
   | brake later 1=brake later | brake later 2=later on the brake | brake later 3=hold off the brake | more speed 1=more speed in the middle | more speed 2=let it roll | more speed 3=carry more speed
-  | throttle earlier 1=throttle sooner | throttle earlier 2=earlier on the throttle | throttle earlier 3=back on it sooner
+  | throttle earlier 1=earlier on the throttle | throttle earlier 2=throttle sooner | throttle earlier 3=back on it sooner
   | keep down 1=stay on it until the brake | keep down 2=no lift before the brake | keep down 3=foot down until the brake

@@ -90,13 +90,6 @@ public abstract class Speaker
     private protected abstract string About(string words, double value, bool feminine, bool countable);
     /// <summary>"Two laps ago" from "two laps".</summary>
     private protected abstract string Ago(string words);
-    /// <summary>The name of a corner in a language that has another article: "Carousel" for "The Carousel". And "the 90" of the one is "curva 90" to the other.</summary>
-    private protected static string WithoutThe(string name)
-    {
-        var own = name.Length > 4 && name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
-        return own is [>= '0' and <= '9', ..] ? "curva " + own : own;
-    }
-
     /// <summary>For the end of a sentence with an old value.</summary>
     public abstract string MeasuredAgo(string ago);
     /// <summary>For the end of a sentence that would otherwise sell a forecast as a fact.</summary>
@@ -153,7 +146,6 @@ public abstract class Speaker
             FactKind.LapNumber => $"{Lap.One} {Number((long)value)}",
             FactKind.Place => Place((int)value),
             FactKind.Places => Count((long)value, Position),
-            FactKind.Litres when value < 2 && Meaning.IsToSave(fact.Path) => Halves(value, Litre),
             FactKind.Litres => Amount(value, Meaning.IsImperial(fact.Path) ? Gallon : Litre, Meaning.RoundingOf(fact.Path)),
             FactKind.LitresPerLap => $"{Decimal(value, 2, Meaning.IsImperial(fact.Path) ? Gallon : Litre)} {PerLap}",
             FactKind.Celsius or FactKind.Angle => Decimal(value, 1, Degree),
@@ -291,14 +283,6 @@ public abstract class Speaker
 
     /// <summary>A whole number where it is large, one decimal where it is small.</summary>
     private string Amount(double value, Noun noun, Rounding rounding) => value >= 10 ? Count(Round(value, rounding), noun) : Decimal(value, 1, noun);
-
-    /// <summary>"Half a litre", "a litre and a half", never too little: nobody can save "zero point two litres" with his foot.</summary>
-    private string Halves(double value, Noun noun) => Round(value * 2, Rounding.Up) switch
-    {
-        <= 1 => Half(noun),
-        var halves when halves % 2 == 0 => Count(halves / 2, noun),
-        var halves => AndHalf(halves / 2, noun),
-    };
 
     private protected string Count(long value, Noun noun) => $"{Number(value, noun.Feminine ? Form.Feminine : Form.Masculine)} {(value == 1 ? noun.One : noun.Many)}";
 

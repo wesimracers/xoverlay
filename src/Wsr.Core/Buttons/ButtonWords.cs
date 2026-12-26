@@ -9,7 +9,7 @@ public readonly record struct AppJob(AppCommand Command, string Group, string Ti
 public static class ButtonWords
 {
     private static readonly (string Id, string Title)[] Questions =
-        [("update", "how am I doing?"), ("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage"),
+        [("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage"),
         ("losing-time", "where am I losing time?"), ("target", "target lap"), ("what-was-that", "what was that?"), ("what-did-i-miss", "what did I miss?")];
 
     /// <summary>What a question or an order is about: "gap ahead" for "gap-ahead". A topic without words of its own keeps its name.</summary>

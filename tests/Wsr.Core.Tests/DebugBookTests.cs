@@ -1,5 +1,3 @@
-using System.IO.Compression;
-using System.Text;
 using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Doctor;
@@ -115,90 +113,6 @@ public sealed class DebugBookTests : WithFolder
         Assert.InRange(news, 35, 45);
         Assert.Equal((sim, game.Reader.Info.Track.Name, 6), (played.Reader.Sim, played.Reader.Info.Track.Name, frame.CarCount));
         Assert.Equal(game.Frame.SessionTime, frame.SessionTime, 0.6);
-    }
-
-    /// <summary>LMU writes what people say to each other between its contacts and penalties, and what is not covered by a new text stays there.</summary>
-    [Fact]
-    public void Of_the_chat_in_the_memory_of_LMU_nothing_is_kept_and_the_contacts_around_it_are()
-    {
-        var (book, game, race, truth) = (Book(), new FakeGame(Sim.LeMansUltimate) { Track = "Mills Metropark" }, new RaceSimulator(DemoScript.Dry with { Sim = Sim.LeMansUltimate, Field = [(DemoScript.Gt3, 6)], Player = 0 }), new Frame());
-        book.Set(true, 5000);
-        for (var row = 0; row < 600; row++)
-        {
-            var hit = $"<Incident et=\"{row / 20.0}\">{game.Cars.FirstOrDefault()?.Driver}(90) reported contact (1250.40) with Immovable</Incident>\n";
-            game.Text = (row / 20 % 4) switch
-            {
-                0 => $"{hit}<ChatMessage et=\"{row / 20.0}\">Somebody: whisper {new string('x', row / 2)} whisper</ChatMessage>\n{hit}", 1 => hit, 2 => $"whisper</ChatMessage>\n{hit}<ChatMessage et=\"1\">Somebody: whis", _ => "",
-            };
-            game.Follow(race, 1 / 20.0, truth, timing: row % 4 == 0);
-            _clock.Advance(1 / 20.0);
-            book.Look(game.Reader, game.Reader.Read(game.Frame) == ReadResult.Fresh);
-        }
-        End(book);
-        var file = Assert.Single(Looks(OnlyFolder));
-        var memory = Encoding.Latin1.GetString(Unpacked(file));
-        Assert.DoesNotContain("whis", memory, StringComparison.Ordinal);
-        Assert.DoesNotContain("Somebody", memory, StringComparison.Ordinal);
-        using var played = new LookStage(file, NoCars.Instance);
-        var (frame, contacts) = (new Frame(), 0);
-        while (played.Next())
-            if (played.Reader.Read(frame) == ReadResult.Fresh) contacts += frame.ReportCount;
-        Assert.True(contacts > 5, $"{contacts} contacts");
-    }
-
-    /// <summary>Every line stands in the memory for one update, a fifth of a second, and the book looks twice a second: of five lines it would have three never seen.</summary>
-    [Fact]
-    public void Every_contact_that_LMU_has_told_is_in_the_file()
-    {
-        var (book, game, race, truth) = (Book(), new FakeGame(Sim.LeMansUltimate) { Track = "Mills Metropark" }, new RaceSimulator(DemoScript.Dry with { Sim = Sim.LeMansUltimate, Field = [(DemoScript.Gt3, 6)], Player = 0 }), new Frame());
-        book.Set(true, 5000);
-        var (told, kept) = (new List<int>(), new List<int>());
-        for (var update = 0; update < 1000; update++)
-        {
-            // The file begins when the book has waited for the name of the session.
-            var car = update > 60 && update % 7 is 0 or 1 ? game.Cars[update % 6] : null;
-            game.Text = car is null ? "" : $"<Incident et=\"{update * 2}\">{car.Driver}({car.Slot}) reported contact (1250.40) with Immovable</Incident>\n";
-            for (var row = 0; row < 4; row++)
-            {
-                game.Follow(race, 1 / 20.0, truth, timing: row == 0);
-                _clock.Advance(1 / 20.0);
-                var result = game.Reader.Read(game.Frame);
-                if (result == ReadResult.Fresh) told.AddRange(Contacts(game.Frame));
-                book.Look(game.Reader, result == ReadResult.Fresh);
-            }
-        }
-        End(book);
-        using var played = new LookStage(Assert.Single(Looks(OnlyFolder)), NoCars.Instance);
-        var frame = new Frame();
-        while (played.Next())
-            if (played.Reader.Read(frame) == ReadResult.Fresh) kept.AddRange(Contacts(frame));
-        Assert.True(told.Count > 250, $"{told.Count} contacts");
-        Assert.Equal(told, kept);
-
-        static IEnumerable<int> Contacts(Frame frame) => frame.Reports.Take(frame.ReportCount).Select(report => report.Car).ToArray();
-    }
-
-    [Theory]
-    [InlineData("<Score a>x</Score>\n<ChatMessage et=\"1\">A: b</ChatMessage>\n<Sector>y</Sector>\n", "<Score a>x</Score>\n?\n<Sector>y</Sector>\n")]
-    [InlineData("<Score a>x</Score>\n<Chat>A: 1 > 2</Chat>", "<Score a>x</Score>\n?")]
-    [InlineData("<Score a>x</Score>\n<ChatMessage et=\"1\">cut off he", "<Score a>x</Score>\n?")]
-    [InlineData("rest of it</ChatMessage>\n<Score a>x</Score>\n", "?\n<Score a>x</Score>\n")]
-    [InlineData("<Score a>x</Score>\0left over</ChatMessage>\n\0\0", "<Score a>x</Score>\0?\n\0\0")]
-    [InlineData("\0\u0003\0Chatterley\0<Incident>Chatterley(1) hit</Incident>\n", "\0\u0003\0Chatterley\0<Incident>Chatterley(1) hit</Incident>\n")]
-    public void A_line_of_the_chat_goes_as_a_whole_and_nothing_else_does(string memory, string left)
-    {
-        var bytes = Encoding.UTF8.GetBytes(memory);
-        GameLook.LeaveOutChat(bytes);
-        Assert.Equal(memory.Length, bytes.Length);
-        Assert.Equal(left, System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(bytes), " {3,}", "?"));
-    }
-
-    private static byte[] Unpacked(string file)
-    {
-        using var zip = new GZipStream(File.OpenRead(file), CompressionMode.Decompress);
-        using var all = new MemoryStream();
-        zip.CopyTo(all);
-        return all.ToArray();
     }
 
     /// <summary>The first look at the memory of this game is larger than what is handed over at once, and who drives where is told a moment after the first numbers.</summary>
@@ -330,15 +244,17 @@ public sealed class DebugBookTests : WithFolder
     [Fact]
     public void Every_session_has_a_folder_that_says_what_it_is()
     {
-        var (evening, screen) = (new IRacingEvening(), "qualifying");
-        var book = new DebugBook(Root, RunAtOnce.Instance, _clock) { Free = _ => _free, Version = "1.3.4.2+3f2a1bc", Engineer = () => $"Engineer: Normal, and it is {screen}." };
+        var (book, evening, screen) = (Book(), new IRacingEvening(), "qualifying");
         // The overlays are painted after the book has seen a picture: what stands on the screen is that of the one before.
         void Paint() => screen = evening.Frame.SessionIndex == 1 ? "the race" : "qualifying";
         book.Set(true, 5000);
         Drive(book, evening, 12.5, shown: () => Screen(screen), each: Paint);
         book.Say("YOU", "How is my fuel?", "question fuel, voice/001_180012.wav");
         book.Say("HE", "Fuel for\ntwelve laps.");
-        GoToTheRace(evening);
+        // Qualifying is over, the race begins.
+        evening.Info = evening.Info with { Sessions = [evening.Info.Sessions[0] with { Index = 0, Kind = SessionKind.Qualifying }, evening.Info.Sessions[0] with { Index = 1 }] };
+        evening.Also = game => (_, _) = (Set(game, "SessionNum", 1), Set(game, "SessionUniqueID", 2));
+        evening.Game.WriteText(evening.Text(session: 1));
         Drive(book, evening, 15, shown: () => Screen(screen), each: Paint);
         End(book);
 
@@ -346,25 +262,17 @@ public sealed class DebugBookTests : WithFolder
         Assert.All(Folders, name => Assert.Matches("^261224-1[89]\\d{4}_demo-park-full_demo-prototype_race$", name));
         var (first, second) = (Path.Combine(Root, Folders[0]), Path.Combine(Root, Folders[1]));
         Assert.Contains("iRacing 2026.12.16.02, Demo Park Full, Demo Prototype, Race", File.ReadAllText(Path.Combine(first, "read-me.txt")), StringComparison.Ordinal);
-        Assert.StartsWith("wesimracers 1.3.4.2+3f2a1bc has written this from 24 December 2026, 18:00:00 on", File.ReadAllText(Path.Combine(first, "read-me.txt")), StringComparison.Ordinal);
-        Assert.Contains("Engineer: Normal, and it is qualifying.", File.ReadAllLines(Path.Combine(first, "read-me.txt")));
         Assert.Equal(["18:00:12  lap 0    YOU        How is my fuel?  [question fuel, voice/001_180012.wav]", "18:00:12  lap 0    HE         Fuel for / twelve laps."], File.ReadAllLines(Path.Combine(first, "talk.txt")));
         Assert.Equal(["18:00:01", "[relative]", "  qualifying | +1.2", "[fuel]", "  FUEL", ""], File.ReadAllLines(Path.Combine(first, "overlays.txt")));
         Assert.Equal(["[relative]", "  the race | +1.2", "[fuel]", "  FUEL", ""], File.ReadAllLines(Path.Combine(second, "overlays.txt"))[1..]);
         Assert.True(Looks(first).Length == 1 && Looks(second).Length == 1);
         Assert.InRange(LooksIn(Looks(second)[0]), 200, 320);
-    }
 
-    /// <summary>Qualifying is over, the race begins.</summary>
-    private static void GoToTheRace(IRacingEvening evening)
-    {
-        evening.Info = evening.Info with { Sessions = [evening.Info.Sessions[0] with { Index = 0, Kind = SessionKind.Qualifying }, evening.Info.Sessions[0] with { Index = 1 }] };
-        evening.Also = game =>
+        static int Set(FakeIRacing game, string name, int value)
         {
-            game.Set("SessionNum", 1);
-            game.Set("SessionUniqueID", 2);
-        };
-        evening.Game.WriteText(evening.Text(session: 1));
+            game.Set(name, value);
+            return value;
+        }
     }
 
     [Fact]
@@ -375,51 +283,6 @@ public sealed class DebugBookTests : WithFolder
         Drive(book, evening, 60, 0.1, shown: () => Screen("12"));
         book.Set(false, 5000);
         Assert.Single(File.ReadAllLines(Path.Combine(OnlyFolder, "overlays.txt")), line => line.Length == 8 && line[2] == ':');
-    }
-
-    /// <summary>The clock on one of them changes all the time, but in a list without it nobody could tell "they were gone" from "nothing has changed".</summary>
-    [Fact]
-    public void When_the_overlays_go_away_that_is_there_too()
-    {
-        var (book, evening, isThere) = (Book(), new IRacingEvening(), false);
-        book.Set(true, 5000);
-        for (var part = 0; part < 4; part++, isThere = !isThere) Drive(book, evening, 11, 0.1, shown: () => isThere ? Screen("12") : []);
-        book.Set(false, 5000);
-        Assert.Equal(["[relative]", "(no overlay was to be seen)", "[relative]"], File.ReadAllLines(Path.Combine(OnlyFolder, "overlays.txt")).Where(line => line.StartsWith("[rel", StringComparison.Ordinal) || line.StartsWith('(')));
-    }
-
-    /// <summary>The overlays follow the picture, and the game does not say which session it shows.</summary>
-    [Fact]
-    public void Beside_a_saved_replay_the_texts_on_the_screen_are_kept_too()
-    {
-        var (book, evening) = (Book(), new IRacingEvening());
-        book.Set(true, 5000);
-        Replay(400, 0.05);
-        Assert.EndsWith("_iracing", OnlyFolder, StringComparison.Ordinal);
-        Assert.Equal(["18:00:10", "18:00:15"], TimesIn(OnlyFolder));
-
-        // He has driven, and watches one again for longer than anybody would still talk about his race.
-        Drive(book, evening, 5);
-        Replay(1000, 1);
-        End(book);
-        Assert.Equal(["iracing", "race", "iracing"], Folders.Select(name => name[(name.LastIndexOf('_') + 1)..]));
-        Assert.InRange(TimesIn(Path.Combine(Root, Folders[2])).Length, 60, 90);
-
-        void Replay(int rows, double step)
-        {
-            var (race, frame) = (new RaceState(NoKnowledge.Instance), new Frame());
-            for (var row = 0; row < rows; row++)
-            {
-                evening.Step(step);
-                _clock.Advance(step);
-                (frame.SessionTime, frame.Clock) = (row, evening.Race.Now);
-                race.Update(frame, RaceInfo.Empty);
-                book.Look(evening.Reader, hasNews: true);
-                book.Follow(race, () => Screen($"row {row}"));
-            }
-        }
-
-        static string[] TimesIn(string folder) => [.. File.ReadAllLines(Path.Combine(folder, "overlays.txt")).Where(line => line.Length == 8 && line[2] == ':')];
     }
 
     /// <summary>He sits before his page and tries whether he is heard.</summary>
@@ -481,60 +344,6 @@ public sealed class DebugBookTests : WithFolder
         Assert.Equal((Path.Combine(_folder, "recordings", "261224-180000_demo.wsr"), Path.Combine(OnlyFolder, "261224-180000_demo.wsr")), Assert.Single(linked));
     }
 
-    /// <summary>In the diary of the app something stands every now and then. For that alone nobody wants a folder after every session.</summary>
-    [Fact]
-    public void Long_after_a_session_a_line_of_the_log_waits_for_the_next_one()
-    {
-        var (book, evening) = (Book(), new IRacingEvening());
-        book.Set(true, 5000);
-        Drive(book, evening, 5);
-        book.Look(null, hasNews: false);
-        for (var hour = 0; hour < 3; hour++)
-        {
-            _clock.Advance(3600);
-            Log.Info($"nobody has driven for {hour + 1} hours");
-        }
-        Assert.Single(Folders);
-        GoToTheRace(evening);
-        Drive(book, evening, 5);
-        book.Set(false, 5000);
-        Assert.Equal(["race", "race"], Folders.Select(name => name[(name.LastIndexOf('_') + 1)..]));
-        Assert.Contains("nobody has driven for 1 hours", File.ReadAllText(Path.Combine(Root, Folders[1], "log.txt")), StringComparison.Ordinal);
-    }
-
-    /// <summary>At the end of summer time, in the middle of a long race: what lay in the file of the same name an hour before was half an hour of the game.</summary>
-    [Fact]
-    public void When_the_clock_of_the_PC_goes_back_what_was_written_before_stays()
-    {
-        var (time, evening) = (new SetBack(_clock), new IRacingEvening());
-        var book = new DebugBook(Root, RunAtOnce.Instance, time) { Free = _ => _free };
-        book.Set(true, 5000);
-        Drive(book, evening, 5);
-        for (var half = 1; half < 4; half++)
-        {
-            Drive(book, evening, 1790, 2);
-            if (half == 2) time.By = TimeSpan.FromHours(1);
-            // One file ends and the next one begins with all the rows that a real game has: so the second is the same.
-            Drive(book, evening, 10);
-        }
-        book.Say("HE", "Last lap.");
-        End(book);
-        var looks = Looks(OnlyFolder);
-        Assert.Equal(["game-180000-2.look", "game-180000.look", "game-183000-2.look", "game-183000.look"], looks.Select(Path.GetFileName));
-        Assert.All(looks[..2], file => Assert.InRange(LooksIn(file), 900, 1200));
-        Assert.StartsWith("18:30:0", Assert.Single(File.ReadAllLines(Path.Combine(OnlyFolder, "talk.txt"))), StringComparison.Ordinal);
-    }
-
-    /// <summary>The clock on the wall. That of the PC itself goes on as it is.</summary>
-    private sealed class SetBack(FakeTime time) : TimeProvider
-    {
-        public TimeSpan By { get; set; }
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-        public override long TimestampFrequency => time.TimestampFrequency;
-        public override long GetTimestamp() => time.GetTimestamp();
-        public override DateTimeOffset GetUtcNow() => time.GetUtcNow() - By;
-    }
-
     // ---- the room on the disk ----
 
     [Fact]
@@ -554,8 +363,7 @@ public sealed class DebugBookTests : WithFolder
         book.Say("HE", "Last lap.");
         var folder = OnlyFolder;
         Assert.InRange(Size(), 1, 1 << 20);
-        // Of two hours half an hour is left: "an hour takes half a megabyte" would be a wrong number.
-        Assert.Equal((true, 0), (book.State.Bytes is > 0 and <= 1 << 20, book.State.PerHour));
+        Assert.InRange(book.State.Bytes, 1, 1 << 20);
         var looks = Looks(folder);
         Assert.InRange(looks.Length, 2, 4);
         // The first half hour has gone, and what is left can be read, up to now.
@@ -627,28 +435,7 @@ public sealed class DebugBookTests : WithFolder
         var (frame, news) = (new Frame(), 0);
         while (played.Next())
             if (played.Reader.Read(frame) == ReadResult.Fresh) news++;
-        // It looks after its file once a minute, and with every line that it writes: one of the log, where other tests write too, and nothing of these ninety seconds is lost.
-        Assert.InRange(news, 500, 1810);
-    }
-
-    /// <summary>With every line of the talk it is seen that the folder has gone, and then the game's own data need a new file too.</summary>
-    [Fact]
-    public void When_the_folder_goes_the_game_is_kept_again_within_seconds()
-    {
-        var (book, evening) = (Book(), new IRacingEvening());
-        book.Set(true, 5000);
-        Drive(book, evening, 62);
-        Directory.Delete(Root, recursive: true);
-        var gone = evening.Frame.SessionTime;
-        book.Say("HE", "Last lap.");
-        Drive(book, evening, 20);
-        book.Set(false, 5000);
-        using var played = new LookStage(Assert.Single(Looks(OnlyFolder)), NoCars.Instance);
-        var frame = new Frame();
-        while (played.Next() && played.Reader.Read(frame) != ReadResult.Fresh)
-        {
-        }
-        Assert.InRange(frame.SessionTime - gone, 0, 11);
+        Assert.InRange(news, 500, 1700);
     }
 
     [Fact]

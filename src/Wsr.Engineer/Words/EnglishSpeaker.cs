@@ -67,18 +67,10 @@ internal sealed class EnglishSpeaker() : Speaker(Language.English)
     public override string Named(Place place) => place switch
     {
         { Kind: PlaceKind.StraightAfterTurn } => "straight after " + Named(place with { Kind = PlaceKind.Turn }),
-        { Kind: PlaceKind.FirstCorner } => "the first corner", { Kind: PlaceKind.LastCorner } => "the last corner",
-        { Name.Length: > 0 } => WithThe(place.Name),
+        { Name.Length: > 0 } => place.Name,
         { Turn: > 0 } => "turn " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} percent of the lap",
     };
-
-    /// <summary>"The Hairpin", "the Outer Loop", "the ninety", but "Eau Rouge" and "Mulsanne Corner".</summary>
-    private static string WithThe(string name)
-    {
-        var words = name.ToLowerInvariant().Split(' ');
-        return words[0] == "the" ? "the" + name[3..] : words[0] is "first" or "second" or "last" || Lexicon.For(Language.English)["plural-place"].Contains(words[^1]) ? "the " + name : name;
-    }
 
     private protected override string About(string words, double value, bool feminine, bool countable) => "about " + words;
 

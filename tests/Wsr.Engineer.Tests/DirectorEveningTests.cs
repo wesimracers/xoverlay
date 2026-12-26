@@ -14,20 +14,16 @@ public sealed class DirectorEveningTests
 {
     private const string Table =
         """
-         2 after T3   P four now, three places up.
-         3 after T4   P five. One place down.
-         4 after T6   That's P seven now, down two places.
          4 after T9   Many make mistakes in turn eleven today.
-         6 after T6   P eight. One place down.
          7 after T1   Stop any time from lap eight to lap twelve.
-         8 after T3   Your best, thirty-four two.
-         8 after T6   P seven. One place up.
-         9 after T1   Car ahead, four point one.
+         7 after T4   Thirty-six one.
+         7 after T11  Next car ahead, four seconds.
+         8 after T3   Thirty-four two, four tenths better.
+         9 after T1   Car ahead still four point one.
          9 after T6   Push. The car behind is a threat.
-        10 after T1   One point two behind, you pull away.
-        11 after T1   Car ahead two point eight, you're closing.
-        11 after T4   Thirty-three litres and slicks. Press confirm.
-        11 after T6   Your best, thirty-four flat.
+        10 after T9   Car behind drops back, two point one.
+        11 after T1   Thirty-three litres and slicks. Press confirm.
+        11 after T4   Car ahead, four point two.
         12 after T3   Fuel for this lap only. Box.
         12 after T9   Fuel for this lap only. Box.
         12 after T11  Three.
@@ -38,15 +34,18 @@ public sealed class DirectorEveningTests
         13 after T1   Out in P fourteen.
         13 after T6   You lost eight seconds waiting at the box.
         14 after T1   Car behind is back out, four point eight.
-        15 after T1   That's P eleven, up three places.
+        14 after T4   Car ahead, two point two.
+        15 after T1   You're P eleven now, one place up.
         15 after T6   Low grip from the straight after turn six.
         16 after T1   Car behind is back out, a tenth.
-        18 after T3   Next car behind, four seconds.
+        16 after T11  Car behind, one point nine.
+        18 after T3   Thirty-five five.
+        18 after T11  Next car behind, four seconds.
         19 after T1   We have a penalty: black flag.
-        20 after T1   Next one ahead, one point four.
+        19 after T6   Turn seven, more speed in the middle.
+        20 after T1   One point four ahead, you're closing.
         20 after T6   Black flag. Box this lap.
         21 after T1   Penalty served. Back to your pace.
-        22 after T3   That's P twelve now.
         23 after T1   Last lap. Bring it home.
         24 after T11  That's the flag. We finish P twelve.
         24 after T1   Fifty seconds behind the winner. Pace cost you the most, thirty-nine seconds.

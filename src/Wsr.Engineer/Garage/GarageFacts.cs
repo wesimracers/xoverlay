@@ -17,9 +17,8 @@ internal static class GarageFacts
     /// <summary>"soften the front bar". Without a direction that is known for sure: only the setting.</summary>
     public static FactSheet Change(this FactSheet sheet, string key, SettingChange change) => sheet.Change(key, IdOf(change), WayOf(change));
 
-    /// <summary>A screw is turned for the ride height it carries: that is what the driver wants to know. And what the garage of his car calls a third spring he does not find as a heave spring.</summary>
-    private static string IdOf(SettingChange change) => change.Until.Height.Length > 0 ? change.Until.Height
-        : change.Name.Contains(" third ", StringComparison.Ordinal) ? change.SettingId.Replace("-heave-", "-third-", StringComparison.Ordinal) : change.SettingId;
+    /// <summary>A screw is turned for the ride height it carries: that is what the driver wants to know.</summary>
+    private static string IdOf(SettingChange change) => change.Until.Height.Length > 0 ? change.Until.Height : change.SettingId;
 
     private static string WayOf(SettingChange change)
     {
@@ -34,37 +33,10 @@ internal static class GarageFacts
         if (toDo is not [var main, ..]) return sheet;
         sheet.Change("change", main);
         if (toDo.Count > 1) sheet.Word("rest", "yes");
-        if (main.Until is { Height.Length: > 0, Number: var number })
-        {
-            // The garage only shows the height. What can be turned there is the screw.
-            sheet.Change("with", main.SettingId, "");
-            return float.IsNaN(number) ? sheet : sheet.Setting("shows", Plain(number.ToString("0.##", CultureInfo.InvariantCulture)));
-        }
+        if (main.Until.Height.Length > 0) return sheet.Setting("shows", Plain(main.Until.Number.ToString("0.##", CultureInfo.InvariantCulture)));
         if (NumberIn(main.From) is { } from && NumberIn(main.To) is { } to && from != to) sheet.Setting("from", from).Setting("to", to);
         return sheet;
     }
-
-    /// <summary>One change and how far: in clicks, up to a ride height, or from one number to another. Without any of them only the way, and the value is on the screen.</summary>
-    public static FactSheet HowFar(this FactSheet sheet, SettingChange change)
-    {
-        // What takes more clicks is read off the screen.
-        const float most = 9;
-        const string about = "about ";
-        if (change.Until.Height.Length > 0) return sheet.ToDo([change]);
-        sheet.Change("change", change);
-        if (MathF.Abs(change.Steps) is >= 1 and <= most and var clicks) return sheet.Add("clicks", clicks, FactKind.Count);
-        var isAbout = change.To.StartsWith(about, StringComparison.Ordinal);
-        return NumberIn(change.From) is { } from && NumberIn(isAbout ? change.To[about.Length..] : change.To) is { } to && from != to ? sheet.Setting("from", from).Setting(isAbout ? "about" : "to", to) : sheet;
-    }
-
-    /// <summary>A dial in the cockpit: from the number that he reads there to the one it should be. Without numbers one click.</summary>
-    public static FactSheet Dial(this FactSheet sheet, DialTurn turn)
-    {
-        sheet.Change("change", turn.Change);
-        return float.IsNaN(turn.To) ? sheet.Add("clicks", 1, FactKind.Count) : sheet.Setting("from", OnTheDial(turn.From)).Setting("to", OnTheDial(turn.To));
-    }
-
-    public static string OnTheDial(float number) => Plain(number.ToString("0.##", CultureInfo.InvariantCulture));
 
     /// <summary>The number of a value on the garage screen without its unit, which stands on the card: "52" of "52.0 mm", "2.5" of "-2.5 deg". Null for "Soft" and "about 180 N/mm".</summary>
     private static string? NumberIn(string value)

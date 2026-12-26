@@ -2934,3 +2934,118 @@ q es-419 ¿Quiénes faltan por parar?
 q pt-PT Como está a chuva?
 + pt-PT Está a piorar por agora: a pista fica cada vez mais molhada. Deve durar uns 25 minutos.
 - pt-PT Está a melhorar, a pista está a secar.
+# What it is all about, and what comes later.
+[first-words] G2 |
+q en  Alright mate, what's the story?
+q pt  E aí parceiro, qual é a boa?
++ en  You've got one target and one problem. The target's García, a second ahead and slower than you. The problem's the points, 22 of them, so no more grass.
++ pt-BR Você tem um alvo e um problema. O alvo é o García, um segundo na frente e mais lento que você. O problema são os pontos, 22 já, então chega de grama.
+- en  The target's García, six seconds ahead.
+- pt-BR O alvo é o García, seis segundos na frente.
+[is-it-me] G2 |
+q en  Is it me or is the car slow?
+q pt  Sou eu ou o carro que é lento?
++ en  It's fine. Four cars from your group do 51.3 with the same machinery, you do 51.5, and your best is a 1:51.2. What's missing to the front is in the fast corners, and that's you and me, not the car.
++ pt-BR O carro tá bom. Tem gente virando 51,3 com ele, você vira 51,5, e a sua melhor é 1:51,2. O que falta pra frente tá nas curvas rápidas, e isso é a gente, não o carro.
+- en  It's fine, your best is a 1:49.0.
+- pt-BR A sua melhor é 1:49,0.
+[five-more] G2 |
+q en  Five more laps like that and then?
+q pt  Mais cinco voltas assim e aí?
++ en  Then you're P10 or P9 and sitting behind Müller, with 12 laps of fuel left. From there it gets harder, because Tanaka's group does your times.
++ pt-BR Aí você é P10 ou P9, atrás do Müller, com combustível pra mais 12 voltas. Dali em diante fica mais difícil, porque o grupo do Tanaka vira igual a você.
+[check-math] G2 |
+q en  Does 104 litres really last to the end?
+q pt  104 litros dão mesmo até o fim?
++ en  34 laps at 3 litres is 102, and from lap 32 there are 33 to go. So yes, with a lap in your pocket.
++ pt-BR 34 voltas a 3 litros dão 102, e da volta 32 faltam 33. Então dá, com uma volta de sobra.
+[pit-entry] G2 |
+q en  Anything special about the pit entry?
+q pt  Alguma coisa especial na entrada do box?
++ en  79 in the lane, not one more. Brake before the line in a straight line, second gear, limiter on early. Two tenths of caution cost nothing, a penalty costs 25 seconds.
++ pt-BR 79 no pit lane, nem um a mais. Freia antes da linha, reto, segunda marcha, limitador cedo. Dois décimos de cautela não custam nada, uma punição custa 25 segundos.
+- en  100 in the lane.
+[garcia-defends] G2 |
+q en  He keeps closing the door!
+q pt  Ele fica fechando a porta!
++ en  Then he's off his line and even slower. Fake to the inside once, brake on the outside, and cut back to the apex. He'll do it wrong within two laps.
++ pt-BR Então ele sai da linha e fica ainda mais lento. Finge por dentro uma vez, freia por fora e corta pro ápice. Em duas voltas ele erra.
+[h1-numbers] H1 |
+q en  Quick numbers.
+q pt  Números rápidos.
++ en  Lap 7 of 17, P7, 1.7 to the front, 1.2 to the back, fuel for 13.
++ pt-BR Volta 7 de 17, P7, 1,7 pra frente, 1,2 pra trás, combustível pra 13.
+- en  Lap 7 of 17, P7, 3.7 to the front, 1.2 to the back, fuel for 13.
+- pt-BR Volta 7 de 17, P5, 1,7 pra frente, 1,2 pra trás.
+[h1-who-slower] H1 |
+q en  Is there anybody slower than me here?
+q pt  Tem alguém mais lento que eu aqui?
++ en  On paper nobody around you. Keller and Žukov do 1:51.1 and 1:51.2, you do 1:51.0. That's a train, and it's decided by mistakes.
++ pt-BR No papel ninguém à sua volta. O Keller e o Žukov viram 1:51,1 e 1:51,2, você 1:51,0. É um trem, e quem decide são os erros.
+[l1-tactic] L1 |
+q en  Can I gain something with the rain?
+q pt  Dá pra ganhar algo com a chuva?
++ en  Yes, by being on the right tyre one lap before everybody else. Watch Larsen: when he loses 3 seconds a lap, the wets are due. You've energy for almost 7 laps, so you have to come in around then anyway.
++ pt-BR Dá, colocando o pneu certo uma volta antes de todo mundo. Olha o Larsen: quando ele perder 3 segundos por volta, é hora do pneu de chuva. Você tem energia pra quase 7 voltas, então entra perto disso de qualquer jeito.
+- en  Yes. You've energy for 20 laps, so take your time.
+- pt-BR Você tem energia pra 20 voltas, fica tranquilo.
+[l2-honest] L2 |
+q en  How bad is it?
+q pt  É muito ruim?
++ en  P8 with a drive-through to come, so P10 in two laps and about 20 seconds behind Keller. But it's lap 14 of 80, and you've got the pace of the guys in front.
++ pt-BR P8 com um drive-through pela frente, então P10 daqui a duas voltas, uns 20 segundos atrás do Keller. Mas é a volta 14 de 80, e você tem o ritmo dos caras da frente.
+- en  It's lap 60 of 80 already.
+[n1-boxes] N1 |
+q en  When Tanaka comes out, where is he?
+q pt  Quando o Tanaka sair, onde ele volta?
++ en  About 50 seconds behind you, so out of your way until you stop yourself. Then it's close: he's four tenths a lap quicker and has fresh tyres.
++ pt-BR Uns 50 segundos atrás de você, então sai do seu caminho até você parar. Aí fica apertado: ele é quatro décimos por volta mais rápido e tem pneu novo.
+- en  He's a second a lap slower than you, so forget him.
+[g3-both] G3 |
+q en  Fuel and tyres at the same time?
+q pt  Combustível e pneu juntos?
++ en  Yes, one stop for both: 80 litres and slicks, then you go to the flag. You've got 2 laps of fuel, so it has to happen by lap 21.
++ pt-BR Sim, uma parada pros dois: 80 litros e pneu liso, e aí vai até o fim. Você tem combustível pra 2 voltas, então tem que ser até a volta 21.
+- en  You've got 9 laps of fuel, so there's no hurry.
+- pt-BR Você tem combustível pra 9 voltas, sem pressa.
+[g4-tanaka] G4 |
+q en  Does Tanaka catch me on cold tyres?
+q pt  O Tanaka me pega com pneu frio?
++ en  No. 7.6 seconds and he's a second a lap slower. Even a bad out lap costs you three.
++ pt-BR Não. 7,6 segundos, e ele é um segundo por volta mais lento. Mesmo uma volta de saída ruim te custa três.
+- en  Yes, he's 2.6 seconds back.
+[g5-finish] G5 |
+q en  Where do we finish?
+q pt  Onde a gente termina?
++ en  P6 if you do it right, P7 if not. Nobody else can change anything about that: it's 14 seconds to Silva and 15 to Tanaka.
++ pt-BR P6 se você fizer direito, P7 se não. Ninguém mais muda nada: são 14 segundos pro Silva e 15 pro Tanaka.
+- en  P6 if you do it right. It's 5 seconds to Tanaka.
+[g1-panic] G1 |
+q en  Fuel light's on!
+q pt  Acendeu a luz do combustível!
++ en  I know, box this lap. 4.8 litres is one lap and a bit. 70 litres in, keep the wets, and you're out in P4.
++ pt-BR Eu sei, entra nesta volta. 4,8 litros é uma volta e pouco. 70 litros, fica com os pneus de chuva, e você volta em P4.
+- en  I know, stay out. You've got 4 laps left.
+[t1-setup] T1 |
+q en  What do I change for one quick lap?
+q pt  O que eu mudo pra uma volta rápida?
++ en  Nothing on the car, just the fuel: 70 litres are worth almost two seconds here. Take 60 of them out and you'll see what you can really do.
++ pt-BR Nada no carro, só o combustível: 70 litros valem quase dois segundos aqui. Tira 60 deles e você vai ver o que consegue de verdade.
+- en  Just the fuel: you've got 30 litres in there.
+[c1-boring] C1 |
+q en  I'm bored.
+q pt  Tô entediado.
++ en  Enjoy it, that doesn't happen often: leading by three laps with the fastest lap on top. If you need something to do, see if you beat your 1:49.9.
++ pt-BR Aproveita, isso é raro: liderando por três voltas e ainda com a volta mais rápida. Se quiser alguma coisa pra fazer, tenta bater o seu 1:49,9.
+[es-once] G2 |
+q es-ES Dime qué hago con García.
++ es-ES Espérale dos vueltas a ocho décimas, guarda las gomas y métesela en la 6. Es medio segundo por vuelta más lento, no hay prisa.
+- es-ES García va cuatro segundos por delante.
+[es-doce] H1 |
+q es-419 ¿Quién viene detrás?
++ es-419 Costa a 1,2, después Keller y Žukov, los tres en dos segundos. Ninguno es más rápido que tú.
+- es-419 Keller a 1,2, después Costa.
+[ptpt-oito] G2 |
+q pt-PT Como é que estou?
++ pt-PT És décimo primeiro, mas tens andamento de sétimo. O García está a 1,1 e é meio segundo por volta mais lento. Cuidado com os pontos, já tens 22.
+- pt-PT És nono.

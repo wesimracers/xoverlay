@@ -244,7 +244,6 @@ internal sealed class EngineerShift : IAsyncDisposable
         var note = EngineerCard.Empty with { Text = text, Clock = _with.Race.Clock };
         OnRaceThread(_ => _with.Screen.Card = note);
         _with.Tell(text);
-        _with.Book.Say("YOU", "(pressed a button for him)", text);
     }
 
     /// <summary>After this nothing is heard and nothing is open.</summary>
@@ -295,7 +294,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _with.Screen.Card = said with
         {
             Proof = proof, Proposal = proposal is null ? beside.Proposal : PitDesk.Describe(proposal.Order, race.Info.PlayerCar.TyreMarks, new Units(look.MetricUnits, look.Celsius)),
-            Steps = beside.Steps, Title = beside.Title, Keys = beside.Keys, Passage = beside.Passage, ByVoice = proposal is { ByVoice: true }, InCar = beside.InCar,
+            Steps = beside.Steps, Title = beside.Title, Keys = beside.Keys, Passage = beside.Passage,
         };
     }
 

@@ -248,9 +248,21 @@ public sealed partial class SentenceCheck
         if (WrongFor(read, at, index, view, near) is var (fact, isSure) && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
         {
             problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {(fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : fact.Value.ToString("0.###"))}."));
-            if (isSure && OtherEnd(read, at, index) is null) right.Add((item, fact));
+            if (isSure && OtherEnd(read, at, index) is null && SaysOfWhat(read, at)) right.Add((item, fact));
         }
         else if (support is not null) used.Add(new Use(support, item.Start, item.End, number.Limit));
+    }
+
+    /// <summary>
+    /// The clause says itself whom or what it means, or the one before it is "car ahead". "P3, eighteen seconds up the road" does not: whom that is about is only our
+    /// guess, and a sentence that is not said is better than one with a wrong number in it.
+    /// </summary>
+    private bool SaysOfWhat(Sentence read, int at)
+    {
+        var clause = read.Clauses[at].Items;
+        return FirstActor(clause) != Actor.Nobody || (_answers && _askedActor == Actor.Me) || Find(clause, "me") is not null || (SubjectsOf(clause) & ~Meaning.Who) != 0
+            || clause.Exists(item => _lexicon["gaps"].Contains(item.Word) || IsKind(item, FactKind.LapNumber))
+            || (at > 0 && !read.Clauses[at].Starts && (IsOnlyCar(read.Clauses[at - 1].Items) || Find(read.Clauses[at - 1].Items, "side-car") is not null));
     }
 
     /// <summary>The fact this number states wrongly, or null when it states none or is close enough.</summary>
@@ -262,7 +274,7 @@ public sealed partial class SentenceCheck
         // "Three to four seconds" stands where "four seconds" would.
         if (clause.FindIndex(item => item.Number is { } first && first == end) is >= 0 and var start && start < index) (clause, index) = ([.. clause[..start], .. clause[index..]], start);
         // "One slow lap from now and you're P9."
-        var isSupposed = IsSupposed(read, at, index) || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
+        var isSupposed = IsSupposed(read, at, index) || _asksLater && Find(clause, "by-now") is null || Find(clause, "wish") is not null || Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "to-come") is not null);
         // A lap time is no gap and no share of an hour.
         var isLap = number.Meanings is [{ Kind: FactKind.LapTime }, ..];
         // "Last lap, one forty-three two", "car behind, two point four" and "one stop, on lap 32" are one thing.
@@ -286,7 +298,6 @@ public sealed partial class SentenceCheck
             if (state.Words == "says.fuel" && SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.Litres) && item.Number is { } litres && !litres.Meanings.Any(meaning => Math.Abs(meaning.Value - _facts.ValueOf("fuel.left_l")) < 1.5)))) continue;
             if (state.Words == "says.gap")
             {
-                if (number.Bare && IsSomebody(read, clause[index].Start)) continue;
                 // "Two tenths up in sector one" is no gap.
                 if (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap) || Find(clause, "somewhere") is not null || Stands(clause, index, "relative")) continue;
                 if (GapBetween(read, at, clause, index, view) is { } apart) return float.IsNaN(apart) || IsClose(number, new Fact("", FactKind.Seconds, apart, "", Trust.Measured), state) || IsBetweenTwo() ? null : new Wrong(new Fact("gap between them", FactKind.Seconds, apart, "", Trust.Measured), false);
@@ -295,6 +306,8 @@ public sealed partial class SentenceCheck
             if (_asksWhatIf && (state.Words == "says.place" || (state.Words == "says.gap" && !(whose.IsHis && Find(clause, "states") is not null))) && Find(clause, "by-now") is null) continue;
             // "So you drop to the back, P14."
             if (state.Words == "says.place" && !whose.IsHis && Find(clause, "by-now") is null && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Any(part => SubjectsOf(part.Items).HasFlag(Subject.AfterStop))) continue;
+            // "So P10 in two laps, and twenty seconds behind Keller."
+            if (state.Words is "says.place" or "says.gap" && SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Append(read.Clauses[at]).Any(part => Find(part.Items, "in-laps") is not null)) continue;
             // "You fell from sixth to eleventh", and "third" when he has asked for the gear.
             // And "on pace you're a P7" is what he could be.
             if (state.Words == "says.place" && (Find(clause, "on-pace") is not null || (_asksGear && clause.Count <= 2) || (Stands(clause, index, "came-from") && clause.Skip(index + 1).Any(item => item.Number?.Can(FactKind.Place) == true)))) continue;
@@ -337,9 +350,6 @@ public sealed partial class SentenceCheck
                 _answers ? SentenceAround(read, at).TakeWhile(part => part != read.Clauses[at]).Aggregate(view.Own, (all, part) => all | SubjectsOf(part.Items)) : view.About);
         }
     }
-
-    /// <summary>"The four in front of him" are cars, and "the 164 behind you" is one. In "está a 6,1" the little word says how far.</summary>
-    private bool IsSomebody(Sentence read, int start) => IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
 
     private bool SaysTenths(Sentence read, int at) => SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number is { Bare: false } other && other.Meanings.Any(meaning => meaning.Kind == FactKind.Seconds && meaning.Value is > 0 and < 1)));
 

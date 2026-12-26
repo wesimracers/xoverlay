@@ -24,8 +24,7 @@ public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, IS
 /// <param name="Rule">The driver's own rule that is about to be broken.</param>
 /// <param name="Facts">What the race does not know: a setup test, a race that is over. Then the call rests on these alone.</param>
 /// <param name="Lap">The lap that has just ended, and the corner they work on.</param>
-/// <param name="Told">What he has heard last of it: seconds between him and this car, or his place.</param>
-public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null, float? Told = null);
+public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null);
 
 /// <summary>Everything the engineer knows, as sheets of facts. Runs on the race thread, well under a millisecond, and only when somebody asks.</summary>
 public static class RacePicture
@@ -36,12 +35,12 @@ public static class RacePicture
         The data come as JSON in blocks, all of them of this moment. A list is a table: "columns" once, then "rows"; "n" counts the rows, and for laps, turns and cars it is their number. null means not known.
         "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class. "field" is his class in its order, with the gap of everybody to him.
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
-        Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does, and "gap_lately" what has become of it in all where it goes up and down. "short" and "spare" count to the end of the race without another stop.
+        Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
         "stop" is what the strategist wants, from "from_lap" to "to_lap" is his window, "loss" is what a stop costs, "now_" what happens after a stop on this lap; "planned_stop" are all stops of that plan, "option" the other plans he has worked out, and "costs" what each of them loses against the best one. "net" places and gaps count all stops that everybody still has to make.
         "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
         "lap" are his last laps, "sector" his sectors beside the best ones. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
         "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does.
-        "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here. "last_race_here" is what you have written for today after the last race on this track: use it, and say what has become of it.
+        "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here.
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
         "fast_repair" says whether he still has one. "T5" is turn 5. "estimated" and "old" name the numbers that are not measured now. A block or name that is missing is not measured: when he asks for it say so, and what you would expect from what you know.
         """;

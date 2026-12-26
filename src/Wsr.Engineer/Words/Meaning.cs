@@ -129,13 +129,13 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "briefly", "again", "after", "this", "passed", "rhythm", "even", "within", "first", "whole", "just", "before", "less", "more", "same", "level", "slip", "wide", "lately",
+        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "again", "rhythm", "even", "within", "first", "level",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
     private static readonly FrozenDictionary<string, Claim> Proves = new Dictionary<string, Claim>
     {
-        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["gap since same"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
+        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
         ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
         ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining | Claim.RainsNow, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
@@ -218,9 +218,6 @@ internal static class Meaning
             : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor | Subject.Target)) != 0 ? Rounding.Down : Rounding.Nearest;
     }
 
-    /// <summary>Fuel that he shall save, in litres.</summary>
-    public static bool IsToSave(string path) => Of(path).HasFlag(Subject.Save) && !IsImperial(path);
-
     public static bool IsImperial(string path) => Parts(path) is [.., "gal" or "f" or "mph"] or [.., "gal", "per", "lap"];
 
     public static Counted CountedBy(string path)
@@ -239,8 +236,8 @@ internal static class Meaning
     /// <summary>"Turn five: you brake early" and not "in turn five".</summary>
     public static bool IsOnlyItsName(string path) => path == "tip.corner";
 
-    /// <summary>On every lap he hears "twenty-seven seven": the minute he knows, except the first time.</summary>
-    public static bool LeavesMinuteOut(string path, bool brief) => path == "lap.time" || (brief && path != "lap.whole_time");
+    /// <summary>On every lap he hears "twenty-seven seven": the minute he knows.</summary>
+    public static bool IsWithoutMinute(string path) => path == "lap.time";
 
     public static bool IsCarNumber(in Fact fact) => Parts(fact.Path)[^1] == "car" && fact.Text.Length > 0 && char.IsAsciiDigit(fact.Text[0]);
 
