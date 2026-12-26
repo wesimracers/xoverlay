@@ -188,10 +188,20 @@ public sealed class FirstRunPage : Page
         {
             if (Pressed(new Box(foot.X, y, ui.ButtonWidth("Back", -1), height), "Back", ButtonLook.Quiet)) _at--;
         }
-        else if (!_steps.Contains(Step.Import))
+        else
         {
-            ui.LinkAt(foot.X, y, height, "I used Overlay Manager or InputForge", out var clicked);
-            if (clicked) Choose(ui);
+            // Everything that this start asks about is in there.
+            var wide = ui.LinkAt(foot.X, y, height, "I have a backup", out var hasBackup);
+            if (hasBackup)
+            {
+                ui.GoTo = BackupPage.Name;
+                Close(app);
+            }
+            else if (!_steps.Contains(Step.Import))
+            {
+                ui.LinkAt(foot.X + wide + ui.Px(24), y, height, "I used Overlay Manager or InputForge", out var clicked);
+                if (clicked) Choose(ui);
+            }
         }
 
         // The second half of a double click would answer the next question, which nobody has read yet.

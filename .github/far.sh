@@ -1,3 +1,7 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -p:SourceRevisionId=aec672e051b17b106ffb0de014e5f878808a2e69 -o out/app 2>&1 | grep -E 'error|warn|->' | tail -8; test ${PIPESTATUS[0]} -eq 0; rm -f out/app/*.pdb; cat LICENSE src/Wsr.Core/Assets/Licences.txt > out/app/licences.txt; ls -la out/app; sha256sum out/app/wesimracers.exe; mkdir -p try; ./out/app/wesimracers.exe --check try > try/said.txt 2>&1; echo "check ended with $?"; head -c 2500 try/check.txt
+dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E 'error|rror.s.' | sort -u | head -5
+dotnet test tests/Wsr.App.Tests -c Release --no-build --logger 'console;verbosity=minimal' --filter 'FullyQualifiedName~BackupService' 2>&1 | tail -30
+dotnet test tests/Wsr.Core.Tests -c Release --logger 'console;verbosity=minimal' --filter 'FullyQualifiedName~Backup' 2>&1 | tail -30
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|warn|->' | tail -5
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/shuts-down.ps1 -App out/app/wesimracers.exe -Out ../end; echo "the script ended with $?"; rm -rf out/app

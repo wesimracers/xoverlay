@@ -23,5 +23,7 @@
     <ProjectReference Include="../Wsr.Core/Wsr.Core.csproj" />
     <ProjectReference Include="../Wsr.Engineer/Wsr.Engineer.csproj" />
     <InternalsVisibleTo Include="Wsr.App.Tests" />
+    <!-- For the backup into Google Drive, "id|secret". Google does not want it in public source, so only the release build has it. -->
+    <AssemblyMetadata Include="GoogleClient" Value="$(GoogleClient)" Condition="'$(GoogleClient)' != ''" />
   </ItemGroup>
 </Project>

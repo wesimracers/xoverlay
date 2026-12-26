@@ -1,0 +1,83 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Backup;
+
+/// <summary>A file that goes along.</summary>
+/// <param name="At">See <see cref="BackupFolder.At"/>.</param>
+/// <param name="Path">Below that folder, with "/" between its parts.</param>
+/// <param name="File">Where it lies on this PC.</param>
+/// <param name="IsLogin">It holds a login or a key: only locked.</param>
+public readonly record struct BackupItem(string At, string Path, string File, long Size, DateTime Written, bool IsLogin);
+
+/// <summary>What a program has on this PC.</summary>
+/// <param name="Unread">Folders that Windows does not let us read, and files that lie only in the cloud.</param>
+/// <param name="Print">Another one as soon as a file is new, gone, larger, smaller or written again.</param>
+public sealed record BackupFound(BackupProgram Program, IReadOnlyList<BackupItem> Files, int Unread, string Print)
+{
+    public long Size { get; } = Files.Sum(static file => file.Size);
+}
+
+/// <summary>Looks through the folders of a program. It only reads names, sizes and dates, so all of them together take less than a second.</summary>
+public static class BackupScan
+{
+    private const int MostFiles = 60_000, Deepest = 24;
+
+    /// <param name="extras">Ids of what else shall go along, see <see cref="BackupProgram.More"/>.</param>
+    public static BackupFound Look(BackupProgram program, IBackupPlaces places, IReadOnlyList<string> never, IReadOnlyCollection<string> extras, CancellationToken stop)
+    {
+        var (files, seen, unread) = (new List<BackupItem>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0);
+        var always = never.Select(static text => new PathPattern(text)).ToArray();
+        foreach (var folder in program.Folders.Concat(program.More.Where(more => extras.Contains(more.Id)).Select(static more => new BackupFolder { At = more.At, Take = more.Take })))
+        {
+            if (BackupList.Resolve(places, folder.At) is not { } root || !Directory.Exists(root)) continue;
+            var take = folder.Take.Select(static text => new PathPattern(text)).ToArray();
+            var leave = folder.Leave.Select(static text => new PathPattern(text)).Concat(always).ToArray();
+            var logins = folder.Logins.Select(static text => new PathPattern(text)).ToArray();
+            Walk(new DirectoryInfo(root), []);
+
+            void Walk(DirectoryInfo here, string[] path)
+            {
+                stop.ThrowIfCancellationRequested();
+                if (path.Length > Deepest) return;
+                FileSystemInfo[] entries;
+                try
+                {
+                    entries = here.GetFileSystemInfos();
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    unread++;
+                    return;
+                }
+                foreach (var entry in entries)
+                {
+                    string[] below = [.. path, entry.Name];
+                    if (entry is DirectoryInfo next)
+                    {
+                        if (Array.Exists(leave, one => one.Leaves(below, isFolder: true)) || (take.Length > 0 && !Array.Exists(take, one => one.Reaches(below)))) continue;
+                        // A link leads to somewhere else, mostly to a large folder on another drive, or in a circle. It is followed only where the list names it.
+                        if ((next.Attributes & FileAttributes.ReparsePoint) != 0 && !Array.Exists(take, one => one.Names(below))) continue;
+                        Walk(next, below);
+                    }
+                    else if (entry is FileInfo file && files.Count < MostFiles && (take.Length == 0 || Array.Exists(take, one => one.Takes(below))) && !Array.Exists(leave, one => one.Leaves(below, isFolder: false)) && seen.Add(file.FullName))
+                    {
+                        if (CloudFile.IsHere(file)) files.Add(new BackupItem(folder.At, string.Join('/', below), file.FullName, file.Length, file.LastWriteTimeUtc, Array.Exists(logins, one => one.Takes(below))));
+                        else unread++;
+                    }
+                }
+            }
+        }
+        files.Sort(static (a, b) => string.CompareOrdinal(a.At, b.At) is not 0 and var order ? order : string.CompareOrdinal(a.Path, b.Path));
+        return new BackupFound(program, files, unread, PrintOf(files));
+    }
+
+    public static string PrintOf(IEnumerable<BackupItem> files)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in files) hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{file.At}|{file.Path}|{file.Size}|{file.Written.Ticks}\n")));
+        return Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
+    }
+}

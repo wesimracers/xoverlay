@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Assets/*;Web/*.html;Race/*.txt" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Update/update-keys.txt" LogicalName="update-keys.txt" />
     <EmbeddedResource Include="Setup/Cars/cars.json" LogicalName="cars.json" />
+    <EmbeddedResource Include="Backup/programs.json" LogicalName="backup-programs.json" />
     <EmbeddedResource Include="Shops/*.txt;../../docs/SHOPS.md" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
