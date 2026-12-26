@@ -25,31 +25,38 @@ internal static class TrackCorners
     /// <param name="length">Of the lap, in metres.</param>
     public static float[] CurveOf(IReadOnlyList<TrackPoint> shape, float length)
     {
-        // The direction is that of a piece of road, not of a point: some points lie a little beside the others.
-        const float piece = 12;
+        // The middle over a piece of road: some points lie a little beside the others.
+        const float piece = 24;
         var (steps, count) = (TrackLap.StepsFor(length), shape.Count);
         var metres = length / steps;
-        var reach = Math.Max(1, (int)MathF.Round(piece / metres));
-        var road = new (float X, float Y)[steps];
+        var half = Math.Max(1, (int)MathF.Round(piece / 2 / metres));
+        // From step to step, and added up: in a hairpin the road has turned by more than half a circle within a piece, and nobody could tell to which side.
+        var turned = new float[steps];
         for (var step = 0; step < steps; step++)
         {
-            var at = step * (float)count / steps;
-            var (i, part) = ((int)at, at - MathF.Floor(at));
-            var (before, from, to, after) = (shape[(i + count - 1) % count], shape[i], shape[(i + 1) % count], shape[(i + 2) % count]);
-            road[step] = (TrackOutline.Between(before.X, from.X, to.X, after.X, part), TrackOutline.Between(before.Y, from.Y, to.Y, after.Y, part));
+            var turn = (Direction(step) - Direction(step - 1)) / MathF.Tau;
+            turned[step] = (turn - MathF.Round(turn)) * MathF.Tau;
         }
         var curve = new float[steps];
         for (var step = 0; step < steps; step++)
         {
-            var turned = (Direction(step + 1) - Direction(step - 1)) / MathF.Tau;
-            curve[step] = (turned - MathF.Round(turned)) * MathF.Tau / (2 * metres);
+            for (var k = 1 - half; k <= half; k++) curve[step] += turned[(step + k + steps) % steps];
+            curve[step] /= 2 * half * metres;
         }
         return curve;
 
         float Direction(int step)
         {
-            var (from, to) = (road[(step - reach + steps) % steps], road[(step + reach) % steps]);
+            var (from, to) = (At((step + steps) % steps), At((step + 1) % steps));
             return MathF.Atan2(to.Y - from.Y, to.X - from.X);
+        }
+
+        (float X, float Y) At(int step)
+        {
+            var at = step * (float)count / steps;
+            var (i, part) = ((int)at, at - MathF.Floor(at));
+            var (before, from, to, after) = (shape[(i + count - 1) % count], shape[i], shape[(i + 1) % count], shape[(i + 2) % count]);
+            return (TrackOutline.Between(before.X, from.X, to.X, after.X, part), TrackOutline.Between(before.Y, from.Y, to.Y, after.Y, part));
         }
     }
 
