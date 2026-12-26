@@ -8,6 +8,7 @@ using Wsr.App.Native;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
+using Wsr.Core.Backup;
 using Wsr.Core.Clips;
 using Wsr.Core.Drawing;
 using Wsr.Core.Net;

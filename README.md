@@ -1,8 +1,21 @@
 # wesimracers
 
-Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**, **Le Mans Ultimate** and **rFactor 2**. One small Windows program. Free, open source, no account, no adverts.
+**One light overlay app for iRacing and Le Mans Ultimate**, with rFactor 2 too: overlays, wheel buttons, stream tools and an AI race engineer who talks with you. Free and open source, made in C#. No account, no adverts.
 
 ![The overlays during a race](docs/pictures/race.png)
+
+## Why this one
+
+- **Light and smooth.** Everything on costs about 0.6 % of the processor and 30 to 40 MB of memory, and nothing of the graphics card. It is one small program and no web page in the background: the graphics card and nearly all of the processor stay with your game, so nothing of it makes your game stutter.
+- **One app for all your sims.** iRacing, Le Mans Ultimate and rFactor 2, each with its own places on your screen. No second overlay program.
+- **Several people, one PC.** Every Windows user has his own settings, or you share settings, laps and keys.
+- **Any wheel does what an expensive one does.** Every button can press keys, start programs or control the app, with a second layer of functions while you hold one, and profiles by game and car.
+- **Nothing gets in your way.** While you race no window, no dialog and no notification opens on any of your monitors, and Windows' own *Do not disturb* goes on with the game. Only Windows' own security questions, and programs that run as administrator, still come.
+- **Twitch and YouTube built in.** Chat in the car, your engineer reads it to you when you like, and one press starts the whole stream with OBS.
+- **The last 30 seconds.** Something happens, you press a button, and the film is on your disk.
+- **Your scripts at the right moment.** On a button, when a game starts or ends, once a day or once a week. Let an AI write one for you, and the app runs it after your yes.
+- **Everything in your Google Drive.** The settings of iRacing, Le Mans Ultimate, your wheel, your tools and this app, once a day. Or without Google: two files that you copy by hand.
+- **An AI race engineer.** Where you lose time and in which corner, where to brake later or earlier than your better lap, in which sectors you are weak or strong, what your rivals do on their tyres, and when to stop. With a key for ChatGPT, Claude, Gemini or Grok, or your ChatGPT sign-in. The usual questions he answers without any AI.
 
 ## What it does
 
@@ -74,6 +87,6 @@ Overlay Manager 1.2 is still there, with its source: [versions/overlay-manager-1
 
 ## Licence
 
-MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Cohere Transcribe (Apache 2.0) and ONNX Runtime (MIT), and with those of an earlier version Parakeet by NVIDIA (CC BY 4.0) and sherpa-onnx (Apache 2.0).
+[MIT](LICENSE): use it, change it, do whatever you want with it. What others have made and we use, stands in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). How to help stands in [CONTRIBUTING.md](CONTRIBUTING.md), and what to do about a security problem in [SECURITY.md](SECURITY.md).
 
-Not connected with iRacing, Studio 397, Motorsport Games, Image Space or any AI company.
+Not connected with iRacing, Studio 397, Motorsport Games, Image Space, Twitch, Google or any AI company. Their names belong to them.

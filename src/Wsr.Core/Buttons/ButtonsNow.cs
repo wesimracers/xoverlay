@@ -38,7 +38,7 @@ public sealed record ButtonsNow
         settings.Devices.Add(entry);
     }
 
-    /// <summary>"Button 8 on SC-Link Hub", "F9".</summary>
+    /// <summary>"Button 8 on Button Hub", "F9".</summary>
     public string NameOf(ButtonSettings settings, string button) => !InputId.TryParse(button, out var input) ? button
         : input.Kind == InputKind.Key ? ButtonWords.NameOf(input) : $"{ButtonWords.NameOf(input)} on {ButtonWords.PlaceOf(input, settings.Devices.Concat(Controllers.Select(controller => controller.Entry)))}";
 }
