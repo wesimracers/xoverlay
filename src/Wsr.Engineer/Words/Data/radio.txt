@@ -22,26 +22,14 @@ es-419 calm  Copiado.
 es    warm  Entendido.
 
 [radio.checking] 1
+en    any  Checking.
 en    any  One moment.
-en    any  Let me look.
-en    any  Good question, let me see.
-en    any  Hang on, checking.
-en    any  Bear with me.
+pt-BR any  Verificando.
 pt-BR any  Um momento.
-pt-BR any  Deixa eu ver.
-pt-BR any  Boa pergunta, deixa eu ver.
-pt-BR any  Peraí, estou vendo.
-pt-BR any  Só um instante.
+pt-PT any  A verificar.
 pt-PT any  Um momento.
-pt-PT any  Deixa-me ver.
-pt-PT any  Boa pergunta, deixa-me ver.
-pt-PT any  Espera, estou a ver.
-pt-PT any  Só um instante.
+es    any  Lo miro.
 es    any  Un momento.
-es    any  Déjame ver.
-es    any  Buena pregunta, déjame ver.
-es    any  Espera, lo miro.
-es    any  Un instante.
 
 [radio.check] 1
 en    calm  Loud and clear.
@@ -122,14 +110,6 @@ pt-PT any  Isso não sei.
 pt-PT any  Não sei dizer.
 es    any  Eso no lo sé.
 es    any  No te sé decir.
-
-# The AI has answered twice, and both times the data proves it wrong.
-[radio.mixed-up] 1
-en    any  I got my numbers mixed up there. Ask me again.
-pt-BR any  Embolei os números aqui. Pergunta de novo.
-pt-PT any  Baralhei os números. Pergunta outra vez.
-es-ES any  Me he liado con los números. Pregúntame otra vez.
-es-419 any  Me confundí con los números. Pregúntame de nuevo.
 
 # Without a brain he knows many questions by heart. The others he does not understand, and "I don't know that" would be no answer to "I'm staying out".
 [radio.not-understood] 1

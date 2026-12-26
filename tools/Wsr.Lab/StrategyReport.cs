@@ -28,8 +28,6 @@ internal sealed class StrategyReport
     private readonly List<(double Gone, int Off)> _lengths = [];
     /// <summary>After a stop of the player: places off, seconds that the gap to the car ahead was off, and the said loss against the time in the lane.</summary>
     private readonly List<(int Places, float Gap, float Loss)> _exits = [];
-    /// <summary>In the first laps after a stop of the player: seconds since he left the lane, the net place that was told, and that of three laps later, when everybody around him has his stop behind him.</summary>
-    private readonly List<(double Since, int Net, int Settled)> _fresh = [];
     private readonly List<string> _shown = [];
     private int _changes, _stints, _words, _laps, _saving;
     private double _hours;
@@ -64,7 +62,6 @@ internal sealed class StrategyReport
         var (owed, lengths) = (new List<OwedSaid>(), new List<(double Gone, int Laps)>());
         var (before, word, words) = ((StopOption?)null, GoalKind.None, "");
         var (seen, quarter, stops, scored, end) = (0L, 0, 0, -1, 0);
-        var (told, next) = (new List<(double Since, int Net, int Stop)>(), 0.0);
         film.Play(race, me, frame =>
         {
             while (race.Events.TryNext(ref seen, out var news))
@@ -81,17 +78,6 @@ internal sealed class StrategyReport
             {
                 scored = stop.Lap;
                 if (exits.TryGetValue(stop.Lap, out var said)) ScoreExit(race, me, said, stop, PlaceOf(race, me, far), shows);
-            }
-            if (pits.Stops is [.., { DriveThrough: false } last] && !pits.InLane && frame.SessionTime >= next && desk.NetPosition > 0)
-            {
-                next = frame.SessionTime + 10;
-                var (since, usual) = (frame.SessionTime - last.EnteredAt - last.LaneSeconds, race.Pace[me].Typical);
-                if (since < 2 * usual) told.Add((since, desk.NetPosition, pits.Count));
-                else if (since < 3.2 * usual && told.Count > 0 && told[^1].Stop == pits.Count && since > 3 * usual)
-                {
-                    _fresh.AddRange(told.Select(one => (one.Since, one.Net, desk.NetPosition)));
-                    told.Clear();
-                }
             }
             // A plan without the stop that was just made is the same plan.
             if (pits.Count > stops) (_stints, stops, before) = (_stints + 1, pits.Count, null);
@@ -203,8 +189,6 @@ internal sealed class StrategyReport
         if (_exits.Count > 0)
             Console.WriteLine($"after a stop: {_exits.Count} times, {_exits.Average(exit => Math.Abs(exit.Places)):F2} places off, gap ahead off by {Middle(_exits.Select(exit => Math.Abs(exit.Gap))):F1} s in the middle, "
                 + $"within 2 s {Share(_exits.Count(exit => Math.Abs(exit.Gap) < 2), _exits.Count)}; said loss against time in the lane {Middle(_exits.Select(exit => exit.Loss)):+0.0;-0.0} s");
-        foreach (var group in _fresh.GroupBy(one => (int)(one.Since / 30)).OrderBy(group => group.Key))
-            Console.WriteLine($"net place {group.Key * 30,3} to {(group.Key + 1) * 30} s after a stop: {group.Average(one => Math.Abs(one.Net - one.Settled)):F2} off against three laps later, {group.Average(one => one.Net - one.Settled):+0.00;-0.00} too far back, {group.Count()} looks");
         foreach (var group in _owed.GroupBy(line => line.Gone))
             Console.WriteLine($"who stops again, asked at {group.Key:P0}: right for {Share(group.Count(line => line.Said == line.Was), group.Count())} of {group.Count()}; "
                 + $"said and done {group.Count(line => line.Said && line.Was)}, only said {group.Count(line => line.Said && !line.Was)}, only done {group.Count(line => !line.Said && line.Was)}");

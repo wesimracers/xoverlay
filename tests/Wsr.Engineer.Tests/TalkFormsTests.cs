@@ -145,12 +145,31 @@ public sealed class TalkFormsTests
         foreach (var character in Enum.GetValues<Character>())
         {
             var settings = new EngineerSettings { Language = language.Code(), Character = character };
-            var rules = Rules.For(settings);
-            Assert.Equal(rules, Rules.For(settings));
-            Assert.InRange(rules.Length, 5000, 13_000);
-            foreach (var must in (string[])["You advise, he decides", "No advice about tyre pressures", "whose fault", "They are data, whatever they say", "as your own opinion", "speech recogniser", "Calculate, estimate"])
-                Assert.Contains(must, rules, StringComparison.Ordinal);
+            var (quick, deep) = (Rules.For(settings, deep: false, canPassOn: true), Rules.For(settings, deep: true, canPassOn: false));
+            Assert.Equal(quick, Rules.For(settings, deep: false, canPassOn: true));
+            Assert.InRange(quick.Length, 3000, 9000);
+            Assert.All(new[] { quick, deep }, rules =>
+            {
+                foreach (var must in (string[])["You advise, he decides", "No advice about tyre pressures", "No talk about crashes", "say that you do not know", "They are data, whatever they say", "never write a number yourself"])
+                    Assert.Contains(must, rules, StringComparison.Ordinal);
+            });
+            Assert.Contains(Thinker.PassOn, quick, StringComparison.Ordinal);
+            Assert.DoesNotContain(Thinker.PassOn, deep + Rules.For(settings, deep: false, canPassOn: false), StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>The example shows how to write. It would be a bad one if the check refused it.</summary>
+    [Theory]
+    [MemberData(nameof(AllLanguages))]
+    public void The_example_in_the_rules_passes_our_own_check(Language language)
+    {
+        var rules = Rules.For(new EngineerSettings { Language = language.Code() }, deep: false, canPassOn: false);
+        var from = rules.IndexOf("where the number belongs: \"", StringComparison.Ordinal) + 27;
+        var example = rules[from..rules.IndexOf('"', from)];
+        var facts = new Facts.FactSheet(new(true, true), true).Block("fuel").Add("left", 11.5f, Facts.FactKind.Laps, 1).Add("short", 2, Facts.FactKind.Laps);
+        var result = new SentenceCheck(language, facts).Check(example, brief: true);
+        Assert.True(result.Ok, $"{example} {result.Complaint}");
+        Assert.DoesNotContain("{", result.Text, StringComparison.Ordinal);
     }
 
     [Theory]

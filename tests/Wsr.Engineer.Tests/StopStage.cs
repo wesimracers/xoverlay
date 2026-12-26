@@ -98,6 +98,15 @@ internal sealed class StopStage : IPitCommands, IDisposable
         }
     }
 
+    /// <summary>The next session of the event begins, a second one of the same kind.</summary>
+    public void NextSession()
+    {
+        var info = _simulator.Info with { Sessions = [.. _simulator.Info.Sessions, _simulator.Info.Sessions[0] with { Index = 1 }] };
+        Truth = static frame => frame.SessionIndex = 1;
+        Game.WriteText(FakeIRacing.Describe(info, _truth, _truth.PlayerIndex, session: 1, results: true));
+        Live(1);
+    }
+
     public bool Until(Func<bool> reached, double atMost = 30)
     {
         for (var left = atMost; left > 0 && !reached(); left -= Row) Live(Row);
