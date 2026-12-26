@@ -549,7 +549,7 @@ ordinals-spoken = primeiro=1 | segundo=2 | terceiro=3 | quarto=4 | quinto=5 | se
 to = a
 plus = mais
 masculine-noun =
-feminine-noun = volta | voltas | posicao | posicoes | parada | paradas | paragem | paragens | hora | horas | vez | vezes | curva | curvas | milhas | milha | mudancas | marchas | libras | classes | equipes | rodadas | decima | decimas | centesima | centesimas | milesima | milesimas
+feminine-noun = volta | voltas | posicao | posicoes | parada | paradas | paragem | paragens | hora | horas | vez | vezes | curva | curvas | milhas | milha | mudancas | alteracao | alteracoes | marchas | libras | classes | equipes | rodadas | decima | decimas | centesima | centesimas | milesima | milesimas
 acronym = abs | tc | drs | gt | gte | gtp | gtd | lmp | lmh | lmdh | lmgt | fcy | vsc | wec | imsa | bmw | amg | p | dnf
 # A value that starts like this takes the verb in singular.
 is-one = um | uma | meio | meia | menos
@@ -746,7 +746,7 @@ garage.kerbs = zebra | zebras | corretor | corretores | lancil | lancis
 garage.everywhere = todo lugar | todo o lado | todas as curvas | em todas | sempre | tempo todo | toda curva | em geral | no geral
 garage.before = antes | antes de acelerar | o primeiro | a primeira | primeiro | primeira
 garage.after = depois | depois de acelerar | o segundo | a segunda | segundo | segunda
-garage.quick = rapido | rapida | rapidos | rapidas | rapidinho | direcao | varias | mais mudancas | curto | curtos
+garage.quick = rapido | rapida | rapidos | rapidas | rapidinho | direcao | uma ideia | varias | mais mudancas | mais alteracoes | curto | curtos
 garage.thorough = completo | completa | com calma | provar | prova | uma so | so uma | a serio | bem feito | bem feita | a fundo | uma unica | um so
 garage.keep = mantem | mantenho | mantemos | manter | fica com isso | fica com ele | fica com ela | fica com essa | fica com esse | ficamos com | fico com | ficar com | eu ficava com | deixa ficar | o novo | a nova | versao nova | nova versao | acerto novo | afinacao nova
 garage.stay = deixa assim | fica assim | deixa como esta | deixa ele assim | deixa o carro assim | mantem assim | mantem como esta | fica como esta | deixa quieto | deixa estar | deixa la
