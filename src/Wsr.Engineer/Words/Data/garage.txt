@@ -310,16 +310,16 @@ en    any  The one before goes back. {test.run_laps}, then tell me. | It brings 
 en    any  And take the last one off. Give me {test.run_laps}, then tell me. | You get {feel.helps}. And take the last one off. Give me {test.run_laps}, then tell me.
 en    any  The last change goes back. {test.run_laps}, then tell me. | For {feel.helps}. The last change goes back, see your screen. {test.run_laps}, then tell me.
 pt-BR any  O último ajuste sai também. {test.run_laps}, depois me conta. | Isso é pra ter {feel.helps}. O último ajuste sai também, tá na sua tela. {test.run_laps}, depois me conta.
-pt-BR any  E desfaz o de antes. {test.run_laps}, depois me fala. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois me fala.
-pt-BR any  E tira o último. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. E tira o último. Dá {test.run_laps} e me conta.
+pt-BR any  E desfaz o ajuste de antes. {test.run_laps}, depois me fala. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois me fala.
+pt-BR any  E tira o último ajuste. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. E tira o último ajuste. Dá {test.run_laps} e me conta.
 pt-BR any  Desfaz também a última mudança. {test.run_laps} e me diz como ficou. | É pra ter {feel.helps}. Desfaz também a última mudança, olha na sua tela. {test.run_laps} e me diz como ficou.
 pt-PT any  O último ajuste sai também. {test.run_laps}, depois diz-me. | Isso é para ter {feel.helps}. O último ajuste sai também, está no teu ecrã. {test.run_laps}, depois diz-me.
-pt-PT any  E desfaz o de antes. {test.run_laps}, depois conta-me. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois conta-me.
-pt-PT any  E tira o último. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. E tira o último. Dá {test.run_laps} e diz-me.
+pt-PT any  E desfaz o ajuste de antes. {test.run_laps}, depois conta-me. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois conta-me.
+pt-PT any  E tira o último ajuste. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. E tira o último ajuste. Dá {test.run_laps} e diz-me.
 pt-PT any  Desfaz também a última alteração. {test.run_laps} e diz-me como ficou. | É para ter {feel.helps}. Desfaz também a última alteração, vê no teu ecrã. {test.run_laps} e diz-me como ficou.
 es    any  El último cambio se quita. {test.run_laps}, y me cuentas. | Eso es para tener {feel.helps}. El último cambio se quita, está en tu pantalla. {test.run_laps}, y me cuentas.
-es    any  Y deshaz el de antes. {test.run_laps}, y luego me dices. | Te da {feel.helps}. Y deshaz el cambio de antes. {test.run_laps}, y luego me dices.
-es    any  Y quita el último. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. Y quita el último. Da {test.run_laps} y me cuentas.
+es    any  Y deshaz el cambio de antes. {test.run_laps}, y luego me dices. | Te da {feel.helps}. Y deshaz el cambio de antes. {test.run_laps}, y luego me dices.
+es    any  Y quita el último cambio. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. Y quita el último cambio. Da {test.run_laps} y me cuentas.
 es    any  El último cambio se deshace. {test.run_laps} y me dices cómo va. | Es para tener {feel.helps}. El último cambio se deshace, míralo en tu pantalla. {test.run_laps} y me dices cómo va.
 ? feel.helps test.run_laps test.rest=yes
 en    any  The rest is on your screen. {test.run_laps}, then tell me. | That's for {feel.helps}. The rest of it is on your screen. {test.run_laps}, then tell me.
@@ -1282,8 +1282,8 @@ pt-PT any  O teste está feito. Fica a versão nova.
 es    any  Prueba terminada. Mantenemos la versión nueva.
 ? test.kept=before
 en    any  That was the test. The last one goes, what you kept before stays.
-pt-BR any  Esse foi o teste. A última sai, o que você já tinha escolhido fica.
-pt-PT any  O teste está feito. A última sai, o que já tinhas escolhido fica.
+pt-BR any  Esse foi o teste. A última mudança sai, e o que você já tinha escolhido fica.
+pt-PT any  O teste está feito. A última alteração sai, e o que já tinhas escolhido fica.
 es    any  Prueba terminada. Quitamos el último cambio y mantenemos lo que ya habías elegido.
 ? test.kept=no test.tried=yes
 en    any  That was the test. Nothing beat your first setup. | That was the test. Nothing beat your first setup, so that one stays. All your laps still count next time.
