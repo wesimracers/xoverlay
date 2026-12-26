@@ -1,6 +1,9 @@
 using Wsr.Core.Games.IRacing;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -367,7 +370,7 @@ public sealed class TargetTests
     }
 
     [Fact]
-    public void What_the_target_did_lies_exactly_under_what_the_driver_does_at_the_same_place()
+    public void Where_he_was_at_every_moment_of_the_last_minute_is_known_to_the_metre()
     {
         var stage = new TargetStage(perSecond: 60);
         var target = stage.Race.Target;
@@ -377,14 +380,69 @@ public sealed class TargetTests
         stage.Drive(slow, each: metres =>
         {
             if (metres is < 400 or > 1500 || float.IsNaN(stage.Race.Track.Here)) return;
-            // The samples are taken 30 times a second, the pictures come twice as often: the newest may be from two metres before.
-            var then = target.Then(0);
-            Assert.Contains(Enumerable.Range(0, 25), back => Coach.PedalsAt((metres - (back * 0.1f)) / TargetStage.Length) is var at && Math.Abs(at.Throttle - then.Throttle) + Math.Abs(at.Brake - then.Brake) < 20);
-            if (then.Brake > 100) seen++;
+            // The newest sample is up to a sixtieth of a second old, and the one before it another one.
+            var (race, speed) = (stage.Race, stage.Race.Frame.Player.Speed);
+            var age = race.Now - race.Pedals.NextAt + (1.0 / PedalTrace.PerSecond);
+            Assert.Equal(metres - (age * speed), target.PlaceThen(0) * TargetStage.Length, 0.3);
+            Assert.Equal(metres - ((age + (5.0 / PedalTrace.PerSecond)) * speed), target.PlaceThen(5) * TargetStage.Length, 0.8);
+            seen++;
         });
         Assert.True(seen > 60);
-        Assert.Equal(default, target.Then(-1));
-        Assert.Equal(default, target.Then(PedalTrace.Length));
+        Assert.Equal((float.NaN, float.NaN), (target.PlaceThen(-1), target.PlaceThen(PedalTrace.Length)));
+    }
+
+    /// <summary>The game says at uneven moments what the feet do. A curve through that would tremble, so between two pictures it is worked out what was true exactly then.</summary>
+    [Fact]
+    public void Samples_are_taken_at_even_moments_whatever_the_moments_at_which_the_game_speaks()
+    {
+        var (race, frame, luck) = (new RaceState(NoKnowledge.Instance), new Frame(), new Random(8));
+        var info = new TargetStage().Info;
+        double Foot(double clock) => Math.Clamp(0.5 + (0.6 * Math.Sin(clock * 4)), 0, 1);
+        for (var clock = 100.0; clock < 130; clock += 0.0167 + (0.008 * (luck.NextDouble() - 0.5)))
+        {
+            frame.Clear();
+            (frame.Sim, frame.SessionId, frame.Phase, frame.PlayerIndex, frame.CarCount, frame.SessionTime, frame.Clock) = (Sim.IRacing, 1, SessionPhase.Racing, 0, 1, clock, clock);
+            (frame.Player.Driving, frame.Player.Throttle, frame.Player.Brake, frame.Player.Steering) = (true, (float)Foot(clock), 0, (float)(1 - Foot(clock)));
+            race.Update(frame, info);
+        }
+        var pedals = race.Pedals;
+        for (var back = 0; back < 600; back++)
+        {
+            var truth = Foot(pedals.NextAt - ((back + 1.0) / PedalTrace.PerSecond));
+            // Only where the foot has just reached the floor there is a corner between two pictures.
+            Assert.Equal(truth, pedals.At(back).Throttle, 0.01);
+            Assert.Equal(float.RadiansToDegrees((float)(1 - truth)), pedals.At(back).Wheel, 0.6f);
+        }
+        Assert.Equal((0, 0, false), (pedals.At(-1).Throttle, pedals.At(PedalTrace.Length).Brake, pedals.At(5).Abs));
+        Assert.True(float.IsNaN(pedals.At(-1).Wheel));
+    }
+
+    /// <summary>For a curve many moments are asked one after the other. That is quicker, and never something else.</summary>
+    [Theory]
+    [InlineData(0.01f, 0.013f)]
+    [InlineData(-3, 0.05f)]
+    [InlineData(70, 0.21f)]
+    public void Many_places_at_once_are_the_same_as_one_after_the_other(float from, float every)
+    {
+        var places = new float[900];
+        Coach.PlacesFrom(from, every, places);
+        for (var i = 0; i < places.Length; i++) Assert.Equal(0, LapPlace.Way(Coach.PlaceAt(from + (i * every)), places[i]), 2e-6f);
+    }
+
+    /// <summary>The road is known every two metres. In a slow corner that is many pixels on the screen, and straight lines between them would be seen.</summary>
+    [Fact]
+    public void Between_two_steps_a_pedal_is_a_smooth_curve_that_never_goes_too_far()
+    {
+        float[] pedal = [1, 1, 0, 0, 0, 0.4f, 0.8f, 1, 1, 1, 0.15f, 0, 0];
+        for (var place = 0f; place <= 12; place += 0.01f)
+        {
+            var (smooth, step) = (SmoothCurve.At(pedal, place), Math.Min((int)place, 11));
+            Assert.InRange(smooth, Math.Min(pedal[step], pedal[step + 1]), Math.Max(pedal[step], pedal[step + 1]));
+            Assert.Equal(pedal[step] + ((place - step) * (pedal[step + 1] - pedal[step])), smooth, 0.12f);
+        }
+        Assert.All(Enumerable.Range(0, pedal.Length), step => Assert.Equal(pedal[step], SmoothCurve.At(pedal, step), 0.0001f));
+        // Beside both ends it goes on straight.
+        Assert.Equal((1, 0, 0.5f), (SmoothCurve.At(pedal, -3), SmoothCurve.At(pedal, 40), SmoothCurve.At([0.5f], 0.7f)));
     }
 
     // ---- his own best lap ----

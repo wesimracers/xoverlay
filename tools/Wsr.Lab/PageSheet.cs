@@ -161,6 +161,11 @@ internal static class PageSheet
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
+        ("overlays-inputs-large", at => Open(at, "Overlays", app =>
+        {
+            var inputs = app.Settings.EditOverlay(new InputsOverlay().Spec);
+            (inputs.TextSize, inputs.Wide, inputs.High, inputs.Options["compare"]) = (0.8f, 2.4f, 2.1f, "both");
+        }).ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
         ("overlays-wind", at => Open(at, "Overlays").ScrollTo("Wind", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Wind")),
         ("overlays-games", at => Open(at, "Overlays", app =>
         {

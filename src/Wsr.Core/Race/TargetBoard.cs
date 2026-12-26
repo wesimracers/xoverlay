@@ -78,7 +78,9 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     private readonly TargetCues _cues = new();
     /// <summary>Where the driver was at every sample of <see cref="PedalTrace"/>.</summary>
     private readonly float[] _places = new float[PedalTrace.Length];
-    private TargetLap? _chosen;
+    private TargetLap? _chosen, _best, _file;
+    private float _place = float.NaN;
+    private double _placeAt;
     private TargetComparison _found = TargetComparison.None;
     private KnowledgeKey? _key;
     private long _taken, _seen;
@@ -94,6 +96,20 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
 
     /// <summary>His own best clean lap on a dry road here in this car, from today or an earlier evening. Null until he has driven one.</summary>
     public TargetLap? Own { get; private set; }
+
+    /// <summary>
+    /// For whoever shows a lap that he has named himself, and not the one that is driven against: his own best one, also when only the game knows it, and the lap file for this car and track, the chosen one or
+    /// the fastest. Null when there is none, on a wet road, and until <see cref="Ask"/> was called: nobody reads files for nothing.
+    /// </summary>
+    public (TargetLap? Best, TargetLap? File) ByName => Race.Track.IsWet ? default : (_best ?? Own, _file);
+
+    /// <summary>Somebody shows <see cref="ByName"/>.</summary>
+    public bool IsAsked { get; private set; }
+
+    public void Ask() => IsAsked = true;
+
+    /// <summary>On the race thread, by whoever keeps the laps.</summary>
+    public void Name(TargetLap? best, TargetLap? file) => (_best, _file) = (best, file);
 
     /// <summary>What was found speaks of a dry road. As long as it is wet nobody gets it.</summary>
     private TargetComparison Found => Race.Track.IsWet ? TargetComparison.None : _found;
@@ -130,29 +146,24 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         Compare();
     }
 
-    /// <summary>What the target did at the place where the driver was at this sample of <see cref="PedalTrace.At"/>: so both lie on top of each other when they do the same at the same place.</summary>
-    public (byte Throttle, byte Brake, sbyte Turn) Then(int back)
-    {
-        if (Lap is not { } lap || back < 0 || back >= Math.Min(_taken, PedalTrace.Length)) return default;
-        var place = _places[(int)((_taken - 1 - back) % PedalTrace.Length)];
-        if (float.IsNaN(place)) return default;
-        var (throttle, brake, _) = lap.PedalsAt(place);
-        return (throttle, brake, lap.TurnAt(place));
-    }
+    /// <summary>
+    /// Where he was at this sample of <see cref="PedalTrace.At"/>, as a lap fraction. What another lap did there lies right under his own lines when both do the same. NaN in the pits, out of the car, and older than
+    /// known.
+    /// </summary>
+    public float PlaceThen(long back) => back >= 0 && back < Math.Min(_taken, PedalTrace.Length) ? _places[(_taken - 1 - back) & (PedalTrace.Length - 1)] : float.NaN;
 
     public override void Reset()
     {
         _drives.Clear();
         _cues.Reset();
-        (_chosen, _found, Newest, Own, _key, Next) = (null, TargetComparison.None, TargetLosses.None, null, null, TargetCue.None);
+        (_chosen, _best, _file, _place, _found, Newest, Own, _key, Next) = (null, null, null, float.NaN, TargetComparison.None, TargetLosses.None, null, null, TargetCue.None);
         (_taken, _seen, _version, _newOwn, _ownIsOld) = (0, Race.Events.LastNumber, -1, false, false);
     }
 
     public override void Update()
     {
         if (_key is null) Recall();
-        var place = Race.Me >= 0 && !Frame.PlayerCar.OnPitRoad ? Race.Track.Here : float.NaN;
-        for (; _taken < Race.Pedals.Taken; _taken++) _places[(int)(_taken % PedalTrace.Length)] = place;
+        NotePlaces(Race.Me >= 0 && !Frame.PlayerCar.OnPitRoad ? Race.Track.Here : float.NaN);
         while (Race.Events.TryNext(ref _seen, out var happened))
             if (happened.Kind == RaceEventKind.LapCompleted && happened.Car == Race.Me && Race.Laps[Race.Me].All is [.., var lap]) TakeLap(lap);
         if (_version != Race.Track.Version)
@@ -163,6 +174,19 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
             Compare();
         }
         Next = Lap is { } target ? _cues.Next(Race, target) : TargetCue.None;
+    }
+
+    /// <summary>One for every new sample, between where he was with the picture before and where he is now.</summary>
+    private void NotePlaces(float place)
+    {
+        var (fresh, way) = (Race.Pedals.Taken - _taken, LapPlace.Way(_place, place));
+        // A sample lies up to a step before this picture: with two pictures for each of them it is not worth more than this.
+        for (var i = fresh; i > 0; i--, _taken++)
+        {
+            var share = Race.Now > _placeAt ? (float)Math.Clamp((Race.Pedals.NextAt - ((double)i / PedalTrace.PerSecond) - _placeAt) / (Race.Now - _placeAt), 0, 1) : 1;
+            _places[_taken & (PedalTrace.Length - 1)] = float.IsNaN(way) ? place : LapPlace.Within(_place + (way * share));
+        }
+        (_place, _placeAt) = (place, Race.Now);
     }
 
     // ---- a lap is over ----
@@ -233,6 +257,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         if (known.GameBuild.Length == 0) Race.Knowledge.Save(key, known = known with { GameBuild = Info.GameBuild }, TargetJson.Default.OwnLapDocument);
         // With another season the car is another one, too: the first clean lap in it is the new measure.
         (Own, _ownIsOld) = (lap, GameUpdate.Between(Info.Sim, known.GameBuild, Info.GameBuild));
+        Race.Pedals.Ruler.Learn(lap);
     }
 
     public override void Store()

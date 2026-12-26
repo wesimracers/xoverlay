@@ -14,6 +14,9 @@ public sealed unsafe class Surface : IDisposable
     private float[] _heights = [];
     /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers. What glides has one for every part of a pixel by which it is moved.</summary>
     private readonly Dictionary<(Shape Shape, int Width, int Height, float ShiftX, float ShiftY), byte[]> _shapes = [];
+    /// <summary>The last few that are turned: a steering wheel stands still on every straight, and is painted with everything that moves around it.</summary>
+    private readonly (Shape? Shape, int Width, int Height, float ShiftX, float ShiftY, float Turn, byte[] Mask)[] _turned = new (Shape?, int, int, float, float, float, byte[])[4];
+    private int _nextTurned;
     private void* _owned;
     private Box _clip;
 
@@ -218,10 +221,10 @@ public sealed unsafe class Surface : IDisposable
     }
 
     /// <summary>
-    /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
+    /// A curve with one value per pixel column, 0 at the bottom and 65535 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
     /// With a thickness of 0 everything below it is filled. No pixel is blended twice.
     /// </summary>
-    public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
+    public void Trace(Box box, ReadOnlySpan<ushort> values, float thickness, Rgba color)
     {
         var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);
         var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));
@@ -235,7 +238,7 @@ public sealed unsafe class Surface : IDisposable
         var needed = until - from + (2 * beside);
         if (_heights.Length < needed) _heights = new float[needed];
         var heights = _heights.AsSpan(0, needed);
-        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);
+        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / ushort.MaxValue);
 
         // Between two columns the pen reaches from here to there, and within one both edges are straight lines.
         var (top, bottom) = Between(heights, beside, half, reach);
@@ -324,18 +327,29 @@ public sealed unsafe class Surface : IDisposable
         if (shiftX + shiftY > 0) box = box with { Width = width + 1, Height = height + 1 };
         if (width <= 0 || height <= 0 || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;
-        var key = (shape, width, height, shiftX, shiftY);
-        if (turn != 0 || !_shapes.TryGetValue(key, out var mask))
-        {
-            if (turn == 0) _shapes[key] = mask = new byte[needed];
-            else
-            {
-                if (_mask.Length < needed) _mask = new byte[needed];
-                mask = _mask;
-            }
-            shape.Render(_rasterizer, mask, box.Width, box.Height, turn, Math.Min(width, height), (width * 0.5f) + shiftX, (height * 0.5f) + shiftY);
-        }
+        var mask = turn == 0 ? Straight() : Turned();
         BlendMask(box.X, box.Y, mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
+
+        byte[] Straight()
+        {
+            var key = (shape, width, height, shiftX, shiftY);
+            if (!_shapes.TryGetValue(key, out var ready)) Render(_shapes[key] = ready = new byte[needed]);
+            return ready;
+        }
+
+        byte[] Turned()
+        {
+            foreach (var one in _turned)
+                if (one.Shape == shape && one.Turn == turn && (one.Width, one.Height, one.ShiftX, one.ShiftY) == (width, height, shiftX, shiftY)) return one.Mask;
+            // The oldest one makes room, and its memory is used again.
+            ref var place = ref _turned[_nextTurned++ % _turned.Length];
+            var fresh = place.Mask is { } old && old.Length >= needed ? old : new byte[needed];
+            place = (shape, width, height, shiftX, shiftY, turn, fresh);
+            Render(fresh);
+            return fresh;
+        }
+
+        void Render(byte[] into) => shape.Render(_rasterizer, into, box.Width, box.Height, turn, Math.Min(width, height), (width * 0.5f) + shiftX, (height * 0.5f) + shiftY);
     }
 
     /// <summary>Lays a coverage mask in one colour over the picture.</summary>

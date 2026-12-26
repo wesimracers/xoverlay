@@ -208,15 +208,15 @@ public sealed partial class TargetPage
             ui.List.Text(new Box(Math.Clamp(x - (wide / 2), plot.X, plot.Right - wide), plot.Bottom + ui.Px(4), wide, ui.Px(18)), words, ui.Small, UiTheme.Soft);
         }
 
-        Span<byte> values = stackalloc byte[Math.Min(plot.Width, 4096)];
+        Span<ushort> values = stackalloc ushort[Math.Min(plot.Width, 4096)];
         foreach (var (one, color) in (ReadOnlySpan<(TargetLap?, Rgba)>)[(lap, Target), (mine, You)])
         {
             if (one is null) continue;
-            for (var x = 0; x < values.Length; x++) values[x] = (byte)Math.Clamp((units.Speed(one.SpeedAt(PlaceOf(x))) - low) / (high - low) * 255, 0, 255);
+            for (var x = 0; x < values.Length; x++) values[x] = (ushort)Math.Clamp((units.Speed(one.SpeedAt(PlaceOf(x))) - low) / (high - low) * ushort.MaxValue, 0, ushort.MaxValue);
             ui.List.Trace(speed with { Width = values.Length }, values, ui.Px(2), color);
-            for (var x = 0; x < values.Length; x++) values[x] = one.PedalsAt(PlaceOf(x)).Throttle;
+            for (var x = 0; x < values.Length; x++) values[x] = (ushort)(one.PedalsAt(PlaceOf(x)).Throttle * 257);
             ui.List.Trace(throttle with { Width = values.Length }, values, ui.Px(2), color);
-            for (var x = 0; x < values.Length; x++) values[x] = one.PedalsAt(PlaceOf(x)).Brake;
+            for (var x = 0; x < values.Length; x++) values[x] = (ushort)(one.PedalsAt(PlaceOf(x)).Brake * 257);
             ui.List.Trace(brake with { Width = values.Length }, values, ui.Px(2), color);
         }
 

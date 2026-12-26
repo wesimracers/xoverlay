@@ -15,8 +15,12 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
     private const int Bytes = 7;
     private const double Tick = 0.00005;
 
-    /// <summary>See <see cref="TargetLap.Turns"/>.</summary>
+    /// <summary>See <see cref="TargetLap.Yaw"/>, one byte with a sign for each step: 127 is <see cref="Hairpin"/>.</summary>
     public byte[] Turns { get; set; } = [];
+    private const float Hairpin = 0.8f;
+
+    /// <summary>See <see cref="TargetLap.Wheel"/>, tenths of a degree in two bytes for each step.</summary>
+    public byte[] Wheel { get; set; } = [];
 
     public static KnowledgeKey KeyOf(Sim sim, string track, string car) => new("own-lap", sim, track, car);
 
@@ -57,7 +61,9 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
             BinaryPrimitives.WriteUInt16LittleEndian(step[2..], (ushort)Math.Clamp(lap.Speed[i] * 100, 0, ushort.MaxValue));
             (step[4], step[5], step[6], before) = (lap.Throttle[i], lap.Brake[i], (byte)Math.Max((sbyte)0, lap.Gear[i]), next);
         }
-        return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Turns.Select(turn => (byte)turn)] };
+        var wheel = new byte[lap.Wheel.Length * sizeof(short)];
+        for (var i = 0; i < lap.Wheel.Length; i++) BinaryPrimitives.WriteInt16LittleEndian(wheel.AsSpan(i * sizeof(short)), (short)Math.Clamp(MathF.Round(lap.Wheel[i] * 10), short.MinValue, short.MaxValue));
+        return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Yaw.Select(static yaw => (byte)(sbyte)MathF.Round(Math.Clamp(yaw / Hairpin, -1, 1) * 127))], Wheel = wheel };
     }
 
     /// <summary>Null when somebody has cut the file.</summary>
@@ -74,7 +80,14 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
             since += BinaryPrimitives.ReadUInt16LittleEndian(step);
             (speed[i], throttle[i], brake[i], gear[i]) = (BinaryPrimitives.ReadUInt16LittleEndian(step[2..]) / 100f, step[4], step[5], (sbyte)step[6]);
         }
-        return seconds[^1] > 5 ? new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speed, Turns = Turns.Length == steps + 1 ? [.. Turns.Select(turn => (sbyte)turn)] : [], Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought } : null;
+        if (!(seconds[^1] > 5)) return null;
+        // Laps from before the first version with a wheel do not have it.
+        var wheel = new float[Wheel.Length == (steps + 1) * sizeof(short) ? steps + 1 : 0];
+        for (var i = 0; i < wheel.Length; i++) wheel[i] = BinaryPrimitives.ReadInt16LittleEndian(Wheel.AsSpan(i * sizeof(short))) / 10f;
+        return new TargetLap(Length, seconds, throttle, brake, gear)
+        {
+            Speed = speed, Yaw = Turns.Length == steps + 1 ? [.. Turns.Select(static turn => (sbyte)turn * Hairpin / 127)] : [], Wheel = wheel, Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought,
+        };
     }
 }
 

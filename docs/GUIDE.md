@@ -88,7 +88,7 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
-| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
+| Inputs | Your pedals and your steering wheel as lines, beside your best lap or a lap file, with gear, speed and the wheel itself |
 | Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -112,7 +112,9 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
 
-**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes. The line around the middle shows where the target turns, up is left; yours is the bright one. Lap files hold no steering wheel, but they tell how quickly the car turns, and that is what both lines show.
+**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your own throttle (green), brake (red) and steering wheel (white, up is left) as thick lines, and beside them, thinner, what the other lap did at the same places. On the right its next three seconds run towards you: when the red reaches the line, that lap brakes. The number beside a braking point is the gear for the corner.
+
+On the page *Overlays*, *Inputs*, you choose which lines you want, of yourself and of the other lap, and which lap that is: the one you drive against, your best lap, the lap file for this car and track, or both. You also set how thick the lines are and how many seconds you see. There is no steering wheel in a lap file. The app learns from your own driving how far your wheel is turned when the car turns like that, and draws its line there.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
 

@@ -232,12 +232,12 @@ function draw(g, scale, c, box) {
       round(g, Math.max(1, c[8] * scale)).stroke();
       break;
     case Trace: {
-      // One value per column of the box: 0 at the bottom, 255 at the top. Without a pen everything below is filled.
-      const values = atob(c[9]), usable = c[5] - c[8];
-      for (let i = 0; i < values.length; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - values.charCodeAt(i) / 255 * usable) * scale);
+      // One value of two bytes per column of the box: 0 at the bottom, 65535 at the top. Without a pen everything below is filled.
+      const bytes = atob(c[9]), columns = bytes.length / 2, usable = c[5] - c[8];
+      for (let i = 0; i < columns; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - (bytes.charCodeAt(2 * i) + bytes.charCodeAt(2 * i + 1) * 256) / 65535 * usable) * scale);
       if (c[8]) round(g, Math.max(1, c[8] * scale)).stroke();
       else {
-        g.lineTo((c[2] + values.length - .5) * scale, bottom);
+        g.lineTo((c[2] + columns - .5) * scale, bottom);
         g.lineTo((c[2] + .5) * scale, bottom);
         g.fill();
       }

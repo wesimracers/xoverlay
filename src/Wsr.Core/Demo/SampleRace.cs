@@ -16,10 +16,31 @@ public static class SampleRace
         var frame = new Frame();
         // For the laps long ago half-second steps are fine: the race is ready three times sooner.
         simulator.RunUntil(seconds - 240, 0.5, frame, _ => race.Update(frame, simulator.Info));
-        // A new session begins without a target, so it can only be chosen now.
-        race.Target.Choose(simulator.Track.LapOf(simulator.ClassOf(simulator.Player)));
-        simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));
+        // A new session begins without a target, so it can only be chosen now. The invented driver takes every corner like this lap: so that there are two lines to see, the coach does everything a little later.
+        var lap = simulator.Track.LapOf(simulator.ClassOf(simulator.Player));
+        var (coach, best) = (Later(lap, 10), Later(lap, -6));
+        race.Target.Choose(coach);
+        race.Target.Name(best, coach);
+        var (foot, brake) = (0f, 0f);
+        simulator.RunUntil(seconds, 1 / 20.0, frame, _ =>
+        {
+            // The invented driver has switches for pedals. Feet need a moment.
+            var player = frame.Player;
+            (player.Throttle, player.Brake) = (foot += (player.Throttle - foot) * 0.4f, brake += (player.Brake - brake) * 0.4f);
+            race.Update(frame, simulator.Info);
+        });
         return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now), Chat = Chat };
+    }
+
+    /// <summary>The same lap by somebody whose feet do everything so many steps of the road later.</summary>
+    private static TargetLap Later(TargetLap lap, int steps)
+    {
+        return new TargetLap(lap.Length, lap.Seconds.ToArray(), Pressed(lap.Throttle.ToArray()), Pressed(lap.Brake.ToArray()), Moved(lap.Gear.ToArray())) { Speed = lap.Speed, Yaw = Moved(lap.Yaw), Source = lap.Source };
+
+        T[] Moved<T>(T[] values) => [.. values.Select((_, step) => values[(step - steps + values.Length) % values.Length])];
+
+        // Over ten metres, as a foot does it.
+        byte[] Pressed(byte[] pedal) => [.. pedal.Select((_, step) => (byte)Enumerable.Range(-2, 5).Average(near => pedal[(step - steps + near + pedal.Length) % pedal.Length]))];
     }
 
     /// <summary>The same race in its first moment. Who is there and which columns this game has is known at once, and more is not needed to measure an overlay.</summary>
