@@ -320,7 +320,7 @@ public sealed class EngineerPage : Page
         ears.Insert(1, ("pc", app.Service<IEarsDesk>().State.Step == EarsStep.Ready ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
         var changed = Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
-        if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
+        if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model of the voice", ref engineer.Voice.Model, "Recommended");
         changed |= ui.Choice("Headphones or speakers", ref engineer.Speaker, [("", "As in Windows"), .. desk.Speakers]);
         changed |= ui.Toggle("Radio sound", ref engineer.RadioSound, "Like the radio in a real car.");
         changed |= ui.Toggle("Leave flags to Le Mans Ultimate", ref engineer.LeaveFlagsToGame, "Its race director reads out flags and penalties already.");
@@ -333,7 +333,7 @@ public sealed class EngineerPage : Page
         var changed = ui.Choice(title, ref choice.Provider, offers, help);
         if (changed) choice.Model = "";
         if (choice.Provider is "" or "pc") return changed;
-        using (ui.Scope(title)) return changed | ui.TextBox("Model", ref choice.Model, "Recommended");
+        using (ui.Scope(title)) return changed | ui.TextBox("Model that listens", ref choice.Model, "Recommended");
     }
 }
 

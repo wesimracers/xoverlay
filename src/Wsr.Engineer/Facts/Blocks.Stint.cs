@@ -117,6 +117,7 @@ internal sealed partial class Blocks
         {
             Put(Wheels[wheel] + "_wear_per_lap", tyres.WearPerLap((Wheel)wheel), FactKind.Share, 1);
             Put(Wheels[wheel] + "_middle", tyres.Temperature((Wheel)wheel, TyreZone.Middle), FactKind.Celsius);
+            if (Frame.Player.BrakeTemp[wheel] > 0) Put(Wheels[wheel] + "_brake", Frame.Player.BrakeTemp[wheel], FactKind.Celsius);
         }
         Number("sets_left", Frame.Player.TyreSetsLeft, FactKind.Count);
     }
