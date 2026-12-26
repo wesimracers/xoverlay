@@ -81,6 +81,8 @@ low = bajo | bajos
 high = alto | altos
 before-car = el | del | al
 before-lap = la
+by-number =
+counts-some =
 model = gt | gte | lmp | lmgt | lmh | f | formula | grupo | q | tcr | plan
 no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | primera mitad | segunda mitad | una vuelta atras | una vuelta perdida | una de | una cosa | dos cosas | tres cosas
   | dos opciones | dos formas | un instante | por medio de | de por medio | en medio | uno por uno | los dos | las dos | medio de | un segundo por favor | dame un segundo | un paso

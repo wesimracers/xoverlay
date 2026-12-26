@@ -31,6 +31,7 @@ public sealed class SpeechTests
     [InlineData(Language.English, "It's 0.3-0.4s a lap, or 0.4 to 0.5 seconds.", "It's three to four tenths a lap, or four tenths to half a second.")]
     [InlineData(Language.Spain, "Son 0,1 a 0,3 segundos por vuelta.", "Son una décima a tres décimas por vuelta.")]
     [InlineData(Language.English, "Low 51s, he's in the 1:50s, you're 23rd and he's 30th.", "Low fifty-ones, he's in the one fifties, you're twenty-third and he's thirtieth.")]
+    [InlineData(Language.English, "The 41's tyres and the 8\u2019s pace, low 51's.", "The forty-one's tyres and the eight's pace, low fifty-one's.")]
     [InlineData(Language.English, "P10 -> P8 by the stop, at 2x the wear and on 22x.", "P ten to P eight by the stop, at two times the wear and on twenty-two points.")]
     [InlineData(Language.Brazil, "Você está em 11º, na 21ª volta, e Um 1:49,6 basta.", "Você está em décimo primeiro, na vigésima primeira volta, e Um quarenta e nove seis basta.")]
     [InlineData(Language.Spain, "Vas 23º y él 35º.", "Vas vigésimo tercero y él treinta y cinco.")]

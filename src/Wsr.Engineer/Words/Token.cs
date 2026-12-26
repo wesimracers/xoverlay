@@ -20,6 +20,12 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
         {
             if (char.IsAsciiDigit(text[at]) || (text[at] is '-' or '\u2212' && Digit(text, at + 1) && (at == 0 || text[at - 1] is ' ' or '('))) tokens.Add(Number(text, ref at, lexicon));
             else if (char.IsLetter(text[at])) Word(text, ref at, lexicon, tokens);
+            // "The 41's tyres" are those of a car, and no seconds.
+            else if (text[at] is '\'' or '\u2019' && at > 0 && char.IsAsciiDigit(text[at - 1]) && at + 1 < text.Length && text[at + 1] == 's' && (at + 2 == text.Length || !char.IsLetter(text[at + 2])))
+            {
+                tokens.Add(new Token(TokenKind.Word, "is", at, at + 2));
+                at += 2;
+            }
             else
             {
                 if (",;.:!?()%°#+/\u2026\u2013\u2014\u2192".Contains(text[at], StringComparison.Ordinal) || (text[at] == '-' && Digit(text, at + 1)))

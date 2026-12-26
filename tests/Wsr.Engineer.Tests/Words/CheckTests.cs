@@ -305,6 +305,37 @@ public sealed class CheckTests
     public void Whoever_counts_cars_or_calls_one_by_its_number_speaks_of_no_gap(string language, string written, string said) =>
         Assert.Equal(said, new SentenceCheck(Languages.Parse(language), Picture.Fixed().Among(["27", "8", "41", "3", "116", "18", "19", "77", "Moreau", "Ruiz", "Weber"], [])).Check(written).Text);
 
+    /// <summary>
+    /// Whoever sends no names hears of "the 41". In Portuguese and Spanish "o 41 está a 6 segundos" became "o seis vírgula um está a seis segundos", and in English "the 8's tyres are
+    /// 24 laps old" got the number of his own tyres.
+    /// </summary>
+    [Theory]
+    [InlineData("pt-BR", "O 41 está 6 segundos atrás de você.|P4, o 8 está 3,8 na frente e o 41 está 6,1 atrás.|O 41 vem a 6 segundos.|O 41 já parou duas vezes.|O 8 tem pneus de 24 voltas.")]
+    [InlineData("pt-PT", "O 41 está a 6 segundos.|O 8 vai a 3,8 de ti.")]
+    [InlineData("es-ES", "El 41 está a 6 segundos.|El 41 va a 6,1 por detrás y te escapas.|El 8 está 3,8 por delante.|El 41 lleva 9 vueltas con sus neumáticos.")]
+    [InlineData("es-419", "El 8 te lleva 3,8.")]
+    [InlineData("en", "The 41 is 6 seconds back and losing a tenth a lap.|The 3, and he's 21.7 up the road.|The 8's tyres are 24 laps old.|The 41's last lap was a 1:35.3.|The 8 is on 24-lap-old tyres, yours are 22 laps old.")]
+    // And these are counted.
+    [InlineData("en", "The 3 behind you are slower.|The 3 in front of you are fighting.|Of the 16 in your class only 3 are quicker.")]
+    public void A_car_that_is_only_called_by_its_number_is_a_car(string language, string right)
+    {
+        foreach (var sentence in right.Split('|')) Assert.Equal((SpeechText.Clean(sentence, Languages.Parse(language)), ""), (ByNumber(language, sentence).Text, ByNumber(language, sentence).Complaint));
+    }
+
+    [Theory]
+    [InlineData("pt-BR", "O 41 está 9 segundos atrás.", "O quarenta e um está seis vírgula um atrás.")]
+    [InlineData("es-ES", "El 8 va a 9 segundos por delante.", "El ocho va a tres coma ocho por delante.")]
+    [InlineData("en", "The 41 is 9 seconds behind.", "The forty-one is six point one behind.")]
+    [InlineData("en", "The 8's last lap was a 1:33.0.", "The eight's last lap was a one thirty-five four.")]
+    [InlineData("en", "The 41 is ahead of you.", "")]
+    // No car has tenths.
+    [InlineData("en", "The 9.5 behind you is safe.", "The six point one behind you is safe.")]
+    [InlineData("pt-BR", "Os 9,5 atrás de você dão tranquilidade.", "Os seis vírgula um atrás de você dão tranquilidade.")]
+    public void And_what_is_wrong_about_it_is_put_right_too(string language, string written, string said) => Assert.Equal(said, ByNumber(language, written).Text);
+
+    private static Checked ByNumber(string language, string sentence) =>
+        new SentenceCheck(Languages.Parse(language), Picture.Fixed().Among(["27", "8", "41", "3", "116", "18", "19", "77", "Moreau", "Ruiz", "Weber"], [])).Check(sentence);
+
     [Fact]
     public void A_wrong_number_is_put_right_unless_something_follows_from_it()
     {

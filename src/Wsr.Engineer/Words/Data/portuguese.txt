@@ -80,6 +80,8 @@ low = baixo | baixos
 high = alto | altos
 before-car = o | do | no | ao
 before-lap = a | na | da | pela
+by-number =
+counts-some =
 model = gt | gte | lmp | lmgt | lmh | f | formula | grupo | q | tcr | plano
 no-number = um pouco | uma vez | de uma vez | um momento | um segundo ai | so um segundo | espera um segundo | me da um segundo | um ao outro | meia noite | meio dia | primeira metade | segunda metade | uma volta atras
   | uma volta a frente | segunda feira | um dos | uma das | uma coisa | duas coisas | tres coisas | um a um | uma a uma | um de cada vez | um bocado | um bocadinho | em primeiro lugar a | duas opcoes | duas formas | um instante

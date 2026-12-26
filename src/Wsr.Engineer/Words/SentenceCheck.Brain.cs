@@ -298,7 +298,7 @@ public sealed partial class SentenceCheck
             if (state.Words == "says.fuel" && SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.Litres) && item.Number is { } litres && !litres.Meanings.Any(meaning => Math.Abs(meaning.Value - _facts.ValueOf("fuel.left_l")) < 1.5)))) continue;
             if (state.Words == "says.gap")
             {
-                if (number.Bare && IsSomebody(read, clause[index].Start)) continue;
+                if (IsSomebody(read, clause[index].Start, number)) continue;
                 // "Two tenths up in sector one" is no gap.
                 if (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap) || Find(clause, "somewhere") is not null || Stands(clause, index, "relative")) continue;
                 if (GapBetween(read, at, clause, index, view) is { } apart) return float.IsNaN(apart) || IsClose(number, new Fact("", FactKind.Seconds, apart, "", Trust.Measured), state) || IsBetweenTwo() ? null : new Wrong(new Fact("gap between them", FactKind.Seconds, apart, "", Trust.Measured), false);
@@ -352,8 +352,12 @@ public sealed partial class SentenceCheck
         }
     }
 
-    /// <summary>"The four in front of him" are cars, and "the 164 behind you" is one. In "está a 6,1" the little word says how far.</summary>
-    private bool IsSomebody(Sentence read, int start) => IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// "The four in front of him" are cars, and "the 164 behind you" is one: in Portuguese and Spanish the article alone makes a car of a number. In "está a 6,1" the little word
+    /// says how far, and "the 9.5 behind you" has tenths, which no car has.
+    /// </summary>
+    private bool IsSomebody(Sentence read, int start, FoundNumber number) => number.Meanings is { Count: > 0 } all && all.All(meaning => meaning.Kind is null or FactKind.Name && meaning.Value == Math.Floor(meaning.Value))
+        && IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
 
     private bool SaysTenths(Sentence read, int at) => SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number is { Bare: false } other && other.Meanings.Any(meaning => meaning.Kind == FactKind.Seconds && meaning.Value is > 0 and < 1)));
 

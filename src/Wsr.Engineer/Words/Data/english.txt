@@ -79,6 +79,9 @@ low = low
 high = high
 before-car =
 before-lap =
+# "The 41 is closing" is a car when somebody has that number. "The 3 ahead of you are fighting" counts some.
+by-number = the
+counts-some = # are | # have | # were | # do | # of | # that | # we | # others | # board | # ahead * are | # behind * are | # in front * are | # around * are | # ahead * have | # behind * have | # in front * have
 model = gt | gte | lmp | lmgt | lmh | f | formula | group | q | tcr | plan
 no-number = no one | one of | the one | this one | that one | which one | at once | one second please | a second please | for a second | in a second | give me a second | one by one | a lap down | a lap up
   | lap down | lap up | the second half | first half | second half | one another | one thing | two things | three things | one moment | two options | two ways | two reasons | one at a time | first of all | first things first
