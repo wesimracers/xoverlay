@@ -65,9 +65,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     {
         _world = world;
         _book = BackupBook.Load(world.Own);
-        // What the first builds have kept goes on under its name.
-        if (_book.Name.Length == 0) _book.Name = _book.Names?.Values.FirstOrDefault() ?? $"{CleanName(world.Pc)} {world.Mark()}".TrimEnd();
-        _book.Names = null;
+        if (_book.Name.Length == 0) _book.Name = $"{CleanName(world.Pc)} {world.Mark()}".TrimEnd();
         _broughtBack = NewestBrought();
         Show();
     }

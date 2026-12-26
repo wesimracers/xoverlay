@@ -31,8 +31,6 @@ public sealed class BackupBook
     public DateTime Chosen { get; set; }
     /// <summary>What this PC is called at every place: its name in Windows and four letters that no other one has. When Windows is new, or its folder has not arrived from the cloud yet, two PCs with one name must not write into one folder: the first days of the new one would push out the last good ones of the old one.</summary>
     public string Name { get; set; } = "";
-    /// <summary>What the first builds called it, by the place.</summary>
-    public Dictionary<string, string>? Names { get; set; }
     /// <summary>When the PC shuts down. Off = when the app starts.</summary>
     public bool AtTheEnd { get; set; } = true;
     /// <summary>Ids of programs that stay here.</summary>
