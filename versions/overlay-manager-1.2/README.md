@@ -22,7 +22,7 @@ RaceChat, heart-rate integrations and external providers require the user's own 
 
 ## Windows executable
 
-Download [OverlayApp.exe](https://github.com/wesimracers/overlay/raw/main/versions/overlay-manager-1.2/OverlayApp.exe). The 48 MB file includes Python 3.12, Qt and the required helper resources. [Checksums and static verification](SHA256SUMS.txt) accompany it. See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
+The 48 MB file `OverlayApp.exe`, with Python 3.12, Qt and the helper resources, is not part of this repository, see [versions](../README.md). Whoever has it can compare it with the [checksums](SHA256SUMS.txt). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
 
 ## Build from source
 

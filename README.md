@@ -6,7 +6,7 @@
 
 ## Why this one
 
-- **Light and smooth.** Everything on costs about 0.6 % of the processor and 30 to 40 MB of memory, and nothing of the graphics card. It is one small program and no web page in the background: the graphics card and nearly all of the processor stay with your game, so nothing of it makes your game stutter.
+- **Light and smooth.** Everything on costs about 0.8 % of a processor with four cores and 30 to 40 MB of memory, and it does not draw with the graphics card. It is one small program with no web page in the background, built so that your game does not stutter, and you set how much of your PC it may use.
 - **One app for all your sims.** iRacing, Le Mans Ultimate and rFactor 2, each with its own places on your screen. No second overlay program.
 - **Several people, one PC.** Every Windows user has his own settings, or you share settings, laps and keys.
 - **Any wheel does what an expensive one does.** Every button can press keys, start programs or control the app, with a second layer of functions while you hold one, and profiles by game and car.
@@ -47,9 +47,9 @@
 
 | With all overlays on | |
 |---|---|
-| Processor | about 0.6 % of the whole PC |
+| Processor | 0.7 to 1 % of the whole PC |
 | Memory | 30 to 40 MB, about 50 while its own window is open |
-| Graphics card | nothing: everything is drawn by the processor, and only what has changed |
+| Graphics card | not used for drawing: the processor draws, and only what has changed |
 | Program | one file, 35 MB |
 | Clip of the last 30 seconds, only if you switch it on | about 200 MB more on a screen of 3440 x 1440, 0.1 % of the processor, and the part of the graphics card that makes films |
 | Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
@@ -83,7 +83,7 @@ With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotne
 
 ## The old app
 
-Overlay Manager 1.2 is still there, with its source: [versions/overlay-manager-1.2](versions/overlay-manager-1.2).
+The code of Overlay Manager 1.2 is still there: [versions/overlay-manager-1.2](versions/overlay-manager-1.2).
 
 ## Licence
 
