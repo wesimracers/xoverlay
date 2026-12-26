@@ -317,7 +317,16 @@ internal sealed partial class SetupTalk
     private void TellBetter(TestForAi test)
     {
         if (test.Run >= test.Runs) lab.KeepAsIs();
-        else Say(("lead.better", test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter ? Sheet().Word("cured", "yes") : Sheet()));
+        else Say(("lead.better", HowOn(test.HasFurther, hasOther: test.Runs > test.Run + 1, isCured: test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter)));
+    }
+
+    /// <param name="isFurther">When he wants more, it is one step more of the same.</param>
+    /// <param name="hasOther">There is something else to try as well.</param>
+    private FactSheet HowOn(bool isFurther, bool hasOther, bool isCured = false)
+    {
+        var facts = Sheet();
+        if (isCured) facts.Word("cured", "yes");
+        return isFurther ? facts.Word("next", "further").Word("else", hasOther ? "yes" : "no") : facts;
     }
 
     private void TellWhatStays(TestForAi test)
@@ -376,6 +385,11 @@ internal sealed partial class SetupTalk
                 return true;
             case TestPhase.Choose when words.Any(Says.Back): return Press(CommandKind.WorseThanBefore);
             case TestPhase.Choose when !isOther && WantsMore(words) is var wants:
+                if (wants == true && test.HasFurther && words.WantsOther)
+                {
+                    lab.KeepForAnother();
+                    return true;
+                }
                 if (wants == true) return Press(CommandKind.BetterThanBefore);
                 // "Much better": he has said that before.
                 if (wants is null) return words.Any(Says.Better) ? true : null;
@@ -408,6 +422,8 @@ internal sealed partial class SetupTalk
     /// <summary>"One more?" "Good, one more", "no, that's enough", "it still pushes a bit". Null when it is no answer to that.</summary>
     private static bool? WantsMore(GarageWords words)
     {
+        // "No, something else."
+        if (words.WantsOther && !words.Any(Says.NotNow | Says.Leave | Says.Enough)) return true;
         if (words.Any(Says.No | Says.NotNow | Says.Leave | Says.Enough)) return false;
         if (words.HasComplaint || words.Any(Says.Next | Says.Repeat | Says.Skip | Says.Try | Says.Test)) return true;
         return words.Any(Says.Stay | Says.Keep) ? false : words.Any(Says.Yes) ? true : words.Any(Says.Nothing | Says.Done) ? false : null;
@@ -416,7 +432,7 @@ internal sealed partial class SetupTalk
     /// <summary>"One more." They were through with it, but he wants to go on.</summary>
     private bool GoesOn(GarageWords words, RaceState race)
     {
-        if (_against.What == Feeling.Good || _test is not { IsByFeel: true, Phase: TestPhase.Done } || !words.Any(Says.Next) || words.HasComplaint || words.Any(Says.Question | Says.No)) return false;
+        if (_against.What == Feeling.Good || _test is not { IsByFeel: true, Phase: TestPhase.Done } || !(words.Any(Says.Next) || words.WantsOther) || words.HasComplaint || words.Any(Says.Question | Says.No)) return false;
         Take(_against.What, _against.Where, race);
         return true;
     }

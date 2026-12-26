@@ -72,6 +72,8 @@ internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, 
     public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
     /// <summary>What is on trial feels better than the first setup, or cures his complaint.</summary>
     public bool IsLiked { get; init; }
+    /// <summary>By feel: when he likes what is on trial, one step more of the same comes next.</summary>
+    public bool HasFurther => IsByFeel && At + 1 < Runs.Count && TestDrive.IsSame(Runs[At + 1], Now);
     /// <summary>What became of the complaint itself: comes and goes with Found, null when it cannot be measured or when there is none.</summary>
     public Evidence? Felt { get; init; }
     /// <summary>See <see cref="Route.ByFeel"/>.</summary>
@@ -545,7 +547,7 @@ internal sealed class TestDrive
         {
             TestPhase.Ask => ("Better, the same or worse than the run before?", new[] { (CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse") }),
             TestPhase.AskWhere => (where!.Question, [(CommandKind.BetterThanBefore, where.First), (CommandKind.WorseThanBefore, where.Second)]),
-            TestPhase.Choose when _isByFeel => ("It stays. One more thing, or is it good now?", [(CommandKind.BetterThanBefore, "One more"), (CommandKind.SameAsBefore, "Good now"), (CommandKind.WorseThanBefore, "Take it off")]),
+            TestPhase.Choose when _isByFeel => ($"It stays. {(_turns is [var turn, ..] && IsSame(turn, Now) ? "One more step of it" : "One more thing")}, or is it good now?", [(CommandKind.BetterThanBefore, "One more"), (CommandKind.SameAsBefore, "Good now"), (CommandKind.WorseThanBefore, "Take it off")]),
             // On the way back the old one is on the car: "keep it" could mean either of them.
             TestPhase.Choose when Now == _first => ("The new version, once more, or as it is now?", [(CommandKind.BetterThanBefore, "The new version"), (CommandKind.SameAsBefore, "Once more"), (CommandKind.WorseThanBefore, "As it is now")]),
             TestPhase.Choose => ("Keep it, once more, or back to the setup from before?", [(CommandKind.BetterThanBefore, "Keep it"), (CommandKind.SameAsBefore, "Once more"), (CommandKind.WorseThanBefore, "Go back")]),

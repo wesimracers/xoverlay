@@ -667,6 +667,7 @@ public sealed class SetupTestDriveTests
         Run(test, 1);
         Press(test, Better);
         Assert.Equal((TestPhase.Choose, "One more", "Good now", "Take it off"), test.View() is { Answers: [var one, var two, var three] } asks ? (asks.Phase, one.Text, two.Text, three.Text) : default);
+        Assert.Equal(("It stays. One more step of it, or is it good now?", true), (test.View().Question, test.View().HasFurther));
         Press(test, Better);
         // It has helped, so first the same goes one step further.
         Assert.Equal((TestPhase.Load, Wing.Name, "9 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));

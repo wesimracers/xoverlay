@@ -754,6 +754,9 @@ garage.coming = voy entrando | estoy entrando | entro ya | voy a entrar | entran
 garage.skip = saltar | saltate esta | saltate este | deja esta fuera | esta no | este no | la siguiente | el siguiente | pasa a la siguiente | pasa al siguiente
 garage.next = una mas | una cosa mas | otra cosa | ^ otra $ | probamos otra | prueba otra | vamos con otra | que mas | sigue | seguimos | continua | y ahora | y ahora que | que hago | que hago ahora | que sigue | que viene ahora | como va la prueba | que habia que cambiar | que tenia que cambiar | que tengo que cambiar
   | cual era el cambio | la lista otra vez | donde estamos en la prueba | cual es el plan | otra mas | dame otra | ^ la siguiente $
+  | ^ mas $ | ^ uno mas $ | ^ un poco mas $ | ^ un poquito mas $ | un paso mas | mas de eso | mas de lo mismo
+# To "one step more?": he goes on, but not with the same.
+garage.else = otra cosa | algo diferente | algo distinto | cosa diferente | cosa distinta | una distinta | otra idea | otro cambio | otro ajuste | lo mismo no | no lo mismo
 garage.helped = ayudo | eso ayudo | sirvio | eso sirvio | sirvio de algo | hizo diferencia | ha servido | ha ayudado | ha servido de algo | valio la pena | mejoro algo | esta mejor ahora | ha mejorado algo
 garage.own = mio | mia | propio | propia | lo hice yo | la hice yo | yo lo hice | yo la hice | mi reglaje | mi puesta a punto
 garage.bought = comprado | comprada | compre | tienda | suscripcion | entrenador | pague

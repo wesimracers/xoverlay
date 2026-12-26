@@ -413,6 +413,9 @@ public sealed class GarageLeadTests
     [InlineData("es-ES", "Bien, una más.", 3)]
     [InlineData("es-ES", "Otra más.", 3)]
     [InlineData("es-419", "Dale.", 3)]
+    [InlineData("en", "A bit more.", 3)]
+    [InlineData("pt-BR", "Mais um pouco.", 3)]
+    [InlineData("es-ES", "Sí, un paso más.", 3)]
     [InlineData("pt-PT", "Força.", 3)]
     [InlineData("en", "No, that's fine.", 0)]
     [InlineData("en", "I don't want to try another one.", 0)]
@@ -429,6 +432,30 @@ public sealed class GarageLeadTests
         Say(stage, language[..2] switch { "pt" => "Melhor.", "es" => "Mejor.", _ => "Better." }, "lead.better");
         Say(stage, said, run < 0 ? "lead.off" : "lead.copy");
         Assert.Equal((run == 0 ? TestPhase.Done : TestPhase.Load, Math.Max(2, Math.Abs(run)), run < 0), (Test(stage).Phase, Test(stage).Run, Test(stage).Kept is { Count: 0 }));
+    }
+
+    /// <summary>What has helped goes one step further first, and he says so. Whoever wants something else instead keeps it and gets another thing.</summary>
+    [Theory]
+    [InlineData("en", "Something else.")]
+    [InlineData("en", "No, something else.")]
+    [InlineData("en", "Let's try something different.")]
+    [InlineData("pt-BR", "Outra coisa.")]
+    [InlineData("pt-PT", "Não, outra coisa.")]
+    [InlineData("es-ES", "Otra cosa.")]
+    [InlineData("es-419", "Mejor algo diferente.")]
+    public void Who_wants_something_else_does_not_get_the_same_once_more(string language, string said)
+    {
+        var stage = AtFirstRun(language);
+        Say(stage, language[..2] switch { "pt" => "Melhor.", "es" => "Mejor.", _ => "Better." }, "lead.better");
+        Assert.Matches("something else|outra coisa|otra cosa", Text(stage, "lead.better"));
+        Say(stage, said, "lead.copy");
+        Assert.Equal((TestPhase.Load, false, "rear-ride-height", "rear-wing"), (Test(stage).Phase, Test(stage).IsFurther, Test(stage).ToDo![0].SettingId, Test(stage).Kept![0].SettingId));
+        // Nor this one, when he does not want it either.
+        var from = stage.Line.Heard.Count;
+        stage.ComeIn();
+        Hear(stage, "lead.why", from);
+        Say(stage, said, "lead.why");
+        Assert.DoesNotContain(Test(stage).ToDo!, change => change.SettingId is "rear-ride-height" or "rear-wing");
     }
 
     /// <summary>"OK" and "I'm coming in" only say that he has heard it. Nothing is dropped, and nobody tells him that the list is still open.</summary>
@@ -630,7 +657,10 @@ public sealed class GarageLeadTests
         Hear(stage, "lead.why");
         Say(stage, "What should I change?", "lead.why");
         Assert.Contains("take off some rear wing", Text(stage, "lead.try"), StringComparison.Ordinal);
-        Assert.Equal(TestPhase.Load, Test(stage).Phase);
+        // Nor does whoever asks whether there is more to do refuse this one.
+        stage.Tell("Something else?");
+        stage.Live(5);
+        Assert.Equal((TestPhase.Load, "rear-wing"), (Test(stage).Phase, Test(stage).ToDo![0].SettingId));
     }
 
     [Fact]
@@ -717,6 +747,7 @@ public sealed class GarageLeadTests
     [Theory]
     [InlineData("No, not the wing.", "lead.why")]
     [InlineData("Skip this one.", "lead.why")]
+    [InlineData("Let's try something else.", "lead.why")]
     [InlineData("Not now.", "lead.done")]
     [InlineData("Leave the car as it is.", "lead.done")]
     public void He_can_refuse_one_thing_or_all_of_it(string said, string answer)
@@ -957,6 +988,25 @@ public sealed class GarageLeadTests
         var (stage, _) = AskedWithFixedSetup(language);
         Say(stage, said, "lead.why");
         Assert.Contains(change, Text(stage, "lead.try"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>One dial helps against it and no other: then "something else" gets an answer, and not the same dial again.</summary>
+    [Theory]
+    [InlineData("en", "It pushes on entry.", "Better.", "Something else.")]
+    [InlineData("pt-BR", "Sai de frente na entrada.", "Melhor.", "Não, outra coisa.")]
+    [InlineData("es-ES", "Se va de morro a la entrada.", "Mejor.", "Otra cosa.")]
+    public void With_a_fixed_setup_he_says_when_there_is_nothing_else(string language, string said, string better, string other)
+    {
+        var (stage, dials) = AskedWithFixedSetup(language);
+        Say(stage, said, "lead.why");
+        dials[InCarControl.BrakeBias] = 51.5f;
+        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
+        Say(stage, better, "lead.better");
+        // He only offers what there is.
+        Assert.DoesNotMatch("something else|outra coisa|otra cosa", Text(stage, "lead.better"));
+        Say(stage, other, "lead.dials-done");
+        Assert.DoesNotContain("lead.further", stage.Said);
+        Assert.Empty(stage.Desk.Card.Steps);
     }
 
     /// <summary>He says no word more about it when the driver does not want it, when he does not touch the dial, and when no dial helps.</summary>

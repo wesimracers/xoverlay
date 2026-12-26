@@ -274,10 +274,12 @@ internal sealed partial class SetupTalk
     private bool Answer(TestForAi test, GarageWords words, RaceState race)
     {
         if (test.IsByFeel && AnswerLead(test, words, race) is { } taken) return taken;
-        if (words.Any(Says.Next | Says.Helped)) return Repeat(test);
+        // "Something else?" only asks whether there is more to do. And in the first run nothing was changed yet.
+        var refuses = words.WantsOther && test is { Run: > 1, Phase: TestPhase.Load or TestPhase.Ask } && !words.Any(Says.Question);
+        if (words.Any(Says.Next | Says.Helped) && !refuses) return Repeat(test);
         switch (test.Phase)
         {
-            case TestPhase.Load when words.Any(Says.Skip) || (words.Any(Says.No) && !words.HasComplaint): return LeaveOut(test);
+            case TestPhase.Load when words.Any(Says.Skip) || refuses || (words.Any(Says.No) && !words.HasComplaint): return LeaveOut(test);
             case TestPhase.Load when words.Any(Says.Done | Says.Yes): return IsDone(test, race);
             case TestPhase.Drive when words.Any(Says.Enough | Says.Skip) || (test.Laps > 0 && words.Any(Says.Done | Says.Coming)): return Press(CommandKind.NextTestStep);
             // The change is on the car, and he only says so.
@@ -289,7 +291,7 @@ internal sealed partial class SetupTalk
                 // In the garage the next thing he says is the answer to it.
                 if (race.Frame.Player.Driving) Say("radio.copy");
                 return true;
-            case TestPhase.Ask when words.Any(Says.Unsure): return Press(CommandKind.NextTestStep);
+            case TestPhase.Ask when words.Any(Says.Unsure) || refuses: return Press(CommandKind.NextTestStep);
             case TestPhase.AskWhere when SideOf(test.Either, words) is { } first: return Press(first ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore);
             case TestPhase.AskWhere when words.Any(Says.Unsure | Says.Everywhere): return Press(CommandKind.NextTestStep);
             case TestPhase.Choose when Decision(test, words) is { } decision: return Choose(decision);

@@ -736,6 +736,9 @@ garage.coming = coming in | i am coming in | i will come in | on my way in
 garage.skip = skip | skip it | skip this one | skip that one | leave * out | not this one | next one | not that one
 garage.next = one more | one more thing | another one | another thing | try another | try something else | next thing | the next | what else | carry on | what is next | what now | what next | what do i do | what do i have to do | what do you want | how is the test | how is the testing | what was the change | what do i change | what am i changing | list again | what is the plan | what is the question | where are we with the test
   | what do i have to change
+  | ^ more $ | ^ a bit more $ | ^ a little more $ | ^ a little bit more $ | ^ some more $ | one step more | one more step | one step further | another step | ^ further $ | more of it | more of that | more of the same
+# To "one step more?": he goes on, but not with the same.
+garage.else = something else | something different | some other thing | another thing | a different one | a different thing | other thing | not the same again | not that again
 garage.helped = did that help | did it help | has that helped | has it helped | is that better | is it better now | did that click help | did that do anything | did that do something | was that better | did the change help | does that help | did that change help | did that make * difference | any better
 garage.own = my own | mine | i made it | own setup | i built it | i did it myself | myself | own | my setup
 garage.bought = bought | paid | shop | purchased | subscription | from a service | coach | bought setup

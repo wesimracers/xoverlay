@@ -482,6 +482,33 @@ es    any  Cuéntame. ¿Mejor, igual o peor?
 # He likes it.
 # A yes to all of these means one more thing, and "it's fine now" is understood too.
 [lead.better] 1
+? test.cured=yes test.next=further
+en    any  Good, and the data agrees. One step more of it? | Good, and I see it in the data too. It stays. Shall we go one step further with it?
+en    any  The data says the same, so it stays. Shall we do a bit more of it?
+pt-BR any  Boa, e os dados mostram isso também. Mais um passo disso? | Boa, e eu vejo isso nos dados também. Fica no carro. Vamos dar mais um passo nisso?
+pt-BR any  Os dados dizem o mesmo, então fica. Quer um pouco mais disso?
+pt-PT any  Boa, e os dados também o mostram. Mais um passo disso? | Boa, e também o vejo nos dados. Fica no carro. Damos mais um passo nisso?
+pt-PT any  Os dados dizem o mesmo, por isso fica. Queres um pouco mais disso?
+es    any  Bien, y los datos lo confirman. ¿Un paso más de eso? | Bien, y lo veo también en los datos. Lo dejamos puesto. ¿Damos un paso más con eso?
+es    any  Los datos dicen lo mismo, así que lo dejamos. ¿Quieres un poco más de eso?
+? test.next=further test.else=yes
+en    any  Good, it stays. One step further with it, or something else?
+en    any  Nice, we keep it. A bit more of that, or something else?
+pt-BR any  Boa, fica no carro. Mais um passo disso, ou outra coisa?
+pt-BR any  Show, a gente deixa. Um pouco mais disso, ou outra coisa?
+pt-PT any  Boa, fica no carro. Mais um passo disso, ou outra coisa?
+pt-PT any  Ótimo, deixamos. Um pouco mais disso, ou outra coisa?
+es    any  Bien, lo dejamos puesto. ¿Un paso más de eso, u otra cosa?
+es    any  Genial, lo dejamos. ¿Un poco más de eso, u otra cosa?
+? test.next=further
+en    any  Good, it stays. Shall we go one step further with it?
+en    any  That's what I wanted to hear. It stays. One more step of it?
+pt-BR any  Boa, fica no carro. Vamos dar mais um passo nisso?
+pt-BR any  Era isso que eu queria ouvir. Fica. Mais um passo disso?
+pt-PT any  Boa, fica no carro. Damos mais um passo nisso?
+pt-PT any  Era isso que eu queria ouvir. Fica. Mais um passo disso?
+es    any  Bien, lo dejamos puesto. ¿Damos un paso más con eso?
+es    any  Eso es lo que quería oír. Lo dejamos puesto. ¿Un paso más de eso?
 ? test.cured=yes
 en    any  Good, and the data agrees. Shall we try one more? | Good, and I see it in the data too. It stays. Shall we try one more thing?
 en    any  That matches the data. It stays. One more? | That matches what I see in the data. We keep it. Want to try something else?
@@ -608,6 +635,16 @@ es-419 any  Entonces dejamos el auto como está.
 
 # With a fixed setup, when no dial has helped.
 [lead.dials-done] 1
+# He wants something else, and there is nothing else.
+? lead.kept=yes
+en    any  The dials can't do more against that, so it stays as it is.
+en    any  That's all the cockpit can do. We leave it there.
+pt-BR any  Mais que isso o cockpit não faz, então fica como tá.
+pt-BR any  É tudo que dá pra fazer no cockpit. Fica assim.
+pt-PT any  Mais do que isso o cockpit não faz, por isso fica como está.
+pt-PT any  É tudo o que dá para fazer no cockpit. Fica assim.
+es    any  Más no se puede hacer desde el cockpit, así que lo dejamos como está.
+es    any  Es todo lo que dan los mandos. Lo dejamos así.
 ? lead.back_to
 en    any  Turn that back to {lead.back_to}. That's all the cockpit can do. | Turn that back to {lead.back_to}. That's all the cockpit can do, so we look at how you drive it.
 en    any  Back to {lead.back_to} with that. The dials can't do more. | Back to {lead.back_to} with that. The dials can't do more against it, so we look at the driving.

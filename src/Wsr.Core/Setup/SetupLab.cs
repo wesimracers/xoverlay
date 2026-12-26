@@ -363,6 +363,13 @@ public sealed class SetupLab : ITestBench
     /// <summary>He is content with the car as it is now. Only for what goes by feel.</summary>
     public void KeepAsIs() => Do(() => _test?.Finish());
 
+    /// <summary>What he has judged stays, and he wants to try something else than one step more of it. Only for what goes by feel.</summary>
+    public void KeepForAnother() => Do(() =>
+    {
+        Press(CommandKind.BetterThanBefore);
+        _test?.LeaveOut();
+    });
+
     /// <summary>Ends the running test. What was driven counts all the same.</summary>
     public void Stop() => Do(() => (_test, _trial) = (null, null));
 
@@ -703,7 +710,8 @@ public sealed class SetupLab : ITestBench
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
             test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging)
         {
-            IsByFeel = test.IsByFeel, IsFurther = test.IsByFeel && test.Results is [.., var last] && last.Who != test.Now && last.Who.SettingId.Length > 0 && (last.Who.SettingId, last.Who.Up) == (test.Now.SettingId, test.Now.Up), Number = test.Number, IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
+            IsByFeel = test.IsByFeel, IsFurther = test.IsByFeel && test.Results is [.., var last] && last.Who != test.Now && TestDrive.IsSame(last.Who, test.Now),
+            HasFurther = test.HasFurther, Number = test.Number, IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
             Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Also = mayTell ? test.Also : null,
             IsOnCar = test.Loaded, IsLastKept = test.IsLastKept, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],

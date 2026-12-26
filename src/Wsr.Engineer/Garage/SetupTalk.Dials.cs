@@ -30,6 +30,8 @@ internal sealed partial class SetupTalk
     {
         public double AskedAt { get; init; }
         public bool IsBackDone { get; init; }
+        /// <summary>When he wants more, it is one step more of this one.</summary>
+        public bool HasFurther { get; init; }
     }
 
     private DialTrial? _dial;
@@ -123,10 +125,10 @@ internal sealed partial class SetupTalk
         }
         // What has helped goes one step further before another dial is tried.
         _dialsTried.Remove(tried);
-        if (DialsLeft(race).Any())
+        if (DialsLeft(race).ToList() is [var next, ..] left)
         {
-            _dial = dial with { State = DialState.Liked, Since = LapsOf(race), AskedAt = race.Now };
-            Say("lead.better");
+            _dial = dial with { State = DialState.Liked, Since = LapsOf(race), AskedAt = race.Now, HasFurther = next.Change.SettingId == dial.Turn.Change.SettingId };
+            Say(("lead.better", HowOn(_dial.HasFurther, hasOther: left.Count > 1)));
         }
         else StaysLikeThat();
     }
@@ -137,6 +139,19 @@ internal sealed partial class SetupTalk
         LeaveDials();
     }
 
+    /// <summary>He wants something else than this one, now or later.</summary>
+    private void TurnOther(DialTrial dial, RaceState race)
+    {
+        _dialsTried.Add((_plan.Complaint!.Value, dial.Turn.Change.SettingId));
+        if (DialsLeft(race).Any())
+        {
+            TurnNext(race);
+            return;
+        }
+        Say(("lead.dials-done", Sheet("lead").Word("kept", "yes")));
+        LeaveDials();
+    }
+
     /// <summary>What he says while a dial is on trial.</summary>
     /// <returns>False = it has nothing to do with it.</returns>
     private bool AnswerDial(DialTrial dial, GarageWords words, RaceState race)
@@ -144,7 +159,7 @@ internal sealed partial class SetupTalk
         var bothers = _plan.Complaint!.Value;
         var isWaiting = AsksForDial;
         // A lonely yes or no, long after he was asked.
-        if (isWaiting && !_awaits && !words.HasComplaint && (words.Has & ~(Says.Yes | Says.No | Says.Not | Says.Nothing | Says.Done)) == 0) return false;
+        if (isWaiting && !_awaits && words is { HasComplaint: false, WantsOther: false } && (words.Has & ~(Says.Yes | Says.No | Says.Not | Says.Nothing | Says.Done)) == 0) return false;
         if (words.Any(Says.NotNow | Says.Stop | Says.Enough) || (dial.State != DialState.Liked && words.Any(Says.Leave)))
         {
             LeaveDials();
@@ -153,12 +168,19 @@ internal sealed partial class SetupTalk
         else if (dial.State == DialState.Liked && !words.HasComplaint && words.Any(Says.Back)) JudgeDial(dial, Feeling.Worse, race);
         else if (dial.State == DialState.Liked && words is not { HasComplaint: true } && WantsMore(words) is { } wants)
         {
-            if (wants) TurnNext(race);
-            else StaysLikeThat();
+            if (!wants) StaysLikeThat();
+            else if (words.WantsOther) TurnOther(dial, race);
+            else TurnNext(race);
         }
         else if (dial.State is DialState.Turned or DialState.Asked && Judged(bothers, isWaiting, words) is { } feels) JudgeDial(dial, feels, race);
         // Something else bothers him now, or the same thing somewhere else. What he has turned stays as it is.
         else if (words.HasComplaint) Take(words.Complaint, words.Where, race, words);
+        else if (words.WantsOther && !words.Any(Says.Question))
+        {
+            // Turned already it goes back, like one that was no better.
+            if (dial.State == DialState.Told) TurnOther(dial, race);
+            else JudgeDial(dial, Feeling.Same, race);
+        }
         else if (words.Any(Says.Next)) Say(("lead.try", Sheet().Dial(dial.Turn)));
         else return !isWaiting && words.Any(Says.Yes | Says.Done);
         return true;
@@ -192,7 +214,7 @@ internal sealed partial class SetupTalk
         return new GarageCard(steps, "", "", dial.State switch
         {
             DialState.Asked => Keys((CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse")),
-            DialState.Liked => Keys((CommandKind.BetterThanBefore, "One more thing"), (CommandKind.SameAsBefore, "It is fine now"), (CommandKind.WorseThanBefore, "Take it off again")),
+            DialState.Liked => Keys((CommandKind.BetterThanBefore, dial.HasFurther ? "One step more" : "One more thing"), (CommandKind.SameAsBefore, "It is fine now"), (CommandKind.WorseThanBefore, "Take it off again")),
             _ => [],
         }) { InCar = true };
     }

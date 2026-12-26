@@ -95,6 +95,8 @@ public sealed partial record GarageWords
     internal int Unknown { get; init; }
     /// <summary>He wants to know something: "how are the fronts?". Not "the front?", and not "que es el morro".</summary>
     internal bool Asks { get; init; }
+    /// <summary>"Something else": to "one step more?" that is a yes to going on, and a no to the same.</summary>
+    internal bool WantsOther { get; init; }
 
     internal bool Any(Says says) => (Has & says) != 0;
 
@@ -181,7 +183,9 @@ public sealed partial record GarageWords
         }
         if (said.AsSpan().TrimEnd() is [.., '?']) (has, words) = (has | Says.Question, words with { Asks = (has & Says.Question) != 0 || unknown > 0 });
         // "The front and the rear slide." And what his own word stands for has a place of its own, unless he names another one.
-        if (AnyOf("garage.both", new Sentence(ours, lexicon, whole: true), lexicon)) has |= Says.Both;
+        var whole = new Sentence(ours, lexicon, whole: true);
+        if (AnyOf("garage.both", whole, lexicon)) has |= Says.Both;
+        if (AnyOf("garage.else", whole, lexicon)) words = words with { WantsOther = true };
         if (isOpen) complaint = At(complaint, sides);
         if ((has & Says.Both) != 0 && complaint is Feeling.Understeer or Feeling.Oversteer) complaint = Feeling.NoGrip;
         if (words.Own is { } his && where == FeelingPhase.Everywhere && complaint != Feeling.Good) where = his.Where;
@@ -195,7 +199,7 @@ public sealed partial record GarageWords
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };
         // "Let me try third in turn five."
         if (words is { Gear: 0, OtherGear: > 0, Turn: > 0 } && (has & (Says.Try | Says.Test)) != 0) words = words with { Gear = words.OtherGear };
-        return words with { IsEmpty = !words.HasNumber && !words.DeniesSide && words.Puzzle.Length == 0 && (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) == 0 };
+        return words with { IsEmpty = !words.HasNumber && !words.DeniesSide && !words.WantsOther && words.Puzzle.Length == 0 && (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) == 0 };
     }
 
     /// <summary>The two ends of the car.</summary>

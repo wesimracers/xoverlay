@@ -769,6 +769,9 @@ garage.coming = estou entrando | estou a entrar | vou entrar | entrando
 garage.skip = pula esse | pula essa | pular | pula | deixa esse de fora | deixa essa de fora | esse nao | essa nao | o proximo | a proxima | salta esta | salta esse | saltar | passa a frente
 garage.next = mais uma | mais uma coisa | outra coisa | ^ outra $ | testa outra | testamos outra | vamos para outra | que mais | continua | segue | e agora | o que eu faco | o que faco | qual é o proximo | o que vem agora | como esta o teste | como vai o teste | o que era para mudar | qual era a mudanca | lista de novo
   | lista outra vez | onde estamos no teste | qual é o plano | e a seguir | o que é que faco | o que tenho que mudar | o que tenho de mudar | manda outra | manda mais uma | manda a proxima | ^ a proxima $ | ^ proxima $
+  | ^ mais $ | ^ mais um $ | ^ mais um pouco $ | ^ um pouco mais $ | ^ mais um pouquinho $ | ^ um pouquinho mais $ | mais um passo | mais disso | mais do mesmo
+# To "one step more?": he goes on, but not with the same.
+garage.else = outra coisa | alguma outra | algo diferente | coisa diferente | uma diferente | outra ideia | outra mudanca | outro ajuste | nao o mesmo | o mesmo nao
 garage.helped = ajudou | isso ajudou | adiantou | isso adiantou | melhorou alguma coisa | fez diferenca | fez alguma diferenca | esse clique ajudou | serviu de alguma coisa | valeu a pena | esta melhor agora
 garage.own = meu | minha | proprio | propria | eu que fiz | fui eu que fiz | eu fiz | fui eu | eu mesmo | feito por mim
 garage.bought = comprado | comprada | comprei | paguei | loja | assinatura | subscricao | treinador
