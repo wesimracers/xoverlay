@@ -653,16 +653,16 @@ en    calm  Tyres are good for {tyres.good_for_laps}, I think. | I think these t
 en    warm  I think these tyres have {tyres.good_for_laps} left. | I think these tyres have {tyres.good_for_laps} left. Look after the {tyres.worst}.
 en    tough Tyres have {tyres.good_for_laps} left, I think. Be gentle. | I think these tyres have {tyres.good_for_laps} left. Go easy on the {tyres.worst}.
 pt-BR calm  Acho que os pneus aguentam mais {tyres.good_for_laps}. | Acho que os pneus aguentam mais {tyres.good_for_laps}. O pior é o {tyres.worst}.
-pt-BR warm  Acho que esses pneus duram mais {tyres.good_for_laps}. | Acho que esses pneus duram mais {tyres.good_for_laps}. Cuida do {tyres.worst}.
-pt-BR tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa eles. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o {tyres.worst}.
+pt-BR warm  Acho que esses pneus duram mais {tyres.good_for_laps}. | Acho que esses pneus duram mais {tyres.good_for_laps}. Cuida do pneu {tyres.worst}.
+pt-BR tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa eles. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o pneu {tyres.worst}.
 pt-PT calm  Acho que os pneus aguentam mais {tyres.good_for_laps}. | Acho que os pneus aguentam mais {tyres.good_for_laps}. O pior é o {tyres.worst}.
-pt-PT warm  Acho que estes pneus duram mais {tyres.good_for_laps}. | Acho que estes pneus duram mais {tyres.good_for_laps}. Poupa o {tyres.worst}.
-pt-PT tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o {tyres.worst}.
+pt-PT warm  Acho que estes pneus duram mais {tyres.good_for_laps}. | Acho que estes pneus duram mais {tyres.good_for_laps}. Poupa o pneu {tyres.worst}.
+pt-PT tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o pneu {tyres.worst}.
 es-ES calm  Creo que los neumáticos aguantan {tyres.good_for_laps} más. | Creo que los neumáticos aguantan {tyres.good_for_laps} más. El peor es el {tyres.worst}.
 es-419 calm  Creo que las llantas aguantan {tyres.good_for_laps} más. | Creo que las llantas aguantan {tyres.good_for_laps} más. La peor es la {tyres.worst}.
-es-ES warm  Creo que estos neumáticos duran {tyres.good_for_laps} más. | Creo que estos neumáticos duran {tyres.good_for_laps} más. Cuida el {tyres.worst}.
+es-ES warm  Creo que estos neumáticos duran {tyres.good_for_laps} más. | Creo que estos neumáticos duran {tyres.good_for_laps} más. Cuida el neumático {tyres.worst}.
 es-419 warm  Creo que estas llantas duran {tyres.good_for_laps} más. | Creo que estas llantas duran {tyres.good_for_laps} más. Cuida la {tyres.worst}.
-es-ES tough Creo que los neumáticos aguantan {tyres.good_for_laps} más. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps} más. Exige menos al {tyres.worst}.
+es-ES tough Creo que los neumáticos aguantan {tyres.good_for_laps} más. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps} más. Exige menos al neumático {tyres.worst}.
 es-419 tough Creo que las llantas aguantan {tyres.good_for_laps} más. Cuídalas. | Creo que las llantas aguantan {tyres.good_for_laps} más. Exige menos a la {tyres.worst}.
 ? tyres.used_laps
 en    calm  {tyres.used_laps} on these tyres. | {tyres.used_laps} on these tyres now. How do they feel?
@@ -774,10 +774,10 @@ pt-PT warm  Parou de chover. A aderência vai voltar. | Parou de chover, a pista
 pt-PT tough Parou de chover. Fica atento. | Parou de chover, a pista está {weather.track}. Fica atento.
 es-ES calm  Ha parado de llover. | Ha parado de llover. La pista está {weather.track}.
 es-ES warm  Ha parado de llover. El agarre volverá. | Ha parado de llover, la pista está {weather.track}. Paciencia, el agarre volverá.
-es-ES tough Ha parado de llover. Alerta. | Ha parado de llover, la pista está {weather.track}. Alerta.
+es-ES tough Ha parado de llover. Mantente alerta. | Ha parado de llover, la pista está {weather.track}. Mantente alerta.
 es-419 calm  Paró de llover. | Paró de llover. La pista está {weather.track}.
 es-419 warm  Paró de llover. El agarre volverá. | Paró de llover, la pista está {weather.track}. Paciencia, el agarre volverá.
-es-419 tough Paró de llover. Alerta. | Paró de llover, la pista está {weather.track}. Alerta.
+es-419 tough Paró de llover. Mantente alerta. | Paró de llover, la pista está {weather.track}. Mantente alerta.
 
 [rain.coming] 3 weather.rain_in_min
 en    calm  I think rain is coming in {weather.rain_in_min}. | I think rain is coming in {weather.rain_in_min}. Chance is {weather.rain_chance_pct}.
@@ -1472,7 +1472,7 @@ pt-BR any  Continua em {lap.time}.
 pt-PT any  Outra de {lap.time}.
 pt-PT any  {lap.time} outra vez.
 pt-PT any  Igual à última, {lap.time}.
-pt-PT any  Continua em {lap.time}.
+pt-PT any  Continuas em {lap.time}.
 es    any  Otra de {lap.time}.
 es    any  {lap.time} otra vez.
 es    any  Igual que la última, {lap.time}.
@@ -1532,7 +1532,8 @@ es-ES any  Ha sido {tip.where}, {tip.lost_s}.
 es-419 any  Perdiste {tip.lost_s} {tip.where}.
 es-419 any  Dejaste {tip.lost_s} {tip.where}.
 es-419 any  Fue {tip.where}, {tip.lost_s}.
-es    any  [Fue/Fueron] {tip.lost_s} {tip.where}.
+es-ES any  [Ha/Han] sido {tip.lost_s} {tip.where}.
+es-419 any  [Fue/Fueron] {tip.lost_s} {tip.where}.
 ? tip.again=yes tip.do tip.corner
 en    any  Still {tip.corner}. {tip.do}.
 en    any  {tip.corner} again: {tip.do}.

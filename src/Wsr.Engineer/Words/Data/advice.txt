@@ -266,7 +266,7 @@ pt-BR tough Economizar custa mais que uma parada. Acelera. | Economizar está cu
 pt-PT calm  Poupar custa mais do que uma paragem. Anda normal. | A poupar perdemos mais do que custa uma paragem. Anda normal.
 pt-PT warm  Poupar custa mais do que uma paragem. Anda à vontade. | Poupar está a custar mais do que uma paragem. Esquece isso e anda à vontade.
 pt-PT tough Poupar custa mais do que uma paragem. Ataca. | Poupar está a custar mais do que uma paragem. Chega disso. Ataca.
-es    calm  Ahorrar cuesta más que una parada. Ve normal. | Ahorrando perdemos más de lo que cuesta una parada. Ve normal.
+es    calm  Ahorrar cuesta más que una parada. Rueda normal. | Ahorrando perdemos más de lo que cuesta una parada. Rueda normal.
 es    warm  Ahorrar cuesta más que una parada. Rueda a tu ritmo. | Ahorrar nos está costando más que una parada. Olvídalo y rueda a tu ritmo.
 es    tough Ahorrar cuesta más que una parada. Aprieta. | Ahorrar nos está costando más que una parada. Basta ya. Aprieta.
 
