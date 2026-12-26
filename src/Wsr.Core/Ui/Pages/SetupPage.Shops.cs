@@ -59,7 +59,8 @@ public sealed partial class SetupPage
             if (shops.Wish == SortWish.Yes && ui.More() && ui.RowButton("What lies in your downloads already", "The setups and lap files among them get a copy in their folders, too.", "Sort them")) Ask(ui, shops.SortOldOnes);
         }
         DrawPlaced(ui, shops, view);
-        DrawMine(ui, app);
+        // DrawMine(ui, app);  // 261226-163145 CLA
+        DrawMine(ui, app, shops);  // 261226-163145 CLA
         DrawAddOns(ui, app, shops, view);
     }
 
@@ -67,7 +68,8 @@ public sealed partial class SetupPage
     {
         var sorts = shops.Wish == SortWish.Yes;
         if (ui.Toggle("Sort what I download", ref sorts, "New setups and lap files in your Windows folder Downloads get a copy where the game looks for them. The download itself stays, and nothing of yours is overwritten.")) shops.Sort(sorts ? SortWish.Yes : SortWish.No);
-        if (ui.Toggle("Short names", ref app.Settings.Shops.ShortNames, "E_261222_SAFE instead of the name from the shop: E for endurance, R for race, Q for qualifying, W for wet, and the Tuesday of the race week.")) app.Save();
+        // if (ui.Toggle("Short names", ref app.Settings.Shops.ShortNames, "E_261222_SAFE instead of the name from the shop: E for endurance, R for race, Q for qualifying, W for wet, and the Tuesday of the race week.")) app.Save();  // 261226-174142 CLA
+        if (ui.Toggle("Short names", ref app.Settings.Shops.ShortNames, "R_261222_F67_MOSTLY_CLOUDY_H71_W10 instead of the name from the shop: R for race, E for endurance, Q for qualifying, W for wet, the Tuesday of the race week, and the weather when the shop tells it. One of each kind in a week.")) app.Save();  // 261226-174142 CLA
         if (ui.Toggle("Without notes", ref app.Settings.Shops.WithoutNotes, "What the shop has written into the notes of an iRacing setup does not come along. The values stay as they are, and your download keeps its notes.", also: "clean remove clear text sto")) app.Save();
     }
 
@@ -171,10 +173,13 @@ public sealed partial class SetupPage
 
     // ---- shops ----
 
-    private static void DrawMine(Ui ui, IAppModel app)
+    // private static void DrawMine(Ui ui, IAppModel app)  // 261226-163145 CLA
+    private static void DrawMine(Ui ui, IAppModel app, ShopDesk shops)  // 261226-163145 CLA
     {
         var mine = app.Settings.Shops.Mine;
-        using var card = ui.Card("Your shops", "Home reminds you of them when a new race week begins, on Tuesday. The app itself never visits them.");
+        // using var card = ui.Card("Your shops", "Home reminds you of them when a new race week begins, on Tuesday. The app itself never visits them.");  // 261226-163145 CLA
+        // removed  261226-163145 CLA
+        using var card = ui.Card("Your shops", "Open the page of your shop and download there in your browser, as always. The app itself never visits a shop: it waits for your downloads and puts a copy of them where the game looks. Home reminds you when a new race week begins, on Tuesday.");
         var clicked = ui.Chips("shops", [.. SetupShops.All.Select(shop => shop.Name)], i => mine.Contains(SetupShops.All[i].Id));
         if (clicked >= 0)
         {
@@ -183,6 +188,7 @@ public sealed partial class SetupPage
             app.Save();
             ui.Changed();
         }
+        if (mine.Count > 0 && shops.Wish != SortWish.Yes) ui.Notice("Sorting is off, so what you download stays in your downloads. Switch it on in the card Downloads above.", UiTheme.Warn, Shapes.Info);
         foreach (var shop in SetupShops.All.Where(shop => mine.Contains(shop.Id)))
             if (ui.RowButton(shop.Name, AboutOf(shop), "Open its page")) ui.Host.OpenLink(shop.Page);
     }

@@ -10,7 +10,7 @@ public sealed class DashboardOverlay : Overlay
     private static readonly (string Value, string Title)[] Places = [(Above, "Above"), (Below, "Below"), (Off, "Off")];
     private readonly InputsOverlay _inputs = new();
     /// <summary>The thin ones, from top to bottom where both stand on the same side, and their shares of the height.</summary>
-    private readonly (Overlay Overlay, float Share)[] _strips = [(new RpmOverlay(), 0.09f), (new DeltaOverlay(), 0.13f)];
+    private readonly (Overlay Overlay, float Share)[] _strips = [(new RpmOverlay(), 0.09f), (new DeltaOverlay(), 0.12f)];
     private readonly DisplayList _part = new();
 
     public override OverlaySpec Spec { get; } = new()
@@ -32,24 +32,22 @@ public sealed class DashboardOverlay : Overlay
 
     public override bool Moves(OverlayContext context, OverlayStyle style) => !style.Guests.TryGetValue(_inputs.Spec.Id, out var inputs) || _inputs.Moves(context, inputs.Style);
 
-    /// <summary>The thin ones get their share of the height, the pedals the rest. Those have air of their own on every side, and the same stands between the thin ones and the edge.</summary>
+    /// <summary>Air at the edge, and the narrow gap between the three: they belong together.</summary>
+    private static (int Edge, int Gap) AirOf(int height) => (Math.Max(3, (int)MathF.Round(height * 0.06f)), Math.Max(2, (int)MathF.Round(height * 0.025f)));
+
+    /// <summary>The thin ones get their share of the height, the pedals the rest.</summary>
     private void Share(OverlayStyle style)
     {
-        const float air = 0.11f;
-        var ((width, height), rest, sides) = (style.Size, (float)style.Size.Height, 0f);
-        foreach (var place in (string[])[Above, Below])
-        {
-            var used = 0;
-            foreach (var (overlay, share) in _strips)
-                if (style.Choice(overlay.Spec.Id) == place) used += Math.Max(5, (int)MathF.Round(height * share)) + (used > 0 ? style.Hair : 0);
-            (rest, sides) = (rest - used, used > 0 ? sides + air : sides);
-        }
-        var middle = Math.Max(1, (int)(rest / (1 + sides)));
+        var ((width, height), (edge, gap)) = (style.Size, AirOf(style.Size.Height));
+        var middle = height - (2 * edge);
+        foreach (var (overlay, share) in _strips)
+            if (style.Choice(overlay.Spec.Id) != Off) middle -= HeightOf(share, height) + gap;
+        middle = Math.Max(1, middle);
         style.Guests[_inputs.Spec.Id] = new(style.ForGuest(_inputs.Spec, room => (room.Width, room.Height) = (width, middle)), width, middle);
-        var edge = InputsOverlay.PartsOf(style.Guests[_inputs.Spec.Id].Style, width, middle).Edge;
+        var side = InputsOverlay.PartsOf(style.Guests[_inputs.Spec.Id].Style, width, middle).Edge;
         foreach (var (overlay, share) in _strips)
         {
-            var (wide, high) = (Math.Max(1, width - (2 * edge)), Math.Max(5, (int)MathF.Round(height * share)));
+            var (wide, high) = (Math.Max(1, width - (2 * side)), HeightOf(share, height));
             style.Guests[overlay.Spec.Id] = new(style.ForGuest(overlay.Spec, room =>
             {
                 (room.Width, room.Height) = (wide, high);
@@ -60,26 +58,28 @@ public sealed class DashboardOverlay : Overlay
         }
     }
 
+    private static int HeightOf(float share, int height) => Math.Max(5, (int)MathF.Round(height * share));
+
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         if (style.Guests.Count == 0) Share(style);
-        var inputs = style.Guests[_inputs.Spec.Id];
-        var edge = InputsOverlay.PartsOf(inputs.Style, inputs.Width, inputs.Height).Edge;
-        list.Fill(new Box(0, 0, list.Width, list.Height), style.Panel, edge * 0.8f);
-        var y = 0;
+        var (inputs, (edge, gap)) = (style.Guests[_inputs.Spec.Id], AirOf(style.Size.Height));
+        var side = InputsOverlay.PartsOf(inputs.Style, inputs.Width, inputs.Height).Edge;
+        list.Fill(new Box(0, 0, list.Width, list.Height), style.Panel, edge);
+        var y = edge;
         foreach (var (overlay, _) in _strips)
-            if (style.Choice(overlay.Spec.Id) == Above) y += style.Guests[overlay.Spec.Id].Height + (y == 0 ? edge : style.Hair);
+            if (style.Choice(overlay.Spec.Id) == Above) y += style.Guests[overlay.Spec.Id].Height + gap;
         _part.Begin(inputs.Width, inputs.Height, Rgba.Transparent);
         if (_inputs.HasData(context)) _inputs.Compose(context, inputs.Style, _part);
         list.Include(_part, 0, y, still: true);
         // The ground of the graph is that of all: what moves over it is painted alone.
         list.StandStill();
         list.Include(_part, 0, y, still: false);
-        Strips(context, style, list, Above, edge, edge);
-        Strips(context, style, list, Below, y + inputs.Height, edge);
+        Strips(context, style, list, Above, edge, side, gap);
+        Strips(context, style, list, Below, y + inputs.Height + gap, side, gap);
     }
 
-    private void Strips(OverlayContext context, OverlayStyle style, DisplayList list, string side, int y, int x)
+    private void Strips(OverlayContext context, OverlayStyle style, DisplayList list, string side, int y, int x, int gap)
     {
         foreach (var (overlay, _) in _strips)
         {
@@ -88,7 +88,7 @@ public sealed class DashboardOverlay : Overlay
             _part.Begin(guest.Width, guest.Height, Rgba.Transparent);
             if (overlay.HasData(context)) overlay.Compose(context, guest.Style, _part);
             list.Include(_part, x, y);
-            y += guest.Height + style.Hair;
+            y += guest.Height + gap;
         }
     }
 }

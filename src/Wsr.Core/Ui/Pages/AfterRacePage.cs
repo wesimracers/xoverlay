@@ -27,6 +27,8 @@ public sealed class AfterRacePage : Page
     }
 
     public override string Title => Name;
+    public override string Family => "Race";
+    public override string TabName => "After";
     public override int Icon => Shapes.Flag;
     public override double RefreshEvery => _waiting || _words.Waits || _saving == Saving.Running ? 0.2 : 2;
 
@@ -225,7 +227,8 @@ public sealed class AfterRacePage : Page
         }
         ui.List.Fill(new Box(box.X, zero, box.Width, Math.Max(1, ui.Px(1))), UiTheme.InputBorder);
         DrawPlaces(ui, bill, ui.Take(ui.Px(22)));
-        if (bill.Places is [var worst, ..]) TargetPage.DrawWayToName(ui, app, race.Track, worst.Fraction);
+        // if (bill.Places is [var worst, ..]) TargetPage.DrawWayToName(ui, app, race.Track, worst.Fraction);  // 261226-174142 CLA
+        if (bill.Places is [var worst, ..]) LapCards.DrawWayToName(ui, app, race.Track, worst.Fraction);  // 261226-174142 CLA
     }
 
     /// <summary>Under the worst columns what people call these places, and the ends of the lap where there is room.</summary>

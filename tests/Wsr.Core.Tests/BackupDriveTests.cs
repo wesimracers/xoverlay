@@ -28,7 +28,7 @@ public sealed class BackupDriveTests : WithFolder
         var bytes = new byte[size];
         new Random(size + day).NextBytes(bytes);
         File.WriteAllBytes(file, bytes);
-        return (new BackupPack("ACER", name, new DateTime(2026, 12, day, 20, 15, 0, DateTimeKind.Utc), size, Convert.ToHexStringLower(SHA256.HashData(bytes)), ""), file);
+        return (new BackupPack("RIG-1", name, new DateTime(2026, 12, day, 20, 15, 0, DateTimeKind.Utc), size, Convert.ToHexStringLower(SHA256.HashData(bytes)), ""), file);
     }
 
     [Fact]
@@ -46,21 +46,57 @@ public sealed class BackupDriveTests : WithFolder
             await shelf.GetAsync(kept, back, static _ => { }, default);
             Assert.Equal(pack.Sha, BackupPackage.ShaOf(back));
         }
-        Assert.Equal(["wesimracers backup", "wesimracers backup/ACER", "wesimracers backup/ACER/Le Mans Ultimate", "wesimracers backup/ACER/Le Mans Ultimate/2026-12-26 20.15.zip", "wesimracers backup/ACER/Le Mans Ultimate/2026-12-27 20.15.zip", "wesimracers backup/ACER/iRacing", "wesimracers backup/ACER/iRacing/2026-12-26 20.15.zip"],
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/Le Mans Ultimate", "wesimracers/RIG-1/Le Mans Ultimate/2026-12-26 20.15.zip", "wesimracers/RIG-1/Le Mans Ultimate/2026-12-27 20.15.zip", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip"],
             _drive.Paths());
 
         // After the next start, and when he has renamed a folder: the same ones, and no second folder.
-        _drive.Rename("ACER", "My old PC");
+        _drive.Rename("RIG-1", "My old PC");
         shelf = Shelf();
         var all = await shelf.ListAsync(default);
-        Assert.Equal([("ACER", "Le Mans Ultimate", 26), ("ACER", "Le Mans Ultimate", 27), ("ACER", "iRacing", 26)], all.Select(static one => (one.Pc, one.Name, one.Made.Day)).Order());
+        Assert.Equal([("RIG-1", "Le Mans Ultimate", 26), ("RIG-1", "Le Mans Ultimate", 27), ("RIG-1", "iRacing", 26)], all.Select(static one => (one.Pc, one.Name, one.Made.Day)).Order());
         var (more, next) = Package("iRacing", 10, 28);
         await shelf.PutAsync(more, next, static _ => { }, default);
-        Assert.Contains("wesimracers backup/My old PC/iRacing/2026-12-28 20.15.zip", _drive.Paths());
+        Assert.Contains("wesimracers/My old PC/iRacing/2026-12-28 20.15.zip", _drive.Paths());
         await shelf.DropAsync(all.First(static one => one.Name == "iRacing"), default);
         Assert.Equal(3, (await shelf.ListAsync(default)).Count);
         // In the bin, not gone.
         Assert.Contains(_drive.Files, static file => file.Trashed);
+    }
+
+    /// <summary>"Add a 30 days quarantine into a folder quarantine; rename wesimracers backup to wesimracers": the first backups lie in the folder with the old name.</summary>
+    [Fact]
+    public async Task What_he_deletes_lies_in_the_quarantine_for_thirty_days_and_the_folder_has_its_new_name()
+    {
+        var shelf = Shelf();
+        foreach (var (name, day) in ((string, int)[])[("NoPing", 25), ("NoPing", 26), ("iRacing", 26)])
+        {
+            var (pack, file) = Package(name, 100, day);
+            await shelf.PutAsync(pack, file, static _ => { }, default);
+        }
+        _drive.Rename("wesimracers", "wesimracers backup");
+        await shelf.TidyAsync("RIG-1", default);
+        Assert.Contains("wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", _drive.Paths());
+
+        await shelf.DropAllAsync("RIG-1", "NoPing", default);
+        Assert.Equal("iRacing", Assert.Single(await shelf.ListAsync(default)).Name);
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine", "wesimracers/quarantine/NoPing, RIG-1", "wesimracers/quarantine/NoPing, RIG-1/2026-12-25 20.15.zip",
+            "wesimracers/quarantine/NoPing, RIG-1/2026-12-26 20.15.zip"], _drive.Paths());
+        // He has changed his mind, and the next time not.
+        await shelf.TakeOutAsync("RIG-1", "NoPing", default);
+        Assert.Equal(3, (await shelf.ListAsync(default)).Count);
+        Assert.Contains("wesimracers/RIG-1/NoPing/2026-12-25 20.15.zip", _drive.Paths());
+        Assert.DoesNotContain("wesimracers/quarantine/NoPing, RIG-1", _drive.Paths());
+        await shelf.DropAllAsync("RIG-1", "NoPing", default);
+        _time.Advance(29 * 86400);
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Equal(2, _drive.Paths().Count(static path => path.StartsWith("wesimracers/quarantine/NoPing, RIG-1/", StringComparison.Ordinal)));
+        _time.Advance(2 * 86400);
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Equal(["wesimracers", "wesimracers/RIG-1", "wesimracers/RIG-1/iRacing", "wesimracers/RIG-1/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine"], _drive.Paths());
+        // A folder that he has called something else himself keeps that name.
+        _drive.Rename("wesimracers", "My sim racing");
+        await Shelf().TidyAsync("RIG-1", default);
+        Assert.Contains("My sim racing/RIG-1", _drive.Paths());
     }
 
     /// <summary>Whatever happens on the way, in the end it is there once and whole.</summary>
@@ -113,7 +149,7 @@ public sealed class BackupDriveTests : WithFolder
         using var http = new HttpClient();
         using var desk = new BackupDesk(new BackupSurroundings
         {
-            Own = Path.Combine(pc, "own"), Places = new Places(pc), Secrets = _secrets, Keys = [], GameRuns = static () => false, Running = static _ => [], Web = _drive, Pc = "ACER",
+            Own = Path.Combine(pc, "own"), Places = new Places(pc), Secrets = _secrets, Keys = [], GameRuns = static () => false, Running = static _ => [], Web = _drive, Pc = "RIG-1",
             // He clicks "Allow" in his browser.
             OpenLink = link =>
             {
@@ -224,8 +260,25 @@ public sealed class BackupDriveTests : WithFolder
             }
             if (call.Method == "PATCH")
             {
-                Files.First(file => file.Id == id).Trashed = (bool)JsonNode.Parse(call.Body.Span)!["trashed"]!;
+                var (file, change) = (Files.First(file => file.Id == id), (JsonObject)JsonNode.Parse(call.Body.Span)!);
+                if (change["trashed"] is { } trashed) file.Trashed = (bool)trashed!;
+                if (change["name"] is { } name) file.Name = (string)name!;
+                foreach (var (note, value) in change["appProperties"]?.AsObject() ?? [])
+                    if (value is null) file.Notes.Remove(note);
+                    else file.Notes[note] = value.DeepClone();
+                if (query.TryGetValue("addParents", out var into))
+                {
+                    // It says no when somebody names another folder than the one in which it lies.
+                    Assert.Equal(file.Parent, query["removeParents"]);
+                    Assert.Contains(Files, folder => folder.Id == into && !folder.Trashed && folder.Content is null);
+                    file.Parent = into;
+                }
                 return Say(200, "{}");
+            }
+            if (call.Method == "DELETE")
+            {
+                Assert.Equal(1, Files.RemoveAll(file => file.Id == id && file.Content is not null));
+                return Say(204, "");
             }
             if (query.GetValueOrDefault("alt") == "media") return Task.FromResult(new WebAnswer(200, [], new MemoryStream(Files.First(file => file.Id == id).Content!)));
             Assert.Equal("trashed=false and appProperties has { key='wsr' and value='1' }", query["q"]);
@@ -234,7 +287,7 @@ public sealed class BackupDriveTests : WithFolder
             var there = Files.Where(static file => !file.Trashed).ToList();
             return Say(200, new JsonObject
             {
-                ["files"] = new JsonArray([.. there.Skip(from).Take(2).Select(static file => new JsonObject { ["id"] = file.Id, ["name"] = file.Name, ["appProperties"] = file.Notes.DeepClone(), ["size"] = file.Content?.Length.ToString(CultureInfo.InvariantCulture), ["sha256Checksum"] = file.Content is { } content ? Convert.ToHexStringLower(SHA256.HashData(content)) : null })]),
+                ["files"] = new JsonArray([.. there.Skip(from).Take(2).Select(static file => new JsonObject { ["id"] = file.Id, ["name"] = file.Name, ["parents"] = file.Parent.Length > 0 ? new JsonArray(file.Parent) : null, ["appProperties"] = file.Notes.DeepClone(), ["size"] = file.Content?.Length.ToString(CultureInfo.InvariantCulture), ["sha256Checksum"] = file.Content is { } content ? Convert.ToHexStringLower(SHA256.HashData(content)) : null })]),
                 ["nextPageToken"] = from + 2 < there.Count ? $"{from + 2}" : null,
             }.ToJsonString());
         }

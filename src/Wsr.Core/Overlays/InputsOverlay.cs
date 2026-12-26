@@ -11,22 +11,24 @@ namespace Wsr.Core.Overlays;
 /// </summary>
 public sealed class InputsOverlay : Overlay
 {
-    // public const string Ahead = "ahead";  // 261226-134130 CLA
-    public const string Id = "inputs";  // 261226-134130 CLA
+    public const string Id = "inputs";
     /// <summary>The option that says what his lines are compared with, and its value for nothing at all.</summary>
     public const string Compare = "compare", Nothing = "none";
     private const string Yours = "lines", Its = "its-lines", Throttle = "throttle", Brake = "brake", Steering = "steering";
-    // private const int MostColumns = 4096;  // 261226-153942 CLA
-    private const int MostColumns = CurvePoint.Widest;  // 261226-153942 CLA
-    // private TargetLap? _lap;  // 261226-140050 CLA
-    // removed  261226-134130 CLA
+    private const int MostColumns = CurvePoint.Widest;
     private const float MostBehind = 40;
     /// <summary>Samples before the left edge, from where a thick pen still reaches in.</summary>
     private const int Beside = 64;
+    /// <summary>Choices of <see cref="Compare"/> that show a lap file.</summary>
+    // public const string Ahead = "ahead";  // 261226-134130 CLA
+    public const string File = "file", Both = "both";  // 261226-174142 CLA
     /// <summary>A foot that is lighter than this is beside the pedal.</summary>
     private const float Touch = 0.01f;
     /// <summary>The valves of an ABS open and close many times a second. So many samples between two of them, a fifteenth of a second, still belong to it.</summary>
-    private const int Pulse = 4;
+    // private const int MostColumns = 4096;  // 261226-153942 CLA
+    private const int Pulse = 4;  // 261226-174142 CLA
+    // private TargetLap? _lap;  // 261226-140050 CLA
+    // removed  261226-134130 CLA
     /// <summary>Degrees of the steering wheel at the upper and lower end of the graph, and up to where its line is almost straight. Behind that it gets flatter, so that a quick bend and an oval are seen as well as a hairpin.</summary>
     private const float Farthest = 270, Quick = 30;
     private static readonly float Ends = MathF.Asinh(Farthest / Quick);
@@ -55,8 +57,8 @@ public sealed class InputsOverlay : Overlay
         Options =
         [
             new TicksOption(Yours, "Your lines", "While the ABS works the line of the brake has a yellow edge.", Lines),
-            new ChoiceOption(Compare, "Compare with", "What that lap did at the same place. The lap file is the fastest one for this car and track, or the one you have chosen on the page Target lap. With both, your best lap is an area behind the lines.", "target",
-                [("target", "The lap you drive against"), ("own", "Your best lap"), ("file", "The lap file (.blap)"), ("both", "Your best lap and the lap file"), (Nothing, "Nothing")]),
+            new ChoiceOption(Compare, "Compare with", "What that lap did at the same place. The optimum is made of your best sectors. Of this session there is one as soon as you have driven a clean lap. With both, your best lap is an area behind the lines.", "target",
+                [("target", "The lap that is chosen below"), ("session", "Your best lap of this session"), ("optimum", "Your optimum of this session"), ("own", "Your best lap here"), (File, "A lap file (VRS and others)"), (Both, "Your best lap here and a lap file"), (Nothing, "Nothing")]),
             new TicksOption(Its, "Lines of that lap", "There is no steering wheel in a lap file. Its line shows where yours would be.", Lines) { MeansNothingWhile = (Compare, Nothing) },
             new NumberOption("line", "Thickness of your lines", "", 3, 1, 12, 0.5f, "px"),
             new NumberOption("its-line", "Thickness of its lines", "", 2, 1, 12, 0.5f, "px") { MeansNothingWhile = (Compare, Nothing) },
@@ -89,7 +91,9 @@ public sealed class InputsOverlay : Overlay
     {
         var size = Math.Min(height, width * 27 / 100);
         var edge = Math.Max(2, (int)MathF.Round(size * 0.11f));
-        var (side, top) = (size - (2 * edge), (height - size) / 2);
+        // Inside of another overlay that one has the air above and below it.
+        var rim = style.IsGuest ? 0 : edge;
+        var (side, top) = (size - (2 * rim), (height - size) / 2);
         var (right, room) = (width - edge, (width / 2) - (2 * edge));
         // Letters do not get as small as that.
         const int readable = 20;
@@ -97,7 +101,7 @@ public sealed class InputsOverlay : Overlay
         var wheel = Fits(style.Switch("wheel") ? side : 0);
         (gear, speed) = Fits(gear) is var plate && plate > 0 ? (plate, Fits(speed)) : (0, 0);
         var (wheelBox, speedBox, gearBox) = (Next(wheel), Next(speed), Next(gear));
-        var graph = Box.FromEdges(edge, edge, Math.Min(right, edge + MostColumns), height - edge);
+        var graph = Box.FromEdges(edge, rim, Math.Min(right, edge + MostColumns), height - rim);
         return new Parts(graph.IsEmpty ? default : graph, gearBox, speedBox, wheelBox, size, edge);
 
         int Fits(int wide)
@@ -111,7 +115,7 @@ public sealed class InputsOverlay : Overlay
         Box Next(int wide)
         {
             if (wide == 0) return default;
-            var box = new Box(right - wide, top + edge, wide, side);
+            var box = new Box(right - wide, top + rim, wide, side);
             right -= wide + edge;
             return box;
         }
@@ -391,9 +395,11 @@ public sealed class InputsOverlay : Overlay
         var (target, choice) = (context.Race.Target, style.Choice(Compare));
         if (choice == Nothing || !(style.Ticked(Its, Throttle) || style.Ticked(Its, Brake) || style.Ticked(Its, Steering))) return default;
         if (choice == "target") return (Allowed(target.Lap), null);
+        if (choice == "session") return (target.SessionBest, null);
+        if (choice == "optimum") return (target.Optimum, null);
         target.Ask();
         var (best, file) = target.ByName;
-        return choice switch { "own" => (Allowed(best), null), "file" => (Allowed(file), null), _ => Allowed(file) is { } line ? (line, Allowed(best)) : (Allowed(best), null) };
+        return choice switch { "own" => (Allowed(best), null), File => (Allowed(file), null), _ => Allowed(file) is { } line ? (line, Allowed(best)) : (Allowed(best), null) };
 
         TargetLap? Allowed(TargetLap? lap) => lap is { Bought: true } && context.ForViewers ? null : lap;
     }

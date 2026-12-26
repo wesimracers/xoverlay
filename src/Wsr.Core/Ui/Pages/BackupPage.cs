@@ -68,7 +68,7 @@ public sealed partial class BackupPage : Page
         else if (view.Work == BackupWork.Deleting) ui.Paragraph($"Deleting what was kept of {view.Doing}", UiTheme.Soft);
         else if (ui.Button("Back up now", ButtonLook.Primary, enabled: !_isBusy && (view.To == BackupTo.Folder || view.SignedIn))) desk.BackUp();
         ui.Space(6);
-        var place = view.To == BackupTo.Folder ? view.Folder : view.SignedIn ? "Your Google Drive, folder \"wesimracers backup\"" : "Google Drive, but you are not signed in";
+        var place = view.To == BackupTo.Folder ? view.Folder : view.SignedIn ? "Your Google Drive, folder \"wesimracers\"" : "Google Drive, but you are not signed in";
         if (ui.RowButton("Where it goes", $"{place}. This PC is called \"{view.Pc}\" there.", _changesPlace ? "Done" : "Change")) _changesPlace = !_changesPlace;
         var atTheEnd = view.AtTheEnd;
         if (ui.Toggle("When the PC shuts down", ref atTheEnd, "In the last seconds before Windows switches off, so it holds what you have changed today. What is large waits for the next start. When this is off, it runs once a day while the app is open. Never while a game runs.", "automatic daily time")) desk.AtTheEnd(atTheEnd);
@@ -184,7 +184,7 @@ public sealed partial class BackupPage : Page
 
     private void DrawFarewell(Ui ui, IBackupDesk desk, BackupView view, BackupRow row)
     {
-        ui.Notice($"{row.Name} comes off the list. What is kept of it too? {(view.To == BackupTo.GoogleDrive ? "It goes into the bin of your Google Drive, where it stays for 30 days." : $"It is deleted in {view.Folder}.")}{(row.LoginsBefore > 0 ? " Its sign-ins lie locked together with all others: new backups come without them, and the old ones go little by little." : "")}", UiTheme.Warn, Shapes.Trash);
+        ui.Notice($"{row.Name} comes off the list. What is kept of it too? {(view.To == BackupTo.GoogleDrive ? "It goes into the folder \"quarantine\" of your Google Drive, and is deleted after 30 days." : $"It goes into the folder \"quarantine\" in {view.Folder}, and is deleted after 30 days.")}{(row.LoginsBefore > 0 ? " Its sign-ins lie locked together with all others: new backups come without them, and the old ones go little by little." : "")}", UiTheme.Warn, Shapes.Trash);
         switch (ui.Buttons(("Delete that too", ButtonLook.Primary), ("Only off the list", ButtonLook.Normal), ("Leave it", ButtonLook.Normal)))
         {
             case 0: TakeOff(ui, desk, row, withBackups: true); break;

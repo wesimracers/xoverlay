@@ -19,7 +19,13 @@ public sealed class OverlaysPage : Page
     /// <summary>What he has chosen himself, None = the one that runs, and the one that ran when we last looked.</summary>
     private Sim _game, _running;
 
-    public override string Title => "Overlays";
+    private readonly LapCards _lap = new();
+
+    public const string Name = "Overlays";
+    // public override string Title => "Overlays";  // 261226-174142 CLA
+    public override string Title => Name;  // 261226-174142 CLA
+    public override string Family => Name;
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners, in Inputs", "corner turn curve bend call rename")];
     public override int Icon => Shapes.Eye;
     public override bool StartsGroup => true;
     public override bool ManyResults => true;
@@ -145,6 +151,8 @@ public sealed class OverlaysPage : Page
             using (ui.Scroll("rule", right)) DrawRule(ui, app, layout);
             return;
         }
+        // Another page leads to a corner of the lap.
+        if (!float.IsNaN(ui.Kept<LapCards.Wish>().Place)) (_chosen, _column) = (InputsOverlay.Id, "");
         var overlay = app.Overlays.FirstOrDefault(known => known.Spec.Id == _chosen) ?? app.Overlays[0];
         using (ui.Scope(overlay.Spec.Id)) DrawOverlay(ui, app, new Edited(app, layout, game, overlay), right);
     }
@@ -265,6 +273,7 @@ public sealed class OverlaysPage : Page
                 if (it.Spec.Columns.Count > 0)
                     using (ui.Card("Columns")) DrawColumns(ui, it);
                 using (ui.Card()) DrawSettings(ui, app, it);
+                if (it.Spec.Id == InputsOverlay.Id) _lap.Draw(ui, app);
             }
         }
     }
@@ -478,9 +487,12 @@ public sealed class OverlaysPage : Page
             if (option.MeansNothingWhile is { Option: { } other, Value: var value } && now.Options.GetValueOrDefault(other, StartOf(spec.Options.First(known => known.Id == other))) == value) continue;
             var start = StartOf(option);
             var text = now.Options.GetValueOrDefault(option.Id, start);
-            if (!DrawOption(ui, option, ref text)) continue;
+            // if (!DrawOption(ui, option, ref text)) continue;  // 261226-174142 CLA
+            var isNew = DrawOption(ui, option, ref text);  // 261226-174142 CLA
             // it.Change(changed =>  // 261226-160929 CLA
             // removed  261226-160929 CLA
+            if (option.Id == InputsOverlay.Compare && spec.Id == InputsOverlay.Id && text is "target" or InputsOverlay.File or InputsOverlay.Both) LapCards.DrawChoice(ui, app);
+            if (!isNew) continue;
             TellTaken(ui, app, it, it.TakeIn(changed =>
             {
                 if (text == start) changed.Options.Remove(option.Id);
@@ -703,6 +715,7 @@ public sealed class OverlaysPage : Page
                 DrawSettings(ui, app, it);
                 if (it.Changed && ui.Button("Reset")) Reset(ui, app, it);
             }
+            if (it.Spec.Id == InputsOverlay.Id) _lap.Draw(ui, app);
         }
     }
 }

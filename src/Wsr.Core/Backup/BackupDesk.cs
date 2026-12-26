@@ -30,7 +30,7 @@ public sealed record BackupSurroundings
     public Func<IReadOnlyList<CloudFolder>> Clouds { get; init; } = static () => [];
     public BackupList List { get; init; } = BackupList.Known;
     /// <summary>What keeps the backups in a folder.</summary>
-    public Func<string, IBackupShelf> InFolder { get; init; } = static folder => new FolderShelf(folder);
+    public Func<string, TimeProvider, IBackupShelf> InFolder { get; init; } = static (folder, time) => new FolderShelf(folder, time);
     /// <summary>A name for this PC and its Windows user: two of them have two backups.</summary>
     public string Pc { get; init; } = "This PC";
     /// <summary>What makes that name one that no other PC has, see <see cref="BackupBook.Name"/>.</summary>
@@ -164,11 +164,16 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     // What he has just added while something else goes on is looked at after that.
     public void Look() => Begin(BackupWork.Looking, stop =>
     {
+        LookAround(stop);
+        return Task.CompletedTask;
+    }, follows: true);
+
+    private void LookAround(CancellationToken stop)
+    {
         var clouds = _world.Clouds();
         lock (_gate) _clouds = clouds;
         LookAtAll(stop);
-        return Task.CompletedTask;
-    }, follows: true);
+    }
 
     public void Choose(BackupTo to, string folder = "")
     {
@@ -177,7 +182,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         if (_view.Work is BackupWork.Saving or BackupWork.Deleting) Stop();
         Change(book =>
         {
-            (book.To, book.Folder, book.Kept, book.Locked, book.Asks, book.Drop, book.LastGood, book.LastTry, book.IsOpen, book.Chosen) = (to, folder, [], [], [], [], null, null, false, Now);
+            (book.To, book.Folder, book.Kept, book.Locked, book.Asks, book.Drop, book.Out, book.LastGood, book.LastTry, book.IsOpen, book.Chosen) = (to, folder, [], [], [], [], [], null, null, false, Now);
             _view = _view with { Pcs = null, Back = [], From = "", Trouble = "" };
         });
     }
@@ -236,7 +241,9 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     {
         path = Path.TrimEndingDirectorySeparator(path);
         var isOurs = ((string[])["own", "data"]).Any(name => _world.Places.Of(name) is { } ours && BackupList.IsWithin(path, ours));
-        if (isOurs || path.Split(Path.DirectorySeparatorChar).Contains(BackupPack.Root, StringComparer.OrdinalIgnoreCase))
+        var liesInBackup = false;
+        for (var step = path; step is { Length: > 0 } && !liesInBackup; step = Path.GetDirectoryName(step)) liesInBackup = FolderShelf.IsOne(step);
+        if (isOurs || liesInBackup)
         {
             Update(view => view with { Trouble = isOurs ? "What this app keeps goes along by itself: it is the first one in the list." : "There lies the backup itself." });
             return;
@@ -298,6 +305,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             book.Kept.Remove(program.Name);
             book.Locked.Remove(program.Name);
             if (!book.Drop.Contains(program.Name)) book.Drop.Add(program.Name);
+            book.Out.Remove(program.Name);
         });
         // When the place cannot be reached it follows with the next backup.
         if (withBackups) Begin(BackupWork.Deleting, stop => DropUnwantedAsync(Shelf(), stop), follows: true);
@@ -308,9 +316,15 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         Change(book =>
         {
             book.Off.Remove(id);
-            if (All.FirstOrDefault(program => program.Id == id) is { } program) book.Drop.Remove(program.Name);
+            // What has not gone yet stays, and what lies in the quarantine comes back with it.
+            if (All.FirstOrDefault(program => program.Id == id) is { } program && !book.Drop.Remove(program.Name) && !book.Out.Contains(program.Name)) book.Out.Add(program.Name);
         });
-        Look();
+        // Whatever comes in between: with the next backup it is tried again.
+        Begin(BackupWork.Looking, async stop =>
+        {
+            LookAround(stop);
+            if (_book.To != BackupTo.Nowhere && _book.Out.Count > 0) await TakeOutAsync(Shelf(), stop).ConfigureAwait(false);
+        }, follows: true);
     }
 
     /// <summary>From now on what is there now is what the next time is measured against.</summary>

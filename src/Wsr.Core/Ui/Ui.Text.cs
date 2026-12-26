@@ -26,14 +26,60 @@ public sealed partial class Ui
         DescribeText(text, box);
     }
 
+    /// <summary>In place of the title stand the pages that belong together, see <see cref="Page.Family"/>. Set by the frame around the pages.</summary>
+    public (string What, IReadOnlyList<string> Names, int Chosen)? Family { get; set; }
+    public int FamilyClicked { get; set; } = -1;
+
     public void PageTitle(string text, string help = "")
     {
         if (Filter.Length > 0) return;
+        if (Family is var (what, names, chosen))
+        {
+            // Which page it is says the tab that is lit.
+            // They are the same on all of these pages, so the keyboard stays on them when it goes from one to the next.
+            var before = _scope;
+            _scope = Outside;
+            FamilyClicked = Tabs(what, names, chosen);
+            _scope = before;
+            if (help.Length == 0) return;
+            Paragraph(help, UiTheme.Soft);
+            Space();
+            return;
+        }
         var box = Take(Px(40));
         List.Text(box, text, Title, UiTheme.Strong);
         DescribeText(text, box);
         if (help.Length > 0) Paragraph(help, UiTheme.Soft);
         Space();
+    }
+
+    /// <summary>The parts of a page, or the pages that belong together, side by side.</summary>
+    /// <param name="what">What a screen reader calls all of them.</param>
+    /// <returns>The one that was clicked, -1 = none.</returns>
+    public int Tabs(string what, IReadOnlyList<string> names, int chosen)
+    {
+        var line = Take(Px(42));
+        var (menu, x, clicked) = (Id(what), line.X, -1);
+        List.Fill(new Box(line.X, line.Bottom - Px(1), line.Width, Px(1)), UiTheme.Border);
+        Describe(menu, UiRole.Menu, what, line, focusable: false);
+        using (Scope(what))
+        using (OneStop("parts", follows: true))
+            for (var i = 0; i < names.Count; i++)
+            {
+                var (name, isOn) = (names[i], i == chosen);
+                var box = new Box(x, line.Y, ButtonWidth(name, -1) + Px(8), Px(34));
+                var touch = Interact(Id(name), box, chosen: isOn);
+                Describe(Id(name), UiRole.Entry, name, box, on: isOn, parent: menu);
+                if (touch.Hover) Cursor = UiCursor.Hand;
+                if (touch.Hover) List.Fill(box, UiTheme.Hover, Px(6));
+                if (touch.Focused) FocusRing(box, Px(6));
+                List.Text(box, name, BodyBold, UiTheme.Strong, TextAlign.Center);
+                if (isOn) List.Fill(new Box(box.X + Px(8), line.Bottom - Px(3), box.Width - Px(16), Px(3)), UiTheme.Accent, Px(1.5f));
+                if (touch.Clicked) clicked = i;
+                x = box.Right + Px(4);
+            }
+        Space(14);
+        return clicked;
     }
 
     /// <summary>The title of a page with one switch for all of it. In the search it is an ordinary row. True when it was switched.</summary>

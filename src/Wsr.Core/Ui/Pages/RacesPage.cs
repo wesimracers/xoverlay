@@ -70,6 +70,8 @@ public sealed class RacesPage : Page
     private enum Copy : byte { None, Running, Ready, Failed }
 
     public override string Title => "Races";
+    public override string Family => "Race";
+    public override string TabName => "All races";
     public override int Icon => Shapes.Trophy;
     public override double RefreshEvery => _waiting || _words.Waits || _copy == Copy.Running ? 0.2 : 2;
 

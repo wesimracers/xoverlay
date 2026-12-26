@@ -6,7 +6,7 @@
 |---|---|---|
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users, and in your backup when you have set one up | Always |
 | Your backup: settings of your games and tools, and of this app with your races | The folder that you choose. When that is the one of Google Drive, OneDrive or Dropbox, their program sends it on | Only after you have set it up on the page *Backup*: once a day when the PC shuts down, or after the next start |
-| The same, when you choose Google Drive directly | Your own Google Drive, folder *wesimracers backup*. The app asks Google only for the right to the files that it has made itself and cannot see any other. The name of your PC and of your Windows user stands beside them, so that you find the right one | As above. *Sign out* ends it, and what lies there is yours to delete |
+| The same, when you choose Google Drive directly | Your own Google Drive, folder *wesimracers*. The app asks Google only for the right to the files that it has made itself and cannot see any other. The name of your PC and of your Windows user stands beside them, so that you find the right one | As above. *Sign out* ends it, and what lies there is yours to delete |
 | Keys and files with logins in the backup | The same place, locked with a code of 25 letters that stands only on your PC and on the page that you have printed | With every backup, unless you switch *Keep them too, locked* off. Without the code nobody can open them. In folders that you have added yourself, and in those of your tools, the app looks for files that hold a password, by their names and their words, and locks those too. A file over 8 MB is never taken for one |
 | Your scripts, and the folders of those that use files beside them | Stay on your PC, and in your backup. What they do is up to whoever wrote them | They run when you have said so, and only after you have allowed each one |
 | The film of the last seconds: your screen, what the PC plays, and your microphone when you want that | Stays in the memory of your PC. A clip goes into your folder for videos and nowhere else | Only while you have switched it on and a game has a session, and it is kept only when you press the button |
@@ -24,7 +24,7 @@
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
 | The setup on your car, your last five sessions on this track, and which overlays are on | The AI service you chose | With every question that the AI answers. Never the values of a bought setup, unless you allow it |
 | What your setup tests have shown | The AI service you chose | Only when you talk about setups, and for the summary after practice |
-| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
+| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Overlays*, *Inputs*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
@@ -48,4 +48,4 @@
 
 **The diary for finding faults** (`logs` in the data folder) holds no names, keys or chat, and stays small.
 
-**Delete:** single sessions or everything on the page *Races*, and what *Debug* has kept of them on the page *General*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.
+**Delete:** single sessions or everything on the page *Race*, *All races*, and what *Debug* has kept of them on the page *General*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.

@@ -17,7 +17,8 @@ public sealed class DeltaOverlay : Overlay
         [
             // new ChoiceOption("against", "Compare with", "With ~ no lap counts yet, so it is the fastest one that does not.", "session",  // 261226-160929 CLA
             new ChoiceOption("against", "Compare with", "With ~ no lap counts yet, so it is the fastest one that does not, or the one on which you came out of the pits.", "session",  // 261226-160929 CLA
-                [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class"), ("target", "The target lap")]),
+                // [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class"), ("target", "The target lap")]),  // 261226-174142 CLA
+                [("session", "Your best lap of this session"), ("optimum", "Your optimum of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class"), ("target", "The target lap")]),  // 261226-174142 CLA
             new NumberOption("range", "Full bar at", "", 1, 0.25f, 5, 0.25f, "s"),
             new SwitchOption("lap", "The lap time it will be", "If you drive the rest like the lap you compare with.", false),
             new SwitchOption("last-race", "You against your last race here", "In races of the same length: how far ahead of it you are at the same lap.", false),
@@ -30,7 +31,8 @@ public sealed class DeltaOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
-        var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, "target" => DeltaAgainst.Target, _ => DeltaAgainst.SessionBest };
+        // var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, "target" => DeltaAgainst.Target, _ => DeltaAgainst.SessionBest };  // 261226-174142 CLA
+        var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "optimum" => DeltaAgainst.Optimum, "class" => DeltaAgainst.ClassBest, "target" => DeltaAgainst.Target, _ => DeltaAgainst.SessionBest };  // 261226-174142 CLA
         // Whoever knows how far he is behind it at every place of the road knows the whole lap: a bought one is not for viewers.
         if (against == DeltaAgainst.Target && context.ForViewers && race.Target.Lap is { Bought: true }) against = DeltaAgainst.SessionBest;
         var bar = new Box(0, 0, list.Width, style.Size.Height);
@@ -65,7 +67,8 @@ public sealed class DeltaOverlay : Overlay
         var middle = (int)MathF.Ceiling(font.Measure(widest)) + (2 * style.Unit);
         middle = Math.Min(middle + ((bar.Width - middle) % 2), bar.Width);
         var side = (bar.Width - middle) / 2;
-        var room = bar.Inset(0, style.Unit);
+        // var room = bar.Inset(0, style.Unit);  // 261226-174142 CLA
+        var room = bar.Inset(0, style.IsGuest ? 0 : style.Unit);  // 261226-174142 CLA
         // Inside of another overlay that one has the air around it.
         var edge = style.IsGuest ? 0 : style.Unit;
         // var (left, right) = (room with { X = style.Unit, Width = side - style.Unit }, room with { X = bar.Width - side, Width = side - style.Unit });  // 261226-160929 CLA

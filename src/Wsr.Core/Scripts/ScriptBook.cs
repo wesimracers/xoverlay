@@ -11,6 +11,10 @@ public enum ScriptWhen : byte
     /// <summary>The first start of the app after the driver has signed in at Windows.</summary>
     WindowsStarts,
     GameStarts, GameEnds, OnceADay,
+    /// <summary>On the first day from <see cref="ScriptEntry.Day"/> on that the driver uses this PC. When it has ended well it rests until that day comes again.</summary>
+    OnceAWeek,
+    /// <summary>With the press that starts his stream, before OBS: programs for the camera and the picture.</summary>
+    StreamStarts,
 }
 
 /// <summary>A script of the driver, or a program that he wants to have running.</summary>
@@ -23,6 +27,8 @@ public sealed class ScriptEntry
     public string File = "";
     public string Arguments = "";
     public ScriptWhen When;
+    /// <summary>The day on which its week begins, for <see cref="ScriptWhen.OnceAWeek"/>.</summary>
+    public DayOfWeek Day = DayOfWeek.Monday;
     /// <summary>Seconds before it starts, counted from the moment, or from the one before it in the list.</summary>
     public int Wait;
     public bool ShowsWindow;
@@ -83,6 +89,11 @@ public sealed class ScriptState
     public string Allowed { get; set; } = "";
     /// <summary>Where it was then, as <see cref="ScriptEntry.File"/>. A list out of a changed backup can name another file under the same id.</summary>
     public string At { get; set; } = "";
+    /// <summary>For one that runs once a week, days on this PC: not before this one; when it was begun the last time, and how often in that week; when that run began which has ended well the last time.</summary>
+    public DateOnly From { get; set; }
+    public DateOnly Tried { get; set; }
+    public int Tries { get; set; }
+    public DateOnly Went { get; set; }
 }
 
 /// <summary>The list, in the order in which they start. It lies beside the scripts, so it goes along in the backup.</summary>

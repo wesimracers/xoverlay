@@ -161,8 +161,9 @@ internal sealed record NameFacts
             return setup with { Kind = dave[0] switch { 'q' => SetupKind.Qualifying, 's' => SetupKind.Race, _ => SetupKind.Endurance }, Wet = word[0] == 'w', Safe = dave[1..] == "c", Number = int.TryParse(dave[1..], out var version) ? version : 1 };
         var (kind, rest) = (setup.Kind, word);
         if (Array.Find(Kinds, one => word.StartsWith(one.Word, StringComparison.Ordinal)) is { Word: { } start } known) (kind, rest) = (known.Kind, word[start.Length..]);
-        // P1Doks and Sim Racing Setups call endurance E; "Esafe" is clear everywhere.
-        else if (word[0] == 'e' && (shop is "p1doks" or "srs" || word.AsSpan(1) is "safe" or "wet")) (kind, rest) = (SetupKind.Endurance, word[1..]);
+        // P1Doks, Sim Racing Setups and VRS call endurance E; "Esafe" is clear everywhere.
+        // else if (word[0] == 'e' && (shop is "p1doks" or "srs" || word.AsSpan(1) is "safe" or "wet")) (kind, rest) = (SetupKind.Endurance, word[1..]);  // 261226-174142 CLA
+        else if (word[0] == 'e' && (shop is "p1doks" or "srs" or "vrs" || word.AsSpan(1) is "safe" or "wet")) (kind, rest) = (SetupKind.Endurance, word[1..]);  // 261226-174142 CLA
         var (isSafe, isWet, isDry) = (setup.Safe, setup.Wet, setup.Dry);
         for (var before = ""; before != rest;)
         {

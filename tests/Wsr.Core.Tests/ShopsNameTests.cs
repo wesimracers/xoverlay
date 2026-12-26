@@ -20,6 +20,7 @@ public sealed class ShopsNameTests
             VRS_26S4AB_992GT3R_NECw9_Q_1Lap | vrs | NORD | porsche992rgt3 | Qualifying, one lap
             VRS_26S4AB_Indianapolis_992GT3R_Q_BOP | vrs | IND | porsche992rgt3 | Qualifying, BOP
             BOP_VRS_26S4AB_LGT3_IndyGP_R1_Full | vrs | IND | ? | Race, full tank, BOP
+            VRS_26S4AB_NSXGT3_RoadAmerica_E1_Safe | vrs | ROA | acuransxevo22gt3 | Endurance, safe
             VRS_BMW_R_Full_Safe_Wet | vrs | - | ? | Race, wet, safe, full tank
             GO 26S1 IMSA 720S GT3 Daytona R Esport Alternative | go | DAY | mclaren720sgt3 | Race, fastest
             GO 26S1 IMSA 992GT3 MONZA E R | go | MON | ? | Race, fastest
@@ -125,12 +126,25 @@ public sealed class ShopsNameTests
     }
 
     [Theory]
+    [InlineData("VRS CONDITIONS\nAir: 65 °F\nSky: Partly Cloudy\nHumidity: 79%\nWind: NE 6 mph", "F65 PARTLY_CLOUD H79 NE6")]
+    [InlineData("vrs conditions\nAIR/TRACK TEMP: 18.33 °C/23.1 °C\nWIND: 45° 9.66 km/h\nHUMIDITY: 79,4%\nClouds = Clear", "F65 CLEAR H79 NE6")]
+    [InlineData("VRS CONDITIONS\nAir: 65 °F\nHumidity: 79%\nWind: NE 6 mph", null)]
+    [InlineData("Air: 65 °F\nSky: Clear\nHumidity: 79%\nWind: NE 6 mph", null)]
+    [InlineData("VRS CONDITIONS\nAir: 650 °F\nSky: ../../x\nHumidity: 790%\nWind: up 6 mph", null)]
+    [InlineData("", null)]
+    public void The_weather_is_read_from_the_notes(string notes, string? expected) =>
+        Assert.Equal(expected, SetupWeather.InNotes(notes) is { } found ? $"F{found.AirF} {found.Sky} H{found.Humidity} {found.Wind}{found.WindMph}" : null);
+
+    [Theory]
     [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L", "E_261222")]
-    [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222_SAFE")]
+    // [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222_SAFE")]  // 261226-174142 CLA
+    [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222")]  // 261226-174142 CLA
     [InlineData("P1Doks_296GT3_Suzuka_GTS_Rwet_26S4W2", "RW_260922")]                // its own week and not that of the download
     [InlineData("P1Doks_296GT3_Suzuka_GTS_R_24S4W2", "R_261222")]                    // too long ago to be sure of the calendar
     [InlineData("E_261215_F66_PARTLY_CLOUD_H56_S7", "E_261215_F66_PARTLY_CLOUD_H56_S7")]
-    [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8_2_SAFE")]
+    // [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8_2_SAFE")]  // 261226-174142 CLA
+    [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8")]  // 261226-174142 CLA
+    [InlineData("VRS_26S4AB_NSXGT3_Monza_R2_BOP_Fixed", "R_261222")]                // "R1, R2, E1, Q1 should not exist"
     [InlineData("baseline_wet", null)]                                              // nobody knows what it is for
     public void A_short_name_is_made_in_the_drivers_own_way(string name, string? expected) => Assert.Equal(expected, NameFacts.Of(name, downloaded: Today).Setup.Short(RaceWeek.ToPrepare(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero))));
 

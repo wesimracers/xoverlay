@@ -79,7 +79,9 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     /// <summary>Where the driver was at every sample of <see cref="PedalTrace"/>.</summary>
     private readonly float[] _places = new float[PedalTrace.Length];
     // private TargetLap? _chosen;  // 261226-134130 CLA
-    private TargetLap? _chosen, _best, _file;  // 261226-134130 CLA
+    private TargetLap? _chosen, _best, _file, _session, _optimum;  // 261226-174142 CLA
+    /// <summary>For every sector the lap in which he was the quickest there, in this session.</summary>
+    private TargetLap[] _sectors = [];
     private float _place = float.NaN;
     private double _placeAt;
     private TargetComparison _found = TargetComparison.None;
@@ -97,6 +99,12 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
 
     /// <summary>His own best clean lap on a dry road here in this car, from today or an earlier evening. Null until he has driven one.</summary>
     public TargetLap? Own { get; private set; }
+
+    /// <summary>His fastest clean lap on a dry road in this session.</summary>
+    public TargetLap? SessionBest => Race.Track.IsWet ? null : _session;
+
+    /// <summary>His best sectors of this session in one lap. One that nobody has driven in one piece, unless all of them come from the same lap: then it is that one.</summary>
+    public TargetLap? Optimum => Race.Track.IsWet ? null : _optimum;
 
     /// <summary>
     /// For whoever shows a lap that he has named himself, and not the one that is driven against: his own best one, also when only the game knows it, and the lap file for this car and track, the chosen one or
@@ -176,6 +184,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         // (_chosen, _found, Newest, Own, _key, Next) = (null, TargetComparison.None, TargetLosses.None, null, null, TargetCue.None);  // 261226-134130 CLA
         (_chosen, _best, _file, _place, _found, Newest, Own, _key, Next) = (null, null, null, float.NaN, TargetComparison.None, TargetLosses.None, null, null, TargetCue.None);  // 261226-134130 CLA
         (_taken, _seen, _version, _newOwn, _ownIsOld) = (0, Race.Events.LastNumber, -1, false, false);
+        (_session, _optimum, _sectors) = (null, null, []);
     }
 
     public override void Update()
@@ -234,9 +243,27 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     {
         if (drive is null) return;
         if (drive.Record.IsClean && !IsWet(drive.Record) && (_ownIsOld || !(drive.Lap.Time >= Own?.Time))) (Own, _newOwn, _ownIsOld) = (drive.Lap, true, false);
+        if (drive.Record.IsClean && !IsWet(drive.Record)) TakeSectors(drive.Lap);
         if (_drives.Count == MostDrives) _drives.RemoveAt(0);
         _drives.Add(drive);
         Compare();
+    }
+
+    private void TakeSectors(TargetLap lap)
+    {
+        if (!(lap.Time >= _session?.Time)) _session = lap;
+        // Where the game tells of none, thirds.
+        float[] starts = Info.Track.SectorStarts is { Count: > 1 } known ? [0, .. known.Where(static start => start is > 0 and < 1)] : [0, 1 / 3f, 2 / 3f];
+        if (_sectors.Length != starts.Length || _sectors[0].Steps != lap.Steps) _sectors = [.. starts.Select(_ => lap)];
+        var isNew = _optimum is null;
+        for (var i = 0; i < starts.Length; i++)
+        {
+            if (!(In(lap, i) < In(_sectors[i], i))) continue;
+            (_sectors[i], isNew) = (lap, true);
+        }
+        if (isNew) _optimum = TargetLap.Joined(_sectors, starts);
+
+        float In(TargetLap one, int sector) => (sector + 1 < starts.Length ? one.SecondsAt(starts[sector + 1]) : one.Time) - one.SecondsAt(starts[sector]);
     }
 
     private void Compare()

@@ -24,7 +24,7 @@ internal static class WholeApp
     public static IReadOnlyList<Page> Pages() =>
     [
         // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-110601 CLA
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-174142 CLA
         // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
         new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
     ];
@@ -316,6 +316,15 @@ internal sealed class StandInTelemetry : ITelemetryFiles
 }
 
 /// <summary>The addresses for OBS and the phones.</summary>
+internal sealed class StandInStream : Wsr.Core.Chat.IStreamDesk
+{
+    public string Obs { get; set; } = "";
+    public IReadOnlyList<string> First { get; set; } = [];
+    public bool Works { get; set; }
+    public string Says { get; set; } = "";
+    public void Start() { }
+}
+
 internal sealed class StandInPhones : IStreamPages
 {
     public string Problem => "";

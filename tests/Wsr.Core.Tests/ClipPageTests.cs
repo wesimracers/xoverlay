@@ -13,6 +13,7 @@ namespace Wsr.Core.Tests;
 /// <summary>The card about the last seconds, used with the mouse and the wheel.</summary>
 public sealed class ClipPageTests
 {
+    // The first "Choose the button" on this page is the one that starts his stream.
     private const string Wheel = "Joy:rim:Button 3";
     private readonly StandInClips _desk = new();
     private readonly StandInWheel _wheel = new();
@@ -43,13 +44,13 @@ public sealed class ClipPageTests
     [Fact]
     public void A_press_on_the_wheel_is_all_it_takes()
     {
-        var stage = Page().Click(ButtonRow.Choose);
+        var stage = Page().Click(ButtonRow.Choose, 1);
         Assert.True(stage.Shows("Press the button or key now"));
         _wheel.Answer("");
         Assert.True(stage.Send(default).Shows("Nothing came."));
-        stage.Click(ButtonRow.Choose).Click("Cancel");
+        stage.Click(ButtonRow.Choose, 1).Click("Cancel");
         Assert.False(stage.Shows("Press the button or key now"));
-        stage.Click(ButtonRow.Choose);
+        stage.Click(ButtonRow.Choose, 1);
         _wheel.Answer(Wheel);
         Assert.True(stage.Send(default).Shows("You save a clip with Button 3 on rim"), stage.Read());
         var line = Assert.Single(Lines());
@@ -68,7 +69,7 @@ public sealed class ClipPageTests
     public void A_button_with_a_job_is_only_taken_when_he_says_so()
     {
         TalkButton.Set(_app.Settings.Buttons, Wheel);
-        var stage = Page().Click(ButtonRow.Choose);
+        var stage = Page().Click(ButtonRow.Choose, 1);
         _wheel.Answer(Wheel);
         Assert.True(stage.Send(default).Shows("This button has a job already") && stage.Shows("Talk to the engineer"), stage.Read());
         Assert.NotNull(TalkButton.Of(_app.Settings.Buttons));

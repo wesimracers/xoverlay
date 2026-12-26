@@ -21,6 +21,8 @@ public sealed partial class Ui
     private readonly Dictionary<int, float> _scroll = [];
     private Region _region = new();
     private UiEvent _event;
+    /// <summary>The scope in which nobody has begun one.</summary>
+    private const int Outside = 17;
     private int _mouseX = -1, _mouseY = -1, _scope, _active, _focus, _lastBox;
     /// <summary>The place of the focus among all stops, for when its control goes away. -1 = the page shows something new, so its first one comes next.</summary>
     private int _focusAt;
@@ -107,7 +109,8 @@ public sealed partial class Ui
         ShowsSecret = false;
         _editPlace = default;
         _region = new Region { Box = new Box(0, 0, width, height) };
-        _scope = 17;
+        // _scope = 17;  // 261226-174142 CLA
+        _scope = Outside;  // 261226-174142 CLA
         _popupDraw = null;
         _focusMoved = false;
     }

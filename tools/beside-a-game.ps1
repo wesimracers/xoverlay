@@ -55,11 +55,12 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     if (-not (Get-ChildItem "$data/debug/*/game-*.look" -ErrorAction SilentlyContinue | Where-Object Length)) { $failed += "${name}: Debug is on and has kept nothing of the game" }
 }
 
-# A replay that somebody has saved: nobody drives, and the overlays follow the picture all the same.
+# A replay that somebody has saved: nobody drives, so only the overlays that show in the garage follow the picture.
 $data = "$Out/replay"
 New-Item -ItemType Directory -Force $data | Out-Null
 $on = @{}
-foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }
+# foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }  # 261226-174142 CLA
+foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true; showInGarage = $id -in 'relative', 'map' } }  # 261226-174142 CLA
 @{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
 $running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'replay=yes', 'event=71234999', 'at=600', 'minutes=5', "log=$data/game.txt" -PassThru
 Start-Sleep 5
@@ -70,7 +71,9 @@ $running.Kill(); Stop-Process $p; $p.WaitForExit()
 $log = Get-Content "$data/logs/*.log"
 $log
 if ($log -match ' error ') { $failed += 'replay: there are errors in the log' }
-if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }
+# if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
+if (-not ($log -match '\| (relative|map) [\d.]+ ms')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
+if ($log -match '\| (inputs|rpm|standings) [\d.]+ ms') { $failed += 'replay: overlays show that belong to the car alone' }
 
 # An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
 # while he is out of the car. Nobody clicks on anything: the app has to find them, and to be heard where they brake.
@@ -91,7 +94,12 @@ Start-Sleep 4
 $its = [Windows.Automation.AutomationElement]
 function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
 $window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
-$window.FindFirst('Descendants', (Having $its::NameProperty 'Target lap')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+# The lap stands on the page of Inputs.
+foreach ($name in 'Overlays', 'Inputs') {
+# $window.FindFirst('Descendants', (Having $its::NameProperty 'Target lap')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
+    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
+    Start-Sleep 2
+}
 Start-Sleep 3
 Shot 'coach-page'
 $page = @($window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })

@@ -18,7 +18,7 @@ public abstract class BackupRig : WithFolder
 
     private protected string Pc => Path.Combine(_folder, "pc");
     private protected string Shelf => Path.Combine(_folder, "disk");
-    private protected string Root => Path.Combine(Shelf, "wesimracers backup");
+    private protected string Root => Path.Combine(Shelf, "wesimracers");
 
     private protected sealed class Places(string root, bool isShared = false) : IBackupPlaces
     {
@@ -41,7 +41,7 @@ public abstract class BackupRig : WithFolder
         return file;
     }
 
-    private protected BackupDesk Desk(string? pc = null, string name = "ACER", bool isShared = false, Places? places = null, string mark = "", (string, string)? google = null, Func<IReadOnlyList<string>>? scripts = null, Func<IReadOnlyList<CloudFolder>>? clouds = null, Action<IReadOnlyList<string>>? replaced = null, IBackupShelf? shelf = null)
+    private protected BackupDesk Desk(string? pc = null, string name = "RIG-1", bool isShared = false, Places? places = null, string mark = "", (string, string)? google = null, Func<IReadOnlyList<string>>? scripts = null, Func<IReadOnlyList<CloudFolder>>? clouds = null, Action<IReadOnlyList<string>>? replaced = null, IBackupShelf? shelf = null)
     {
         pc ??= Pc;
         Directory.CreateDirectory(Path.Combine(pc, "own"));
@@ -49,12 +49,12 @@ public abstract class BackupRig : WithFolder
         return new BackupDesk(new BackupSurroundings
         {
             Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai"], GameRuns = () => _plays, Pc = name, Mark = () => mark, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
-            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = folder => shelf ?? new FolderShelf(folder),
+            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = (folder, time) => shelf ?? new FolderShelf(folder, time),
         });
     }
 
     /// <summary>One that goes onto the second disk.</summary>
-    private protected BackupDesk Ready(string? pc = null, string name = "ACER", bool withKeys = false, string mark = "", Places? places = null, Func<IReadOnlyList<string>>? scripts = null, Action<IReadOnlyList<string>>? replaced = null)
+    private protected BackupDesk Ready(string? pc = null, string name = "RIG-1", bool withKeys = false, string mark = "", Places? places = null, Func<IReadOnlyList<string>>? scripts = null, Action<IReadOnlyList<string>>? replaced = null)
     {
         var desk = Desk(pc, name, mark: mark, places: places, scripts: scripts, replaced: replaced);
         desk.Choose(BackupTo.Folder, Shelf);
@@ -98,7 +98,7 @@ public abstract class BackupRig : WithFolder
 
     private protected static ReturnRow Back(BackupDesk desk, string name) => desk.View.Back.Single(row => row.Name == name);
 
-    private protected string[] Kept(string pc = "ACER") => Directory.Exists(Path.Combine(Root, pc)) ? [.. Directory.GetFiles(Path.Combine(Root, pc), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(Root, pc), file).Replace('\\', '/')).Order(StringComparer.Ordinal)] : [];
+    private protected string[] Kept(string pc = "RIG-1") => Directory.Exists(Path.Combine(Root, pc)) ? [.. Directory.GetFiles(Path.Combine(Root, pc), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(Root, pc), file).Replace('\\', '/')).Order(StringComparer.Ordinal)] : [];
 
     /// <summary>The locked package, opened with his code.</summary>
     private protected ZipArchive Unlocked(string file) => new(LockedBox.Open(File.OpenRead(file), _secrets.Read("backup-code")!) ?? throw new InvalidDataException("It does not open."));
@@ -106,7 +106,7 @@ public abstract class BackupRig : WithFolder
     /// <summary>All packages in which a file with this name lies, with the way from the folder of the PC.</summary>
     private protected string[] With(string name) => [.. Kept().Where(package =>
     {
-        var file = Path.Combine(Root, "ACER", package);
+        var file = Path.Combine(Root, "RIG-1", package);
         using var zip = package.EndsWith(BackupPack.LockedEnd, StringComparison.Ordinal) ? Unlocked(file) : ZipFile.OpenRead(file);
         return zip.Entries.Any(entry => entry.Name == name);
     })];
@@ -133,7 +133,7 @@ public abstract class BackupRig : WithFolder
     /// <summary>A package as somebody makes it who can write into the folder of the cloud.</summary>
     private protected string Changed(string name, string program, params (string At, string Path, string Content)[] files)
     {
-        var (made, place) = (_clock.GetUtcNow().UtcDateTime, Path.Combine(Root, "ACER", name));
+        var (made, place) = (_clock.GetUtcNow().UtcDateTime, Path.Combine(Root, "RIG-1", name));
         Directory.CreateDirectory(place);
         var package = Path.Combine(place, "2026-12-26 20.15.zip");
         using var zip = ZipFile.Open(package, ZipArchiveMode.Create);
@@ -145,7 +145,7 @@ public abstract class BackupRig : WithFolder
             lines.Add(new { at, path, entry, size = Encoding.UTF8.GetByteCount(content), written = made, sha = Sha(content) });
         }
         using var note = zip.CreateEntry(BackupPackage.NoteName).Open();
-        note.Write(JsonSerializer.SerializeToUtf8Bytes(new { kind = 1, program, name, pc = "ACER", made, files = lines }));
+        note.Write(JsonSerializer.SerializeToUtf8Bytes(new { kind = 1, program, name, pc = "RIG-1", made, files = lines }));
         return package;
     }
 }

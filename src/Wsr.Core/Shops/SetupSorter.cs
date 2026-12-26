@@ -11,6 +11,8 @@ namespace Wsr.Core.Shops;
 internal sealed record SortResult(IReadOnlyList<PlacedBatch> Placed, int AlreadyThere, int Asked, int Damaged, bool Failed)
 {
     public static readonly SortResult Nothing = new([], 0, 0, 0, false);
+    /// <summary>Another setup of the same kind and week has its short name already. They stay in the downloads.</summary>
+    public int Taken { get; init; }
 }
 
 /// <summary>
@@ -103,7 +105,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var unknown = facts.SelectMany(one => one.Unknown).Distinct().ToList();
         var item = new Item(parcel, shop)
         {
-            Setup = parcel.Told ?? facts[0].Setup, Beside = facts[0].Beside, Car = parcel.IsLmu ? carInside : carInside.Length > 0 ? places.CarFolder(carInside)?.Name ?? carInside : "",
+            // Setup = parcel.Told ?? facts[0].Setup, Beside = facts[0].Beside, Car = parcel.IsLmu ? carInside : carInside.Length > 0 ? places.CarFolder(carInside)?.Name ?? carInside : "",  // 261226-174142 CLA
+            Setup = WithWeather(parcel.Told ?? facts[0].Setup, parcel), Beside = facts[0].Beside, Car = parcel.IsLmu ? carInside : carInside.Length > 0 ? places.CarFolder(carInside)?.Name ?? carInside : "",  // 261226-174142 CLA
             // The name inside a lap file is the game's own, also when this version of the app does not know the track yet.
             Track = trackInside.Length > 0 ? SetupTracks.In(trackInside) ?? SetupTracks.New(trackInside) : null,
         };
@@ -193,8 +196,11 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     /// <returns>What has become of them, and those for which the game has not made its folder yet.</returns>
     private (SortResult Result, List<Item> Homeless) PutAll(IEnumerable<Item> items, string addOn)
     {
-        var (placed, there, failed, homeless) = (new List<PlacedBatch>(), 0, false, new List<Item>());
-        foreach (var item in items)
+        // var (placed, there, failed, homeless) = (new List<PlacedBatch>(), 0, false, new List<Item>());  // 261226-174142 CLA
+        var (placed, there, taken, failed, homeless) = (new List<PlacedBatch>(), 0, 0, false, new List<Item>());  // 261226-174142 CLA
+        // Of several of one kind only one gets the short name: rather the usual one than the safe one, and rather the newer one.
+        // foreach (var item in items)  // 261226-174142 CLA
+        foreach (var item in ShortNames ? items.OrderBy(static item => item.Setup.Safe).ThenByDescending(static item => item.Setup.Number) : items)  // 261226-174142 CLA
         {
             if (FolderOf(item) is not { } folder)
             {
@@ -204,13 +210,17 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
             var isNew = !Directory.Exists(folder);
             if (Attempt(() =>
             {
-                if (Put(item, folder) is { } file) Note(placed, item, folder, isNew, file, addOn);
-                else there++;
+                var before = taken;
+                // if (Put(item, folder) is { } file) Note(placed, item, folder, isNew, file, addOn);  // 261226-174142 CLA
+                if (Put(item, folder, ref taken) is { } file) Note(placed, item, folder, isNew, file, addOn);  // 261226-174142 CLA
+                // else there++;  // 261226-174142 CLA
+                else if (taken == before) there++;  // 261226-174142 CLA
             })) continue;
             failed = true;
             if (isNew) Attempt(() => SetupPlaces.DeleteEmpty(folder));
         }
-        return (new SortResult(placed, there, 0, 0, failed), homeless);
+        // return (new SortResult(placed, there, 0, 0, failed), homeless);  // 261226-174142 CLA
+        return (new SortResult(placed, there, 0, 0, failed) { Taken = taken }, homeless);  // 261226-174142 CLA
     }
 
     /// <returns>False when Windows has refused, on a full disk for example.</returns>
@@ -237,24 +247,34 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         : places.IsElsewhere(item.Car) ? $"The folder of the {NameOf(item.Car)} is a link to another place, so nothing is put there."
         : places.CarFolder(item.Car) is null ? $"iRacing has no folder for the {NameOf(item.Car)} yet. It makes one when you start it." : $"The folder {item.Track!.Code} of the {NameOf(item.Car)} is a link to another place, so nothing is put there.";
 
+    /// <summary>Its name does not say in which weather it was made, but its notes may.</summary>
+    private static SetupName WithWeather(SetupName setup, Parcel parcel) => setup.Weather is null && SetupWeather.InNotes(parcel.Notes) is { } weather ? setup with { Weather = weather } : setup;
+
     /// <summary>The driver's own short name, null when he does not want it or when it is not known what the setup is for.</summary>
     private string? ShortNameOf(Item item) => ShortNames && item.Parcel.Ending == ".sto" ? item.Setup.Short(RaceWeek.ToPrepare(Now)) : null;
 
-    /// <summary>Null when it lies there already.</summary>
-    private PlacedFile? Put(Item item, string folder)
+    /// <summary>Null when it lies there already, or when another one has its place.</summary>
+    // private PlacedFile? Put(Item item, string folder)  // 261226-174142 CLA
+    private PlacedFile? Put(Item item, string folder, ref int taken)  // 261226-174142 CLA
     {
         var parcel = item.Parcel;
         var print = parcel.Print;
         var own = ShortNameOf(item);
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
         // Our short name has the week in it, and a newer version a date behind its name: so the same setup may be there under another name.
-        if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{parcel.Ending}").Any(other => (own is not null || IsNamed(Path.GetFileNameWithoutExtension(other), stem)) && PrintAt(folder, other) == print)) return null;
+        // if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{parcel.Ending}").Any(other => (own is not null || IsNamed(Path.GetFileNameWithoutExtension(other), stem)) && PrintAt(folder, other) == print)) return null;  // 261226-174142 CLA
+        if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{parcel.Ending}").Any(other => (own is not null ? !SetupName.IsHisOwn(Path.GetFileNameWithoutExtension(other)) : IsNamed(Path.GetFileNameWithoutExtension(other), stem)) && PrintAt(folder, other) == print)) return null;  // 261226-174142 CLA
         var content = WithoutNotes && parcel.Ending == ".sto" ? Parcel.WithoutNotes(parcel.Content) : parcel.Content;
         // var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(parcel.Content) };  // 261226-153942 CLA
         var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(content) };  // 261226-153942 CLA
-        // A short name has a date already.
+        if (own is not null && File.Exists(Path.Combine(folder, file.Name)))
+        {
+            taken++;
+            return null;
+        }
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
-            file.Name = own is not null ? $"{stem}_{number + 1}{parcel.Ending}" : $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";
+            // file.Name = own is not null ? $"{stem}_{number + 1}{parcel.Ending}" : $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";  // 261226-174142 CLA
+            file.Name = $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";  // 261226-174142 CLA
         Directory.CreateDirectory(folder);
         // SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written);  // 261226-153942 CLA
         SetupPlaces.Write(Path.Combine(folder, file.Name), content, parcel.Written);  // 261226-153942 CLA
@@ -338,7 +358,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
             items.Add(new Item(parcel, batch.Shop)
             {
                 Car = batch.Lmu ? parcel.Inside()?.Car ?? "" : batch.Car, Track = batch.Track.Length > 0 ? TrackOf(batch.Track) : null, Cars = batch.Cars, Tracks = [.. batch.Tracks.Select(TrackOf)],
-                Setup = facts.Setup, Beside = facts.Beside,
+                // Setup = facts.Setup, Beside = facts.Beside,  // 261226-174142 CLA
+                Setup = WithWeather(facts.Setup, parcel), Beside = facts.Beside,  // 261226-174142 CLA
             });
         }
         return items;
