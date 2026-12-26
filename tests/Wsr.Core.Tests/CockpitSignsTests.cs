@@ -471,11 +471,30 @@ public sealed class CockpitSignsTests
         var after = Throttle(stage.Run(0.5).Draw(overlay));
         Assert.Contains(before, value => value > 200);
         Assert.Contains(before, value => value < 50);
-        // Half a second of twelve: about a twenty-fourth of the width.
+        // Half a second of twelve: about a twenty-fourth of the width. It moves by two samples at a time.
         var moved = Enumerable.Range(1, 60).Where(columns => before.AsSpan(columns).SequenceEqual(after.AsSpan(0, after.Length - columns))).ToList();
-        Assert.Contains(moved, columns => Math.Abs(columns - (before.Length / 24.0)) <= 1.5);
+        Assert.Contains(moved, columns => Math.Abs(columns - (before.Length / 24.0)) <= 2);
 
         static byte[] Throttle(DisplayList list) => list.ValuesOf(list.Commands.ToArray().Last(command => command.Kind == DrawKind.Trace)).ToArray();
+    }
+
+    /// <summary>There are thirty samples in a second. At 300 % each of them is five pixels wide, and a pedal that he presses slowly was a staircase.</summary>
+    [Fact]
+    public void However_large_the_graph_is_a_pedal_that_is_pressed_slowly_is_a_slope_and_no_staircase()
+    {
+        var stage = new CockpitStage(seconds: 80);
+        stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake) = ((float)Math.Clamp((frame.SessionTime - 95) / 1.5, 0, 1), (float)Math.Clamp((frame.SessionTime - 93) / 1.5, 0, 1) * (frame.SessionTime < 95 ? 1 : 0));
+        var list = stage.Run(20, step: 1 / 30.0).Draw(new InputsOverlay(), settings: new OverlaySettings { TextSize = 3.3f });
+        var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).Select(command => list.ValuesOf(command).ToArray()).ToList();
+        Assert.Equal(3, curves.Count);
+        foreach (var curve in curves)
+        {
+            var from = Array.FindIndex(curve, value => value > 5);
+            var rising = curve[from..].TakeWhile(value => value < 250).ToArray();
+            // One and a half seconds of twelve.
+            Assert.InRange(rising.Length, list.Width / 10, list.Width / 7);
+            Assert.All(rising.Zip(rising.Skip(1)), step => Assert.InRange(step.Second - step.First, 0, 3));
+        }
     }
 
     [Fact]
@@ -489,7 +508,9 @@ public sealed class CockpitSignsTests
         var brakes = field.Where(command => command.Kind == DrawKind.Trace && command.Box.Width < list.Width / 2).ToList();
         // Two seconds of twelve.
         Assert.InRange(abs.Box.Width / (double)list.Width, 0.15, 0.18);
-        Assert.All(brakes, brake => Assert.Equal((abs.Box.X, abs.Box.Width), (brake.Box.X, brake.Box.Width)));
+        // The brake comes up from the ground within a sample or two, and goes back there.
+        Assert.Equal(2, brakes.Count);
+        Assert.All(brakes, brake => Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}"));
         Assert.True(abs.Box.Bottom <= brakes[0].Box.Y);
     }
 
