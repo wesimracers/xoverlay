@@ -20,9 +20,9 @@ internal sealed class TipNotice() : Notice("coaching")
         Reminder = "tip.now", Better = "tip.better", Same = "tip.same", TooMuch = "tip.deep";
     /// <summary>
     /// Seconds in one corner: what is worth a word, on this lap and lately, and in one that has no name and takes more of his thoughts; a slip; what is no way to take a corner any more but an accident, and he knows of it;
-    /// what another place has to cost more before he changes to it; what a driver can feel; and what is left of it when it has worked.
+    /// what another place has to cost more before he changes to it; what a driver can feel, and what is more than he differs from lap to lap; and what is left of it when it has worked.
     /// </summary>
-    private const float WorthTelling = 0.1f, WithoutName = 0.2f, Slip = 0.3f, Accident = 2, ClearlyMore = 0.1f, Felt = 0.05f, Worked = 0.08f;
+    private const float WorthTelling = 0.1f, WithoutName = 0.2f, Slip = 0.3f, Accident = 2, ClearlyMore = 0.1f, Felt = 0.05f, ClearlyFelt = 0.15f, Worked = 0.08f;
     /// <summary>Metres per second that he is slower on the way out of the corner: then the time is not found, only moved.</summary>
     private const float Slower = 0.7f;
     /// <summary>The share of a slow lap that one slip must have cost. And a lap that is so many seconds slower was one in traffic: in a race its time says nothing.</summary>
@@ -208,8 +208,10 @@ internal sealed class TipNotice() : Notice("coaching")
         else if (loss is not null && (!isBest || CanBeDone(loss)) && _tip is { WasTooMuch: false } tip && tip.Place.HasName() && tip.JudgedOn < number - 1) TellOf(race, tip, talk);
         // Whoever always does the same has nothing of his own to be measured against. Then the quickest of his class are the measure.
         else if (teaches && loss is null && WorstToTheLeaders(race, number) is var worst && worst.HasName()) Tell(race, _isRace ? ToTheLeaders : LapAndLeaders, _isRace ? LapTime(race) : isNews, talk, worst);
-        // In a race the time alone is worth a word only after a best lap, or on every other one on which nobody has said anything else.
-        else if (talk.Time > 0 && (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || (number - _toldLap >= LapsAloneInRace && IsTooQuiet(race, AlmostALap) && !(talk.Off > InTraffic)))) Tell(race, LapAlone, isNews, talk);
+        // In a race the time alone is worth a word only after a best lap, or on every other one on which nobody has said anything else: except for somebody who wants to hear all he has.
+        else if (talk.Time > 0 && (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || (IsWorthIt() && !(talk.Off > InTraffic)))) Tell(race, LapAlone, isNews, talk);
+
+        bool IsWorthIt() => Level == TalkLevel.Talkative || (number - _toldLap >= LapsAloneInRace && IsTooQuiet(race, AlmostALap));
     }
 
     /// <summary>The lap and the place. What he has to do there is said before he is there again: then the reminder takes its place.</summary>
@@ -360,10 +362,11 @@ internal sealed class TipNotice() : Notice("coaching")
     {
         const float sameBrake = 3;
         var (loss, player) = (tip.Loss, race.Frame.Player);
-        var usual = loss.Corner.Mine ?? loss.Newest;
-        // The driver compares with the pass that he was told of. Was that one a slip, then with what he usually does: nothing is praised that was only no slip.
-        var before = loss.IsSlip ? usual : loss.Newest;
-        var gained = before.SecondsBetween(tip.From, tip.End) - took;
+        var (usual, last) = (loss.Corner.Mine ?? loss.Newest, loss.Newest.SecondsBetween(tip.From, tip.End) - took);
+        // Clearly quicker than on the pass that he was told of: "same again" would be wrong, also when he usually is so quick. Else the better one of the two counts, and after a slip
+        // too: so nothing is praised that was only less bad.
+        var isClear = !loss.IsSlip && last >= ClearlyFelt;
+        var (before, gained) = isClear ? (loss.Newest, last) : (usual, Math.Min(last, usual.SecondsBetween(tip.From, tip.End) - took));
         var left = took - loss.Against.SecondsBetween(tip.From, tip.End);
         var isSlower = before.SpeedAt(tip.End) - player.Speed > Slower;
         // Metres that he braked later than he usually does: from there the tip has counted.

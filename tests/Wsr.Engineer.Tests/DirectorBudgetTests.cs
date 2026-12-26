@@ -43,6 +43,27 @@ public sealed class DirectorBudgetTests
         for (var i = 1; i < counted.Count; i++) Assert.True(counted[i].From - counted[i - 1].Until > 7.9, race.Story());
     }
 
+    /// <summary>On eleven recorded races "Talkative" was the same as "Normal", word for word.</summary>
+    [Fact]
+    public void Who_wants_to_hear_all_he_has_hears_the_time_of_every_lap_in_a_race()
+    {
+        var (normal, all) = (Heard(TalkLevel.Normal), Heard(TalkLevel.Talkative));
+        Assert.True(all.Times >= 6 && normal.Times <= 4 && all.Gaps > normal.Gaps, $"{normal} {all}");
+
+        static (int Times, int Gaps) Heard(TalkLevel level)
+        {
+            var race = new DirectorRace(DirectorRace.Calm with { Field = [(DemoScript.Gt3, 3)], Player = 1 }, settings => (settings.Engineer.TalkLevel, settings.Engineer.SilentKinds) = (level, []));
+            race.To(3, 0.02f);
+            race.Game = frame =>
+            {
+                for (var car = 0; car < frame.CarCount; car++)
+                    if (car != race.Race.Me) DirectorMemoryTests.Put(race, frame, car, car == 0 ? 0.04f : -0.05f);
+            };
+            race.Run(8.5 * Notice.LapTime(race.Race));
+            return (race.Said.Count(call => call == "lap.time"), race.Said.Count(call => call.StartsWith("gap.", StringComparison.Ordinal)));
+        }
+    }
+
     /// <summary>What he works on with the driver has an account of its own: however much else there is to say, after every lap in practice he hears of it.</summary>
     [Fact]
     public void Notes_and_praise_never_use_up_his_tips()
