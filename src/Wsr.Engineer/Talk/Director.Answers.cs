@@ -303,7 +303,7 @@ public sealed partial class Director
             Say(race, _again!);
             return false;
         }
-        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
+        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1, 1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race, and so does his target lap.
         var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.target" or "answer.target-corner";
         var shown = name.StartsWith("answer.", StringComparison.Ordinal) && !isOfToday ? race.OnScreen : race;

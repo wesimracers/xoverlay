@@ -102,10 +102,11 @@ internal sealed partial class Blocks
 
     private void Write(string block, string call, in CallSubject subject)
     {
-        // Whoever has given up is not the next car any more, but the driver knows him as that.
-        if (call == "rival.retired")
+        // Whoever has given up is not the next car any more. "The car behind is out" is right where nobody else is there who could be meant: else he hears the number.
+        if (call == "rival.retired" && block is "ahead" or "behind")
         {
-            if (subject.Event.Value == (float)(block == "ahead" ? Side.Ahead : Side.Behind)) Sheet.Block(block).Word("status", "out_of_the_race");
+            var (step, side) = block == "ahead" ? (-1, Side.Ahead) : (1, Side.Behind);
+            if (subject.Event.Value == (float)side && !(SecondsToNext(step) < Alone)) Sheet.Block(block).Word("status", "out_of_the_race");
             return;
         }
         // A call about one car never speaks of another one.
@@ -140,6 +141,12 @@ internal sealed partial class Blocks
     }
 
     private bool IsAt(string block, int car) => car == (block switch { "ahead" => Next(-1), "behind" => Next(1), _ => Leader });
+
+    /// <summary>Seconds: farther away nobody takes a car for the one that was next to him a moment ago.</summary>
+    private const float Alone = 10;
+
+    /// <summary>Seconds to the next car of his class on this side, NaN when there is none on his lap.</summary>
+    private float SecondsToNext(int step) => Next(step) is not (>= 0 and var other) ? float.NaN : (step < 0 ? _order.Gap(other, race.Me) : _order.Gap(race.Me, other)).Seconds;
 
     private void PlaceOr(string block, in CallSubject subject, Action find)
     {
@@ -202,9 +209,10 @@ internal sealed partial class Blocks
         if (happened.Car >= 0 && happened.Car != race.Me) Identity(happened.Car, withClass: false);
         // Places and points without a name are the driver's.
         if (happened.Car != race.Me) return;
-        var places = (int)MathF.Abs(happened.Value - happened.Before);
-        if (happened.Kind == RaceEventKind.PositionGained) Sheet.Add("gained", places, FactKind.Places);
-        if (happened.Kind == RaceEventKind.PositionLost) Sheet.Add("lost", places, FactKind.Places);
+        // He counts from the place that he has heard last. When it was another way since, there is no number that he would understand.
+        var gained = (int)(_told is { } told ? told - _order.PlaceOf(race.Me) : happened.Before - happened.Value);
+        if (happened.Kind == RaceEventKind.PositionGained && gained > 0) Sheet.Add("gained", gained, FactKind.Places);
+        if (happened.Kind == RaceEventKind.PositionLost && gained < 0) Sheet.Add("lost", -gained, FactKind.Places);
         if (happened.Kind != RaceEventKind.IncidentPoints) return;
         Put("points", happened.Value, FactKind.Points);
         At("where", happened.Fraction);

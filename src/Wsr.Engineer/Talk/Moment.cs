@@ -21,10 +21,10 @@ internal sealed class Moment
     /// more: whoever follows somebody for ten laps still wants to hear the rest of the race. A rival who falls back is gone at Away.
     /// </summary>
     private const float FightFor = 5, Train = 60, Away = 1.5f;
-    /// <summary>Laps.</summary>
-    private const float SeenAtSpeed = 1.15f;
-    /// <summary>In the last two laps only what is over soon, and the fight for a place.</summary>
-    private const float LastLaps = 2;
+    /// <summary>Laps. So far he was slow from the start on the first one, and brakes at places where he had not to.</summary>
+    private const float SeenAtSpeed = 1.25f;
+    /// <summary>In the last two laps, or minutes where a lap is longer, only what is over soon, and the fight for a place.</summary>
+    private const float LastLaps = 2, LastSeconds = 240;
     /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again. In practice a car that stays beside him is company and no fight.</summary>
     private const double Spotter = 1, StaysBeside = 3;
     private const double AfterTrouble = 10, OnlyTheOrder = 20;
@@ -39,7 +39,7 @@ internal sealed class Moment
     private int _ahead, _behind;
     private float _delay, _boxFor, _ticksIn;
     private SpeakPlace _where;
-    /// <summary>On the second lap of a race all that is known of the straights is how he drove on the first one, in a crowd: so many times the room has to be there.</summary>
+    /// <summary>On the second lap of a race on a new track all that is known of the straights is how he drove on the first one, in a crowd: so many times the room has to be there for what can wait.</summary>
     private float _doubt;
 
     /// <summary>There is nothing to drive: he stands in his box, in the garage or on the grid, rolls behind the safety car, or has seen the flag.</summary>
@@ -70,8 +70,8 @@ internal sealed class Moment
         if (!race.Session.Neutralised) _neutralAt = double.NaN;
         else if (double.IsNaN(_neutralAt)) _neutralAt = now;
         LookAround(race, now);
-        _doubt = race.Session.IsRace && race.Me >= 0 && race.Frame.PlayerCar.RaceDistance < 2 ? 2 : 1;
-        _ends = race.Session.IsRace && race.Finish is { Finished: false, LapsToGo: < LastLaps };
+        _doubt = race.Session.IsRace && !race.Track.Ready && race.Me >= 0 && race.Frame.PlayerCar.RaceDistance < 2 ? 2 : 1;
+        _ends = Ends(race);
         _ticksIn = race.Target.Next is { Kind: not CueKind.None } cue && (!race.Session.IsRace || race.Settings.Target.SoundInRaces) ? (float)(cue.At - CueCaller.Lead - BeforeTicks - now) : float.PositiveInfinity;
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
         var isOver = !player.Driving || race.Finish.Finished;
@@ -96,6 +96,9 @@ internal sealed class Moment
         Shut = Why.Length > 0;
     }
 
+    /// <summary>The race is nearly over: he has something else in his head now.</summary>
+    public static bool Ends(RaceState race) => race.Session.IsRace && race.Finish is { Finished: false, LapsToGo: < LastLaps } && !(race.Finish.SecondsToGo >= LastSeconds);
+
     private void LookAround(RaceState race, double now)
     {
         Traffic = race.Session.IsRace && (race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Relative.Behind is [{ Interval: > -Near }, ..]);
@@ -109,8 +112,9 @@ internal sealed class Moment
         static int CloseRival(ReadOnlySpan<RelativeRow> rows, int known) => rows is [{ Role: RelativeRole.Rival } row, ..] && MathF.Abs(row.Interval) < (row.Car == known ? Away : Near) ? row.Car : -1;
     }
 
-    /// <summary>And a little more: how he brakes for the first corners nobody has seen yet, because he came there from the start.</summary>
-    private static bool FirstLap(RaceState race) => race.Session.IsRace && race.Me >= 0 && (race.Session.Phase == SessionPhase.Formation || (race.Session.Phase == SessionPhase.Racing && race.Frame.PlayerCar.RaceDistance < SeenAtSpeed));
+    /// <summary>On a new track a little more than that: how he brakes for the first corners nobody has seen yet, because he came there from the start.</summary>
+    private static bool FirstLap(RaceState race) => race.Session.IsRace && race.Me >= 0
+        && (race.Session.Phase == SessionPhase.Formation || (race.Session.Phase == SessionPhase.Racing && (race.Track.Ready ? race.Frame.PlayerCar.LapsCompleted < 1 : race.Frame.PlayerCar.RaceDistance < SeenAtSpeed)));
 
     /// <summary>Everything between the pit exit and the lap on which he slows down for the pits.</summary>
     private static bool FastLap(RaceState race) => race.Session.Kind == SessionKind.Qualifying && race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted >= 0
@@ -131,7 +135,7 @@ internal sealed class Moment
         // Flat out through a long bend is no work, but on the wish of the driver only a straight will do.
         var most = _where == SpeakPlace.Straights ? 0 : 1;
         if (_track.Load > most) return float.NaN;
-        var doubt = urgency > 1 ? _doubt : 1;
+        var doubt = urgency > 2 ? _doubt : 1;
         var quiet = _track.NextQuiet(seconds * doubt);
         if (float.IsNaN(quiet.StartsIn))
         {
@@ -143,11 +147,12 @@ internal sealed class Moment
     }
 
     /// <summary>Seconds until there will probably be room for something that takes so long, and how much. NaN when nobody knows.</summary>
-    public QuietStretch Next(float seconds)
+    public QuietStretch Next(int urgency, float seconds)
     {
         if (_where == SpeakPlace.Anywhere) return new QuietStretch(0, float.PositiveInfinity);
-        var quiet = Late(_track.NextQuiet(seconds * _doubt));
-        return quiet with { Seconds = quiet.Seconds / _doubt };
+        var doubt = urgency > 2 ? _doubt : 1;
+        var quiet = Late(_track.NextQuiet(seconds * doubt));
+        return quiet with { Seconds = quiet.Seconds / doubt };
     }
 
     /// <summary>The last chance for something that takes so long before he brakes at this place, and how much room there is from its beginning.</summary>

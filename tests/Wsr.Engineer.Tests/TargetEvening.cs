@@ -50,9 +50,12 @@ internal sealed class Evening
 {
     private readonly TargetStage _stage;
     private readonly Random _luck = new(1);
+    private readonly bool _hasNumbers;
 
-    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice)
+    /// <param name="hasNumbers">False = the app has not counted the corners, and no list knows them.</param>
+    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true)
     {
+        _hasNumbers = hasNumbers;
         _stage = new TargetStage(perSecond: 20, change: info => info with { Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
         Settings.Engineer.TalkLevel = TalkLevel.Talkative;
         set?.Invoke(Settings);
@@ -86,6 +89,8 @@ internal sealed class Evening
     private void Look()
     {
         Line.Step(Race.Now);
+        var corners = Race.Track.Corners;
+        if (!_hasNumbers && corners.Any(corner => corner.Official > 0)) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = 0 })]);
         Model?.Invoke();
         Director.Watch(Race);
         Then?.Invoke();

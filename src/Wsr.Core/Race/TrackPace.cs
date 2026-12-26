@@ -125,22 +125,32 @@ internal sealed class TrackPace
         return next;
     }
 
-    /// <summary>The calm stretch that ends where he begins to work for a place, when it is this long: for a word that belongs right before it. With another corner in between nobody would know which one is meant.</summary>
+    /// <summary>
+    /// The last calm stretch before he begins to work for a place, when it is this long: for a word that belongs right before it. A bend that he takes flat out may lie in between,
+    /// but no corner that he slows down for: nobody would know which one is meant.
+    /// </summary>
     /// <param name="before">Where he begins to work, the end of what he can still listen to.</param>
     public QuietStretch LastCalm(float place, float before, float seconds, bool busy, float slower, float earlier)
     {
-        const float done = 0.3f, near = 2.5f;
+        const float done = 0.3f, near = 8, same = 0.5f;
         var (now, last) = (TimeAt(place), QuietStretch.Unknown);
         var end = TimeAt(before) - now;
         if (end < 0) end += Lap;
         foreach (var (from, until) in _calm)
             for (var lap = -1; lap <= 1; lap++)
             {
-                var begins = Math.Max(busy ? done : 0, (from + (lap * Lap) - now) * slower);
-                var lasts = (Math.Min(until + (lap * Lap) - now, end) * slower) - begins - Guard - earlier;
-                if (lasts >= seconds && until + (lap * Lap) - now > end - near && !(begins <= last.StartsIn)) last = new QuietStretch(begins, lasts);
+                var (begins, stops) = (Math.Max(busy ? done : 0, (from + (lap * Lap) - now) * slower), until + (lap * Lap) - now);
+                var lasts = (Math.Min(stops, end) * slower) - begins - Guard - earlier;
+                if (lasts >= seconds && stops > end - near && !(begins <= last.StartsIn) && !IsAnotherBehind(stops)) last = new QuietStretch(begins, lasts);
             }
         return last;
+
+        bool IsAnotherBehind(float stops)
+        {
+            foreach (var (from, _) in _braking)
+                if ((from - now + Lap) % Lap is var brakes && brakes > stops - same && brakes < end - same) return true;
+            return false;
+        }
     }
 
     /// <summary>Stretches where the driver was not busy on most laps.</summary>

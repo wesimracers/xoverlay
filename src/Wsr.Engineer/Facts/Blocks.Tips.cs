@@ -8,7 +8,7 @@ public sealed record LapTalk
     /// <summary>Seconds, NaN when nobody speaks of the lap; and how much slower it was than his best one before it, below 0 = quicker, NaN when it is the first.</summary>
     public float Time { get; init; } = float.NaN;
     public float Off { get; init; } = float.NaN;
-    /// <summary>And than the lap before, NaN when he has not heard of that one.</summary>
+    /// <summary>And than the lap before, NaN when he has not heard the time of that one.</summary>
     public float Since { get; init; } = float.NaN;
     /// <summary>False = the game does not count it.</summary>
     public bool Counts { get; init; } = true;
@@ -17,9 +17,10 @@ public sealed record LapTalk
     /// <summary>What the corner costs him and why. Null = nothing to say about one.</summary>
     public TargetLoss? Loss { get; init; }
     public Place Place { get; init; }
-    /// <summary>He was told of it before; and what to do there he hears later, right before the place.</summary>
+    /// <summary>He was told of it before; what to do there he hears later, right before the place; and this is so early that another corner comes first.</summary>
     public bool Again { get; init; }
     public bool Later { get; init; }
+    public bool IsEarly { get; init; }
     /// <summary>Seconds that this pass was better than what he did before, and that are still to be found; NaN = not measured, or not worth a number.</summary>
     public float Gained { get; init; } = float.NaN;
     public float Left { get; init; } = float.NaN;
@@ -36,7 +37,7 @@ internal sealed partial class Blocks
     private void LapJustEnded(LapTalk? talk)
     {
         // The first laps are always much slower than the next ones: that is no progress to count.
-        const float progress = 2, same = 0.1f;
+        const float progress = 2;
         Sheet.Block("lap");
         if (talk is null || !(talk.Time > 0)) return;
         Put("time", talk.Time, FactKind.LapTime);
@@ -48,8 +49,8 @@ internal sealed partial class Blocks
         if (talk.Counts && float.IsNaN(talk.Off)) Put("whole_time", talk.Time, FactKind.LapTime);
         if (MathF.Abs(talk.Off) >= FeltSeconds && talk.Off > -progress) Put(talk.Off < 0 ? "better" : "off", MathF.Abs(talk.Off), FactKind.Seconds, 1);
         else if (talk.Off is < 0 and > -FeltSeconds) Sheet.Word("just", "yes");
-        // How far off he is he has just heard: a driver who drives the same again does not want to hear it again.
-        if (talk.Off >= FeltSeconds && MathF.Abs(talk.Since) < same) Sheet.Word("again", "yes");
+        // How far off he is he has just heard: a driver who drives the same again does not want to hear it again. The same is what sounds the same.
+        if (talk.Off >= FeltSeconds && MathF.Round(talk.Time * 10) == MathF.Round((talk.Time - talk.Since) * 10)) Sheet.Word("again", "yes");
     }
 
     /// <summary>The corner, and one thing to do there. Metres come in steps of five and never more of them at once than a driver dares.</summary>
@@ -61,10 +62,16 @@ internal sealed partial class Blocks
         // A lap of somebody else stays here, and so does every word that comes from it.
         if (loss.Against.Bought && !race.Settings.Target.BoughtAllowed) Sheet.KeepHere();
         var corner = loss.Corner;
-        At("corner", talk.Place);
-        At("where", talk.Place);
-        // What it has cost on the lap he has just driven: that he can see on his delta too.
-        Put("lost", loss.Now, FactKind.Seconds, 1);
+        if (talk.Place.HasName())
+        {
+            At("corner", talk.Place);
+            At("where", talk.Place);
+        }
+        // Where another corner lies in between he has to hear which one is meant.
+        Yes("after_this", talk.IsEarly);
+        Sheet.Word("passed", LastSlowed() is { } last && last.Number != corner.Corner.Number ? "yes" : "no");
+        // What it has cost on the lap he has just driven: that he can see on his delta too. "Four tenths off. Still turn seven." is enough when it is the same number.
+        if (!(talk.Again && MathF.Round(loss.Now * 10) == MathF.Round(talk.Off * 10))) Put("lost", loss.Now, FactKind.Seconds, 1);
         Yes("again", talk.Again);
         Put("gained", talk.Gained, FactKind.Seconds, 1);
         Put("left", talk.Left, FactKind.Seconds, 1);
@@ -87,6 +94,15 @@ internal sealed partial class Blocks
         if (corner.Cause == TargetCause.OtherGear && corner.HisGear > 0) Sheet.Add("gear", corner.HisGear, FactKind.Gear);
 
         void Metres(string key, float metres, float most) => Put(key, Math.Min(most, MathF.Max(1, MathF.Round(metres / step)) * step), FactKind.Metres);
+    }
+
+    /// <summary>The corner that he has slowed down for last.</summary>
+    private Corner? LastSlowed()
+    {
+        var (last, here) = ((Corner?)null, HasMe ? Frame.PlayerCar.LapFraction : 0);
+        foreach (var corner in race.Track.Corners)
+            if (corner.Slows && (last is null || LapPlace.Ahead(corner.BrakingStart, here) < LapPlace.Ahead(last.BrakingStart, here))) last = corner;
+        return last;
     }
 
     /// <summary>So many laps in a row lie so close together.</summary>

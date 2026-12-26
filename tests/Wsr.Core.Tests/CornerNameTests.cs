@@ -51,6 +51,23 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal(("turn 7", "after turn 7"), Seventh(stage));
     }
 
+    /// <summary>Where nobody knows numbers or names, the first and the last corner are known all the same. Everybody would look for another one, when a bend lies between it and the line.</summary>
+    [Fact]
+    public void Without_names_there_is_still_a_first_and_a_last_corner()
+    {
+        var track = Evening(_store).Race.Track;
+        Assert.Equal((PlaceKind.FirstCorner, PlaceKind.Share, PlaceKind.LastCorner), Kinds());
+        // Two readings a second: from such a recording several corners became one that began a kilometre before.
+        var corners = track.Corners;
+        Planted([.. corners.Select(corner => corner.Number == 1 ? corner with { BrakingStart = 0.9f } : corner)]);
+        Assert.Equal((PlaceKind.Share, PlaceKind.Share, PlaceKind.LastCorner), Kinds());
+        Planted([.. corners.Select(corner => corner.Number == corners.Count ? corner with { Slows = false } : corner)]);
+        Assert.Equal((PlaceKind.FirstCorner, PlaceKind.Share, PlaceKind.Share), Kinds());
+
+        (PlaceKind, PlaceKind, PlaceKind) Kinds() => (track.PlaceOfCorner(1).Kind, track.PlaceOfCorner(4).Kind, track.PlaceOfCorner(track.Corners.Count).Kind);
+        void Planted(IReadOnlyList<Corner> all) => typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(track, all);
+    }
+
     /// <summary>He names the corner that he has just driven, and he is on the straight behind it by then.</summary>
     [Fact]
     public void Between_two_corners_the_one_before_is_meant()
