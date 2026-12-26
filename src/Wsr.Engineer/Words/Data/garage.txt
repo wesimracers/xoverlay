@@ -214,15 +214,15 @@ en    any  Let's {test.change} with {test.with}. | Let's {test.change} with {tes
 pt-BR any  Testa isso: {test.change} com {test.with}. | Testa isso: {test.change} com {test.with}, até mostrar {test.shows}.
 pt-BR any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
 pt-BR any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até você ler {test.shows}.
-pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Pode parar quando mostrar {test.shows}.
 pt-PT any  Testa isto: {test.change} com {test.with}. | Testa isto: {test.change} com {test.with}, até mostrar {test.shows}.
 pt-PT any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
 pt-PT any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até leres {test.shows}.
-pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Podes parar quando mostrar {test.shows}.
 es    any  Prueba esto: {test.change} con {test.with}. | Prueba esto: {test.change} con {test.with}, hasta que marque {test.shows}.
 es    any  Una sola cosa: {test.change} con {test.with}. | Una sola cosa: {test.change} con {test.with}, hasta leer {test.shows}.
 es    any  Vamos a {test.change} con {test.with}. | Vamos a {test.change} con {test.with}, hasta que veas {test.shows}.
-es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Para cuando marque {test.shows}.
+es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Puedes parar cuando marque {test.shows}.
 ? test.change test.with
 en    any  Try this: {test.change} with {test.with}. | Try this: {test.change} with {test.with}. The number is on your screen.
 en    any  One thing: {test.change} with {test.with}. | One thing: {test.change} with {test.with}. You see the number on your screen.

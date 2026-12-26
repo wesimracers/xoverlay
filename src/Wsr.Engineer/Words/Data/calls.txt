@@ -652,18 +652,18 @@ es    tough Energía para {energy.left_laps}. Prepárate. | Energía para {energ
 en    calm  Tyres are good for {tyres.good_for_laps}, I think. | I think these tyres are good for {tyres.good_for_laps}. Weakest is the {tyres.worst}.
 en    warm  I think these tyres have {tyres.good_for_laps} left. | I think these tyres have {tyres.good_for_laps} left. Look after the {tyres.worst}.
 en    tough Tyres have {tyres.good_for_laps} left, I think. Be gentle. | I think these tyres have {tyres.good_for_laps} left. Go easy on the {tyres.worst}.
-pt-BR calm  Acho que os pneus aguentam {tyres.good_for_laps}. | Acho que os pneus aguentam {tyres.good_for_laps}. O pior é o {tyres.worst}.
-pt-BR warm  Acho que esses pneus duram {tyres.good_for_laps}. | Acho que esses pneus duram {tyres.good_for_laps}. Cuida do {tyres.worst}.
-pt-BR tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa eles. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
-pt-PT calm  Acho que os pneus aguentam {tyres.good_for_laps}. | Acho que os pneus aguentam {tyres.good_for_laps}. O pior é o {tyres.worst}.
-pt-PT warm  Acho que estes pneus duram {tyres.good_for_laps}. | Acho que estes pneus duram {tyres.good_for_laps}. Poupa o {tyres.worst}.
-pt-PT tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
-es-ES calm  Creo que los neumáticos aguantan {tyres.good_for_laps}. | Creo que los neumáticos aguantan {tyres.good_for_laps}. El peor es el {tyres.worst}.
-es-419 calm  Creo que las llantas aguantan {tyres.good_for_laps}. | Creo que las llantas aguantan {tyres.good_for_laps}. La peor es la {tyres.worst}.
-es-ES warm  Creo que estos neumáticos duran {tyres.good_for_laps}. | Creo que estos neumáticos duran {tyres.good_for_laps}. Cuida el {tyres.worst}.
-es-419 warm  Creo que estas llantas duran {tyres.good_for_laps}. | Creo que estas llantas duran {tyres.good_for_laps}. Cuida la {tyres.worst}.
-es-ES tough Creo que los neumáticos aguantan {tyres.good_for_laps}. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps}. Exige menos al {tyres.worst}.
-es-419 tough Creo que las llantas aguantan {tyres.good_for_laps}. Cuídalas. | Creo que las llantas aguantan {tyres.good_for_laps}. Exige menos a la {tyres.worst}.
+pt-BR calm  Acho que os pneus aguentam mais {tyres.good_for_laps}. | Acho que os pneus aguentam mais {tyres.good_for_laps}. O pior é o {tyres.worst}.
+pt-BR warm  Acho que esses pneus duram mais {tyres.good_for_laps}. | Acho que esses pneus duram mais {tyres.good_for_laps}. Cuida do {tyres.worst}.
+pt-BR tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa eles. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o {tyres.worst}.
+pt-PT calm  Acho que os pneus aguentam mais {tyres.good_for_laps}. | Acho que os pneus aguentam mais {tyres.good_for_laps}. O pior é o {tyres.worst}.
+pt-PT warm  Acho que estes pneus duram mais {tyres.good_for_laps}. | Acho que estes pneus duram mais {tyres.good_for_laps}. Poupa o {tyres.worst}.
+pt-PT tough Acho que os pneus aguentam mais {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam mais {tyres.good_for_laps}. Alivia o {tyres.worst}.
+es-ES calm  Creo que los neumáticos aguantan {tyres.good_for_laps} más. | Creo que los neumáticos aguantan {tyres.good_for_laps} más. El peor es el {tyres.worst}.
+es-419 calm  Creo que las llantas aguantan {tyres.good_for_laps} más. | Creo que las llantas aguantan {tyres.good_for_laps} más. La peor es la {tyres.worst}.
+es-ES warm  Creo que estos neumáticos duran {tyres.good_for_laps} más. | Creo que estos neumáticos duran {tyres.good_for_laps} más. Cuida el {tyres.worst}.
+es-419 warm  Creo que estas llantas duran {tyres.good_for_laps} más. | Creo que estas llantas duran {tyres.good_for_laps} más. Cuida la {tyres.worst}.
+es-ES tough Creo que los neumáticos aguantan {tyres.good_for_laps} más. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps} más. Exige menos al {tyres.worst}.
+es-419 tough Creo que las llantas aguantan {tyres.good_for_laps} más. Cuídalas. | Creo que las llantas aguantan {tyres.good_for_laps} más. Exige menos a la {tyres.worst}.
 ? tyres.used_laps
 en    calm  {tyres.used_laps} on these tyres. | {tyres.used_laps} on these tyres now. How do they feel?
 en    warm  {tyres.used_laps} on these tyres. Nice job. | {tyres.used_laps} on these tyres and still going. How do they feel?
@@ -1230,9 +1230,9 @@ es    warm  {target_corner.lost_s} {target_corner.where}. La referencia usa la {
 es    tough {target_corner.lost_s} {target_corner.where}. La referencia usa la {target_corner.gear}. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia usa la {target_corner.gear}.
 ? target_corner.cause=on_the_straight target_corner.lost_s target_corner.where
 en    any   You lose {target_corner.lost_s} on the straight after {target_corner.where}.
-pt-BR any   Você perde {target_corner.lost_s} na reta após {target_corner.where}.
-pt-PT any   Perdes {target_corner.lost_s} na reta após {target_corner.where}.
-es    any   Pierdes {target_corner.lost_s} en la recta tras {target_corner.where}.
+pt-BR any   Você perde {target_corner.lost_s} na reta depois da {target_corner.where}.
+pt-PT any   Perdes {target_corner.lost_s} na reta depois da {target_corner.where}.
+es    any   Pierdes {target_corner.lost_s} en la recta después de la {target_corner.where}.
 ? against_target.is=own_best target_corner.lost_s target_corner.where
 en    calm  You lose {target_corner.lost_s} to your best lap {target_corner.where}.
 en    warm  There's {target_corner.lost_s} to find {target_corner.where}, against your best lap.
