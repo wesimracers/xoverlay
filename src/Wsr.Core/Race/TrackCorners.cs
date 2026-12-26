@@ -97,6 +97,15 @@ internal static class TrackCorners
         return kinks;
     }
 
+    /// <summary>The corners of a road: as the list of the circuit has them, where none fits the turns of an <see cref="Oval"/>, and else what looks like a corner.</summary>
+    /// <param name="count">So many turns has the track for the game, 0 when it does not say.</param>
+    public static List<RoadBend> Corners(ReadOnlySpan<float> curve, float metres, KnownTurn[] turns, int count, TrackLap? normal)
+    {
+        var bends = Find(curve, metres);
+        var fit = TrackTurns.Fit(turns, bends, metres);
+        return fit.Length == 0 && Oval(curve, metres, bends, count) is { } oval ? oval : Choose(bends, fit, normal);
+    }
+
     /// <summary>All bends in driving order from the line, by their tightest place.</summary>
     public static List<RoadBend> Find(ReadOnlySpan<float> curve, float metres)
     {
@@ -138,6 +147,70 @@ internal static class TrackCorners
         return bends;
 
         static int SideOf(float value) => value > 1 / Widest ? 1 : value < -1 / Widest ? -1 : 0;
+    }
+
+    /// <summary>
+    /// The turns of an oval: a road without a real corner to the other side. Its ends are long and even, so <see cref="Find"/> sees one bend there or ten. Everybody else counts them by where
+    /// the road points: from the straight on the far side it is a quarter of the way round to each turn's end, and a kink in the front straight is none. A triangle has three.
+    /// </summary>
+    /// <param name="bends">All that <see cref="Find"/> has found.</param>
+    /// <param name="count">So many turns has the track for the game, 0 when it does not say.</param>
+    /// <returns>Null for every other road.</returns>
+    public static List<RoadBend>? Oval(ReadOnlySpan<float> curve, float metres, IReadOnlyList<RoadBend> bends, int count)
+    {
+        // Degrees that are certainly inside of a turn, and shares of the lap between which the far straight lies.
+        const float inside = 25, farFrom = 0.3f, farUntil = 0.75f;
+        var (steps, bend) = (curve.Length, Smoothed(curve, metres));
+        var turned = new float[steps + 1];
+        for (var i = 0; i < steps; i++) turned[i + 1] = turned[i] + float.RadiansToDegrees(bend[i] * metres);
+        // It need not be 360 degrees: a car on steep banking feels only a part of them. Of a lap without a direction nothing is known, and a figure of eight comes to nothing.
+        var (around, side) = (MathF.Abs(turned[steps]), turned[steps] > 0 ? 1 : -1);
+        if (around is not (> 200 and < 500) || bends.Sum(one => one.Left == side > 0 ? 0 : MathF.Abs(one.Degrees)) >= RealCorner) return null;
+        var (straight, longest) = (steps / 2, 0);
+        for (int i = 0, from = 0; i < steps; i++)
+        {
+            if (IsBend(i)) from = i + 1;
+            else if (i - from > longest && (i + from) / 2f / steps is > farFrom and < farUntil) (straight, longest) = ((i + from) / 2, i - from);
+        }
+        var turns = new List<RoadBend>();
+        if (count == 3) turns.AddRange(Triangle());
+        else for (var quarter = -2; quarter < 2; quarter++) turns.Add(Between(Way(straight) + (quarter * around / 4), Way(straight) + ((quarter + 1) * around / 4)));
+        turns.Sort((a, b) => a.Tightest.CompareTo(b.Tightest));
+        return turns;
+
+        // Degrees from the line, counted on over it in both directions.
+        float Way(int step) => (MathF.Floor(step / (float)steps) * around) + (turned[((step % steps) + steps) % steps] * side);
+
+        // It turns more than the lap does on average.
+        bool IsBend(int step) => Way(step + 1) - Way(step) > around / steps / 2;
+
+        RoadBend Between(float first, float last)
+        {
+            var (from, until, middle) = (At(first + inside), At(last - inside), At((first + last) / 2));
+            while (from > -steps && IsBend(from - 1) && Way(from - 1) > first) from--;
+            while (until < 2 * steps && IsBend(until) && Way(until + 1) < last) until++;
+            var shift = middle < 0 ? steps : middle >= steps ? -steps : 0;
+            return new RoadBend(from + shift, middle + shift, until + shift, (Way(until) - Way(from)) * side);
+        }
+
+        int At(float degrees)
+        {
+            var step = -steps;
+            while (step < 2 * steps && Way(step) < degrees) step++;
+            return step;
+        }
+
+        // Three corners with straights between them.
+        IEnumerable<RoadBend> Triangle()
+        {
+            var pieces = new List<(int From, int Until)>();
+            foreach (var one in bends)
+            {
+                if (pieces.Count > 0 && (one.Start - pieces[^1].Until) * metres < Apart) pieces[^1] = pieces[^1] with { Until = one.End };
+                else pieces.Add((one.Start, one.End));
+            }
+            return pieces.OrderByDescending(piece => Way(piece.Until) - Way(piece.From)).Take(3).Select(piece => Between(Way(piece.From), Way(piece.Until)));
+        }
     }
 
     /// <summary>Where a long bend falls apart into corners of its own, counted from its beginning.</summary>
