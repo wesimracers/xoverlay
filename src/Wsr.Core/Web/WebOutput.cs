@@ -83,8 +83,7 @@ internal sealed class WebOutput
         {
             var shown = Shows(picture, context);
             if (shown && (picture.Style is null || !ReferenceEquals(picture.Info, context.Race.Info) || picture.Garage != context.Garage))
-                // picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels), context);  // 261226-160929 CLA
-                picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels, Others), context);  // 261226-160929 CLA
+                picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels, Others), context);
             picture.Draw(shown ? context : null);
         }
         catch (Exception error)
@@ -100,10 +99,8 @@ internal sealed class WebOutput
 
     private bool Shows(WebPicture picture, OverlayContext context)
     {
-        // var (race, player) = (context.Race, context.Race.Frame.Player);  // 261226-153942 CLA
-        var race = context.Race;  // 261226-153942 CLA
-        // var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay));  // 261226-153942 CLA
-        var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || race.IsAtTheWheel);  // 261226-153942 CLA
+        var race = context.Race;
+        var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || race.IsAtTheWheel);
         return picture.On && (hisTurn || picture.Overlay.Spec.WorksWithoutGame) && picture.Overlay.HasData(context);
     }
 

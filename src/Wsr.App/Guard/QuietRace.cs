@@ -14,8 +14,7 @@ namespace Wsr.App.Guard;
 
 /// <summary>What must be put back even after a crash. Written before the change.</summary>
 /// <param name="Bell">Where "Do not disturb" stood.</param>
-// internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null);  // 261226-174142 CLA
-internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null, string? Bell = null);  // 261226-174142 CLA
+internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null, string? Bell = null);
 
 /// <summary>A window of another program that was moved away or hidden, and where it was.</summary>
 /// <param name="Process">The one Windows names for this window: it may give the number of a window to another one later.</param>
@@ -44,8 +43,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     /// <summary>Programs that came with what a button has started while this game runs.</summary>
     private readonly HashSet<string> _welcome = new(StringComparer.OrdinalIgnoreCase);
     private ShieldSettings _settings = new() { On = false };
-    // private nint _frontHook, _desktopHook, _showHook;  // 261226-174142 CLA
-    private nint _frontHook, _desktopHook, _showHook, _cloakHook;  // 261226-174142 CLA
+    private nint _frontHook, _desktopHook, _showHook, _cloakHook;
     private nint _game, _gameProcess;
     private uint _gameId;
     private double _gameInFrontUntil;
@@ -102,15 +100,13 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         post(() =>
         {
             _paused = command.Kind == CommandKind.ProtectionOff;
-            // if (_paused) PutBack();  // 261226-174142 CLA
-            if (_paused)  // 261226-174142 CLA
+            if (_paused)
             {
                 PutBack();
                 return;
             }
             if (_game != 0 && _settings.DoNotDisturb) MuteWindows();
-            // else Look(User32.GetForegroundWindow());  // 261226-174142 CLA
-            Look(User32.GetForegroundWindow());  // 261226-174142 CLA
+            Look(User32.GetForegroundWindow());
         });
         return true;
     }
@@ -148,8 +144,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         {
             if (item != 0 || child != 0 || _instance is not { } guard) return;
             if (what == User32.EVENT_SYSTEM_DESKTOPSWITCH) guard.SecurityQuestion();
-            // else guard.Look(window, appeared: what == User32.EVENT_OBJECT_SHOW);  // 261226-174142 CLA
-            else guard.Look(window, appeared: what is User32.EVENT_OBJECT_SHOW or User32.EVENT_OBJECT_UNCLOAKED);  // 261226-174142 CLA
+            else guard.Look(window, appeared: what is User32.EVENT_OBJECT_SHOW or User32.EVENT_OBJECT_UNCLOAKED);
         }
         catch (Exception error)
         {
@@ -189,8 +184,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         var front = !appeared;
         var wasInFront = _gameInFrontUntil > Now;
         if (front && double.IsPositiveInfinity(_gameInFrontUntil)) _gameInFrontUntil = Now + 2;
-        // if (!wasInFront || !User32.IsWindowVisible(window)) return;  // 261226-174142 CLA
-        if (!User32.IsWindowVisible(window) || User32.IsCloaked(window)) return;  // 261226-174142 CLA
+        if (!User32.IsWindowVisible(window) || User32.IsCloaked(window)) return;
         if (appeared) NoteOpened(window);
         if (!wasInFront) return;
         var stranger = Describe(window, process, program, path, front);
@@ -252,19 +246,16 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const int extendedStyle = -20;
         var style = (uint)User32.GetWindowLongPtr(window, extendedStyle);
-        // var overlay = (style & User32.WS_EX_TRANSPARENT) != 0 || (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);  // 261226-174142 CLA
-        var overlay = (style & User32.WS_EX_TRANSPARENT) != 0;  // 261226-174142 CLA
+        var overlay = (style & User32.WS_EX_TRANSPARENT) != 0;
         var passive = (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);
         User32.GetWindowRect(window, out var place);
         var (screens, own) = (Screens.All(), GameScreen());
-        // var screen = Screens.All().Find(candidate => candidate.Handle == GameScreen());  // 261226-174142 CLA
-        var screen = screens.Find(candidate => candidate.Handle == own);  // 261226-174142 CLA
+        var screen = screens.Find(candidate => candidate.Handle == own);
         var box = Box.FromEdges(place.Left, place.Top, place.Right, place.Bottom);
         var over = screen is null ? 0 : screen.Area.Intersect(box).Area;
         var text = stackalloc char[128];
         var length = User32.GetClassName(window, text, 128);
-        // return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program));  // 261226-174142 CLA
-        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program),  // 261226-174142 CLA
+        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program),
             Elsewhere: screens.Exists(other => other.Handle != own && other.Area.Intersect(box).Area > 0), IsNew: _opened.TryGetValue(window, out var opened) && Now - opened < New, Passive: passive);
     }
 
@@ -367,8 +358,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 
     // ---- what has to be put back ----
 
-    // private bool HasChanges => _focusTimeout is not null || _moved.Count > 0;  // 261226-174142 CLA
-    private bool HasChanges => _focusTimeout is not null || _bell is not null || _moved.Count > 0;  // 261226-174142 CLA
+    private bool HasChanges => _focusTimeout is not null || _bell is not null || _moved.Count > 0;
 
     private void PutBack()
     {
@@ -428,8 +418,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         try
         {
-            // if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved), QuietJson.Default.QuietChanges), keepOld: false);  // 261226-174142 CLA
-            if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved, _bell), QuietJson.Default.QuietChanges), keepOld: false);  // 261226-174142 CLA
+            if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved, _bell), QuietJson.Default.QuietChanges), keepOld: false);
             else File.Delete(_changesFile);
             return true;
         }
@@ -444,8 +433,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private void TakeOver()
     {
         if (SafeFile.Read(_changesFile, bytes => JsonSerializer.Deserialize(bytes, QuietJson.Default.QuietChanges)) is not { } left) return;
-        // _focusTimeout = left.FocusTimeout;  // 261226-174142 CLA
-        (_focusTimeout, _bell) = (left.FocusTimeout, left.Bell);  // 261226-174142 CLA
+        (_focusTimeout, _bell) = (left.FocusTimeout, left.Bell);
         _moved.AddRange(left.Moved ?? []);
         if (!Programs.Runs(_settings.Games)) PutBack();
     }

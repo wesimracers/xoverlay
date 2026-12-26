@@ -88,8 +88,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16)), widest: ui.Px(1120)))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
-            // else DrawPage(ui, app, Current);  // 261226-174142 CLA
-            else DrawCurrent(ui, app);  // 261226-174142 CLA
+            else DrawCurrent(ui, app);
         }
         ui.End();
         if (goesBack && !ui.KeyTaken) GoBack(ui);
@@ -138,12 +137,9 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
         ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
         ui.Space(10);
-        // var clicked = ui.SideMenu([.. _menu.Select(page => (page.Title, page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));  // 261226-174142 CLA
-        var clicked = ui.SideMenu([.. _entries.Select(page => (EntryOf(page), page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : Array.FindIndex(_entries, page => EntryOf(page) == EntryOf(Current)), ui.Rest.Height - ui.Px(44));  // 261226-174142 CLA
+        var clicked = ui.SideMenu([.. _entries.Select(page => (EntryOf(page), page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : Array.FindIndex(_entries, page => EntryOf(page) == EntryOf(Current)), ui.Rest.Height - ui.Px(44));
         if (clicked >= 0)
         {
-            // Turn(clicked);  // 261226-174142 CLA
-            // removed  261226-174142 CLA
             var entry = EntryOf(_entries[clicked]);
             Turn(_last.TryGetValue(entry, out var last) ? last : Array.IndexOf(_menu, _entries[clicked]));
             ui.Changed();

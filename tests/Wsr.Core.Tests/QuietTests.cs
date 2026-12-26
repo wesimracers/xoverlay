@@ -11,8 +11,7 @@ public sealed class QuietTests
 
     [Fact]
     public void A_popup_goes_to_the_other_monitor_and_the_game_gets_the_keyboard_back() =>
-        // Assert.Equal(new QuietDecision(QuietAction.MoveAway, true), QuietRules.For(Popup, new ShieldSettings(), otherMonitor: true));  // 261226-174142 CLA
-        Assert.Equal(new QuietDecision(QuietAction.MoveAway, true), QuietRules.For(Popup, OverTheGame(), otherMonitor: true));  // 261226-174142 CLA
+        Assert.Equal(new QuietDecision(QuietAction.MoveAway, true), QuietRules.For(Popup, OverTheGame(), otherMonitor: true));
 
     [Fact]
     public void With_one_monitor_a_popup_is_hidden() =>
@@ -60,8 +59,7 @@ public sealed class QuietTests
     [Fact]
     public void Allowed_programs_may_come_to_the_front_until_nobody_may()
     {
-        // var settings = new ShieldSettings { AllowedApps = [new AllowedApp { Name = "Updater", Process = "updater" }] };  // 261226-174142 CLA
-        var settings = new ShieldSettings { EveryMonitor = false, AllowedApps = [new AllowedApp { Name = "Updater", Process = "updater" }] };  // 261226-174142 CLA
+        var settings = new ShieldSettings { EveryMonitor = false, AllowedApps = [new AllowedApp { Name = "Updater", Process = "updater" }] };
         Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup, settings, otherMonitor: true));
         settings.BlockAll = true;
         Assert.Equal(QuietAction.MoveAway, QuietRules.For(Popup, settings, otherMonitor: true).Action);
@@ -69,16 +67,13 @@ public sealed class QuietTests
 
     [Fact]
     public void An_allowed_path_does_not_open_the_door_for_a_namesake() =>
-        // Assert.Equal(QuietAction.MoveAway, QuietRules.For(Popup, new ShieldSettings { AllowedApps = [new AllowedApp { Process = "Updater", Path = @"C:\Other\Updater.exe" }] }, otherMonitor: true).Action);  // 261226-174142 CLA
-        Assert.Equal(QuietAction.MoveAway, QuietRules.For(Popup, new ShieldSettings { EveryMonitor = false, AllowedApps = [new AllowedApp { Process = "Updater", Path = @"C:\Other\Updater.exe" }] }, otherMonitor: true).Action);  // 261226-174142 CLA
+        Assert.Equal(QuietAction.MoveAway, QuietRules.For(Popup, new ShieldSettings { EveryMonitor = false, AllowedApps = [new AllowedApp { Process = "Updater", Path = @"C:\Other\Updater.exe" }] }, otherMonitor: true).Action);
 
     [Fact]
     public void Windows_on_another_monitor_stay_where_they_are_but_may_not_keep_the_keyboard()
     {
-        // Assert.Equal(new QuietDecision(QuietAction.LeaveAlone, true), QuietRules.For(Popup with { OverGame = false }, new ShieldSettings(), otherMonitor: true));  // 261226-174142 CLA
-        Assert.Equal(new QuietDecision(QuietAction.LeaveAlone, true), QuietRules.For(Popup with { OverGame = false }, OverTheGame(), otherMonitor: true));  // 261226-174142 CLA
-        // Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { OverGame = false, CameToFront = false }, new ShieldSettings(), otherMonitor: true));  // 261226-174142 CLA
-        Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { OverGame = false, CameToFront = false }, OverTheGame(), otherMonitor: true));  // 261226-174142 CLA
+        Assert.Equal(new QuietDecision(QuietAction.LeaveAlone, true), QuietRules.For(Popup with { OverGame = false }, OverTheGame(), otherMonitor: true));
+        Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { OverGame = false, CameToFront = false }, OverTheGame(), otherMonitor: true));
     }
 
     [Fact]

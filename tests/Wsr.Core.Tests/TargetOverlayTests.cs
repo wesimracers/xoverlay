@@ -13,18 +13,13 @@ namespace Wsr.Core.Tests;
 /// <summary>The overlay Inputs while the driver has another lap to compare with.</summary>
 public sealed class TargetOverlayTests
 {
-    // private const int Width = 606, Height = 106;  // 261226-134130 CLA
-    private const int Width = 806, Height = 106;  // 261226-134130 CLA
+    private const int Width = 806, Height = 106;
     private const float Behind = 6, Ahead = 3;
     private static readonly TargetLap Coach = TargetStage.Lap(TargetStage.AtTheLimit());
-    // private static readonly Rgba Edge = Colors.Standard.Brake.Mix(Rgba.White, 0.35f);  // 261226-134130 CLA
-    private static readonly Colors Ink = Colors.Standard;  // 261226-134130 CLA
-    // private static readonly Rgba Comes = Colors.Standard.Panel.Mix(Colors.Standard.Brake, 0.8f), IsOver = Colors.Standard.Panel.Mix(Colors.Standard.Brake, 0.4f), FootDown = Colors.Standard.Panel.Mix(Colors.Standard.Throttle, 0.2f);  // 261226-134130 CLA
-    // removed  261226-134130 CLA
+    private static readonly Colors Ink = Colors.Standard;
     /// <summary>The line of a braking point, the red below the brake that comes, and the other lap's lines behind and ahead of the driver.</summary>
     private static readonly Rgba Point = Quiet(Ink.Brake.Mix(Rgba.White, 0.35f), 0.9f), Zone = Quiet(Ink.Brake, 0.3f), Over = Quiet(Ink.Brake, 0.5f), Comes = Quiet(Ink.Brake, 0.85f), Foot = Quiet(Ink.Throttle, 0.85f), Turns = Quiet(Ink.Key, 0.55f), Turned = Quiet(Ink.Key, 0.35f);
-    // private readonly TargetStage _stage = new(perSecond: 30);  // 261226-134130 CLA
-    private readonly TargetStage _stage = new(perSecond: 60);  // 261226-134130 CLA
+    private readonly TargetStage _stage = new(perSecond: 60);
     private readonly InputsOverlay _overlay = new();
     private readonly OverlayContext _context;
 
@@ -37,10 +32,8 @@ public sealed class TargetOverlayTests
 
     private static Rgba Quiet(Rgba color, float share) => Ink.Panel.Mix(color, share);
 
-    // private OverlayStyle Style(string ahead = "3", float seconds = 12) =>  // 261226-134130 CLA
-    private OverlayStyle Style(params (string Option, string Value)[] options) =>  // 261226-134130 CLA
-        // CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, Options = new() { ["ahead"] = ahead, ["seconds"] = $"{seconds}" } });  // 261226-134130 CLA
-        CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, Options = options.ToDictionary(option => option.Option, option => option.Value) });  // 261226-134130 CLA
+    private OverlayStyle Style(params (string Option, string Value)[] options) =>
+        CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, Options = options.ToDictionary(option => option.Option, option => option.Value) });
 
     private DrawCommand[] Draw(OverlayStyle style, DisplayList? list = null) => CockpitStage.Draw(_context, _overlay, style, list ?? new DisplayList()).Commands.ToArray();
 
@@ -65,27 +58,21 @@ public sealed class TargetOverlayTests
         Assert.True(done);
     }
 
-    // private static int Line(DrawCommand[] list) => Assert.Single(list, command => command is { Kind: DrawKind.Fill, Box.Height: Height } && command.Color == Colors.Standard.Key).Box.X;  // 261226-134130 CLA
-    private static DrawCommand[] Curves(IEnumerable<DrawCommand> list, Rgba color) => [.. list.Where(command => command.Kind == DrawKind.Trace && command.Color == color)];  // 261226-134130 CLA
+    private static DrawCommand[] Curves(IEnumerable<DrawCommand> list, Rgba color) => [.. list.Where(command => command.Kind == DrawKind.Trace && command.Color == color)];
 
     /// <summary>To a part of a pixel.</summary>
     private static float Left(in DrawCommand command) => command.Box.X + command.X0;
 
     [Fact]
-    // public void Without_a_target_and_with_zero_seconds_ahead_it_looks_as_if_there_had_never_been_one()  // 261226-134130 CLA
-    // removed  261226-134130 CLA
     public void Without_another_lap_the_whole_graph_is_his_own()
     {
         At(480, () =>
         {
-            // ulong[] off = [.. Draw(Style("0")).Select(command => command.Hash)];  // 261226-134130 CLA
-            ulong[] off = [.. Draw(Style(("compare", "none"))).Select(command => command.Hash)];  // 261226-134130 CLA
+            ulong[] off = [.. Draw(Style(("compare", "none"))).Select(command => command.Hash)];
             Assert.NotEqual(off, Draw(Style()).Select(command => command.Hash));
             Assert.Equal(off, Draw(Style(("its-lines", ""))).Select(command => command.Hash));
             _stage.Race.Target.Choose(null);
             Assert.Equal(off, Draw(Style()).Select(command => command.Hash));
-            // Assert.Equal("", CockpitStage.TextsOf(CockpitStage.Draw(_context, _overlay, Style(), new DisplayList())));  // 261226-134130 CLA
-            // removed  261226-134130 CLA
             // From the edge to the box of the gear, and nothing of anybody else.
             var (list, graph) = (Draw(Style()), Frame(Style()).Graph);
             var foot = Assert.Single(Curves(list, Ink.Throttle));
@@ -99,96 +86,59 @@ public sealed class TargetOverlayTests
     [InlineData(455)]
     [InlineData(1200)]
     [InlineData(3300)]
-    // public void A_braking_point_stands_as_many_seconds_to_the_right_as_the_target_needs_to_get_there(float metres) => At(metres, () =>  // 261226-134130 CLA
-    public void A_braking_point_stands_as_many_seconds_to_the_right_as_the_other_lap_needs_to_get_there(float metres) => At(metres, () =>  // 261226-134130 CLA
+    public void A_braking_point_stands_as_many_seconds_to_the_right_as_the_other_lap_needs_to_get_there(float metres) => At(metres, () =>
     {
-        // var list = Draw(Style());  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // var (now, here) = (Line(list), Coach.SecondsAt(_stage.Race.Track.Here));  // 261226-134130 CLA
-        var (list, (_, now, second), here) = (Draw(Style()), Frame(Style()), Coach.SecondsAt(_stage.Race.Track.Here));  // 261226-134130 CLA
+        var (list, (_, now, second), here) = (Draw(Style()), Frame(Style()), Coach.SecondsAt(_stage.Race.Track.Here));
         var next = TargetBraking.In(Coach).First(braking => braking.From * Coach.Length > metres);
-        // var mark = list.First(command => command.Kind == DrawKind.Fill && command.Color == Edge).Box.X;  // 261226-134130 CLA
-        var mark = list.First(command => command.Kind == DrawKind.Fill && command.Color == Point);  // 261226-134130 CLA
-        // Assert.InRange(now, (Width / 2) - 2, (Width / 2) + 2);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+        var mark = list.First(command => command.Kind == DrawKind.Fill && command.Color == Point);
         // The picture is a sixtieth of a second old.
-        // Assert.InRange(mark - now, ((Coach.SecondsAt(next.From) - here) * 100) - 2, ((Coach.SecondsAt(next.From) - here) * 100) + 2);  // 261226-134130 CLA
-        Assert.Equal((Coach.SecondsAt(next.From) - here) * second, Left(mark) - now, 1.6f);  // 261226-134130 CLA
+        Assert.Equal((Coach.SecondsAt(next.From) - here) * second, Left(mark) - now, 1.6f);
         // The number of the gear stands beside it, and the red begins there.
-        // Assert.Equal($"{next.Gear}", CockpitStage.TextsOf(CockpitStage.Draw(_context, _overlay, Style(), new DisplayList())));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // var red = list.Single(command => command.Kind == DrawKind.Trace && command.Color == Comes);  // 261226-134130 CLA
-        Assert.Contains(list, command => command.Kind == DrawKind.Text && command.Box.X >= mark.Box.X && command.Box.X < mark.Box.X + 12);  // 261226-134130 CLA
-        // Assert.InRange(red.Box.X - mark, -2, 2);  // 261226-134130 CLA
-        Assert.InRange(Curves(list, Zone)[0].Box.X - mark.Box.X, -3, 3);  // 261226-134130 CLA
+        Assert.Contains(list, command => command.Kind == DrawKind.Text && command.Box.X >= mark.Box.X && command.Box.X < mark.Box.X + 12);
+        Assert.InRange(Curves(list, Zone)[0].Box.X - mark.Box.X, -3, 3);
     });
 
     [Fact]
     public void The_gear_stays_until_the_slowest_point_because_only_then_he_is_in_it()
     {
         var braking = TargetBraking.In(Coach)[0];
-        // string Texts() => CockpitStage.TextsOf(CockpitStage.Draw(_context, _overlay, Style("1"), new DisplayList()));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
         int Gears() => Draw(Style(("gear", "off"), ("ahead", "1"))).Count(command => command.Kind == DrawKind.Text);
-        // At((braking.From * Coach.Length) + 60, () => Assert.Equal($"{braking.Gear}", Texts()));  // 261226-134130 CLA
-        At((braking.From * Coach.Length) + 60, () => Assert.Equal(1, Gears()));  // 261226-134130 CLA
-        // At((braking.Slowest * Coach.Length) + 6, () => Assert.Equal("", Texts()));  // 261226-134130 CLA
-        At((braking.Slowest * Coach.Length) + 6, () => Assert.Equal(0, Gears()));  // 261226-134130 CLA
+        At((braking.From * Coach.Length) + 60, () => Assert.Equal(1, Gears()));
+        At((braking.Slowest * Coach.Length) + 6, () => Assert.Equal(0, Gears()));
     }
 
     [Fact]
-    // public void Whoever_does_the_same_as_the_target_has_his_lines_on_the_edge_of_its_areas() => At(560, () =>  // 261226-134130 CLA
-    public void Whoever_does_the_same_as_the_other_lap_has_his_lines_exactly_on_its_lines() => At(600, () =>  // 261226-134130 CLA
+    public void Whoever_does_the_same_as_the_other_lap_has_his_lines_exactly_on_its_lines() => At(600, () =>
     {
-        // var (list, style) = (new DisplayList(), Style());  // 261226-134130 CLA
-        var list = new DisplayList();  // 261226-134130 CLA
-        // var all = Draw(style, list);  // 261226-134130 CLA
-        var all = Draw(Style(("line", "2")), list);  // 261226-134130 CLA
-        // var his = all.Single(command => command.Kind == DrawKind.Trace && command.Color == Edge);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // var its = all.Single(command => command.Kind == DrawKind.Trace && command.Color == IsOver);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+        var list = new DisplayList();
+        var all = Draw(Style(("line", "2")), list);
         foreach (var (mine, its) in new[] { (Ink.Brake, Over), (Ink.Throttle, Quiet(Ink.Throttle, 0.5f)) })
         {
             var (his, other) = (Curves(all, mine)[0], Curves(all, its)[0]);
-        // Assert.InRange(his.Box.X - its.Box.X, -2, 2);  // 261226-134130 CLA
-            Assert.InRange(his.Box.X - other.Box.X, -1, 1);  // 261226-134130 CLA
-        // Assert.InRange(his.Box.Right - its.Box.Right, -2, 2);  // 261226-134130 CLA
-            Assert.InRange(his.Box.Right - other.Box.Right, -1, 1);  // 261226-134130 CLA
-        // var (line, area) = (list.ValuesOf(his).ToArray(), list.ValuesOf(its).ToArray());  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // Assert.InRange(line.Average(value => value) - area.Where(value => value > 0).Average(value => value), -6, 6);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+            Assert.InRange(his.Box.X - other.Box.X, -1, 1);
+            Assert.InRange(his.Box.Right - other.Box.Right, -1, 1);
             var (line, under) = (CockpitStage.Columns(list, his), CockpitStage.Columns(list, other));
             Assert.InRange(line.Zip(under).Average(pair => Math.Abs(pair.First - pair.Second)) / ushort.MaxValue, 0, 0.02);
         }
     });
 
     [Fact]
-    // public void Whoever_brakes_too_early_sees_his_line_begin_before_the_area()  // 261226-134130 CLA
-    public void Whoever_brakes_too_early_sees_his_line_begin_before_the_other_one()  // 261226-134130 CLA
+    public void Whoever_brakes_too_early_sees_his_line_begin_before_the_other_one()
     {
         var early = TargetStage.AtTheLimit();
         early[0] = early[0] with { Brakes = early[0].Brakes - 20 };
-        // At(560, () =>  // 261226-134130 CLA
-        At(600, () =>  // 261226-134130 CLA
+        At(600, () =>
         {
-            // var all = Draw(Style());  // 261226-134130 CLA
-            var (all, second) = (Draw(Style()), Frame(Style()).Second);  // 261226-134130 CLA
-            // var his = all.Single(command => command.Kind == DrawKind.Trace && command.Color == Edge);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // var its = all.Single(command => command.Kind == DrawKind.Trace && command.Color == IsOver);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
+            var (list, second) = (new DisplayList(), Frame(Style()).Second);
+            var all = Draw(Style(), list);
             // Twenty metres at 75 m/s are 27 hundredths of a second.
-            // Assert.InRange(its.Box.X - his.Box.X, 22, 34);  // 261226-134130 CLA
-            Assert.InRange((Curves(all, Over)[0].Box.X - Curves(all, Ink.Brake)[0].Box.X) / second, 0.22f, 0.32f);  // 261226-134130 CLA
+            Assert.InRange((Rises(Over) - Rises(Ink.Brake)) / second, 0.22f, 0.32f);
+
+            // Where the line leaves the ground.
+            float Rises(Rgba color) => Curves(all, color)[0] is var curve ? curve.Box.X + Array.FindIndex(CockpitStage.Columns(list, curve), static height => height > ushort.MaxValue * 0.05f) : 0;
         }, TargetStage.Lap(early));
     }
 
-    // [Fact]  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // public void Everything_moves_to_the_left_as_time_goes_by_and_keeps_its_shape()  // 261226-134130 CLA
-    // removed  261226-134130 CLA
     /// <summary>The valves of the ABS work in pulses. One that was shorter than a column came and went while it moved to the left, and a whole braking was a row of dots.</summary>
     [Theory]
     [InlineData(1, 40, 6)]
@@ -225,23 +175,15 @@ public sealed class TargetOverlayTests
     [Fact]
     public void Everything_moves_to_the_left_as_evenly_as_time_goes_by()
     {
-        // var (style, marks) = (Style(), new List<(double Clock, int X)>());  // 261226-134130 CLA
-        var (style, marks) = (Style(), new List<(double Clock, float X)>());  // 261226-134130 CLA
+        var (style, marks) = (Style(), new List<(double Clock, float X)>());
         var second = Frame(style).Second;
         _stage.Drive(Coach, each: metres =>
         {
             if (metres is < 330 or > 460) return;
-            // var list = Draw(style);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // marks.Add((_stage.Race.Now, list.First(command => command.Kind == DrawKind.Fill && command.Color == Edge).Box.X));  // 261226-134130 CLA
-            marks.Add((_stage.Race.Now, Left(Draw(style).First(command => command.Kind == DrawKind.Fill && command.Color == Point))));  // 261226-134130 CLA
+            marks.Add((_stage.Race.Now, Left(Draw(style).First(command => command.Kind == DrawKind.Fill && command.Color == Point))));
         });
-        // Assert.True(marks.Count > 30);  // 261226-134130 CLA
-        Assert.True(marks.Count > 60);  // 261226-134130 CLA
-        // for (var i = 1; i < marks.Count; i++) Assert.InRange(marks[i - 1].X - marks[i].X, 1, 6);  // 261226-134130 CLA
-        for (var i = 1; i < marks.Count; i++) Assert.Equal((marks[i].Clock - marks[i - 1].Clock) * second, marks[i - 1].X - marks[i].X, 0.1);  // 261226-134130 CLA
-        // Assert.InRange((marks[0].X - marks[^1].X) / (marks[^1].Clock - marks[0].Clock), 97, 103);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+        Assert.True(marks.Count > 60);
+        for (var i = 1; i < marks.Count; i++) Assert.Equal((marks[i].Clock - marks[i - 1].Clock) * second, marks[i - 1].X - marks[i].X, 0.1);
     }
 
     /// <summary>Le Mans Ultimate and rFactor 2 say five times per second where a car is.</summary>
@@ -254,48 +196,22 @@ public sealed class TargetOverlayTests
         simulator.RunUntil(150, 1 / 10.0, frame, now => race.Update(now, simulator.Info));
         race.Target.Choose(simulator.Track.LapOf(DemoScript.Gt3));
         var (context, style, list) = (new OverlayContext(race), Style(), new DisplayList());
-        // var (steps, before) = (new List<int>(), -1);  // 261226-134130 CLA
-        var (steps, before, second) = (new List<float>(), -1f, Frame(style).Second);  // 261226-134130 CLA
-        // simulator.RunUntil(240, 1 / 30.0, frame, now =>  // 261226-134130 CLA
-        simulator.RunUntil(240, 1 / 60.0, frame, now =>  // 261226-134130 CLA
+        var (steps, before, second) = (new List<float>(), -1f, Frame(style).Second);
+        simulator.RunUntil(240, 1 / 60.0, frame, now =>
         {
             race.Update(now, simulator.Info);
-            // var mark = CockpitStage.Draw(context, _overlay, style, list).Commands.ToArray().FirstOrDefault(command => command.Kind == DrawKind.Fill && command.Color == Edge).Box.X;  // 261226-134130 CLA
-            var mark = Left(CockpitStage.Draw(context, _overlay, style, list).Commands.ToArray().FirstOrDefault(command => command.Kind == DrawKind.Fill && command.Color == Point));  // 261226-134130 CLA
+            var mark = Left(CockpitStage.Draw(context, _overlay, style, list).Commands.ToArray().FirstOrDefault(command => command.Kind == DrawKind.Fill && command.Color == Point));
             // From one picture to the next it is the same braking point, or it has reached the line and is gone.
             if (before > 0 && mark > 0 && mark < before + 40) steps.Add(before - mark);
             before = mark;
         });
-        // Assert.True(steps.Count > 600);  // 261226-134130 CLA
-        Assert.True(steps.Count > 1200);  // 261226-134130 CLA
-        // Assert.InRange(steps.Average(), 2.9, 3.7);  // 261226-134130 CLA
-        Assert.InRange(steps.Average(), second / 60 * 0.9f, second / 60 * 1.15f);  // 261226-134130 CLA
-        // Assert.All(steps, step => Assert.InRange(step, 0, 9));  // 261226-134130 CLA
-        Assert.All(steps, step => Assert.InRange(step, -0.3f, second / 60 * 4));  // 261226-134130 CLA
+        Assert.True(steps.Count > 1200);
+        Assert.InRange(steps.Average(), second / 60 * 0.9f, second / 60 * 1.15f);
+        Assert.All(steps, step => Assert.InRange(step, -0.3f, second / 60 * 4));
     }
 
-    // [Fact]  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // public void Where_the_target_turns_is_a_line_beside_his_own()  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // {  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-        // Assert.Empty(Turning(Style()));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // var turning = new TargetLap(Coach.Length, Coach.Seconds.ToArray(), Coach.Throttle.ToArray(), Coach.Brake.ToArray(), Coach.Gear.ToArray()) { Speed = Coach.Speed, Turns = [.. Enumerable.Repeat((sbyte)64, Coach.Steps + 1)] };  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // _stage.Race.Target.Choose(turning);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // Assert.Equal(3, Turning(Style()).Length);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // var off = CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, Options = new() { ["turns"] = "off" } });  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // Assert.Empty(Turning(off));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
     // ---- which lines, and which lap ----
 
-        // DrawCommand[] Turning(OverlayStyle style)  // 261226-134130 CLA
-        // removed  261226-134130 CLA
     /// <summary>"Let user select what want to show, on both live and best lap".</summary>
     [Theory]
     [InlineData("throttle,brake,steering", "throttle,brake,steering")]
@@ -308,12 +224,6 @@ public sealed class TargetOverlayTests
         var list = Draw(Style(("lines", yours), ("its-lines", its)));
         foreach (var (line, his, other) in new[] { ("throttle", Ink.Throttle, Foot), ("brake", Ink.Brake, Over), ("steering", Ink.Key, Turns) })
         {
-            // DrawCommand[] found = [];  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // At(480, () => found = [.. Draw(style).Where(command => command.Kind == DrawKind.Trace && (command.Color == Colors.Standard.Key || command.Color == Colors.Standard.Label || command.Color == Colors.Standard.Panel.Mix(Colors.Standard.Label, 0.6f)))]);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // return found;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
             Assert.Equal(yours.Contains(line), Curves(list, his).Length > 0);
             Assert.Equal(its.Contains(line), Curves(list, other).Length > 0);
         }
@@ -482,11 +392,9 @@ public sealed class TargetOverlayTests
     [Fact]
     public void In_the_pits_and_out_of_the_car_nothing_stays_red()
     {
-        // At(430, () => Assert.Contains(Draw(Style()), command => command.Color == Comes));  // 261226-134130 CLA
-        At(430, () => Assert.NotEmpty(Curves(Draw(Style()), Zone)));  // 261226-134130 CLA
+        At(430, () => Assert.NotEmpty(Curves(Draw(Style()), Zone)));
         _stage.Edit = frame => frame.PlayerCar.OnPitRoad = true;
-        // At(430, () => AssertCalm());  // 261226-134130 CLA
-        At(430, AssertCalm);  // 261226-134130 CLA
+        At(430, AssertCalm);
         _stage.Edit = frame =>
         {
             frame.Cars[0] = CarSample.Unknown;
@@ -497,13 +405,9 @@ public sealed class TargetOverlayTests
 
         void AssertCalm()
         {
-            // var list = Draw(Style());  // 261226-134130 CLA
-            var (list, (graph, now, _)) = (Draw(Style()), Frame(Style()));  // 261226-134130 CLA
-            // Assert.DoesNotContain(list, command => command.Color == Comes || command.Color == Edge || command.Kind == DrawKind.Text);  // 261226-134130 CLA
-            Assert.DoesNotContain(list, command => command.Color == Zone || command.Color == Comes || command.Color == Point || command.Color == Foot);  // 261226-134130 CLA
+            var (list, (graph, now, _)) = (Draw(Style()), Frame(Style()));
+            Assert.DoesNotContain(list, command => command.Color == Zone || command.Color == Comes || command.Color == Point || command.Color == Foot);
             // The line stays where it is: nothing jumps when he gets out for a moment.
-            // Assert.InRange(Line(list), (Width / 2) - 2, (Width / 2) + 2);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
             Assert.Contains(list, command => command.Kind == DrawKind.Fill && command.Color == Quiet(Ink.Key, 0.6f) && command.Box.Height == graph.Height && Math.Abs(command.Box.X - now) <= 1);
         }
     }
@@ -513,22 +417,16 @@ public sealed class TargetOverlayTests
     {
         var bought = new TargetLap(Coach.Length, Coach.Seconds.ToArray(), Coach.Throttle.ToArray(), Coach.Brake.ToArray(), Coach.Gear.ToArray()) { Speed = Coach.Speed, Bought = true };
         _context.ForViewers = true;
-        // At(430, () => Assert.Contains(Draw(Style()), command => command.Color == Comes));  // 261226-134130 CLA
-        At(430, () => Assert.NotEmpty(Curves(Draw(Style()), Zone)));  // 261226-134130 CLA
-        // _stage.Race.Target.Choose(new TargetLap(Coach.Length, Coach.Seconds.ToArray(), Coach.Throttle.ToArray(), Coach.Brake.ToArray(), Coach.Gear.ToArray()) { Speed = Coach.Speed, Bought = true });  // 261226-134130 CLA
-        _stage.Race.Target.Choose(bought);  // 261226-134130 CLA
+        At(430, () => Assert.NotEmpty(Curves(Draw(Style()), Zone)));
+        _stage.Race.Target.Choose(bought);
         _stage.Race.Target.Name(Coach, bought);
         At(430, () =>
         {
-            // ulong[] shown = [.. Draw(Style()).Select(command => command.Hash)];  // 261226-134130 CLA
-            ulong[] nothing = [.. Draw(Style(("compare", "none"))).Select(command => command.Hash)], own = [.. Draw(Style(("compare", "own"))).Select(command => command.Hash)];  // 261226-134130 CLA
+            ulong[] nothing = [.. Draw(Style(("compare", "none"))).Select(command => command.Hash)], own = [.. Draw(Style(("compare", "own"))).Select(command => command.Hash)];
             Assert.All((string[])["target", "file"], compare => Assert.Equal(nothing, Draw(Style(("compare", compare))).Select(command => command.Hash)));
             Assert.NotEqual(nothing, own);
-            // Assert.Equal(Draw(Style("0")).Select(command => command.Hash), shown);  // 261226-134130 CLA
-            Assert.Equal(own, Draw(Style(("compare", "both"))).Select(command => command.Hash));  // 261226-134130 CLA
+            Assert.Equal(own, Draw(Style(("compare", "both"))).Select(command => command.Hash));
             _context.ForViewers = false;
-            // Assert.Contains(Draw(Style()), command => command.Color == Comes);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
             Assert.NotEmpty(Curves(Draw(Style()), Zone));
         });
     }
@@ -537,21 +435,16 @@ public sealed class TargetOverlayTests
     public void Through_a_glass_overlay_the_game_is_seen_behind_the_areas_too()
     {
         var style = CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, SeeThrough = true });
-        // At(430, () => Assert.Contains(Draw(style), command => command.Color == Colors.Standard.Brake.WithAlpha(0.8f)));  // 261226-134130 CLA
-        At(430, () => Assert.NotEmpty(Curves(Draw(style), Ink.Brake.WithAlpha(0.3f))));  // 261226-134130 CLA
+        At(430, () => Assert.NotEmpty(Curves(Draw(style), Ink.Brake.WithAlpha(0.3f))));
     }
 
-    // [Fact]  // 261226-134130 CLA
-    // removed  261226-134130 CLA
     [Theory]
     [InlineData("target")]
     [InlineData("both")]
-    // public void Drawing_it_leaves_no_garbage()  // 261226-134130 CLA
-    public void Drawing_it_leaves_no_garbage(string compare)  // 261226-134130 CLA
+    public void Drawing_it_leaves_no_garbage(string compare)
     {
         _stage.Race.Target.Name(Coach, TargetStage.Lap(TargetStage.AtTheLimit(1.05f), 1.05f));
-        // var (style, list) = (Style(), new DisplayList());  // 261226-134130 CLA
-        var (style, list) = (Style(("compare", compare)), new DisplayList());  // 261226-134130 CLA
+        var (style, list) = (Style(("compare", compare)), new DisplayList());
         for (var i = 0; i < 100; i++) CockpitStage.Draw(_context, _overlay, style, list);
         Garbage.AssertNone(() => Garbage.Of(() => CockpitStage.Draw(_context, _overlay, style, list)));
     }
@@ -596,10 +489,6 @@ public sealed class TargetOverlayTests
     [Fact]
     public void Across_the_line_the_next_lap_is_seen_already() => At(TargetStage.Length - 40, () =>
     {
-        // var mark = Draw(Style("5")).FirstOrDefault(command => command.Kind == DrawKind.Trace && command.Color == FootDown);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // Assert.InRange(mark.Box.Width, (Width / 2) - 12, Width / 2);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
         var (graph, now, _) = Frame(Style(("ahead", "5")), ahead: 5);
         var foot = Curves(Draw(Style(("ahead", "5"))), Foot);
         Assert.Equal((now, graph.Right), (foot[0].Box.X, foot[^1].Box.Right));

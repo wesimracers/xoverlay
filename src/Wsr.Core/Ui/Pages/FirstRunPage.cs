@@ -188,8 +188,6 @@ public sealed class FirstRunPage : Page
         {
             if (Pressed(new Box(foot.X, y, ui.ButtonWidth("Back", -1), height), "Back", ButtonLook.Quiet)) _at--;
         }
-        // else if (!_steps.Contains(Step.Import))  // 261226-110601 CLA
-        // removed  261226-110601 CLA
         else
         {
             // Everything that this start asks about is in there.
@@ -201,10 +199,8 @@ public sealed class FirstRunPage : Page
             }
             else if (!_steps.Contains(Step.Import))
             {
-            // ui.LinkAt(foot.X, y, height, "I used Overlay Manager or InputForge", out var clicked);  // 261226-110601 CLA
-                ui.LinkAt(foot.X + wide + ui.Px(24), y, height, "I used Overlay Manager or InputForge", out var clicked);  // 261226-110601 CLA
-            // if (clicked) Choose(ui);  // 261226-110601 CLA
-                if (clicked) Choose(ui);  // 261226-110601 CLA
+                ui.LinkAt(foot.X + wide + ui.Px(24), y, height, "I used Overlay Manager or InputForge", out var clicked);
+                if (clicked) Choose(ui);
             }
         }
 

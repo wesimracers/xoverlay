@@ -46,8 +46,7 @@ public sealed partial class ShopDesk
     private volatile Running? _running;
 
     /// <summary>Where the driver puts add-ons, one folder each.</summary>
-    // public string AddOnFolder => Path.Combine(_own, "shops");  // 261226-140050 CLA
-    public string AddOnFolder => Path.Combine(_own, AddOn.Home);  // 261226-140050 CLA
+    public string AddOnFolder => Path.Combine(_own, AddOn.Home);
 
     private AddOnNote NoteOf(string id) => _book.AddOns.TryGetValue(id, out var note) ? note : _book.AddOns[id] = new AddOnNote();
 
@@ -161,10 +160,8 @@ public sealed partial class ShopDesk
         try
         {
             var secrets = AddOn.SecretsOf(id);
-            // _secrets.Write($"shop:{id}:name", name);  // 261226-140050 CLA
-            _secrets.Write(secrets.Name, name);  // 261226-140050 CLA
-            // _secrets.Write($"shop:{id}:password", password);  // 261226-140050 CLA
-            _secrets.Write(secrets.Password, password);  // 261226-140050 CLA
+            _secrets.Write(secrets.Name, name);
+            _secrets.Write(secrets.Password, password);
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -228,8 +225,7 @@ public sealed partial class ShopDesk
         });
     }
 
-    // private (string Name, string Password)? LoginOf(AddOn addOn) => addOn.NeedsLogin && _secrets.Read($"shop:{addOn.Id}:name") is { } name ? (name, _secrets.Read($"shop:{addOn.Id}:password") ?? "") : null;  // 261226-140050 CLA
-    private (string Name, string Password)? LoginOf(AddOn addOn) => addOn.NeedsLogin && AddOn.SecretsOf(addOn.Id) is var secrets && _secrets.Read(secrets.Name) is { } name ? (name, _secrets.Read(secrets.Password) ?? "") : null;  // 261226-140050 CLA
+    private (string Name, string Password)? LoginOf(AddOn addOn) => addOn.NeedsLogin && AddOn.SecretsOf(addOn.Id) is var secrets && _secrets.Read(secrets.Name) is { } name ? (name, _secrets.Read(secrets.Password) ?? "") : null;
 
     /// <summary>Starts it in an empty folder and stops it when it takes too long.</summary>
     /// <param name="hear">Gets its lines, without the login.</param>
@@ -343,8 +339,7 @@ public sealed partial class ShopDesk
         IReadOnlyList<string> said = [];
         if (running is not null)
             lock (running.Said) said = [.. running.Said.TakeLast(6)];
-        // return new AddOnView(addOn, addOn.Print.Length > 0 && note.Allowed == addOn.Print, note.Allowed.Length > 0, _secrets.Has($"shop:{addOn.Id}:password"), running is not null, note.IsDone, note.Result, note.Started, said);  // 261226-140050 CLA
-        return new AddOnView(addOn, addOn.Print.Length > 0 && note.Allowed == addOn.Print, note.Allowed.Length > 0, _secrets.Has(AddOn.SecretsOf(addOn.Id).Password), running is not null, note.IsDone, note.Result, note.Started, said);  // 261226-140050 CLA
+        return new AddOnView(addOn, addOn.Print.Length > 0 && note.Allowed == addOn.Print, note.Allowed.Length > 0, _secrets.Has(AddOn.SecretsOf(addOn.Id).Password), running is not null, note.IsDone, note.Result, note.Started, said);
     })];
 
     /// <summary>The app ends: nothing of a foreign program may be left.</summary>
