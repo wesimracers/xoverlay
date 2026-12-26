@@ -298,6 +298,9 @@ public sealed class BackupFaultTests : BackupRig
         };
         await BackUp(desk);
         Assert.NotNull(desk.View.LastGood);
+        // It is looked at as soon as that is done, and he does not have to ask for it.
+        for (var tries = 0; tries < 200 && desk.View.Rows.All(static row => row.Id != "own:mine"); tries++) await Task.Delay(10);
+        Assert.Equal(1, Row(desk, "own:mine").Files);
     }
 
     // ---- at the place ----

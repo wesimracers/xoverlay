@@ -90,7 +90,8 @@ public sealed class ScriptWindowsTests : WithFolder
         File.WriteAllText(Path.Combine(place, "car.tga"), "x");
         Assert.True(File.Exists(Path.Combine(target, "car.tga")));
         var links = new FolderLinks(new BackupPlaces(new UserFolders(_folder), new Folders(_folder, _folder), _folder), Junction.Make);
-        Assert.Equal(new FolderLink("{documents}/iRacing/paint", target.Replace('\\', '/')), Assert.Single(links.Find()));
+        // His whole profile is the folder of the test.
+        Assert.Equal(new FolderLink("{documents}/iRacing/paint", "{profile}/disk ü/paint"), Assert.Single(links.Find()));
         Assert.Equal(LinkHealth.Good, links.Check(links.Find()[0]).Health);
         Directory.Delete(place);
         Assert.True(File.Exists(Path.Combine(target, "car.tga")));
