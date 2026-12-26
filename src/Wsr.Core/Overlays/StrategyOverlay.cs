@@ -160,7 +160,7 @@ public sealed class StrategyOverlay : Overlay
         var font = style.Key.Measure(text) <= place.Width ? style.Key : style.ValueBold;
         // The same words on the same colour as on the Now panel.
         var call = isCalled && !now.PitsClosed;
-        if (call) list.Fill((place with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
+        if (call) list.Fill((OverlayStyle.Middle(place, style.ValueHeight + unit) with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
         list.Text(place, text, font, call ? theme.Panel : now.Plan is null || old ? theme.Off : theme.Key);
 
         if (now.Plan is null) list.Text(second, "It needs a few clean laps", style.Value, theme.Label);

@@ -100,7 +100,12 @@ public sealed class Preview
                 case DrawKind.Fill: to.Fill(box, command.Color, command.Size * scale); break;
                 case DrawKind.Stroke: to.Stroke(box, command.Color, 1, command.Size * scale); break;
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
-                case DrawKind.Trace: to.Trace(box, from.ValuesOf(command), Math.Max(1, command.Size * scale), command.Color); break;
+                case DrawKind.Trace:
+                    var values = from.ValuesOf(command);
+                    var fewer = new byte[box.Width];
+                    for (var i = 0; i < fewer.Length; i++) fewer[i] = values[i * values.Length / fewer.Length];
+                    to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
+                    break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
                 case DrawKind.Path:
                     var points = from.PointsOf(command).ToArray();

@@ -102,6 +102,12 @@ public sealed class NowOverlay : Overlay
         else if (HasQuietLine) Quiet(race, style, list, isLong ? bottom with { Width = bottom.Width - tap } : bottom, isLong ? default : _next);
 
         var last = isLong ? line.Offset(0, middle.Height) : line;
+        if (isTwo)
+        {
+            // However high the lines are, the two halves of a sentence stay together.
+            var apart = middle.Height - style.ValueHeight;
+            (line, last) = (line.Offset(0, apart / 2), last.Offset(0, (apart / 2) - apart));
+        }
         if (tap > 0) Tap(style, list, last);
         last = last with { Width = last.Width - tap };
         if (!isLong) line = last;
@@ -392,10 +398,21 @@ public sealed class NowOverlay : Overlay
         }
     }
 
-    /// <summary>In one row or two. What is too long even for that is written smaller.</summary>
+    /// <summary>In one row or two. What is too long even for that is written smaller, as small as it can just be read: in a narrow and high panel the letters are large, and the end of the sentence would be missing.</summary>
     private static void Words(OverlayStyle style, DisplayList list, Box first, Box second, ReadOnlySpan<char> words, SizedFont font, Rgba ink)
     {
-        if (!FitsInTwo(font, words, first.Width, second.Width)) font = style.Label;
+        const int smallest = 11;
+        if (!FitsInTwo(font, words, first.Width, second.Width))
+        {
+            font = style.Label;
+            for (var size = font.Size; size >= smallest; size--)
+            {
+                var smaller = style.Sized(size);
+                if (!FitsInTwo(smaller, words, first.Width, second.Width)) continue;
+                font = smaller;
+                break;
+            }
+        }
         Span<int> ends = stackalloc int[2];
         font.Rows(words, first.Width, ends);
         list.Text(first, words[..ends[0]].TrimEnd(), font, ink);

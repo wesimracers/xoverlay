@@ -73,6 +73,27 @@ public sealed class CockpitPictureTests
         Assert.Equal([], missing);
     }
 
+    /// <summary>In a higher panel the letters are larger, and what the engineer had said lost its end there. And the two halves of his sentence stood as far apart as two different things.</summary>
+    [Fact]
+    public void However_high_he_pulls_the_panel_a_sentence_stays_whole_and_together()
+    {
+        var (overlay, look, sentences) = (new NowOverlay(), new LookSettings(), 0);
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var (wide, high) in ((float, float)[])[(1, 1.5f), (1, 2), (1, 3), (1.2f, 1.5f), (1.6f, 4)])
+            {
+                var start = new Sizing(overlay, stage.Context, new OverlaySettings { TextSize = overlay.Spec.HundredPercent }, look, CockpitStage.Fonts, 14.11f);
+                var wider = new Sizing(overlay, stage.Context, start.To((int)(start.Now.Width * wide), start.Now.Height, Edges.Right, out _), look, CockpitStage.Fonts, 14.11f);
+                var settings = wider.To(wider.Now.Width, (int)(start.Now.Height * high), Edges.Bottom, out _);
+                var (list, style) = (stage.Draw(overlay, 14.11f, settings), CockpitStage.Dress(overlay, stage.Info, 14.11f, settings));
+                Assert.True(CockpitStage.CutOff(list) is [], $"{title}, {wide} x {high}: {string.Join(", ", CockpitStage.CutOff(list))}");
+                var halves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && list.TextOf(command).Length > 25).Select(command => CockpitStage.InkOf(list, command)).ToArray();
+                if (halves.Length != 2) continue;
+                Assert.Equal((halves[0].X, style.ValueHeight), (halves[1].X, halves[1].Y - halves[0].Y));
+                sentences++;
+            }
+        Assert.True(sentences > 5, $"{sentences}");
+    }
+
     [Fact]
     public void Nothing_is_written_over_anything_else()
     {
