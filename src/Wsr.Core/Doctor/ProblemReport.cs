@@ -46,8 +46,7 @@ public sealed record ProblemReport
         text.AppendLine($"Windows {Windows.ToString(3)}, {Cores} processor cores{(MemoryGb > 0 ? $", {MemoryGb:F0} GB memory" : "")}");
         text.AppendLine($"Monitors: {string.Join(", ", Screens.Select(screen => $"{screen.Area.Width} x {screen.Area.Height} at {screen.Scale * 100:F0}%"))}");
         text.AppendLine($"Game: {(Game.Length == 0 ? "none" : $"{Game} {Fault.Numbers(GameBuild)}")}");
-        // text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}{(EarsMb > 0 ? $", {EarsMb:F0} MB of it for the free ears" : "")}");  // 261226-110601 CLA
-        text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}{(EarsMb > 0 ? $", {EarsMb:F0} MB of it for the free ears" : "")}{(ClipMb > 0 ? $", {ClipMb:F0} MB of it for the clip" : "")}");  // 261226-110601 CLA
+        text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}{(EarsMb > 0 ? $", {EarsMb:F0} MB of it for the free ears" : "")}{(ClipMb > 0 ? $", {ClipMb:F0} MB of it for the clip" : "")}");
         text.AppendLine($"Overlays: {(Overlays.Count == 0 ? "none" : string.Join(", ", Overlays))}");
         text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Health.ToString().ToLowerInvariant()})"))}");
         if (Costs.Length > 0) text.AppendLine(Costs.Replace(" | ", "\n- "));

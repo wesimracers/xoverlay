@@ -22,6 +22,8 @@ public sealed record BackupNote
     public IReadOnlyList<BackupLine> Files { get; set; } = [];
     /// <summary>Files that another program did not let go of.</summary>
     public IReadOnlyList<string> Missed { get; set; } = [];
+    /// <summary>The folders of the program, see <see cref="BackupFolder.At"/>. When all files of one are locked, this is all that an open package says about it.</summary>
+    public IReadOnlyList<string> Folders { get; set; } = [];
 }
 
 /// <summary>One program in one ordinary zip: everybody can open it, also without this app.</summary>
@@ -69,18 +71,21 @@ public static class BackupPackage
         return note;
     }
 
-    /// <summary>Null when it is no package of ours, or one that only a later version can read.</summary>
+    /// <summary>Null when only a later version can read it.</summary>
+    /// <exception cref="InvalidDataException">It is no package of ours, it is damaged, or somebody has changed it.</exception>
     public static BackupNote? ReadNote(ZipArchive zip)
     {
         try
         {
-            using var stream = zip.GetEntry(NoteName)?.Open();
-            return stream is null || JsonSerializer.Deserialize(stream, BackupJson.Default.BackupNote) is not { Kind: <= Newest and > 0 } note ? null : note;
+            using var stream = zip.GetEntry(NoteName)?.Open() ?? throw new InvalidDataException("There is no note in it.");
+            var note = JsonSerializer.Deserialize(stream, BackupJson.Default.BackupNote);
+            if (note is { Kind: > Newest }) return null;
+            // What is missing in the file is null here, whatever the types say.
+            return note is { Kind: > 0, Files: not null, Missed: not null, Folders: not null, Name: not null } && note.Folders.All(static at => at is not null) && note.Files.All(static line => line is { At: not null, Path: not null, Entry: not null, Sha: not null }) ? note : throw new InvalidDataException("Its note is not whole.");
         }
-        catch (Exception error) when (error is JsonException or InvalidDataException or IOException)
+        catch (JsonException error)
         {
-            Log.Error("reading a backup", error);
-            return null;
+            throw new InvalidDataException("Its note cannot be read.", error);
         }
     }
 
@@ -108,8 +113,17 @@ public static class BackupPackage
                 if (size != line.Size || Convert.ToHexStringLower(hash.GetHashAndReset()) != line.Sha) throw new InvalidDataException($"{line.Entry} is damaged in the backup.");
                 into.Flush(flushToDisk: true);
             }
-            File.SetLastWriteTimeUtc(fresh, line.Written);
-            SafeFile.Patiently(() => File.Move(fresh, target, overwrite: true));
+            // Of a day that no file can have it keeps the one of today.
+            if (line.Written.Year >= 1980) File.SetLastWriteTimeUtc(fresh, line.Written);
+            var isFixed = File.Exists(target) && BackupReturn.Free(target);
+            try
+            {
+                SafeFile.Patiently(() => File.Move(fresh, target, overwrite: true));
+            }
+            finally
+            {
+                if (isFixed) File.SetAttributes(target, File.GetAttributes(target) | FileAttributes.ReadOnly);
+            }
         }
         finally
         {

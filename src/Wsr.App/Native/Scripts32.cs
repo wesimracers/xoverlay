@@ -62,7 +62,7 @@ internal static partial class Junction
     {
         const uint write = 0x40000000, everybody = 7, existing = 3, folderItself = 0x02200000, setLink = 0x900A4, mark = 0xA0000003;
         // Windows would make one, and it would lead to nowhere.
-        if (target.StartsWith(@"\\", StringComparison.Ordinal)) throw new IOException("Such a link cannot lead to a folder in the network.");
+        if (target.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(target).DriveType == DriveType.Network) throw new IOException("Such a link cannot lead to a folder in the network.");
         // Windows wants its own way of writing for the place, and a second one for people.
         var (real, shown) = (@"\??\" + target, target);
         var (first, second) = (real.Length * sizeof(char), shown.Length * sizeof(char));

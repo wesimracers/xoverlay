@@ -48,6 +48,12 @@ public interface IBackupShelf
 
     /// <summary>Takes away one that this app has made itself.</summary>
     Task DropAsync(BackupPack pack, CancellationToken stop);
+
+    /// <summary>All that is there of one program of one PC, with its folder.</summary>
+    Task DropAllAsync(string pc, string name, CancellationToken stop);
+
+    /// <summary>What was cut off on its way there, and nobody will ever finish.</summary>
+    Task TidyAsync(string pc, CancellationToken stop);
 }
 
 /// <summary>A folder: on another disk, a stick, a server at home, or one that another program brings into its cloud.</summary>
@@ -98,6 +104,24 @@ public sealed class FolderShelf(string folder) : IBackupShelf
     {
         // Only what has a name that we give.
         if (BackupPack.MadeAt(Path.GetFileName(pack.Id)) is not null) File.Delete(pack.Id);
+        return true;
+    }, stop);
+
+    public async Task DropAllAsync(string pc, string name, CancellationToken stop)
+    {
+        foreach (var pack in (await ListAsync(stop).ConfigureAwait(false)).Where(pack => pack.Pc == pc && pack.Name == name)) await DropAsync(pack, stop).ConfigureAwait(false);
+        await Try(() =>
+        {
+            // With something of his own in it the folder stays.
+            if (Path.Combine(_root, pc, name) is var place && Directory.Exists(place) && !Directory.EnumerateFileSystemEntries(place).Any()) Directory.Delete(place);
+            return true;
+        }, stop).ConfigureAwait(false);
+    }
+
+    public Task TidyAsync(string pc, CancellationToken stop) => Try(() =>
+    {
+        if (Path.Combine(_root, pc) is var place && Directory.Exists(place))
+            foreach (var left in Directory.GetFiles(place, "*" + Unfinished, SearchOption.AllDirectories).Where(static file => BackupPack.MadeAt(Path.GetFileNameWithoutExtension(file)) is not null)) File.Delete(left);
         return true;
     }, stop);
 

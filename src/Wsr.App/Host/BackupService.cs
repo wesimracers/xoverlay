@@ -10,16 +10,20 @@ namespace Wsr.App.Host;
 /// <summary>Finds the right moment for the backup: when the PC goes off, and else when it has been quiet for a while. Never beside a game.</summary>
 /// <param name="gameRuns">Also a game that is only in its menu.</param>
 /// <param name="tell">A notification of Windows: title and text.</param>
-internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action<string, string> tell) : IAppService
+/// <param name="vanishes">A folder that is gone when Windows ends the other programs, see <see cref="Windows.BackupPlaces.Vanishes"/>.</param>
+internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action<string, string> tell, Func<string, bool>? vanishes = null) : IAppService
 {
+    /// <summary>Windows ends the programs with a high number first. Usually ours comes after the others, so that its backup has what they write down at their end.</summary>
+    private const uint BeforeAll = 0x3FF, AfterTheOthers = 0x27F;
     /// <summary>Milliseconds without a game before anything starts: between two races nobody wants his disk and his line to be busy.</summary>
     internal int Quiet { get; init; } = 120_000;
 
-    /// <summary>Milliseconds. Windows gives half a minute to a program that says what it is doing, and the app needs some of it to end itself.</summary>
-    internal const int AtTheEnd = 22_000;
+    /// <summary>Milliseconds. Windows gives half a minute to a program that says what it is doing, and the app needs some of it to end itself. What does not listen to a stop is left alone for the last two seconds.</summary>
+    internal const int AtTheEnd = 22_000, Stopping = 2000;
     private long _quietSince = Environment.TickCount64;
     private DateOnly _told;
     private bool _isAnnounced;
+    private string _place = "";
 
     public string Name => "Backup";
     public string Page => BackupPage.Name;
@@ -31,7 +35,10 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
             var view = desk.View;
             if (view.To == BackupTo.Nowhere) return new ServiceState(Health.Off, "Not set up yet");
             if (view.Work == BackupWork.Saving) return new ServiceState(Health.Good, view.Doing.Length > 0 ? $"Saving {view.Doing}" : "Looking what has changed");
-            if (view.Trouble.Length > 0) return new ServiceState(desk.IsOverdue ? Health.Attention : Health.Waiting, view.Trouble);
+            if (view.Work == BackupWork.Deleting) return new ServiceState(Health.Good, $"Deleting what was kept of {view.Doing}");
+            if (view.Trouble.Length > 0) return new ServiceState(desk.Alarm is null ? Health.Waiting : Health.Attention, view.Trouble);
+            if (view.Asks is [var asks, ..]) return new ServiceState(Health.Attention, BackupDesk.Waits(asks));
+            if (view is { HasLocked: true, WithKeys: true, KeepsCode: false }) return new ServiceState(Health.Attention, "Keep the code for your sign-ins somewhere else than on this PC");
             return view.LastGood is { } last ? new ServiceState(Health.Good, $"Last one {BackupPage.Moment(last)}") : new ServiceState(Health.Waiting, "The first one starts soon");
         }
     }
@@ -42,6 +49,7 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
 
     public void Check()
     {
+        TakeTurn();
         if (gameRuns())
         {
             _quietSince = Environment.TickCount64;
@@ -51,9 +59,19 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
         }
         if (Environment.TickCount64 - _quietSince < Quiet) return;
         if (desk.IsDue) desk.BackUp();
-        if (!desk.IsOverdue || desk.View.Work != BackupWork.Nothing || _told == DateOnly.FromDateTime(DateTime.Now)) return;
+        if (desk.Alarm is not var (title, text) || desk.View.Work != BackupWork.Nothing || _told == DateOnly.FromDateTime(DateTime.Now)) return;
         _told = DateOnly.FromDateTime(DateTime.Now);
-        tell("No backup for three days", desk.View.Trouble);
+        tell(title, text);
+    }
+
+    /// <summary>When the backup goes onto a drive that ends together with its program, ours has to be the first and not the last.</summary>
+    private void TakeTurn()
+    {
+        var view = desk.View;
+        var place = view.To == BackupTo.Folder ? view.Folder : "";
+        if (vanishes is null || place == _place) return;
+        _place = place;
+        Task.Run(() => Kernel32.SetProcessShutdownParameters(place.Length > 0 && vanishes(place) ? BeforeAll : AfterTheOthers, 0));
     }
 
     public bool Handle(AppCommand command) => false;
@@ -80,11 +98,10 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
     {
         if (!_isAnnounced) return;
         var began = Environment.TickCount64;
-        using var end = new CancellationTokenSource(AtTheEnd);
-        // The window waits here on purpose: as soon as it answers, Windows ends the app.
-        desk.BackUpAtTheEndAsync(end.Token).Wait(AtTheEnd + 2000);
-        Log.Info($"the last backup took {(Environment.TickCount64 - began) / 1000.0:F1} s{(desk.View.Trouble.Length > 0 ? $": {desk.View.Trouble}" : "")}");
-        Stays(window);
+        using var end = new CancellationTokenSource(AtTheEnd - Stopping);
+        // The window waits here on purpose: as soon as it answers, Windows ends the app. What it has said to Windows stays until the window goes: the app still has to write down the session.
+        desk.BackUpAtTheEndAsync(end.Token).Wait(AtTheEnd);
+        Log.Info($"the last backup took {(Environment.TickCount64 - began) / 1000.0:F1} s{(desk.View.Trouble.Length > 0 ? $": {Log.Clean(desk.View.Trouble)}" : "")}");
     }
 
     public void Dispose() => desk.Dispose();

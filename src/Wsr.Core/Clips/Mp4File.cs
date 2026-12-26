@@ -32,17 +32,20 @@ public static class Mp4File
     /// <summary>A picture without what stands in the table of contents: the parts of it that go into the file, each with its length in front.</summary>
     private readonly record struct Shot(ReadOnlyMemory<byte> Data, IReadOnlyList<(int From, int To)> Parts, int Size);
 
+    /// <summary>A piece of sound, with when it begins and how long it lasts, in samples.</summary>
+    private readonly record struct Tone(ReadOnlyMemory<byte> Data, long Begins, uint Lasts);
+
     /// <param name="to">Only written, never read and never gone back in.</param>
-    /// <param name="sound">Without a gap. What sounds before the first picture is left out.</param>
+    /// <param name="sound">What sounds before the first picture is left out.</param>
     /// <exception cref="InvalidDataException">There is no picture, or none that a film can begin with.</exception>
     public static void Write(Stream to, ClipFormat format, IReadOnlyList<ClipPiece> pictures, IReadOnlyList<ClipPiece> sound, DateTime made)
     {
         if (pictures.Count == 0 || !pictures[0].IsKey) throw new InvalidDataException("There is no picture to begin with.");
         var begin = pictures[0].Time;
         var (setup, film) = Split(pictures);
-        var heard = format.SampleRate > 0 ? sound.Where(piece => piece.Time >= begin).Select(static piece => piece.Data).ToList() : [];
-        int[] sizes = [.. film.Select(static shot => shot.Size)], loud = [.. heard.Select(static piece => piece.Length)];
-        var chunks = Interleave(sizes, pictures, loud, format, begin);
+        var heard = format.SampleRate > 0 ? TonesOf([.. sound.Where(piece => piece.Time >= begin)], format.SampleRate) : [];
+        int[] sizes = [.. film.Select(static shot => shot.Size)], loud = [.. heard.Select(static tone => tone.Data.Length)];
+        var chunks = Interleave(sizes, pictures, heard, format, begin);
         var head = Box("ftyp", box =>
         {
             box.Text("isom");
@@ -50,8 +53,8 @@ public static class Mp4File
             foreach (var brand in (string[])["isom", "iso2", "avc1", "mp41"]) box.Text(brand);
         });
         // The places of the chunks are only known when the table of contents has its length, and that does not depend on them.
-        var contents = Contents(format, pictures, sizes, setup, loud, chunks, made, 0);
-        contents = Contents(format, pictures, sizes, setup, loud, chunks, made, head.Length + contents.Length + 8);
+        var contents = Contents(format, pictures, sizes, setup, heard, chunks, made, 0);
+        contents = Contents(format, pictures, sizes, setup, heard, chunks, made, head.Length + contents.Length + 8);
         to.Write(head);
         to.Write(contents);
         var size = new byte[8];
@@ -60,7 +63,7 @@ public static class Mp4File
         to.Write(size);
         foreach (var chunk in chunks)
             for (var i = chunk.First; i < chunk.First + chunk.Count; i++)
-                if (chunk.IsSound) to.Write(heard[i].Span);
+                if (chunk.IsSound) to.Write(heard[i].Data.Span);
                 else Write(to, film[i]);
     }
 
@@ -73,6 +76,29 @@ public static class Mp4File
             to.Write(length);
             to.Write(shot.Data.Span[from..end]);
         }
+    }
+
+    /// <summary>
+    /// The pieces follow each other without a gap. But while a film is on its way to a disk that has to wake up first, the next ones may find no room. Then the last one before the hole lasts until it goes on: a file has no
+    /// other word for a hole, and without it all that follows would sound too early.
+    /// </summary>
+    private static List<Tone> TonesOf(IReadOnlyList<ClipPiece> sound, int rate)
+    {
+        const int hole = SamplesPerPiece * 3 / 2;
+        List<Tone> tones = new(sound.Count);
+        var at = 0L;
+        foreach (var piece in sound)
+        {
+            var late = ((piece.Time - sound[0].Time) * rate / Second) - at;
+            if (late > hole)
+            {
+                tones[^1] = tones[^1] with { Lasts = tones[^1].Lasts + (uint)late };
+                at += late;
+            }
+            tones.Add(new Tone(piece.Data, at, SamplesPerPiece));
+            at += SamplesPerPiece;
+        }
+        return tones;
     }
 
     // ---- pictures ----
@@ -125,19 +151,19 @@ public static class Mp4File
     private readonly record struct Chunk(bool IsSound, int First, int Count, long Bytes);
 
     /// <summary>Half a second of film, then its sound: a player never has to jump far.</summary>
-    private static List<Chunk> Interleave(int[] film, IReadOnlyList<ClipPiece> pictures, int[] heard, ClipFormat format, long begin)
+    private static List<Chunk> Interleave(int[] film, IReadOnlyList<ClipPiece> pictures, IReadOnlyList<Tone> heard, ClipFormat format, long begin)
     {
         List<Chunk> chunks = [];
         var (picture, sound) = (0, 0);
-        for (var until = begin + (Second / 2); picture < film.Length || sound < heard.Length; until += Second / 2)
+        for (var until = begin + (Second / 2); picture < film.Length || sound < heard.Count; until += Second / 2)
         {
             var isLast = picture >= film.Length;
             var from = picture;
             while (picture < film.Length && pictures[picture].Time < until) picture++;
             if (picture > from) chunks.Add(new Chunk(false, from, picture - from, SizeOf(film.AsSpan(from..picture))));
             from = sound;
-            while (sound < heard.Length && (isLast || (double)sound * SamplesPerPiece / format.SampleRate < (double)(until - begin) / Second)) sound++;
-            if (sound > from) chunks.Add(new Chunk(true, from, sound - from, SizeOf(heard.AsSpan(from..sound))));
+            while (sound < heard.Count && (isLast || (double)heard[sound].Begins / format.SampleRate < (double)(until - begin) / Second)) sound++;
+            if (sound > from) chunks.Add(new Chunk(true, from, sound - from, heard.Skip(from).Take(sound - from).Sum(static tone => (long)tone.Data.Length)));
         }
         return chunks;
 
@@ -151,13 +177,13 @@ public static class Mp4File
 
     // ---- table of contents ----
 
-    private static byte[] Contents(ClipFormat format, IReadOnlyList<ClipPiece> pictures, int[] film, IReadOnlyList<byte[]> setup, int[] heard, List<Chunk> chunks, DateTime made, long at)
+    private static byte[] Contents(ClipFormat format, IReadOnlyList<ClipPiece> pictures, int[] film, IReadOnlyList<byte[]> setup, IReadOnlyList<Tone> heard, List<Chunk> chunks, DateTime made, long at)
     {
         var since1904 = (uint)Math.Clamp((made.ToUniversalTime() - new DateTime(1904, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds, 0, uint.MaxValue);
         var begin = pictures[0].Time;
         var times = pictures.Select(picture => Beat(picture.Time - begin)).Append(Beat(pictures[^1].Time + format.OnePicture - begin)).ToArray();
         var lasts = times.Skip(1).Zip(times, static (next, now) => (uint)Math.Max(1, next - now)).ToArray();
-        var (filmLasts, soundLasts) = (lasts.Sum(static one => (long)one), (long)heard.Length * SamplesPerPiece);
+        var (filmLasts, soundLasts) = (lasts.Sum(static one => (long)one), heard.Sum(static tone => (long)tone.Lasts));
         var places = new long[chunks.Count];
         for (var i = 0; i < places.Length; i++) places[i] = i == 0 ? at : places[i - 1] + chunks[i - 1].Bytes;
         var longest = Math.Max(filmLasts * FilmClock / PictureClock, format.SampleRate > 0 ? soundLasts * FilmClock / format.SampleRate : 0);
@@ -207,7 +233,8 @@ public static class Mp4File
                     });
                 });
             });
-            if (heard.Length == 0) return;
+            if (heard.Count == 0) return;
+            int[] loud = [.. heard.Select(static tone => tone.Data.Length)];
             moov.Inside("trak", trak =>
             {
                 trak.Full("tkhd", 0, 3, box => Track(box, 2, soundLasts * FilmClock / format.SampleRate, 0x100, 0, 0));
@@ -224,10 +251,10 @@ public static class Mp4File
                             stbl.Full("stsd", 0, 0, box =>
                             {
                                 box.Number(1);
-                                box.Inside("mp4a", mp4a => Sound(mp4a, format, heard));
+                                box.Inside("mp4a", mp4a => Sound(mp4a, format, loud));
                             });
-                            Lasts(stbl, [.. Enumerable.Repeat((uint)SamplesPerPiece, heard.Length)]);
-                            Where(stbl, heard, chunks, places, isSound: true);
+                            Lasts(stbl, [.. heard.Select(static tone => tone.Lasts)]);
+                            Where(stbl, loud, chunks, places, isSound: true);
                         });
                     });
                 });
@@ -300,6 +327,8 @@ public static class Mp4File
             avcC.Bytes([1]);
             avcC.Short((ushort)picture.Length);
             avcC.Bytes(picture);
+            // The higher profiles say once more which colours and how many bits there are: those of television, eight each, and nothing else.
+            if (sequence[1] is 100 or 110 or 122 or 144) avcC.Bytes([0xFD, 0xF8, 0xF8, 0]);
         });
         // The colours of television, as the graphics card has made them out of those of the screen.
         box.Inside("colr", static colr =>

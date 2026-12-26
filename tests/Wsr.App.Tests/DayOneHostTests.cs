@@ -83,8 +83,7 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => overlay.Last is { IsPast: true, Time: > 59.8 and < 60.1, Pointed: 1 }, "it goes back");
         game.Replay = new ReplayMoment("iracing-9-0", 60, 1);
         Wait(() => !IsThere(overlay), "nothing to show of another event");
-        // game.Replay = ReplayMoment.None;  // 261226-112429 CLA
-        (game.Replay, game.PlaysFile) = (ReplayMoment.None, false);  // 261226-112429 CLA
+        (game.Replay, game.PlaysFile) = (ReplayMoment.None, false);
         Wait(() => IsThere(overlay) && overlay.Last is { IsPast: false, Time: > 300, Pointed: -1 }, "back in the car");
     }
 
@@ -217,8 +216,7 @@ public sealed class DayOneHostTests : WithFolder
         private readonly Lock _gate = new();
         private long _last = Stopwatch.GetTimestamp(), _session = 100;
         private ReplayMoment _replay = ReplayMoment.None;
-        // private volatile bool _hasGone, _isSilent;  // 261226-112429 CLA
-        private volatile bool _hasGone, _isSilent, _playsFile;  // 261226-112429 CLA
+        private volatile bool _hasGone, _isSilent, _playsFile;
 
         public bool HasGone
         {

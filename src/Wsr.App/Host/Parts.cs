@@ -161,12 +161,13 @@ internal sealed class Parts : IDisposable
         }, tools, workplace, Program.Commit, Math.Max(0, Program.Version.Revision), TimeProvider.System);
         var (test, home) = (Program.IsTest ? ownFolder : "", app.Folders);
         var backupPlaces = new BackupPlaces(places, home, test);
+        var scripts = new ScriptDesk(ownFolder, new ScriptProgram(), new FolderLinks(backupPlaces, Native.Junction.Make), TimeProvider.System, () => app.Post(static () => MainWindow.Current?.Refresh()));
         var backup = new BackupDesk(new BackupSurroundings
         {
-            Own = ownFolder, Places = backupPlaces, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
+            Own = ownFolder, Places = backupPlaces, Scripts = () => scripts.Neighbours, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
             OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)), GoogleClient = Program.GoogleClient, Clouds = backupPlaces.Clouds, Pc = $"{Environment.MachineName} ({Environment.UserName})", Version = Program.Version.ToString(3), Changed = () => app.Post(static () => MainWindow.Current?.Refresh()),
         });
-        Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name));
+        Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name), BackupPlaces.Vanishes);
         var desktop = new Desktop();
         Clip = new ClipService(new ClipSurroundings
         {
@@ -181,7 +182,6 @@ internal sealed class Parts : IDisposable
         });
         var incidents = new IncidentWatch(() => app.Settings.Clip is { On: true, Incidents: true }, () => app.Do(new AppCommand(CommandKind.SaveClip, "incident")));
         Loop.Watch(incidents.Follow);
-        var scripts = new ScriptDesk(ownFolder, new ScriptProgram(), new FolderLinks(backupPlaces, Native.Junction.Make), TimeProvider.System, () => app.Post(static () => MainWindow.Current?.Refresh()));
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
@@ -193,8 +193,6 @@ internal sealed class Parts : IDisposable
             if (MainWindow.IsInFront) return;
             app.Tell(title, words, page);
             engineer.Read(words);
-        // }), updates];  // 261226-110601 CLA
-        // removed  261226-110601 CLA
         }), Backup, new ScriptService(scripts, () => updates.GameRuns), Clip, updates];
 
         // What the settings pages ask for.
@@ -210,8 +208,7 @@ internal sealed class Parts : IDisposable
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
         app.Offer<IDebugDesk>(Debug);
-        // app.Offer<IDesktop>(new Desktop());  // 261226-110601 CLA
-        app.Offer<IDesktop>(desktop);  // 261226-110601 CLA
+        app.Offer<IDesktop>(desktop);
         app.Offer<IButtonDesk>(buttons);
         app.Offer<IStreamPages>(pages);
         app.Offer<IQuietList>(quiet);
@@ -230,10 +227,8 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
-            // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-110601 CLA
-            // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
-            new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
+            new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
         ];
     }
 

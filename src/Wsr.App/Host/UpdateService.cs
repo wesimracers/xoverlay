@@ -35,8 +35,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     private Task _work = Task.CompletedTask;
     private CancellationTokenSource _stop = new();
     private double _nextLook = FirstLookAfterSeconds, _gameAskedAt = double.NegativeInfinity;
-    // private bool _wanted, _proven, _gameRuns;  // 261226-110601 CLA
-    private bool _wanted, _proven, _gameRuns, _hasLookedAtStart;  // 261226-110601 CLA
+    private bool _wanted, _proven, _gameRuns, _hasLookedAtStart;
 
     public UpdateService(AppHost app, RaceLoop loop, DoctorService doctor, IWeb web)
     {
@@ -51,8 +50,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         Home = Program.IsPortable ? ProgramHome.Portable : place.Is(_program.Path) ? ProgramHome.Installed : ProgramHome.Loose;
         if (Home == ProgramHome.Installed && place.Version != Program.Version) Works(() => place.Register(Program.Version));
         // The program may lie somewhere else since the user has switched this on.
-        // if (StartsWithWindows == true) StartWithWindows(true);  // 261226-110601 CLA
-        if (StartsWithWindows == true) Works(() => Installation.Usual.StartWithWindows(true, _program.Path));  // 261226-110601 CLA
+        if (StartsWithWindows == true) Works(() => Installation.Usual.StartWithWindows(true, _program.Path));
         if (Home != ProgramHome.Loose || Program.IsTest) return;
         // An installed one that is newer would have taken over by now.
         InstalledVersion = place.Version?.ToString() ?? "";
@@ -221,28 +219,21 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     public bool AsksWhereToLive { get; private set; }
     public string InstalledVersion { get; } = "";
 
-    // public void Install()  // 261226-110601 CLA
-    public void Install(bool starts)  // 261226-110601 CLA
+    public void Install(bool starts)
     {
         if (GameRuns) Note = "A game is running. Do this after the race.";
         else if (!Works(() => Installation.Usual.Put(_program.Path, Program.Version))) Note = "wesimracers could not be copied into your program folder. It goes on running from here.";
         else
         {
             StartWithWindows(starts);
-        // else if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";  // 261226-110601 CLA
-            if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";  // 261226-110601 CLA
+            if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";
         }
     }
 
     public void StayHere()
     {
         AsksWhereToLive = false;
-        // var place = DataPlace.Load(_app.Folders.Own);  // 261226-110601 CLA
-        // removed  261226-110601 CLA
-        // place.RunsLoose = Version;  // 261226-110601 CLA
-        Keep(place => place.RunsLoose = Version);  // 261226-110601 CLA
-        // Works(() => place.Save(_app.Folders.Own));  // 261226-110601 CLA
-        // removed  261226-110601 CLA
+        Keep(place => place.RunsLoose = Version);
     }
 
     /// <summary>Writes down what this Windows user has said about the program.</summary>
@@ -259,8 +250,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     public bool? StartsWithWindows => Program.StaysInItsFolder ? null : Installation.Usual.StartsWithWindows;
 
     /// <summary>His own wish: after that nobody has to tell him.</summary>
-    // public void StartWithWindows(bool on) => Works(() => Installation.Usual.StartWithWindows(on, _program.Path));  // 261226-110601 CLA
-    public void StartWithWindows(bool on)  // 261226-110601 CLA
+    public void StartWithWindows(bool on)
     {
         TellsOfStart = false;
         if (Works(() => Installation.Usual.StartWithWindows(on, _program.Path))) Keep(static place => place.KnowsOfStart = true);
@@ -323,8 +313,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     {
         Version = Program.FullVersion, Place = Home switch { ProgramHome.Installed => "installed", ProgramHome.Portable => "portable", _ => "not installed" },
         Windows = Environment.OSVersion.Version, Cores = Environment.ProcessorCount, MemoryGb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (float)(1 << 30),
-        // Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb, EarsMb = _app.Status.EarsMb,  // 261226-110601 CLA
-        Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb, EarsMb = _app.Status.EarsMb, ClipMb = _app.Status.ClipMb,  // 261226-110601 CLA
+        Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb, EarsMb = _app.Status.EarsMb, ClipMb = _app.Status.ClipMb,
         Overlays = [.. _app.Overlays.Select(overlay => overlay.Spec).Where(spec => _app.Settings.Overlay(spec, null, _app.Status.Sim).On).Select(spec => spec.Id)],
         Parts = _app.Status.Parts, Costs = _app.Costs, Errors = [.. _errors], Crash = Program.Crash.Last,
     }.Write();

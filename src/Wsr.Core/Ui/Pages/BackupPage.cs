@@ -10,14 +10,15 @@ public sealed partial class BackupPage : Page
     public const string Name = "Backup";
     private const string AtHome = "https://console.cloud.google.com";
     private static readonly int Picture = Shapes.Add("M4 4 L16.5 4 L20 7.5 L20 20 L4 20 Z M8 4 L8 9 L15 9 L15 4 M7.5 20 L7.5 13.5 L16.5 13.5 L16.5 20", stroked: true);
-    private bool _isBusy, _atGoogle, _changesPlace, _hasSheet;
-    private string _note = "";
+    private bool _isBusy, _atGoogle, _changesPlace;
+    /// <summary>The program whose bin he has clicked: what becomes of its backups?</summary>
+    private string _note = "", _goes = "";
 
     public override string Title => Name;
     public override int Icon => Picture;
     public override double RefreshEvery => _isBusy ? 0.25 : 2;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Back up now", "save copy sync cloud Google Drive OneDrive Dropbox stick disk NAS crash"), ("Bring a backup back", "restore new PC crash reset reinstall recover return lost settings")];
+        [("Back up now", "save copy sync cloud Google Drive OneDrive Dropbox stick disk NAS crash"), ("What goes along in the backup", "add remove delete program folder file list"), ("Bring a backup back", "restore new PC crash reset reinstall recover return lost settings")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -46,14 +47,25 @@ public sealed partial class BackupPage : Page
     {
         using var card = ui.Card("Your backup");
         if (view.Trouble.Length > 0) ui.Notice(view.Trouble, UiTheme.Warn, Shapes.Warning);
+        if (view is { WithKeys: true, KeepsCode: false, Code.Length: > 0 } && (view.HasLocked || view.LastGood is null))
+        {
+            ui.Notice("Your keys and sign-ins go along, locked. Keep the code for them somewhere else than on this PC: without it nobody opens them on a new one, and you neither.", UiTheme.Warn, Shapes.Warning);
+            switch (ui.Buttons(("Save the page with the code", ButtonLook.Primary), ("I have written it down", ButtonLook.Normal)))
+            {
+                case 0: SaveSheet(ui, desk); break;
+                case 1: desk.KeepsCode(); break;
+            }
+            ui.Space(6);
+        }
         var kept = view.Rows.Where(static row => row is { On: true, KeptAt: not null }).ToList();
         ui.Value("Last backup", view.LastGood is { } last ? Moment(last) : "None yet", view.LastGood is null ? UiTheme.Warn : UiTheme.Text,
-            view.LastGood is null ? "The first one starts by itself in some minutes, when no game runs." : $"{Format.Count(kept.Count, "program")}. {(view.IsOpen ? "Something is left over: it follows two minutes after the next start of the app." : "Only what has changed goes along each time.")}");
+            view.LastGood is null ? "The first one starts by itself in some minutes, when no game runs." : $"{Format.Count(kept.Count, "program")}. {(view.Asks.Count > 0 ? $"{Format.List(view.Asks)} {(view.Asks.Count == 1 ? "waits" : "wait")} for your word below." : view.IsOpen ? "Something is left over: it follows two minutes after the next start of the app." : "Only what has changed goes along each time.")}");
         if (view.Work == BackupWork.Saving)
         {
             ui.Meter(view.Doing.Length > 0 ? $"Saving {view.Doing}" : "Looking what has changed", view.Share, $"{view.Share * 100:F0} %", UiTheme.Accent);
             if (ui.Button("Stop")) desk.Stop();
         }
+        else if (view.Work == BackupWork.Deleting) ui.Paragraph($"Deleting what was kept of {view.Doing}", UiTheme.Soft);
         else if (ui.Button("Back up now", ButtonLook.Primary, enabled: !_isBusy && (view.To == BackupTo.Folder || view.SignedIn))) desk.BackUp();
         ui.Space(6);
         var place = view.To == BackupTo.Folder ? view.Folder : view.SignedIn ? "Your Google Drive, folder \"wesimracers backup\"" : "Google Drive, but you are not signed in";
@@ -106,13 +118,15 @@ public sealed partial class BackupPage : Page
         if (!view.WantsClient)
         {
             if (ui.Button("Sign in", ButtonLook.Primary)) desk.SignIn();
+            // Google shows an app only what the same client has made: with ours his backup would look empty.
+            if (ui.RowButton("My backup was made with a Google client of my own", "Then choose its file, or your page about the backup.", "Choose the file") && PickClient(ui) is { } his) desk.SignIn(his);
             return;
         }
         Step("1. Make a project", "Any name will do.", $"{AtHome}/projectcreate");
         Step("2. Switch on \"Google Drive API\" for it", "", $"{AtHome}/apis/library/drive.googleapis.com");
         Step("3. Say who may sign in", "A name for the app, your mail address, \"External\". Then \"Publish app\": otherwise Google signs you out every seven days.", $"{AtHome}/auth/audience");
         Step("4. Make a client", "Type \"Desktop app\". Download its file at once: Google shows it only this time.", $"{AtHome}/auth/clients/create");
-        if (ui.RowButton("5. Choose the file and sign in", "On a new PC the page about your backup does it too.", "Choose the file", ButtonLook.Primary) && ui.Host.PickFile("The file of your Google client, or your page about the backup", "Google client or backup page|*.json;*.txt") is { } file) desk.SignIn(file);
+        if (ui.RowButton("5. Choose the file and sign in", "On a new PC the page about your backup does it too.", "Choose the file", ButtonLook.Primary) && PickClient(ui) is { } file) desk.SignIn(file);
 
         void Step(string title, string help, string link)
         {
@@ -120,11 +134,13 @@ public sealed partial class BackupPage : Page
         }
     }
 
+    private static string? PickClient(Ui ui) => ui.Host.PickFile("The file of your Google client, or your page about the backup", "Google client or backup page|*.json;*.txt");
+
     // ---- what ----
 
     private void DrawWhat(Ui ui, IBackupDesk desk, BackupView view)
     {
-        using var card = ui.Card("What goes along", "Found on this PC. Pictures, replays, telemetry and logs stay here.");
+        using var card = ui.Card("What goes along", "Found on this PC. Pictures, replays, telemetry and logs stay here. Switch off what shall stay here for now. The bin takes it off the list.");
         if (view.Rows.Count == 0) ui.Paragraph(view.HasLooked ? "Nothing was found yet." : "Looking...", UiTheme.Soft);
         foreach (var group in view.Rows.GroupBy(static row => row.Group))
         {
@@ -137,11 +153,10 @@ public sealed partial class BackupPage : Page
                 using (ui.Scope(row.Id))
                 {
                     var on = row.On;
-                    if (row.IsOwn)
-                    {
-                        if (ui.RowRemove(row.Name, $"{row.Place}. {InWords(row, view)}")) desk.Remove(row.Id);
-                    }
-                    else if (ui.Toggle(row.Name, ref on, InWords(row, view))) desk.Tick(row.Id, on);
+                    if (ui.ToggleRemove(row.Name, ref on, $"{(row.IsOwn ? $"{row.Place}. " : "")}{InWords(row, view)}", out var isRemoved)) desk.Tick(row.Id, on);
+                    if (isRemoved && row.KeptAt is null) TakeOff(ui, desk, row, withBackups: false);
+                    else if (isRemoved) _goes = _goes == row.Id ? "" : row.Id;
+                    if (_goes == row.Id) DrawFarewell(ui, desk, view, row);
                     if (row is { Shrunk: true, On: true })
                     {
                         ui.Notice($"{row.Name} has much less than the last time: {Format.Count(row.Files, "file")} now, {row.FilesBefore} before. The good backup stays as it is until you say that this is right.", UiTheme.Warn, Shapes.Warning);
@@ -151,21 +166,54 @@ public sealed partial class BackupPage : Page
                     foreach (var more in row.More)
                     {
                         var also = more.On;
-                        if (ui.Toggle($"{row.Name}: {Format.Small(more.Name)}", ref also, "Can be large.")) desk.Tick(more.Id, also);
+                        if (ui.ToggleRemove($"{row.Name}: {Format.Small(more.Name)}", ref also, "Can be large.", out _, canGo: false)) desk.Tick(more.Id, also);
                     }
                 }
         }
         ui.Space(6);
-        if (ui.Button("Add a folder of your own", icon: Shapes.Plus, enabled: !_isBusy) && ui.Host.PickFolder("Which folder shall go along?") is { } folder) desk.Add(folder);
+        switch (ui.Buttons(("Add a folder", ButtonLook.Normal), ("Add a file", ButtonLook.Normal)))
+        {
+            case 0 when ui.Host.PickFolder("Which folder shall go along?") is { } folder: desk.Add(folder); break;
+            case 1 when ui.Host.PickFile("Which file shall go along?", "All files|*.*") is { } file: desk.Add(file, isFile: true); break;
+        }
+        if (view.Off.Count == 0) return;
+        ui.Space(6);
+        ui.Paragraph("Off the list. A click puts it back.", UiTheme.Soft, ui.Small);
+        if (ui.Chips("off", [.. view.Off.Select(static program => program.Name)], static _ => false) is >= 0 and var back) desk.PutBack(view.Off[back].Id);
+    }
+
+    private void DrawFarewell(Ui ui, IBackupDesk desk, BackupView view, BackupRow row)
+    {
+        ui.Notice($"{row.Name} comes off the list. What is kept of it too? {(view.To == BackupTo.GoogleDrive ? "It goes into the bin of your Google Drive, where it stays for 30 days." : $"It is deleted in {view.Folder}.")}", UiTheme.Warn, Shapes.Trash);
+        switch (ui.Buttons(("Delete that too", ButtonLook.Primary), ("Only off the list", ButtonLook.Normal), ("Leave it", ButtonLook.Normal)))
+        {
+            case 0: TakeOff(ui, desk, row, withBackups: true); break;
+            case 1: TakeOff(ui, desk, row, withBackups: false); break;
+            case 2:
+                _goes = "";
+                ui.Changed();
+                break;
+        }
+        ui.Space(6);
+    }
+
+    private void TakeOff(Ui ui, IBackupDesk desk, BackupRow row, bool withBackups)
+    {
+        _goes = "";
+        desk.TakeOff(row.Id, withBackups);
+        ui.Toast(withBackups ? $"{row.Name} is off the list, and what was kept of it is deleted" : $"{row.Name} is off the list");
     }
 
     private static string InWords(BackupRow row, BackupView view)
     {
         List<string> words = [row.Files == 0 ? "Its folder is empty now" : $"{Format.Count(row.Files, "file")}, {Size(row.Size)}"];
-        if (!row.On && !row.IsOwn) words[0] += ", stays here";
+        if (!row.On) words[0] += row is { IsHuge: true, KeptAt: null } ? ". It is large, so it goes along only when you switch it on" : ", stays here";
         else if (row.Files > 0 && !row.Shrunk) words[0] += row.KeptAt is not { } at ? row.Logins == row.Files && !view.WithKeys ? "" : ", not kept yet" : row.IsKept ? $", kept {Moment(at)}" : $", changed since {Moment(at)}";
-        if (row.Logins > 0 && (row.On || row.IsOwn)) words.Add($"{(row.Logins == row.Files ? row.Files == 1 ? "It holds" : "They hold" : row.Logins == 1 ? "1 of them holds" : $"{row.Logins} of them hold")} a sign-in and {(view.WithKeys ? "go along locked" : "stay here, see below")}".Replace("holds a sign-in and go ", "holds a sign-in and goes ", StringComparison.Ordinal).Replace("holds a sign-in and stay ", "holds a sign-in and stays ", StringComparison.Ordinal));
+        if (row.Logins > 0 && row.On) words.Add($"{(row.Logins == row.Files ? row.Files == 1 ? "It holds" : "They hold" : row.Logins == 1 ? "1 of them holds" : $"{row.Logins} of them hold")} a sign-in and {(view.WithKeys ? "go along locked" : "stay here, see below")}".Replace("holds a sign-in and go ", "holds a sign-in and goes ", StringComparison.Ordinal).Replace("holds a sign-in and stay ", "holds a sign-in and stays ", StringComparison.Ordinal));
+        if (row.Missed > 0 && row.KeptAt is { } made) words.Add($"{row.Missed} {(row.Missed == 1 ? "was" : "were")} open in another program {Moment(made)}{(row.WholeAt is { } whole ? $", the last whole backup is of {Moment(whole)}" : "")}");
         if (row.Unread > 0) words.Add($"{row.Unread} could not be read");
+        if (row.Links > 0) words.Add($"{(row.Links == 1 ? "1 link to another folder stays" : $"{row.Links} links to other folders stay")} here");
+        if (row.TooMany > 0) words.Add($"{row.TooMany} are too many: 60000 can go along");
         return string.Join(". ", words) + ".";
     }
 
@@ -176,6 +224,7 @@ public sealed partial class BackupPage : Page
         using var card = ui.Card("Keys and sign-ins");
         var on = view.WithKeys;
         if (ui.Toggle("Keep them too, locked", ref on, "Your keys for the AI, and the files of other programs that hold a sign-in, for example the stream key of OBS. They are locked on this PC before they go. Nobody opens them without your code, and you neither.", "password login credentials secret stream key")) desk.WithKeys(on);
+        if (view.WithKeys && view.KeysMissed > 0) ui.Paragraph($"{view.KeysMissed} {(view.KeysMissed == 1 ? "file was" : "files were")} open in another program the last time. The next backup tries again.", UiTheme.Soft, ui.Small);
         if (view.WithKeys && view.Code.Length > 0)
         {
             ui.Value("Your code", view.Code, UiTheme.Strong, "You need it on a new PC. Do not keep it on this one alone.");
@@ -185,16 +234,17 @@ public sealed partial class BackupPage : Page
                 ui.Toast("The code is copied");
             }
         }
-        if (view.To != BackupTo.Nowhere && ui.RowButton("A page for your drawer", $"Where your backup is, {(view.WithKeys ? "your code, " : "")}and what to do on a new PC. Print it, or put it on your phone.", _hasSheet ? "Save it again" : "Save the page", _hasSheet || !view.WithKeys ? ButtonLook.Normal : ButtonLook.Primary)
-            && ui.Host.PickFolder("Where shall the page go?") is { } folder)
-        {
-            _note = desk.SaveSheet(folder);
-            _hasSheet = _note.Length == 0;
-            if (_hasSheet) ui.Toast("The page is saved", "Open the folder", () => ui.Host.OpenLink(folder));
-        }
+        if (view.To != BackupTo.Nowhere && ui.RowButton("A page for your drawer", $"Where your backup is, {(view.WithKeys ? "your code, " : "")}and what to do on a new PC. Print it, or put it on your phone.", view.KeepsCode ? "Save it again" : "Save the page")) SaveSheet(ui, desk);
         if (_note.Length > 0) ui.Notice(_note, UiTheme.Warn, Shapes.Warning);
         if (view.SignIn.Count > 0) ui.Paragraph($"After a crash you sign in again yourself at {Format.List(view.SignIn)}: Windows ties these sign-ins to this PC.", UiTheme.Soft, ui.Small);
         if (view.SignedIn && ui.RowButton("Google Drive on this PC", "What is kept there stays, and your other PCs stay signed in.", "Sign out")) desk.SignOut();
+    }
+
+    private void SaveSheet(Ui ui, IBackupDesk desk)
+    {
+        if (ui.Host.PickFolder("Where shall the page go?") is not { } folder) return;
+        _note = desk.SaveSheet(folder);
+        if (_note.Length == 0) ui.Toast("The page is saved", "Open the folder", () => ui.Host.OpenLink(folder));
     }
 
     // ---- words ----

@@ -50,8 +50,7 @@ public sealed class StreamPage : Page
     {
         var stream = app.Settings.Stream;
         var pages = app.Service<IStreamPages>();
-        // ui.PageTitle("Stream and phone", "Pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");  // 261226-110601 CLA
-        ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");  // 261226-110601 CLA
+        ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
         _clip.Draw(ui, app);
         if (pages.Problem.Length > 0) ui.Notice(pages.Problem, UiTheme.Warn, Shapes.Warning);
         using (ui.Card("Garage cover")) DrawCover(ui, app, stream, pages);

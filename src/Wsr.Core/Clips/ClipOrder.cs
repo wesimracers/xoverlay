@@ -32,6 +32,9 @@ public sealed record ClipOrder(int Seconds, int PerSecond, ClipQuality Quality, 
     /// <summary>Bytes of a film of this length.</summary>
     public static long SizeOf(int seconds, int width, int height, int perSecond, ClipQuality quality) => (long)seconds * BitsFor(width, height, perSecond, quality) / 8;
 
+    /// <summary>Bytes in use for everything else: the driver of the card, its encoder, and our own code. Measured with a GeForce RTX 4080.</summary>
+    public const int BesideTheRing = 90_000_000;
+
     /// <summary>Bytes that the ring takes. A crash with smoke needs more than a straight, a whole picture comes only once a second, and what is saved may not be overwritten meanwhile.</summary>
     public static int RoomFor(int seconds, int bitsPerSecond) => (int)Math.Min(1_500_000_000, (seconds + 6L) * bitsPerSecond / 8 * 5 / 4);
 }

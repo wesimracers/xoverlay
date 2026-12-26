@@ -1,9 +1,15 @@
 namespace Wsr.Core.Backup;
 
-public enum BackupWork : byte { Nothing, Looking, Saving, SigningIn, Fetching, BringingBack }
+public enum BackupWork : byte { Nothing, Looking, Saving, SigningIn, Fetching, BringingBack, Deleting }
 
 /// <summary>A folder on this PC that another program brings into its cloud, "Google Drive".</summary>
 public sealed record CloudFolder(string Name, string Path);
+
+/// <summary>A program that the driver has taken off the list.</summary>
+public sealed record ProgramOff(string Id, string Name);
+
+/// <summary>A PC that has a backup there, and when its newest package was made.</summary>
+public sealed record BackupPc(string Name, DateTime Newest);
 
 /// <summary>A program in the list of what goes along.</summary>
 /// <param name="Id">For <see cref="IBackupDesk.Tick"/>: "iracing", and "iracing/laps" for something large of it.</param>
@@ -21,6 +27,15 @@ public sealed record BackupRow(string Id, string Name, string Group, bool On, in
     public int Logins { get; init; }
     /// <summary>So many files and folders cannot be read here, or lie only in a cloud.</summary>
     public int Unread { get; init; }
+    /// <summary>So many links to other folders are not followed.</summary>
+    public int Links { get; init; }
+    /// <summary>So many files are more than one program can have here.</summary>
+    public int TooMany { get; init; }
+    /// <summary>So many files are missing in the newest package: another program had them open.</summary>
+    public int Missed { get; init; }
+    /// <summary>When the last one was made that has all of them. Null = there is none.</summary>
+    public DateTime? WholeAt { get; init; }
+    public bool IsHuge { get; init; }
     /// <summary>Files that were there the last time.</summary>
     public int FilesBefore { get; init; }
 }
@@ -38,6 +53,18 @@ public sealed record ReturnRow(string Name, IReadOnlyList<DateTime> Versions, Da
     public bool IsLocked { get; init; }
     /// <summary>What has become of it. Empty = not yet.</summary>
     public string Result { get; init; } = "";
+    /// <summary>The one that was brought back last.</summary>
+    public DateTime? Done { get; init; }
+    /// <summary>A folder that he had added himself: it goes where he says, and the backup does not decide that.</summary>
+    public bool IsOwn { get; init; }
+    /// <summary>Where it was. Empty until it was compared.</summary>
+    public string Was { get; init; } = "";
+    /// <summary>The same as it stands in the backup.</summary>
+    public string At { get; init; } = "";
+    /// <summary>He can have it there again.</summary>
+    public bool CanGoBack { get; init; }
+    /// <summary>Where he wants it. Empty = he has not said yet.</summary>
+    public string Place { get; init; } = "";
 }
 
 /// <summary>Everything the page shows, as one snapshot.</summary>
@@ -57,6 +84,11 @@ public sealed record BackupView
     public string SignInLink { get; init; } = "";
     public IReadOnlyList<CloudFolder> Clouds { get; init; } = [];
     public IReadOnlyList<BackupRow> Rows { get; init; } = [];
+    public IReadOnlyList<ProgramOff> Off { get; init; } = [];
+    /// <summary>Names of programs that were left out the last time, because there is so much less of them. They wait for his word.</summary>
+    public IReadOnlyList<string> Asks { get; init; } = [];
+    /// <summary>So many files with logins were open in other programs, and are not in the locked package yet.</summary>
+    public int KeysMissed { get; init; }
     public bool HasLooked { get; init; }
     public DateTime? LastGood { get; init; }
     /// <summary>The last one was cut short, or has left something large for later.</summary>
@@ -71,16 +103,20 @@ public sealed record BackupView
     public bool WithKeys { get; init; }
     /// <summary>The code for the keys, as it is written down. Empty = there is none.</summary>
     public string Code { get; init; } = "";
+    /// <summary>He has it somewhere else than on this PC.</summary>
+    public bool KeepsCode { get; init; }
+    /// <summary>Something lies there that only the code opens.</summary>
+    public bool HasLocked { get; init; }
     /// <summary>Where he has to sign in himself after a crash.</summary>
     public IReadOnlyList<string> SignIn { get; init; } = [];
 
-    /// <summary>Names of the PCs in the backup, the newest first. Null = nobody has looked yet.</summary>
-    public IReadOnlyList<string>? Pcs { get; init; }
+    /// <summary>The PCs in the backup, the newest first. Null = nobody has looked yet.</summary>
+    public IReadOnlyList<BackupPc>? Pcs { get; init; }
     public string From { get; init; } = "";
     /// <summary>What can be brought back from the chosen one.</summary>
     public IReadOnlyList<ReturnRow> Back { get; init; } = [];
-    /// <summary>What was brought back last can be taken back.</summary>
-    public bool CanUndo { get; init; }
+    /// <summary>What was brought back last, and can be taken back.</summary>
+    public BroughtBack? Brought { get; init; }
     /// <summary>What he has to look at now.</summary>
     public IReadOnlyList<string> After { get; init; } = [];
     /// <summary>Files of this app lie ready, and come with its next start.</summary>
@@ -97,12 +133,19 @@ public interface IBackupDesk
     void Choose(BackupTo to, string folder = "");
     void AtTheEnd(bool on);
     void Tick(string id, bool on);
-    void Add(string folder);
-    void Remove(string id);
+    /// <summary>A folder of his own, or a single file.</summary>
+    void Add(string path, bool isFile = false);
+    /// <summary>It does not go along any more, and is not in the list.</summary>
+    /// <param name="withBackups">What is kept of it goes too.</param>
+    void TakeOff(string id, bool withBackups);
+    /// <summary>One that he has taken off the list.</summary>
+    void PutBack(string id);
     /// <summary>That there is so much less of it now is right.</summary>
     void Agree(string id);
-    /// <summary>Keys and logins go along, locked. The first time a code is made.</summary>
+    /// <summary>Keys and logins go along, locked, unless he says no. The first time a code is made.</summary>
     void WithKeys(bool on);
+    /// <summary>He has written the code down.</summary>
+    void KeepsCode();
     /// <summary>Writes the page that he needs when this PC is gone, see <see cref="BackupSheet"/>.</summary>
     /// <returns>Why it did not work, for the driver. Empty = it is there.</returns>
     string SaveSheet(string folder);
@@ -121,6 +164,8 @@ public interface IBackupDesk
     void From(string pc);
     /// <param name="made">Null = leave it where it is.</param>
     void Pick(string name, DateTime? made);
+    /// <summary>Where a folder of his own shall go on this PC.</summary>
+    void Put(string name, string folder);
     /// <summary>With the code that he has written down.</summary>
     void Open(string code);
     /// <summary>Fetches what is chosen and compares it with this PC. Nothing changes yet.</summary>

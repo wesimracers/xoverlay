@@ -31,6 +31,8 @@ public sealed record ScriptRow(ScriptEntry Entry, ScriptState State)
     /// <summary>The driver has looked at it, on this PC and in this version.</summary>
     public bool IsAllowed { get; init; }
     public bool IsThere { get; init; }
+    /// <summary>The whole way to its file.</summary>
+    public string Place { get; init; } = "";
 }
 
 /// <summary>The scripts, for their page. Everything returns at once, except where files are copied.</summary>
@@ -47,10 +49,14 @@ public interface IScriptDesk
     /// <summary>In another order.</summary>
     void Arrange(IReadOnlyList<string> ids);
     void Remove(string id);
+    /// <summary>The one that was removed last, at its old place in the list.</summary>
+    void PutBack();
     /// <summary>He has looked at it and wants it as it is now.</summary>
     void Allow(string id);
     void Run(string id);
     void Stop(string id);
+    /// <summary>Somebody looks at the list: every few seconds it is compared with the files.</summary>
+    void Watch();
     IReadOnlyList<LinkRow> Links { get; }
     void LookAtLinks();
     /// <returns>Why not, for the driver. Empty = it stands.</returns>
@@ -68,12 +74,21 @@ public interface IScriptDesk
 public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks links, TimeProvider time, Action changed) : IScriptDesk, IDisposable
 {
     private const int LongestSaid = 1500;
+    private static readonly TimeSpan WatchesEvery = TimeSpan.FromSeconds(4);
+
+    /// <summary>A file as it was seen the last time.</summary>
+    private readonly record struct Seen(bool IsThere, string Sha);
+
     private readonly Lock _gate = new();
     private readonly ScriptBook _book = ScriptBook.Load(own);
     private readonly ScriptMemory _memory = ScriptMemory.Load(own);
     private readonly Dictionary<string, CancellationTokenSource> _running = [];
     private readonly CancellationTokenSource _end = new();
     private readonly List<Task> _tasks = [];
+    /// <summary>By the id of the entry. The page and the state of the app are asked every second, and a script can lie on a server that is switched off.</summary>
+    private readonly Dictionary<string, Seen> _seen = [];
+    private (ScriptEntry Entry, int At, ScriptState State, string Aside)? _removed;
+    private long _watched;
     private volatile IReadOnlyList<LinkRow> _links = [];
 
     public string Folder { get; } = Path.Combine(own, ScriptBook.Folder);
@@ -82,13 +97,72 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     {
         get
         {
-            lock (_gate) return [.. _book.Entries.Select(entry => new ScriptRow(entry.Copy(), StateOf(entry.Id)) { IsRunning = _running.ContainsKey(entry.Id), IsAllowed = IsAllowed(entry), IsThere = File.Exists(PlaceOf(entry)) })];
+            lock (_gate) return [.. _book.Entries.Select(entry => new ScriptRow(entry.Copy(), StateOf(entry.Id)) { IsRunning = _running.ContainsKey(entry.Id), IsAllowed = IsAllowed(entry), IsThere = !_seen.TryGetValue(entry.Id, out var seen) || seen.IsThere, Place = PlaceOf(entry) })];
         }
     }
 
-    private string PlaceOf(ScriptEntry entry) => entry.StaysThere ? entry.File : Path.Combine(Folder, Path.GetFileName(entry.File));
+    /// <summary>His scripts that stay where they are, because they need what lies beside them.</summary>
+    public IReadOnlyList<string> Neighbours
+    {
+        get
+        {
+            lock (_gate) return [.. _book.Entries.Where(static entry => entry is { StaysThere: true, IsProgram: false }).Select(static entry => entry.File)];
+        }
+    }
+
+    /// <summary>Each of ours has a folder of its own: a script looks beside itself for what it takes over, and nobody shall be able to lay something there for it.</summary>
+    private string PlaceOf(ScriptEntry entry) => entry.StaysThere ? entry.File : Path.Combine(Folder, Path.GetFileName(entry.File), Path.GetFileName(entry.File));
 
     private ScriptState StateOf(string id) => _memory.States.TryGetValue(id, out var state) ? state : new ScriptState();
+
+    // ---- looking at the files ----
+
+    public void Watch()
+    {
+        var now = time.GetTimestamp();
+        if (_watched != 0 && time.GetElapsedTime(_watched, now) < WatchesEvery) return;
+        _watched = now;
+        LookAround();
+    }
+
+    /// <summary>All of them, on another thread.</summary>
+    public void LookAround() => Keep(Task.Run(() =>
+    {
+        ScriptEntry[] all;
+        lock (_gate) all = [.. _book.Entries.Select(static entry => entry.Copy())];
+        var isNew = false;
+        foreach (var entry in all) isNew |= LookAt(entry);
+        if (isNew) changed();
+    }));
+
+    /// <returns>It is another one than before.</returns>
+    private bool LookAt(ScriptEntry entry)
+    {
+        var seen = SeenNow(entry);
+        lock (_gate)
+        {
+            var isNew = !_seen.TryGetValue(entry.Id, out var before) || before != seen;
+            _seen[entry.Id] = seen;
+            return isNew;
+        }
+    }
+
+    private Seen SeenNow(ScriptEntry entry)
+    {
+        var place = PlaceOf(entry);
+        // Windows signs in at a server that is only asked for a file. A backup lies where others may get at it, so nobody asks before he has said yes.
+        if (place.StartsWith(@"\\", StringComparison.Ordinal) || place.StartsWith("//", StringComparison.Ordinal))
+            lock (_gate) if (StateOf(entry.Id).Allowed.Length == 0) return new Seen(true, "");
+        try
+        {
+            // Programs exchange their own file with every update, so there it is the way to it that counts.
+            return !File.Exists(place) ? default : new Seen(true, entry.IsProgram ? "" : Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(place))));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
 
     // ---- the list ----
 
@@ -100,11 +174,11 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         var entry = new ScriptEntry { Id = RandomNumberGenerator.GetHexString(8, lowercase: true), Name = name, File = file };
         try
         {
-            if (kind != ScriptKind.Program && File.ReadAllBytes(file) is var content && !ScriptFile.AsksForItsFolder(Encoding.Latin1.GetString(content).Replace("\0", "", StringComparison.Ordinal)))
+            if (kind != ScriptKind.Program && File.ReadAllBytes(file) is var content && !NeedsNeighbours(file, Encoding.Latin1.GetString(content).Replace("\0", "", StringComparison.Ordinal)))
             {
-                Directory.CreateDirectory(Folder);
                 entry.File = Path.GetFileName(file);
-                for (var more = 2; File.Exists(PlaceOf(entry)); more++) entry.File = $"{name} {more}{Path.GetExtension(file)}";
+                for (var more = 2; Directory.Exists(Path.GetDirectoryName(PlaceOf(entry))); more++) entry.File = $"{name} {more}{Path.GetExtension(file)}";
+                Directory.CreateDirectory(Path.GetDirectoryName(PlaceOf(entry))!);
                 // Its content alone. The mark of a download stays behind: he has chosen this file himself.
                 File.WriteAllBytes(PlaceOf(entry), content);
             }
@@ -117,11 +191,17 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         lock (_gate)
         {
             _book.Entries.Add(entry);
-            _memory.States[entry.Id] = new ScriptState { Allowed = PrintOf(entry) };
+            // He has just pointed at it.
+            Known(entry.Id).Allowed = "his choice";
+            LookAt(entry);
+            Known(entry.Id).Allowed = PrintOf(entry);
         }
         Save();
         return "";
     }
+
+    private static bool NeedsNeighbours(string file, string text) =>
+        ScriptFile.AsksForItsFolder(text) || (Path.GetDirectoryName(file) is { } folder && ScriptFile.NamesOneOf(text, Directory.EnumerateFileSystemEntries(folder).Take(2000).Select(static other => Path.GetFileName(other)!).Where(other => other != Path.GetFileName(file))));
 
     public (int Added, string Trouble) AddFolder(string folder)
     {
@@ -164,51 +244,74 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         lock (_gate)
         {
             if (_book.Entries.Find(entry => entry.Id == id) is not { } gone) return;
+            _removed = (gone, _book.Entries.IndexOf(gone), StateOf(id), gone.StaysThere ? "" : PutAside(PlaceOf(gone)));
             _book.Entries.Remove(gone);
             _memory.States.Remove(id);
-            if (!gone.StaysThere && File.Exists(PlaceOf(gone))) PutAside(PlaceOf(gone));
+            _seen.Remove(id);
+        }
+        Save();
+    }
+
+    public void PutBack()
+    {
+        lock (_gate)
+        {
+            if (_removed is not var (entry, at, state, aside)) return;
+            _removed = null;
+            if (aside.Length > 0) Move(aside, PlaceOf(entry));
+            _book.Entries.Insert(Math.Min(at, _book.Entries.Count), entry);
+            _memory.States[entry.Id] = state;
+            LookAt(entry);
         }
         Save();
     }
 
     /// <summary>Perhaps he has no other copy.</summary>
-    private void PutAside(string file)
+    /// <returns>Where it lies now. Empty when it does not.</returns>
+    private string PutAside(string file)
+    {
+        var aside = Path.Combine(own, "scripts-removed", $"{time.GetLocalNow():yyyy-MM-dd HH.mm.ss} {Path.GetFileName(file)}");
+        if (!Move(file, aside)) return "";
+        // Something else can lie there when he has put it there himself.
+        if (Path.GetDirectoryName(file) is { } home && !Directory.EnumerateFileSystemEntries(home).Any()) Directory.Delete(home);
+        return aside;
+    }
+
+    private static bool Move(string from, string to)
     {
         try
         {
-            var aside = Directory.CreateDirectory(Path.Combine(own, "scripts-removed")).FullName;
-            File.Move(file, Path.Combine(aside, $"{time.GetLocalNow():yyyy-MM-dd HH.mm.ss} {Path.GetFileName(file)}"), overwrite: true);
+            if (!File.Exists(from)) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(from, to, overwrite: true);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Log.Error("removing a script", error);
+            Log.Error("moving a script", error);
+            return false;
         }
     }
 
     public void Allow(string id)
     {
         lock (_gate)
-            if (_book.Entries.Find(entry => entry.Id == id) is { } entry) Known(id).Allowed = PrintOf(entry);
+        {
+            if (_book.Entries.Find(entry => entry.Id == id) is not { } entry) return;
+            if (Known(id).Allowed.Length == 0) Known(id).Allowed = "his choice";
+            LookAt(entry);
+            Known(id).Allowed = PrintOf(entry);
+        }
         Save();
     }
 
-    private bool IsAllowed(ScriptEntry entry) => StateOf(entry.Id).Allowed is { Length: > 0 } allowed && allowed == PrintOf(entry);
+    /// <summary>Before anybody has looked at the file, his word of last time counts for the list. Nothing starts on that.</summary>
+    private bool IsAllowed(ScriptEntry entry) => StateOf(entry.Id).Allowed is { Length: > 0 } allowed && (!_seen.ContainsKey(entry.Id) || allowed == PrintOf(entry));
 
     private ScriptState Known(string id) => _memory.States.TryGetValue(id, out var state) ? state : _memory.States[id] = new ScriptState();
 
-    /// <summary>What he has said yes to. Programs exchange their own file with every update, so there it is the way to it.</summary>
-    private string PrintOf(ScriptEntry entry)
-    {
-        if (entry.IsProgram) return $"{entry.File} {entry.Arguments}";
-        try
-        {
-            return $"{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(PlaceOf(entry))))} {entry.Arguments}";
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return "";
-        }
-    }
+    /// <summary>What he says yes to: this file as it was seen last, at this moment, with these words. One for his own hand can do harm at every start of a game.</summary>
+    private string PrintOf(ScriptEntry entry) => (entry.IsProgram ? entry.File : _seen.GetValueOrDefault(entry.Id).Sha) is { Length: > 0 } what ? $"{what} {entry.When} {entry.Arguments}" : "";
 
     private void Save()
     {
@@ -225,24 +328,19 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     /// <summary>All that wait for this moment, one after the other in the order of the list.</summary>
     public void Happened(ScriptWhen what)
     {
-        List<ScriptEntry> now;
-        lock (_gate) now = [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => entry.Copy())];
+        List<(string Id, int Wait)> now;
+        lock (_gate) now = [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => (entry.Id, entry.Wait))];
         if (now.Count > 0) Keep(Task.Run(async () =>
         {
-            foreach (var entry in now)
+            foreach (var (id, wait) in now)
             {
-                await Task.Delay(TimeSpan.FromSeconds(entry.Wait), time, _end.Token).ConfigureAwait(false);
-                await RunAsync(entry).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(wait), time, _end.Token).ConfigureAwait(false);
+                await RunAsync(id).ConfigureAwait(false);
             }
         }));
     }
 
-    public void Run(string id)
-    {
-        ScriptEntry? entry;
-        lock (_gate) entry = _book.Entries.Find(entry => entry.Id == id) is { } known && IsAllowed(known) ? known.Copy() : null;
-        if (entry is not null) Keep(Task.Run(() => RunAsync(entry)));
-    }
+    public void Run(string id) => Keep(Task.Run(() => RunAsync(id)));
 
     /// <summary>The one that a button on the wheel names. False when there is none.</summary>
     public bool Press(string id)
@@ -257,17 +355,27 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
             if (_running.TryGetValue(id, out var stop)) stop.Cancel();
     }
 
-    private async Task RunAsync(ScriptEntry entry)
+    /// <summary>It counts what is on the list and in the file now: it may have waited ten minutes for its turn, and a file is quickly exchanged.</summary>
+    private async Task RunAsync(string id)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
-        // Twice at once would mostly be a mistake.
+        ScriptEntry? entry;
+        lock (_gate) entry = _book.Entries.Find(entry => entry.Id == id)?.Copy();
+        if (entry is null) return;
+        LookAt(entry);
+        bool isThere;
         lock (_gate)
-            if (!_running.TryAdd(entry.Id, stop)) return;
+        {
+            isThere = _seen.GetValueOrDefault(id).IsThere;
+            // One that is gone says so below. And twice at once would mostly be a mistake.
+            if ((isThere && !IsAllowed(entry)) || StateOf(id).Allowed.Length == 0 || !_running.TryAdd(id, stop)) entry = null;
+        }
         changed();
+        if (entry is null) return;
         ScriptEnd end;
         try
         {
-            if (!File.Exists(PlaceOf(entry))) end = new ScriptEnd(-1, "", $"{Path.GetFileName(entry.File)} is not there any more.");
+            if (!isThere) end = new ScriptEnd(-1, "", $"{Path.GetFileName(entry.File)} is not there any more.");
             else if (entry.IsProgram) end = runner.Runs(entry.File) ? new ScriptEnd(0, "It was running already.") : runner.Start(entry) is { Length: > 0 } problem ? new ScriptEnd(-1, "", problem) : new ScriptEnd(0, "");
             else
             {
@@ -342,9 +450,9 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
 
     public IReadOnlyList<LinkRow> Links => _links;
 
-    public void LookAtLinks() => Keep(Task.Run(Look));
+    public void LookAtLinks() => Keep(Task.Run(FindLinks));
 
-    private void Look()
+    private void FindLinks()
     {
         var found = links.Find();
         FolderLink[] all;
@@ -369,6 +477,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
 
     public string AddLink(string place, string target)
     {
+        // The new one stands before the old one goes, so nothing is lost when Windows does not want it.
         var link = new FolderLink(links.Tokened(Path.TrimEndingDirectorySeparator(place)), links.Tokened(Path.TrimEndingDirectorySeparator(target)));
         if (links.Make(link) is { Length: > 0 } trouble) return trouble;
         lock (_gate)

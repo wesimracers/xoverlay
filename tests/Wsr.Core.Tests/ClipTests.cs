@@ -245,6 +245,27 @@ public sealed class ClipTests : WithFolder
         Assert.Throws<InvalidDataException>(() => Mp4File.Write(silent, Format, [Picture(1)], [], DateTime.UtcNow));
     }
 
+    /// <summary>He saves a clip onto a disk that has to wake up first, and half a minute later another one: for some seconds nothing could be taken in.</summary>
+    [Fact]
+    public void After_a_hole_the_sound_goes_on_at_the_right_time()
+    {
+        using var file = new MemoryStream();
+        // Two seconds are missing after the first one.
+        var pictures = Enumerable.Range(0, 180).Where(static i => i is < 30 or >= 90).Select(static i => Picture(i)).ToList();
+        var sound = Enumerable.Range(0, 280).Where(static i => i is < 47 or >= 141).Select(Sound).ToList();
+        Mp4File.Write(file, Format, pictures, sound, DateTime.UtcNow);
+        var bytes = file.ToArray();
+        var track = Boxes(bytes, 0, bytes.Length).Where(static box => box.Name == "moov").SelectMany(moov => Boxes(bytes, moov.From, moov.To)).Where(static box => box.Name == "trak").ElementAt(1);
+        var lasts = Find(bytes, track, "stts");
+        // 46 as always, one that lasts until it goes on, and the rest.
+        Assert.Equal([3u, 46, 1024, 1, 1024 * 95, 139, 1024], Enumerable.Range(1, 7).Select(i => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(lasts.From + (4 * i)))));
+        // Every piece is still where the table says.
+        Assert.Equal(sound.Select(static piece => piece.Data.Length), Table(bytes, track).Select(static one => one.Size));
+        Assert.All(Table(bytes, track).Zip(sound), one => Assert.Equal(one.Second.Data.Span[0], bytes[one.First.Place]));
+        // For the profile "High" the description says all that the standard wants.
+        Assert.True(bytes.AsSpan().IndexOf((byte[])[.. Setup, 0xFD, 0xF8, 0xF8, 0]) > 0);
+    }
+
     private static List<(string Name, int From, int To)> Boxes(byte[] bytes, int from, int to)
     {
         List<(string, int, int)> boxes = [];

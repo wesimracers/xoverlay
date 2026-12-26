@@ -32,8 +32,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    // public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook()];  // 261226-110601 CLA
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook(), new StandInBackup(), new StandInScripts(), new StandInClips()];  // 261226-110601 CLA
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook(), new StandInBackup(), new StandInScripts(), new StandInClips()];
     /// <summary>For a test that is not about buttons.</summary>
     private readonly StandInWheel _wheel = new();
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? _wheel as T ?? (T)(object)this;
@@ -257,6 +256,15 @@ internal sealed class Stage : IUiHost
 
     /// <summary>Clicks on one of several equal texts, counted from the top.</summary>
     public Stage Click(string text, int number) => Send(default).FindAll(text) is var all && number < all.Count ? ClickIn(all[number]) : throw NotThere(text);
+
+    /// <summary>Clicks on something that has no words, by the name that a screen reader says.</summary>
+    public Stage ClickIcon(string name)
+    {
+        _ui.Nodes ??= [];
+        Send(default);
+        var box = (_ui.Nodes.Find(node => node.Name == name) ?? throw NotThere(name)).Box;
+        return Click(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+    }
 
     /// <summary>Clicks to the right of where a text begins: into the box behind it, or on the arrow beside it.</summary>
     public Stage ClickBeside(string text, int right) => Send(default).Find(text) is { } box ? Click(box.X + right, box.Y + (box.Height / 2)) : throw NotThere(text);

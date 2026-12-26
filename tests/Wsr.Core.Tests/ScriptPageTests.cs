@@ -38,7 +38,7 @@ public sealed class ScriptPageTests
     {
         _desk.All.Clear();
         var stage = Open();
-        Assert.Contains("no AI can add or start one", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("no AI can add or start one", stage.Read().Replace('\n', ' '), StringComparison.Ordinal);
         stage.File = @"C:\Mine\clean-up.ps1";
         stage.Click("Add a script or a program");
         Assert.Equal(@"add C:\Mine\clean-up.ps1", _desk.Asked[^1]);
@@ -61,6 +61,19 @@ public sealed class ScriptPageTests
         Assert.Equal("allow router", _desk.Asked[^1]);
         stage.Click("Take it off the list");
         Assert.Equal("remove router", _desk.Asked[^1]);
+    }
+
+    /// <summary>His words: "allowing user to delete one by one or add".</summary>
+    [Fact]
+    public void Every_script_has_a_bin_and_one_click_brings_it_back()
+    {
+        var stage = Open();
+        stage.ClickIcon("Remove Lights of the rig");
+        Assert.Equal("remove lights", _desk.Asked[^1]);
+        // It is not opened by that.
+        Assert.False(stage.Shows("What it said last"));
+        stage.Click("Undo");
+        Assert.Equal("put back", _desk.Asked[^1]);
     }
 
     [Fact]

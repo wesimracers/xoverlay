@@ -14,21 +14,30 @@ public readonly record struct BackupItem(string At, string Path, string File, lo
 
 /// <summary>What a program has on this PC.</summary>
 /// <param name="Unread">Folders that Windows does not let us read, and files that lie only in the cloud.</param>
+/// <param name="Links">Links that are not followed.</param>
+/// <param name="TooMany">Files beyond the most that one program can have.</param>
 /// <param name="Print">Another one as soon as a file is new, gone, larger, smaller or written again.</param>
-public sealed record BackupFound(BackupProgram Program, IReadOnlyList<BackupItem> Files, int Unread, string Print)
+public sealed record BackupFound(BackupProgram Program, IReadOnlyList<BackupItem> Files, int Unread, int Links, int TooMany, string Print)
 {
     public long Size { get; } = Files.Sum(static file => file.Size);
+    /// <summary>Without the journals of databases: those come and go by themselves, with some megabytes, and nothing is lost then.</summary>
+    public int Lasting { get; } = Files.Count(static file => !BackupScan.IsJournal(file.Path));
+    public long LastingSize { get; } = Files.Where(static file => !BackupScan.IsJournal(file.Path)).Sum(static file => file.Size);
 }
 
 /// <summary>Looks through the folders of a program. It only reads names, sizes and dates, so all of them together take less than a second.</summary>
 public static class BackupScan
 {
     private const int MostFiles = 60_000, Deepest = 24;
+    /// <summary>What SQLite puts beside a database while a program has it open.</summary>
+    public static readonly IReadOnlyList<string> Journals = ["-wal", "-shm", "-journal"];
+
+    public static bool IsJournal(string path) => Journals.Any(end => path.EndsWith(end, StringComparison.OrdinalIgnoreCase));
 
     /// <param name="extras">Ids of what else shall go along, see <see cref="BackupProgram.More"/>.</param>
     public static BackupFound Look(BackupProgram program, IBackupPlaces places, IReadOnlyList<string> never, IReadOnlyCollection<string> extras, CancellationToken stop)
     {
-        var (files, seen, unread) = (new List<BackupItem>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0);
+        var (files, seen, unread, links, tooMany) = (new List<BackupItem>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0, 0, 0);
         var always = never.Select(static text => new PathPattern(text)).ToArray();
         foreach (var folder in program.Folders.Concat(program.More.Where(more => extras.Contains(more.Id)).Select(static more => new BackupFolder { At = more.At, Take = more.Take })))
         {
@@ -36,12 +45,17 @@ public static class BackupScan
             var take = folder.Take.Select(static text => new PathPattern(text)).ToArray();
             var leave = folder.Leave.Select(static text => new PathPattern(text)).Concat(always).ToArray();
             var logins = folder.Logins.Select(static text => new PathPattern(text)).ToArray();
+            bool IsLogin(FileInfo file, string[] below) => Array.Exists(logins, one => one.Takes(below)) || ((program.IsOwn || (program.Id == BackupDesk.OwnId && below[0] is "scripts" or "shops")) && LoginSense.IsLogin(file, below));
             Walk(new DirectoryInfo(root), []);
 
             void Walk(DirectoryInfo here, string[] path)
             {
                 stop.ThrowIfCancellationRequested();
-                if (path.Length > Deepest) return;
+                if (path.Length > Deepest)
+                {
+                    unread++;
+                    return;
+                }
                 FileSystemInfo[] entries;
                 try
                 {
@@ -59,20 +73,24 @@ public static class BackupScan
                     {
                         if (Array.Exists(leave, one => one.Leaves(below, isFolder: true)) || (take.Length > 0 && !Array.Exists(take, one => one.Reaches(below)))) continue;
                         // A link leads to somewhere else, mostly to a large folder on another drive, or in a circle. It is followed only where the list names it.
-                        if ((next.Attributes & FileAttributes.ReparsePoint) != 0 && !Array.Exists(take, one => one.Names(below))) continue;
-                        Walk(next, below);
+                        if (IsLink(next) && !Array.Exists(take, one => one.Names(below))) links++;
+                        else Walk(next, below);
                     }
-                    else if (entry is FileInfo file && files.Count < MostFiles && (take.Length == 0 || Array.Exists(take, one => one.Takes(below))) && !Array.Exists(leave, one => one.Leaves(below, isFolder: false)) && seen.Add(file.FullName))
+                    else if (entry is FileInfo file && (take.Length == 0 || Array.Exists(take, one => one.Takes(below))) && !Array.Exists(leave, one => one.Leaves(below, isFolder: false)) && seen.Add(file.FullName))
                     {
-                        if (CloudFile.IsHere(file)) files.Add(new BackupItem(folder.At, string.Join('/', below), file.FullName, file.Length, file.LastWriteTimeUtc, Array.Exists(logins, one => one.Takes(below))));
+                        if (files.Count >= MostFiles) tooMany++;
+                        else if (CloudFile.IsHere(file)) files.Add(new BackupItem(folder.At, string.Join('/', below), file.FullName, file.Length, file.LastWriteTimeUtc, IsLogin(file, below)));
                         else unread++;
                     }
                 }
             }
         }
         files.Sort(static (a, b) => string.CompareOrdinal(a.At, b.At) is not 0 and var order ? order : string.CompareOrdinal(a.Path, b.Path));
-        return new BackupFound(program, files, unread, PrintOf(files));
+        return new BackupFound(program, files, unread, links, tooMany, PrintOf(files));
     }
+
+    /// <summary>The folders of OneDrive carry the same mark of Windows as a link, and lead nowhere else: whoever has his documents there has all his games in them.</summary>
+    private static bool IsLink(DirectoryInfo folder) => (folder.Attributes & FileAttributes.ReparsePoint) != 0 && folder.LinkTarget is not null;
 
     public static string PrintOf(IEnumerable<BackupItem> files)
     {

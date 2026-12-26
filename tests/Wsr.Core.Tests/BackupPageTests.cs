@@ -47,15 +47,62 @@ public sealed class BackupPageTests
         Assert.Contains("1 file, under 1 MB. It holds a sign-in and stays here, see below.", stage.Read(), StringComparison.Ordinal);
         Assert.Contains("3 of them hold a sign-in and stay here, see below.", stage.Read(), StringComparison.Ordinal);
         stage.Folder = "C:\\Mine";
-        stage.Click("Add a folder of your own").Click("Keep them too, locked");
-        Assert.Equal(["add C:\\Mine", "keys True"], _desk.Asked[^2..]);
-        _desk.View = _desk.View with { WithKeys = true, Code = "7KQF2-9M2XA" };
-        stage.Click("Copy the code").Click("Save the page");
+        stage.File = "C:\\Mine\\a.cfg";
+        stage.Click("Add a folder").Click("Add a file").Click("Keep them too, locked");
+        Assert.Equal(["add C:\\Mine", "add file C:\\Mine\\a.cfg", "keys True"], _desk.Asked[^3..]);
+        // As long as the code lies on this PC alone, he is asked to take it along.
+        _desk.View = _desk.View with { WithKeys = true, HasLocked = true, Code = "7KQF2-9M2XA" };
+        stage.Click("Copy the code").Click("Save the page with the code");
         Assert.Equal(("7KQF2-9M2XA", "sheet C:\\Mine"), (stage.Clipboard, _desk.Asked[^1]));
         Assert.True(stage.Shows("The page is saved"));
+        stage.Click("I have written it down");
+        Assert.Equal("keeps the code", _desk.Asked[^1]);
+        _desk.View = _desk.View with { KeepsCode = true };
         _desk.SheetTrouble = "It could not be written there. Please take another folder.";
         stage.Click("Save it again");
         Assert.True(stage.Shows(_desk.SheetTrouble));
+        Assert.False(stage.Shows("I have written it down"));
+    }
+
+    /// <summary>His words: "allow user to add and remove whatever is to sync. I would like now to delete several that I removed from the computer".</summary>
+    [Fact]
+    public void Every_program_can_be_taken_off_the_list_with_its_backups_and_put_back()
+    {
+        _desk.View = StandInBackup.Rig() with { To = BackupTo.GoogleDrive, SignedIn = true };
+        var stage = Open();
+        stage.ClickIcon("Remove Simucube Tuner");
+        Assert.Contains("It goes into the bin of your Google Drive, where it stays for 30 days.", stage.Read(), StringComparison.Ordinal);
+        Assert.Empty(_desk.Asked);
+        stage.Click("Delete that too");
+        Assert.Equal("take off simucube with its backups", _desk.Asked[^1]);
+        stage.ClickIcon("Remove ButtKicker HaptiConnect").Click("Leave it").ClickIcon("Remove ButtKicker HaptiConnect").Click("Only off the list");
+        Assert.Equal(["take off simucube with its backups", "take off buttkicker"], _desk.Asked);
+        // Nothing is kept of this one, so there is nothing to ask.
+        stage.ClickIcon("Remove Trading Paints");
+        Assert.Equal("take off trading-paints", _desk.Asked[^1]);
+        _desk.View = _desk.View with { Off = [new ProgramOff("noping", "NoPing"), new ProgramOff("x-mouse", "X-Mouse Button Control")] };
+        stage.Click("X-Mouse Button Control");
+        Assert.Equal("put back x-mouse", _desk.Asked[^1]);
+    }
+
+    /// <summary>What a backup says about places counts for nothing: he sees it, and decides.</summary>
+    [Fact]
+    public void A_folder_of_his_own_asks_where_it_shall_go()
+    {
+        var rig = StandInBackup.NewPc();
+        var dash = new ReturnRow("dash", rig.Back[0].Versions, rig.Back[0].Versions[0]) { IsOwn = true, Plan = rig.Back[0].Plan, At = "E:/dash", Was = "E:\\dash", CanGoBack = true };
+        _desk.View = rig with { Back = [dash] };
+        var stage = Open();
+        stage.Click("There again");
+        Assert.Equal("put dash into E:\\dash", _desk.Asked[^1]);
+        _desk.View = rig with { Back = [dash with { CanGoBack = false, Was = "//server/share" }] };
+        stage = Open();
+        Assert.False(stage.Shows("There again"));
+        stage.Folder = "D:\\mine";
+        stage.Click("Choose a folder");
+        Assert.Equal("put dash into D:\\mine", _desk.Asked[^1]);
+        _desk.View = rig with { Back = [dash with { Place = "D:\\mine" }] };
+        Assert.True(Open().Shows("It goes to"));
     }
 
     [Fact]
@@ -94,11 +141,15 @@ public sealed class BackupPageTests
     [Fact]
     public void After_it_he_hears_what_to_look_at_and_can_take_it_back()
     {
-        _desk.View = StandInBackup.Rig() with { Pcs = ["RIG (Max)"], From = "RIG (Max)", CanUndo = true, WantsStart = true, After = ["Look at your controls in iRacing."] };
+        _desk.View = StandInBackup.Rig() with { Pcs = [new("RIG (Max)", DateTime.UtcNow)], From = "RIG (Max)", Brought = new BroughtBack(DateTime.UtcNow.AddDays(-30), ["iRacing", "OBS Studio"]), WantsStart = true, After = ["Look at your controls in iRacing."] };
         var stage = Open();
         Assert.True(stage.Shows("Look at your controls in iRacing."));
+        // It says what that does before it does it.
         stage.Click("Take it back");
-        Assert.Equal("take back", _desk.Asked[^1]);
+        Assert.Empty(_desk.Asked);
+        Assert.Contains("iRacing and OBS Studio: everything becomes what it was", stage.Read(), StringComparison.Ordinal);
+        stage.Click("Leave it").Click("Take it back").Click("Yes, take it back");
+        Assert.Equal(["take back"], _desk.Asked);
         stage.Click("Start again now");
         Assert.Equal(Util.CommandKind.StartAgain, _app.Commands[^1].Kind);
     }
@@ -118,6 +169,10 @@ public sealed class BackupPageTests
         Assert.False(stage.Shows("1. Make a project"));
         stage.Click("Sign in");
         Assert.Equal("sign in", _desk.Asked[^1]);
+        // Google shows an app only what the same client has made.
+        stage.File = "D:\\my page.txt";
+        stage.Click("Choose the file");
+        Assert.Equal("sign in D:\\my page.txt", _desk.Asked[^1]);
         _desk.View = _desk.View with { Work = BackupWork.SigningIn, SignInLink = "https://accounts.google.com/x" };
         stage = Open().Click("Open the page again").Click("Cancel");
         Assert.Equal(("https://accounts.google.com/x", "stop"), (stage.Links[^1], _desk.Asked[^1]));

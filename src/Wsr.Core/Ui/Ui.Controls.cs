@@ -75,9 +75,25 @@ public sealed partial class Ui
     /// <param name="also">See <see cref="Matches"/>.</param>
     public bool Toggle(string title, ref bool value, string help = "", string also = "")
     {
-        if (!Row(title, help, 44, out var place, also)) return false;
-        var row = new Box(place.Right - Width, place.Y, Width, place.Height);
-        var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
+        return Row(title, help, 44, out var place, also) && SwitchIn(new Box(place.Right - Width, place.Y, Width, place.Height), title, ref value);
+    }
+
+    /// <summary>A switch with a bin behind it: not now, or not at all.</summary>
+    /// <param name="isRemoved">The bin was clicked.</param>
+    /// <param name="canGo">Else there is no bin, and the switch stands in one line with the others.</param>
+    public bool ToggleRemove(string title, ref bool value, string help, out bool isRemoved, bool canGo = true)
+    {
+        isRemoved = false;
+        if (!Row(title, help, 88, out var place)) return false;
+        var bin = new Box(place.Right - Px(32), place.Y + ((place.Height - Px(32)) / 2), Px(32), Px(32));
+        isRemoved = canGo && IconAt(bin, $"Remove {title}", Shapes.Trash);
+        return SwitchIn(Box.FromEdges(place.Right - Width, place.Y, bin.X - Px(8), place.Bottom), title, ref value);
+    }
+
+    /// <summary>The whole row is the switch, and it stands at its end.</summary>
+    private bool SwitchIn(Box row, string title, ref bool value)
+    {
+        var box = new Box(row.Right - Px(42), row.Y + ((row.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = Interact(Id(title), row);
         Describe(Id(title), UiRole.Switch, title, row, on: value);
         if (touch.Hover) Cursor = UiCursor.Hand;

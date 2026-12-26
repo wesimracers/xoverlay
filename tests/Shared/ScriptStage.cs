@@ -29,6 +29,10 @@ internal sealed class StandInScripts : IScriptDesk
     public void Change(ScriptEntry entry) => Asked.Add($"change {entry.Name}, {entry.When}, {entry.Wait} s, {entry.Arguments}, {entry.ShowsWindow}, {entry.Limit} min");
     public void Arrange(IReadOnlyList<string> ids) => Asked.Add($"arrange {string.Join(' ', ids)}");
     public void Remove(string id) => Asked.Add($"remove {id}");
+    public void PutBack() => Asked.Add("put back");
+    public void Watch()
+    {
+    }
     public void Allow(string id) => Asked.Add($"allow {id}");
     public void Run(string id) => Asked.Add($"run {id}");
     public void Stop(string id) => Asked.Add($"stop {id}");
@@ -51,7 +55,7 @@ internal sealed class StandInScripts : IScriptDesk
         var desk = new StandInScripts();
         var today = DateTime.Now.Date.AddHours(0.2).ToUniversalTime();
         ScriptRow Row(string id, string name, string file, ScriptWhen when, int wait, int? code, string said = "") =>
-            new(new ScriptEntry { Id = id, Name = name, File = file, When = when, Wait = wait }, new ScriptState { Last = code is null ? null : today, Code = code, Said = said }) { IsAllowed = true, IsThere = true };
+            new(new ScriptEntry { Id = id, Name = name, File = file, When = when, Wait = wait }, new ScriptState { Last = code is null ? null : today, Code = code, Said = said }) { IsAllowed = true, IsThere = true, Place = Path.Combine("scripts", file) };
         desk.All.AddRange([
             Row("sound", "Voicemeeter", @"C:\Program Files (x86)\VB\Voicemeeter\voicemeeter8x64.exe", ScriptWhen.WindowsStarts, 5, 0), Row("paints", "Trading Paints", @"C:\Program Files (x86)\Trading Paints\Trading Paints.exe", ScriptWhen.WindowsStarts, 10, 0),
             Row("clean", "Old paints and replays", "clean-up.ps1", ScriptWhen.OnceADay, 0, 0, "Paints older than 30 days: 412 files, 3.1 GB\nReplays older than 30 days: 9 files, 6.4 GB\nAll of it lies in the recycle bin."),

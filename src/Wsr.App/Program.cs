@@ -60,8 +60,7 @@ internal static class Program
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
         // The helpers that hear and film stay for hours without ever asking for messages, so they must not have a window, not even one of Windows' own.
-        // if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);  // 261226-110601 CLA
-        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);  // 261226-110601 CLA
+        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);
         var result = args switch
         {
             [EarsHelper.Command] => EarsHelper.Run(),
@@ -112,7 +111,7 @@ internal static class Program
         using var trial = OnTrial();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         // What he has brought back from his backup takes its place before anything of it is open.
-        BackupDesk.Finish(folders.Own, new BackupPlaces(new UserFolders(IsTest ? OwnFolder : ""), folders, IsTest ? OwnFolder : ""), DateTime.UtcNow);
+        BackupDesk.Finish(folders.Own, new BackupPlaces(new UserFolders(IsTest ? OwnFolder : ""), folders, IsTest ? OwnFolder : ""));
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
             sound: args.Contains("--no-sound") ? new NoSound(args.SkipWhile(arg => arg != "--spoken").ElementAtOrDefault(1)) : new CoreAudio()))

@@ -32,7 +32,7 @@ internal sealed class DriveShelf(Login login, TimeProvider time) : IBackupShelf
                 var notes = file.Get("appProperties");
                 if (notes.Text("folder").Length > 0) _folders.TryAdd(notes.Text("folder"), file.Text("id"));
                 else if (DateTime.TryParse(notes.Text("made"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var made) && long.TryParse(file.Text("size"), out var size))
-                    all.Add(new BackupPack(notes.Text("pc"), notes.Text("program"), made, size, file.Text("sha256Checksum") is { Length: > 0 } sha ? sha : notes.Text("sha"), file.Text("id")));
+                    all.Add(new BackupPack(notes.Text("pc"), notes.Text("program"), made, size, notes.Text("sha") is { Length: > 0 } sha ? sha : file.Text("sha256Checksum"), file.Text("id")));
             }
             if ((page = answer.Text("nextPageToken")).Length == 0) return all;
         }
@@ -159,8 +159,19 @@ internal sealed class DriveShelf(Login login, TimeProvider time) : IBackupShelf
     }
 
     /// <summary>Into the bin of the Drive, where it stays for thirty days.</summary>
-    public async Task DropAsync(BackupPack pack, CancellationToken stop) =>
-        await AskAsync(new WebCall("PATCH", $"{Files}/{Uri.EscapeDataString(pack.Id)}?fields=id") { Body = Json.Write(static json => json.WriteBoolean("trashed", true)) }, stop).ConfigureAwait(false);
+    public Task DropAsync(BackupPack pack, CancellationToken stop) => ToTheBinAsync(pack.Id, stop);
+
+    private async Task ToTheBinAsync(string id, CancellationToken stop) =>
+        await AskAsync(new WebCall("PATCH", $"{Files}/{Uri.EscapeDataString(id)}?fields=id") { Body = Json.Write(static json => json.WriteBoolean("trashed", true)) }, stop).ConfigureAwait(false);
+
+    public async Task DropAllAsync(string pc, string name, CancellationToken stop)
+    {
+        foreach (var pack in (await ListAsync(stop).ConfigureAwait(false)).Where(pack => pack.Pc == pc && pack.Name == name)) await DropAsync(pack, stop).ConfigureAwait(false);
+        if (_folders.Remove(Short($"{pc}/{name}"), out var folder)) await ToTheBinAsync(folder, stop).ConfigureAwait(false);
+    }
+
+    /// <summary>What is cut off here never becomes a file. Google forgets it after a week.</summary>
+    public Task TidyAsync(string pc, CancellationToken stop) => Task.CompletedTask;
 
     /// <param name="key">How we find it again, also when he calls it something else.</param>
     private async Task<string> FolderAsync(string key, string name, string parent, CancellationToken stop)

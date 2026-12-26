@@ -49,8 +49,7 @@ public sealed class CostDiary
             _overlays[overlay.Id] = (sum.Microseconds + overlay.Microseconds, sum.Pictures + overlay.Pictures, sum.Pixels + overlay.Pixels);
         }
         if (++_seconds < Seconds) return false;
-        // var text = new StringBuilder($"costs per second: {cost.CpuPercent:F2} % processor, {cost.MemoryMb:F0} MB{(cost.EarsMb > 0 ? $" with {cost.EarsMb:F0} for the free ears" : "")}, {_frames / Seconds:F0} frames, longest step {_longest:F1} ms, ");  // 261226-110601 CLA
-        var text = new StringBuilder($"costs per second: {cost.CpuPercent:F2} % processor, {cost.MemoryMb:F0} MB{(cost.EarsMb > 0 ? $" with {cost.EarsMb:F0} for the free ears" : "")}{(cost.ClipMb > 0 ? $" with {cost.ClipMb:F0} for the clip" : "")}, {_frames / Seconds:F0} frames, longest step {_longest:F1} ms, ");  // 261226-110601 CLA
+        var text = new StringBuilder($"costs per second: {cost.CpuPercent:F2} % processor, {cost.MemoryMb:F0} MB{(cost.EarsMb > 0 ? $" with {cost.EarsMb:F0} for the free ears" : "")}{(cost.ClipMb > 0 ? $" with {cost.ClipMb:F0} for the clip" : "")}, {_frames / Seconds:F0} frames, longest step {_longest:F1} ms, ");
         text.Append($"background {(cost.Background - before.Background).TotalMilliseconds / Seconds:F1} ms, clean-ups {(cost.CleanUp - before.CleanUp).TotalMilliseconds / Seconds:F1} ms{(cost.Slower > 1 ? $", overlays {cost.Slower} times slower" : "")}");
         foreach (var (id, (time, pictures, pixels)) in _overlays.OrderByDescending(overlay => overlay.Value.Microseconds))
             text.Append($" | {id} {time / Seconds / 1000:F2} ms, {(double)pictures / Seconds:0.#} pictures, {pixels / Seconds} pixels");

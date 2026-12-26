@@ -1,10 +1,10 @@
 {
-  "never": [ "cache/", "caches/", "code cache/", "gpucache/", "shadercache/", "shader_cache/", "log/", "logs/", "crash*/", "crashes/", "dumps/", "temp/", "tmp/", ".tmp.*/", "service worker/", "blob_storage/", "*.dmp", "*.tmp", "*.part", "*.log", "*.lock", "thumbs.db", "desktop.ini", "~$*" ],
+  "never": [ "cache/", "caches/", "code cache/", "gpucache/", "shadercache/", "shader_cache/", "log/", "logs/", "crash*/", "crashes/", "dumps/", "temp/", "tmp/", ".tmp.*/", "service worker/", "blob_storage/", "*.dmp", "*.tmp", "*.part", "*.log", "*.lock", "thumbs.db", "desktop.ini", "~$*", "wesimracers backup/", "node_modules/", "__pycache__/", ".venv/", "venv/" ],
   "programs": [
     {
       "id": "wesimracers", "name": "wesimracers", "group": "This app",
       "folders": [
-        { "at": "{own}", "take": [ "settings.json", "drivers.json", "shops.json", "my-cars.json", "my-engineer.txt", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/", "scripts/" ] },
+        { "at": "{own}", "take": [ "settings.json", "drivers.json", "shops.json", "my-cars.json", "my-engineer.txt", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/", "scripts/", "shops/" ] },
         { "at": "{data}", "take": [ "settings.json", "drivers.json", "my-cars.json", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/" ] }
       ],
       "more": [
@@ -125,11 +125,11 @@
 
     {
       "id": "obs", "name": "OBS Studio", "group": "Sound, camera, stream",
-      "folders": [ { "at": "{roaming}/obs-studio", "take": [ "global.ini", "user.ini", "basic/", "plugin_config/obs-websocket/" ], "logins": [ "basic/profiles/*/service.json*", "basic/profiles/*/obs-multi-rtmp.json*", "plugin_config/obs-websocket/" ] } ],
+      "folders": [ { "at": "{roaming}/obs-studio", "take": [ "global.ini", "user.ini", "basic/", "plugin_config/obs-websocket/" ], "logins": [ "basic/profiles/*/service.json*", "basic/profiles/*/basic.ini", "basic/profiles/*/obs-multi-rtmp.json*", "basic/scenes/", "plugin_config/obs-websocket/" ] } ],
       "closed": [ "obs64" ],
       "after": "Look at the monitors and cameras in your OBS scenes: they have other names on another PC."
     },
-    { "id": "streamlabs", "name": "Streamlabs", "group": "Sound, camera, stream", "folders": [ { "at": "{roaming}/slobs-client", "take": [ "SceneCollections/" ] } ] },
+    { "id": "streamlabs", "name": "Streamlabs", "group": "Sound, camera, stream", "folders": [ { "at": "{roaming}/slobs-client", "take": [ "SceneCollections/" ], "logins": [ "SceneCollections/" ] } ] },
     { "id": "stream-deck", "name": "Stream Deck", "group": "Sound, camera, stream", "folders": [ { "at": "{roaming}/Elgato/StreamDeck", "take": [ "ProfilesV2/", "ProfilesV3/" ] } ], "closed": [ "StreamDeck" ] },
     { "id": "streamfog", "name": "Streamfog", "group": "Sound, camera, stream", "folders": [ { "at": "{roaming}/Streamfog", "take": [ "local-settings.json", "tray-prefs.json", "window-state.json" ] }, { "at": "{roaming}/Streamfog VirtualCam", "take": [ "settings.json" ] } ], "closed": [ "Streamfog" ] },
     { "id": "options-plus", "name": "Logi Options+", "group": "Sound, camera, stream", "folders": [ { "at": "{local}/LogiOptionsPlus", "take": [ "*.db", "*.db-wal", "flow/" ] } ], "closed": [ "logioptionsplus", "logioptionsplus_agent" ] },

@@ -6,6 +6,12 @@ namespace Wsr.Core.Buttons;
 /// <summary>Says in plain words why a line of the button table cannot work yet.</summary>
 public static class ButtonCheck
 {
+    /// <summary>See <see cref="ButtonAction.Asks"/>.</summary>
+    private const string Asks = "Waits for your yes: it came with a backup.";
+
+    /// <summary>So many lines wait for his yes.</summary>
+    public static int Waiting(ButtonSettings settings) => settings.Always.Concat(settings.Profiles.SelectMany(static profile => profile.Mappings)).Count(static line => line is { On: true, Action: { Kind: ActionKind.Launch, Asks: true } });
+
     /// <summary>Null = all is well.</summary>
     /// <param name="always">The line is one of <see cref="ButtonSettings.Always"/>.</param>
     public static string? Problem(Mapping mapping, ButtonSettings settings, bool always = false)
@@ -21,6 +27,7 @@ public static class ButtonCheck
             case ActionKind.SendKeys when (always || input.Mods != KeyMods.None) && InputId.TryParse($"Key:{action.Keys}", out var sent) && sent == input: return "This would press itself again and again.";
             case ActionKind.TypeText when action.Text.Length == 0: return "Write the text.";
             case ActionKind.Launch when string.IsNullOrWhiteSpace(action.Path): return "Choose a program, a file or a web page.";
+            case ActionKind.Launch when action.Asks: return Asks;
             case ActionKind.ShiftHold when input.IsNotch: return "A mouse wheel cannot be held down. Let it switch instead.";
             case ActionKind.ShiftHold or ActionKind.ShiftToggle when action.Layer is < 1 or > ButtonSettings.MaxLayer: return "Choose the layer again.";
             case ActionKind.SwitchProfile when action.Profile is not (ButtonAction.NextProfile or ButtonAction.PreviousProfile) && !settings.Profiles.Exists(profile => profile.Name == action.Profile): return "Choose the profile.";
