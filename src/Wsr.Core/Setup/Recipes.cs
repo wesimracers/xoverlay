@@ -44,6 +44,9 @@ internal static class Recipes
         [Feeling.NoGrip] = [("rear-wing", 1), ("rear-bar", -1), ("front-bar", -1), ("rear-spring", -1), ("front-spring", -1)],
     };
 
+    /// <summary>What lets a wheel follow a kerb when there is less of it: the damping of quick moves, as iRacing's manuals say, then the bar that ties it to the other wheel, then the spring.</summary>
+    private static readonly string[] OverKerbs = ["-fast-bump", "-bar", "-spring"];
+
     /// <summary>What carries the car at one end, the best for its height first: a pushrod does not touch the preload of a spring.</summary>
     private static readonly string[] Screws = ["-pushrod", "-perch", "-torsion-turns", "-heave-perch"], Ends = ["front", "rear"];
 
@@ -60,13 +63,19 @@ internal static class Recipes
     {
         var lines = Offered(sheet);
         IEnumerable<(SetupLine Line, int Up)> wanted;
-        if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
+        if (phase == FeelingPhase.Kerbs && complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy && Softer(complaint == Feeling.Understeer ? "front" : "rear") is { Count: > 0 } softer)
+            wanted = softer;
+        else if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
             wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car));
         else if (Cures.TryGetValue(complaint, out var cures))
             wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
         return [.. wanted.Where(pair => pair.Up > 0 || (pair.Up < 0 && MayGo(sheet, pair.Line.Meaning.Id, -1, car))).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
+
+        // The end that jumps on them. A lower car or another wing would only change how it drives everywhere else.
+        List<(SetupLine Line, int Up)> Softer(string end) =>
+            [.. OverKerbs.SelectMany(part => lines.Where(line => line.Meaning.Id == end + part)).Select(line => (line, Up: -UpForMore(line, SetupDifference.FactsOf(line, car)))).Where(pair => pair.Up != 0)];
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>

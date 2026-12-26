@@ -78,6 +78,26 @@ public sealed class OwnWordTests : WithFolder
         Assert.True(ideas.Count > 1, string.Join(", ", ideas.Select(idea => idea.Name)));
     }
 
+    /// <summary>"It snaps on the kerbs" had led to a lower rear: that touches them even more. iRacing's manuals name the damping of quick moves.</summary>
+    [Theory]
+    [InlineData(Feeling.Snappy, "rear")]
+    [InlineData(Feeling.Oversteer, "rear")]
+    [InlineData(Feeling.Understeer, "front")]
+    public void Against_kerbs_the_end_that_jumps_gets_softer(Feeling complaint, string end)
+    {
+        SettingFacts Clicks(string id) => new(id, id, Direction.HigherIsMore, default, 1, 0, 11, float.NaN, "");
+        var (car, sheet) = (Facts with { Settings = [.. Facts.Settings, Clicks("front-fast-bump"), Clicks("rear-fast-bump")] }, Gt3(changes: ("Dampers/RearDampers/HighSpeedCompressionDamping", "5 clicks")));
+        var ideas = Recipes.Propose(sheet, car, complaint, FeelingPhase.Kerbs);
+        Assert.Equal([$"{end}-fast-bump", $"{end}-bar", $"{end}-spring"], ideas.Select(idea => idea.SettingId));
+        Assert.Equal(("5 clicks", "2 clicks"), (ideas[0].Changes[0].From, ideas[0].Changes[0].To));
+        Assert.True(SetupReader.Number(ideas[2].Changes[0].To).Number < SetupReader.Number(ideas[2].Changes[0].From).Number);
+        // The bar of this car has its numbers the other way round in front: softer is up there.
+        Assert.Equal(end == "front", ideas[1].Up > 0);
+        // Where nobody knows which way the clicks count, they are left out. And everywhere else it is the balance, as before.
+        Assert.Equal([$"{end}-bar", $"{end}-spring"], Recipes.Propose(sheet, Facts, complaint, FeelingPhase.Kerbs).Select(idea => idea.SettingId));
+        Assert.DoesNotContain("fast-bump", Recipes.Propose(sheet, car, complaint, FeelingPhase.Exit)[0].SettingId, StringComparison.Ordinal);
+    }
+
     // ---- the page ----
 
     [Theory]
