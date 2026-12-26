@@ -33,7 +33,10 @@ public sealed record LinkRow(FolderLink Link, string Place, string Goes, LinkHea
 /// <param name="make">Makes the link of Windows that needs no administrator: place, target.</param>
 public sealed class FolderLinks(IBackupPlaces places, Action<string, string> make)
 {
-    /// <summary>All links that stand in the folders of the known programs now.</summary>
+    /// <summary>Behind the name of a link that is just being made.</summary>
+    private const string Unfinished = " (new)";
+
+    /// <summary>All links that stand in the folders of the known programs now. One that is just being made is none yet.</summary>
     public IReadOnlyList<FolderLink> Find()
     {
         var found = new Dictionary<string, FolderLink>(StringComparer.OrdinalIgnoreCase);
@@ -56,7 +59,7 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
 
         void Take(string place)
         {
-            if (!found.ContainsKey(place) && TargetOf(place) is { } target) found[place] = new FolderLink(Tokened(place), Tokened(target));
+            if (!place.EndsWith(Unfinished, StringComparison.Ordinal) && !found.ContainsKey(place) && TargetOf(place) is { } target) found[place] = new FolderLink(Tokened(place), Tokened(target));
         }
     }
 
@@ -91,7 +94,7 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
     public string Make(FolderLink link)
     {
         if (Check(link) is not { Health: not LinkHealth.NoPlace } row || BackupList.Resolve(places, link.Target) is not { } target) return "This PC has no such place. Is the game installed?";
-        var fresh = row.Place + " (new)";
+        var fresh = row.Place + Unfinished;
         try
         {
             if (row.Health == LinkHealth.Covered && Directory.EnumerateFileSystemEntries(row.Place).Any()) return $"There is a folder with files at {row.Place}. Move them to {target} yourself, then try again.";

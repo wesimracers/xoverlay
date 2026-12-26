@@ -5,13 +5,20 @@ namespace Wsr.App.Native;
 /// <summary>Watching the windows of other programs.</summary>
 internal static unsafe partial class User32
 {
-    public const uint EVENT_SYSTEM_FOREGROUND = 3, EVENT_SYSTEM_DESKTOPSWITCH = 0x20, EVENT_OBJECT_SHOW = 0x8002, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
+    // public const uint EVENT_SYSTEM_FOREGROUND = 3, EVENT_SYSTEM_DESKTOPSWITCH = 0x20, EVENT_OBJECT_SHOW = 0x8002, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;  // 261226-174142 CLA
+    public const uint EVENT_SYSTEM_FOREGROUND = 3, EVENT_SYSTEM_DESKTOPSWITCH = 0x20, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_UNCLOAKED = 0x8018, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;  // 261226-174142 CLA
 
     [LibraryImport("user32")]
     public static partial nint SetWinEventHook(uint first, uint last, nint module, delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> happened, uint process, uint thread, uint flags);
 
     [LibraryImport("user32")]
     public static partial int UnhookWinEvent(nint hook);
+
+    [LibraryImport("dwmapi")]
+    private static partial int DwmGetWindowAttribute(nint window, uint which, out uint value, uint size);
+
+    /// <summary>It counts as visible, but Windows does not show it: it waits, or belongs to another desktop.</summary>
+    public static bool IsCloaked(nint window) => DwmGetWindowAttribute(window, 14, out var cloaked, sizeof(uint)) >= 0 && cloaked != 0;
 
     [LibraryImport("user32")]
     public static partial nint GetAncestor(nint window, uint which);

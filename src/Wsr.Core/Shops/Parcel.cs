@@ -92,6 +92,10 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
     private static (uint Version, long Bytes, int Values) HeadOf(ReadOnlySpan<byte> file) => file.Length < 64 ? default
         : (BinaryPrimitives.ReadUInt32LittleEndian(file), BinaryPrimitives.ReadUInt32LittleEndian(file[4..]), (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(file[8..]), int.MaxValue / 2));
 
+    /// <summary>What a shop has written into the notes of an iRacing setup. Empty when there is nothing, or nothing that can be read.</summary>
+    public string Notes => Ending == ".sto" && HeadOf(Content) is { Version: 3 } head && IsWholeSetup(Content) && (int)head.Bytes + 8 is var end && (end - head.Values - 48) % 2 == 0
+        ? System.Text.Encoding.Unicode.GetString(Content, head.Values + 48, end - head.Values - 48).TrimEnd('\0') : "";
+
     /// <summary>
     /// The same setup without what somebody has written into its notes. They stand behind the values as text and are the only part that goes: the values stay encrypted and untouched, and so does the mark of
     /// the shop at the end. One whose head and notes do not fit together stays as it is.

@@ -9,6 +9,11 @@ public sealed class ShieldSettings
     public bool On = true;
     /// <summary>Hide windows that pop up over the game, or move them to another monitor when there is one.</summary>
     public bool CatchPopups = true;
+    /// <summary>What opens by itself is hidden on every monitor, and notifications of Windows too. Off = only what lies over the game.</summary>
+    public bool EveryMonitor = true;
+    /// <summary>Windows' own "Do not disturb" is on while a game runs, and stands as before afterwards.</summary>
+    public bool DoNotDisturb = true;
+    /// <summary>Only without <see cref="EveryMonitor"/>: somewhere it has to go.</summary>
     public bool MovePopupsToOtherMonitor = true;
     /// <summary>Id of the monitor for caught windows, see <see cref="Overlays.Screen"/>. Empty = automatic.</summary>
     public string OtherMonitor = "";
@@ -73,6 +78,10 @@ public sealed class StreamSettings
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
     public string ObsAddress = "";
+    /// <summary>For the press that starts the stream. Empty = where its installer says.</summary>
+    public string ObsPath = "";
+    /// <summary>Seconds between his programs for camera and picture and OBS.</summary>
+    public int ObsWait = 5;
 
     /// <summary>The one rule for everything that goes to OBS.</summary>
     public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);

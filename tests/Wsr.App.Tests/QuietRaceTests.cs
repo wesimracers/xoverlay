@@ -25,7 +25,8 @@ public sealed partial class QuietRaceTests : WithFolder
         uint before = 0, during = 0, after = 0;
         FocusTimeout(ref before);
         using var guard = new QuietRace(action => action(), _folder);
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
         var running = Start(game, $"game 8 \"{popup}\"");
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal("WsrFakeGame", Process.GetProcessById(Foreground()).ProcessName);
@@ -45,6 +46,30 @@ public sealed partial class QuietRaceTests : WithFolder
         Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; {string.Join("; ", guard.Interruptions.Select(item => $"{item.Program} {item.Result} {item.Times}x"))}");
     });
 
+    /// <summary>The part of Windows behind that switch falls over on some machines, also when a person throws it. Then it is left alone, and notifications go out of sight all the same.</summary>
+    [Fact]
+    public void The_bell_of_Windows_stands_as_before_after_the_race() => OnWindowThread(() =>
+    {
+        var (before, refused) = (DoNotDisturb.Now(), Path.Combine(_folder, "quiet-refused.txt"));
+        using var guard = new QuietRace(action => action(), _folder);
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        var running = Start(Copy("WsrFakeGame"), "game 5");
+        Pump(() => Foreground() == running.Id, 4);
+        Pump(() => false, 1);
+        var during = DoNotDisturb.Now();
+        Assert.True(during == DoNotDisturb.On || guard.WindowsRefuses || before is null || before != DoNotDisturb.Off, $"{before} {during}");
+        Assert.Equal(guard.WindowsRefuses, File.Exists(refused));
+        running.WaitForExit(9000);
+        for (var tries = 0; tries < 6 && File.Exists(Path.Combine(_folder, "quiet.json")); tries++)
+        {
+            guard.Check();
+            Pump(() => false, 1);
+        }
+        Assert.False(File.Exists(Path.Combine(_folder, "quiet.json")));
+        Console.WriteLine($"bell before {before}, during {during}, after {DoNotDisturb.Now()}, refused {guard.WindowsRefuses}");
+        if (!guard.WindowsRefuses) Assert.Equal(before, DoNotDisturb.Now());
+    });
+
     /// <summary>He has left the game for the window of this app. Then nobody disturbs a race, and above all nobody sends him back into it.</summary>
     [Fact]
     public void Whoever_works_in_our_own_window_is_not_sent_back_to_the_game() => OnWindowThread(() =>
@@ -52,7 +77,8 @@ public sealed partial class QuietRaceTests : WithFolder
         const uint popup = 0x80000000, visible = 0x10000000, takesClicks = 0x100, down = 2, up = 4;
         var game = Copy("WsrFakeGame");
         using var guard = new QuietRace(action => action(), _folder);
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
         var running = Start(game, "game 14");
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal(running.Id, Foreground());
@@ -81,7 +107,8 @@ public sealed partial class QuietRaceTests : WithFolder
     public void What_was_hidden_comes_back_after_the_race_also_when_the_app_fell_over_meanwhile() => OnWindowThread(() =>
     {
         var (game, popup, file) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"), Path.Combine(_folder, "quiet.json"));
-        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };
+        // var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };  // 261226-174142 CLA
+        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } };  // 261226-174142 CLA
         uint before = 0, after = 0;
         FocusTimeout(ref before);
         Process running;
@@ -119,7 +146,8 @@ public sealed partial class QuietRaceTests : WithFolder
     {
         var (game, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeTool"));
         using var guard = new QuietRace(action => action(), _folder);
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
         var running = Start(game, "game 8");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = tool, Arguments = "popup 30" }, problem => Assert.Equal("", problem));
@@ -135,7 +163,8 @@ public sealed partial class QuietRaceTests : WithFolder
         // Like Discord: its shortcut starts a small program, and that one the real one, which takes its time.
         var (game, starter, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeStarter"), Copy("WsrFakeTool"));
         using var guard = new QuietRace(action => action(), _folder) { StartingTakes = 2 };
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
         var running = Start(game, "game 12");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = starter, Arguments = $"starter \"{tool}\" popup 30 4" }, problem => Assert.Equal("", problem));

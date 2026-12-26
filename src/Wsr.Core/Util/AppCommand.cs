@@ -40,6 +40,8 @@ public enum CommandKind : byte
     RunScript,
     /// <summary>Saves the film of the last seconds, see <see cref="Settings.ClipSettings"/>. Argument: what has happened, for the name of the file; then nobody has pressed anything, and nothing is said when there is no film.</summary>
     SaveClip,
+    /// <summary>Everything for his stream, see <see cref="Chat.StreamDesk"/>.</summary>
+    StartStream,
 }
 
 /// <param name="Released">The button of a held command was let go.</param>

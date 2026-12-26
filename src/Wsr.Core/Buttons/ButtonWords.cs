@@ -103,7 +103,8 @@ public static class ButtonWords
     // public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)  // 261226-110601 CLA
     public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts, IEnumerable<(string Id, string Name)>? scripts = null)  // 261226-110601 CLA
     {
-        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
+        // const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";  // 261226-174142 CLA
+        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Braking points", app = "This app";  // 261226-174142 CLA
         return
         [
             new(new(CommandKind.Talk), engineer, "Talk to the engineer"),
@@ -134,6 +135,7 @@ public static class ButtonWords
             new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
             new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),
             new(new(CommandKind.SaveClip), app, "Save a clip of the last seconds"),
+            new(new(CommandKind.StartStream), app, "Start my stream"),
             // new(new(CommandKind.SaveEvidence), app, "Save the last minute"),  // 261226-110601 CLA
             new(new(CommandKind.SaveEvidence), app, "Save the last minute for a report"),  // 261226-110601 CLA
             new(new(CommandKind.StartRecording), app, "Start recording"),

@@ -32,6 +32,7 @@ public sealed partial class BackupDesk
         Change(book => (book.LastTry, book.IsOpen) = (Now, true));
         var shelf = Shelf();
         await TidyUpAsync(() => shelf.TidyAsync(PcName, stop)).ConfigureAwait(false);
+        await TidyUpAsync(() => TakeOutAsync(shelf, stop)).ConfigureAwait(false);
         await TidyUpAsync(() => DropUnwantedAsync(shelf, stop)).ConfigureAwait(false);
         // What he has thrown away there has to go there once more.
         var there = await shelf.ListAsync(stop).ConfigureAwait(false);
@@ -85,6 +86,17 @@ public sealed partial class BackupDesk
         catch (BackupException error)
         {
             Log.Error("deleting an old backup", error);
+        }
+    }
+
+    private async Task TakeOutAsync(IBackupShelf shelf, CancellationToken stop)
+    {
+        string[] names;
+        lock (_gate) names = [.. _book.Out];
+        foreach (var name in names)
+        {
+            await shelf.TakeOutAsync(PcName, name, stop).ConfigureAwait(false);
+            Note(book => book.Out.Remove(name), stop);
         }
     }
 

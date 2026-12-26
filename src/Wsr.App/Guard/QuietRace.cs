@@ -13,7 +13,9 @@ using Wsr.Core.Util;
 namespace Wsr.App.Guard;
 
 /// <summary>What must be put back even after a crash. Written before the change.</summary>
-internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null);
+/// <param name="Bell">Where "Do not disturb" stood.</param>
+// internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null);  // 261226-174142 CLA
+internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null, string? Bell = null);  // 261226-174142 CLA
 
 /// <summary>A window of another program that was moved away or hidden, and where it was.</summary>
 /// <param name="Process">The one Windows names for this window: it may give the number of a window to another one later.</param>
@@ -32,17 +34,26 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 {
     private static QuietRace? _instance;
     private readonly string _changesFile = Path.Combine(folder, "quiet.json");
+    /// <summary>Holds the version of Windows that did not do what it was asked for. The next one is asked again.</summary>
+    private readonly string _refusedFile = Path.Combine(folder, "quiet-refused.txt");
+    /// <summary>Seconds in which a window that has opened counts as new.</summary>
+    private const double New = 5;
+    private readonly Dictionary<nint, double> _opened = [];
     private readonly List<MovedWindow> _moved = [];
     private readonly List<Interruption> _list = [];
     /// <summary>Programs that came with what a button has started while this game runs.</summary>
     private readonly HashSet<string> _welcome = new(StringComparer.OrdinalIgnoreCase);
     private ShieldSettings _settings = new() { On = false };
-    private nint _frontHook, _desktopHook, _showHook;
+    // private nint _frontHook, _desktopHook, _showHook;  // 261226-174142 CLA
+    private nint _frontHook, _desktopHook, _showHook, _cloakHook;  // 261226-174142 CLA
     private nint _game, _gameProcess;
     private uint _gameId;
     private double _gameInFrontUntil;
     /// <summary>Windows' own value while ours is in force.</summary>
     private uint? _focusTimeout;
+    /// <summary>Where "Do not disturb" stood before we switched it on.</summary>
+    private string? _bell;
+    private int _bellTries;
     private bool _paused;
 
     public string Name => "Quiet while racing";
@@ -64,6 +75,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     }
 
     public IReadOnlyList<Interruption> Interruptions => _list;
+    public bool WindowsRefuses { get; private set; }
 
     public ServiceState State => !_settings.On ? ServiceState.Off
         : _paused ? new ServiceState(Health.Off, "Paused until the game is started again")
@@ -72,7 +84,13 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 
     public void Apply(AppSettings settings)
     {
+        var wasQuiet = _settings.DoNotDisturb;
         _settings = settings.Copy().Shield;
+        if (_game != 0 && _settings.On && wasQuiet != _settings.DoNotDisturb)
+        {
+            if (_settings.DoNotDisturb) MuteWindows();
+            else UnmuteWindows();
+        }
         if (_settings.On == (_frontHook != 0)) return;
         if (_settings.On) Start();
         else Stop();
@@ -84,8 +102,15 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         post(() =>
         {
             _paused = command.Kind == CommandKind.ProtectionOff;
-            if (_paused) PutBack();
-            else Look(User32.GetForegroundWindow());
+            // if (_paused) PutBack();  // 261226-174142 CLA
+            if (_paused)  // 261226-174142 CLA
+            {
+                PutBack();
+                return;
+            }
+            if (_game != 0 && _settings.DoNotDisturb) MuteWindows();
+            // else Look(User32.GetForegroundWindow());  // 261226-174142 CLA
+            Look(User32.GetForegroundWindow());  // 261226-174142 CLA
         });
         return true;
     }
@@ -123,7 +148,8 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         {
             if (item != 0 || child != 0 || _instance is not { } guard) return;
             if (what == User32.EVENT_SYSTEM_DESKTOPSWITCH) guard.SecurityQuestion();
-            else guard.Look(window, appeared: what == User32.EVENT_OBJECT_SHOW);
+            // else guard.Look(window, appeared: what == User32.EVENT_OBJECT_SHOW);  // 261226-174142 CLA
+            else guard.Look(window, appeared: what is User32.EVENT_OBJECT_SHOW or User32.EVENT_OBJECT_UNCLOAKED);  // 261226-174142 CLA
         }
         catch (Exception error)
         {
@@ -163,9 +189,19 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         var front = !appeared;
         var wasInFront = _gameInFrontUntil > Now;
         if (front && double.IsPositiveInfinity(_gameInFrontUntil)) _gameInFrontUntil = Now + 2;
-        if (!wasInFront || !User32.IsWindowVisible(window)) return;
+        // if (!wasInFront || !User32.IsWindowVisible(window)) return;  // 261226-174142 CLA
+        if (!User32.IsWindowVisible(window) || User32.IsCloaked(window)) return;  // 261226-174142 CLA
+        if (appeared) NoteOpened(window);
+        if (!wasInFront) return;
         var stranger = Describe(window, process, program, path, front);
         Act(window, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
+    }
+
+    private void NoteOpened(nint window)
+    {
+        const int most = 200;
+        if (_opened.Count >= most) foreach (var (old, at) in _opened.ToArray()) if (Now - at > New) _opened.Remove(old);
+        _opened[window] = Now;
     }
 
     /// <summary>The window of a store app belongs to a helper of Windows. The app itself has the window inside it.</summary>
@@ -188,13 +224,18 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         _gameProcess = Programs.Watch(process);
         _paused = false;
         if (_showHook == 0) _showHook = Hook(User32.EVENT_OBJECT_SHOW);
+        // Store apps and the notifications of Windows are there all the time, and only uncovered.
+        if (_cloakHook == 0) _cloakHook = Hook(User32.EVENT_OBJECT_UNCLOAKED);
         if (_settings.LockFocus) LengthenFocusTimeout();
+        if (_settings.DoNotDisturb) MuteWindows();
     }
 
     /// <summary>The game has closed or the guard is switched off: everything goes back to where it was.</summary>
     private void LeaveGame()
     {
         Unhook(ref _showHook);
+        Unhook(ref _cloakHook);
+        _opened.Clear();
         Programs.Release(_gameProcess);
         (_game, _gameProcess, _gameId) = (0, 0, 0);
         _welcome.Clear();
@@ -211,14 +252,20 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const int extendedStyle = -20;
         var style = (uint)User32.GetWindowLongPtr(window, extendedStyle);
-        var overlay = (style & User32.WS_EX_TRANSPARENT) != 0 || (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);
+        // var overlay = (style & User32.WS_EX_TRANSPARENT) != 0 || (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);  // 261226-174142 CLA
+        var overlay = (style & User32.WS_EX_TRANSPARENT) != 0;  // 261226-174142 CLA
+        var passive = (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);
         User32.GetWindowRect(window, out var place);
-        var screen = Screens.All().Find(candidate => candidate.Handle == GameScreen());
+        var (screens, own) = (Screens.All(), GameScreen());
+        // var screen = Screens.All().Find(candidate => candidate.Handle == GameScreen());  // 261226-174142 CLA
+        var screen = screens.Find(candidate => candidate.Handle == own);  // 261226-174142 CLA
         var box = Box.FromEdges(place.Left, place.Top, place.Right, place.Bottom);
         var over = screen is null ? 0 : screen.Area.Intersect(box).Area;
         var text = stackalloc char[128];
         var length = User32.GetClassName(window, text, 128);
-        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program));
+        // return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program));  // 261226-174142 CLA
+        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(), WasAskedFor(process, program),  // 261226-174142 CLA
+            Elsewhere: screens.Exists(other => other.Handle != own && other.Area.Intersect(box).Area > 0), IsNew: _opened.TryGetValue(window, out var opened) && Now - opened < New, Passive: passive);
     }
 
     /// <summary>
@@ -245,6 +292,14 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const int hide = 0;
         if (decision == QuietDecision.Nothing) return;
+        if (decision.Action == QuietAction.SendOff)
+        {
+            const int outOfSight = -32000;
+            const uint asItIs = User32.SWP_NOSIZE | User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | 0x4000;
+            var isGone = User32.SetWindowPos(window, 0, outOfSight, outOfSight, 0, 0, asItIs);
+            Note(InterruptionAdvice.Notifications, "", isGone ? InterruptionResult.Hidden : InterruptionResult.Refused);
+            return;
+        }
         var result = InterruptionResult.FocusReturned;
         User32.GetWindowRect(window, out var place);
         var box = Box.FromEdges(place.Left, place.Top, place.Right, place.Bottom);
@@ -312,7 +367,8 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 
     // ---- what has to be put back ----
 
-    private bool HasChanges => _focusTimeout is not null || _moved.Count > 0;
+    // private bool HasChanges => _focusTimeout is not null || _moved.Count > 0;  // 261226-174142 CLA
+    private bool HasChanges => _focusTimeout is not null || _bell is not null || _moved.Count > 0;  // 261226-174142 CLA
 
     private void PutBack()
     {
@@ -326,7 +382,45 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         }
         _moved.Clear();
         if (_focusTimeout is { } timeout && SetFocusTimeout(timeout)) _focusTimeout = null;
+        UnmuteWindows();
         Remember();
+    }
+
+    // ---- the bell of Windows ----
+
+    private void MuteWindows()
+    {
+        if (_bell is not null) return;
+        WindowsRefuses = SafeFile.Read(_refusedFile, static bytes => System.Text.Encoding.UTF8.GetString(bytes)) == Environment.OSVersion.VersionString;
+        if (WindowsRefuses) return;
+        // It is quiet already, his own way: nothing to do, and nothing to put back.
+        if (DoNotDisturb.Now() is not { } before || before != DoNotDisturb.Off) return;
+        (_bell, _bellTries) = (before, 0);
+        if (!Remember())
+        {
+            _bell = null;
+            return;
+        }
+        if (DoNotDisturb.Set(DoNotDisturb.On))
+        {
+            Log.Info("quiet while racing: Windows does not disturb");
+            return;
+        }
+        // Notifications are sent out of sight all the same, see QuietAction.SendOff.
+        Log.Warn("quiet while racing: this Windows does not let us switch on \"Do not disturb\"");
+        WindowsRefuses = true;
+        UnmuteWindows();
+        Remember();
+        SafeFile.Write(_refusedFile, System.Text.Encoding.UTF8.GetBytes(Environment.OSVersion.VersionString), keepOld: false);
+    }
+
+    /// <summary>As it stood before, unless he has thrown it himself meanwhile.</summary>
+    private void UnmuteWindows()
+    {
+        const int mostTries = 3;
+        if (_bell is not { } before) return;
+        var now = DoNotDisturb.Now();
+        if ((now is not null && now != DoNotDisturb.On) || (now is not null && DoNotDisturb.Set(before)) || ++_bellTries >= mostTries) _bell = null;
     }
 
     /// <summary>For the case that this app falls over. False when the disk refuses.</summary>
@@ -334,7 +428,8 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         try
         {
-            if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved), QuietJson.Default.QuietChanges), keepOld: false);
+            // if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved), QuietJson.Default.QuietChanges), keepOld: false);  // 261226-174142 CLA
+            if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved, _bell), QuietJson.Default.QuietChanges), keepOld: false);  // 261226-174142 CLA
             else File.Delete(_changesFile);
             return true;
         }
@@ -349,7 +444,8 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private void TakeOver()
     {
         if (SafeFile.Read(_changesFile, bytes => JsonSerializer.Deserialize(bytes, QuietJson.Default.QuietChanges)) is not { } left) return;
-        _focusTimeout = left.FocusTimeout;
+        // _focusTimeout = left.FocusTimeout;  // 261226-174142 CLA
+        (_focusTimeout, _bell) = (left.FocusTimeout, left.Bell);  // 261226-174142 CLA
         _moved.AddRange(left.Moved ?? []);
         if (!Programs.Runs(_settings.Games)) PutBack();
     }

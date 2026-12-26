@@ -7,6 +7,7 @@ using Wsr.App.Windows;
 using Wsr.App.Workshop;
 using Wsr.Core.Backup;
 using Wsr.Core.Buttons;
+using Wsr.Core.Chat;
 using Wsr.Core.Clips;
 using Wsr.Core.Demo;
 using Wsr.Core.Doctor;
@@ -187,6 +188,16 @@ internal sealed class Parts : IDisposable
             },
             Changed = static () => MainWindow.Current?.Refresh(),
         });
+        var stream = new StreamDesk(new StreamSurroundings
+        {
+            Settings = () => app.Settings.Stream, FindObs = StreamService.FindObs, ObsRuns = static () => Native.Programs.Runs(["obs64"]), StartObs = StreamService.StartObs, Web = _web, Secrets = secrets,
+            First = () => scripts.NamesFor(ScriptWhen.StreamStarts), StartFirst = () => scripts.Happened(ScriptWhen.StreamStarts), Cover = () => app.Post(() =>
+            {
+                if (app.Settings.Stream.GarageCover) return;
+                app.Settings.Stream.GarageCover = true;
+                app.Save();
+            }), Tell = text => Loop.Post(() => Overlays.Context.Notice = new Notice(text, Overlays.Context.Race.Now)), Changed = () => app.Post(static () => MainWindow.Current?.Refresh()),
+        });
         var incidents = new IncidentWatch(() => app.Settings.Clip is { On: true, Incidents: true }, () => app.Do(new AppCommand(CommandKind.SaveClip, "incident")));
         Loop.Watch(incidents.Follow);
         var slow = new SlowWorker();
@@ -202,7 +213,7 @@ internal sealed class Parts : IDisposable
             engineer.Read(words);
         // }), updates];  // 261226-110601 CLA
         // removed  261226-110601 CLA
-        }), Backup, new ScriptService(scripts, () => updates.GameRuns), Clip, updates];
+        }), Backup, new ScriptService(scripts, () => updates.GameRuns), Clip, new StreamService(stream), updates];
 
         // What the settings pages ask for.
         app.Offer(cars);
@@ -233,12 +244,13 @@ internal sealed class Parts : IDisposable
         app.Offer<IBackupDesk>(backup);
         app.Offer<IScriptDesk>(scripts);
         app.Offer<IClipDesk>(Clip);
+        app.Offer<IStreamDesk>(stream);
         app.Offer<IOldTelemetry>(learning);
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
             // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-110601 CLA
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-174142 CLA
             // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
             new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
         ];

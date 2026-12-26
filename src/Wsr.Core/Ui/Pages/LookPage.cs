@@ -26,6 +26,7 @@ public sealed class LookPage : Page
     private List<(string, string)>? _fonts;
 
     public override string Title => "Look";
+    public override string Family => "Overlays";
     public override int Icon => Shapes.Drop;
 
     public override void Draw(Ui ui, IAppModel app)

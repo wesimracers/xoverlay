@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Shops;
@@ -56,8 +57,8 @@ public sealed record SetupName
     }
 
     /// <summary>
-    /// The short name of the driver's own way: E_261215_F66_PARTLY_CLOUD_H56_S7. Kind, W for wet, the Tuesday of the race week,
-    /// the weather when it is known, and behind that what sets it apart from others. Null when it is not known what it is for.
+    /// The short name of the driver's own way: R_261222_F67_MOSTLY_CLOUDY_H71_W10. Kind, W for wet, the Tuesday of the race week, and the weather when it is known. Nothing behind that: he wants one setup of
+    /// every kind, not R1, R2 and a safe one beside each other. Null when it is not known what it is for.
     /// </summary>
     public string? Short(DateOnly week)
     {
@@ -65,14 +66,20 @@ public sealed record SetupName
         // With a full tank or a number of litres it is for a long race.
         var letter = Kind == SetupKind.Race && (FullTank || Litres > 0) ? 'E' : Kind.ToString()[0];
         var weather = Weather is { } known ? $"_F{known.AirF}_{known.Sky}_H{known.Humidity}_{known.Wind}{known.WindMph}" : "";
-        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Number > 1 ? $"_{Number}" : "")}{(Fixed ? "_FIXED" : "")}{(Bop ? "_BOP" : "")}{(OneLap ? "_1LAP" : "")}{(Fast ? "_FAST" : "")}{(Safe ? "_SAFE" : "")}";
+        // return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Number > 1 ? $"_{Number}" : "")}{(Fixed ? "_FIXED" : "")}{(Bop ? "_BOP" : "")}{(OneLap ? "_1LAP" : "")}{(Fast ? "_FAST" : "")}{(Safe ? "_SAFE" : "")}";  // 261226-174142 CLA
+        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}";  // 261226-174142 CLA
     }
+
+    /// <summary>R, RW, E, EW, Q and QW alone are what he calls his own setups when what comes from a shop gets a short name.</summary>
+    /// <param name="stem">Without its ending.</param>
+    public static bool IsHisOwn(string stem) => stem.ToUpperInvariant() is "R" or "RW" or "E" or "EW" or "Q" or "QW";
 }
 
 /// <param name="AirF">Degrees Fahrenheit, as the names have it.</param>
 /// <param name="Sky">"PARTLY_CLOUD".</param>
 /// <param name="Wind">Where it comes from, "NNE".</param>
-public sealed record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)
+// public sealed record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)  // 261226-174142 CLA
+public sealed partial record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)  // 261226-174142 CLA
 {
     private static readonly string[] Skies = ["clear", "mostly_clear", "partly_cloud", "partly_cloudy", "mostly_cloudy", "cloudy", "overcast", "heavy_overcast", "fog"];
     private static readonly string[] Winds = ["n", "nne", "ne", "ene", "e", "ese", "se", "sse", "s", "ssw", "sw", "wsw", "w", "wnw", "nw", "nnw"];
@@ -89,6 +96,45 @@ public sealed record SetupWeather(int AirF, string Sky, int Humidity, string Win
                 return new SetupWeather(air, (name == "partly_cloudy" ? "partly_cloud" : name).ToUpperInvariant(), humidity, wind.ToUpperInvariant(), speed);
         }
         return null;
+    }
+
+    [GeneratedRegex(@"(-?\d+(?:[.,]\d+)?)\s*°?\s*(C|F|%|mph|km/h|kph|m/s)(?![A-Za-z])", RegexOptions.IgnoreCase)]
+    private static partial Regex Amounts();
+
+    /// <summary>
+    /// What VRS writes into the notes of a setup below "VRS CONDITIONS": lines like "Air Temperature: 19.44 °C | 67.00 °F" and "Humidity | Clouds: 69 % | MOSTLY_CLOUDY". Null when one of the five things is missing.
+    /// </summary>
+    internal static SetupWeather? InNotes(string notes)
+    {
+        const int most = 16;
+        var lines = notes.Split('\n', StringSplitOptions.TrimEntries);
+        var from = Array.FindIndex(lines, static line => line.Replace("\u00ae", "", StringComparison.Ordinal).Equals("VRS CONDITIONS", StringComparison.OrdinalIgnoreCase));
+        if (from < 0) return null;
+        var (air, humidity, speed, sky, wind) = (float.NaN, float.NaN, float.NaN, "", "");
+        foreach (var line in lines.Skip(from + 1).Take(most))
+        {
+            if (line.IndexOfAny([':', '=']) is not (> 0 and var at)) continue;
+            var (label, value) = (line[..at].ToUpperInvariant(), line[(at + 1)..].Trim());
+            if (label.StartsWith("AIR", StringComparison.Ordinal) && Amount(value.Split('/')[0], "F", "C") is var (degrees, scale) && scale.Length > 0) air = scale == "C" ? (degrees * 1.8f) + 32 : degrees;
+            if (label.Contains("HUMIDITY", StringComparison.Ordinal) && Amount(value, "%") is ({ } share, "%")) humidity = share;
+            if (label.Contains("CLOUD", StringComparison.Ordinal) || label.StartsWith("SKY", StringComparison.Ordinal)) sky = value.Split('|')[^1].Trim();
+            if (!label.StartsWith("WIND", StringComparison.Ordinal)) continue;
+            if (Amount(value, "MPH", "KM/H", "KPH", "M/S") is var (fast, unit) && unit.Length > 0) speed = fast * unit switch { "MPH" => 1, "M/S" => 2.2369363f, _ => 0.6213712f };
+            if (Bearing(Amounts().Replace(value, "").Trim(' ', ',', '-', '/', '|')) is { Length: > 0 } name) wind = name;
+        }
+        return float.IsNaN(air + humidity + speed) ? null : Of(air, sky, humidity, wind, speed);
+
+        // In the first of these units that is there.
+        static (float Number, string Unit) Amount(string text, params string[] units)
+        {
+            foreach (var unit in units)
+                foreach (Match found in Amounts().Matches(text))
+                    if (found.Groups[2].Value.Equals(unit, StringComparison.OrdinalIgnoreCase)) return (float.Parse(found.Groups[1].Value.Replace(',', '.')), unit);
+            return (float.NaN, "");
+        }
+
+        // "NNW", or 337.5°.
+        static string Bearing(string text) => float.TryParse(text.TrimEnd('°', ' ').Replace(',', '.'), out var degrees) ? degrees is >= 0 and <= 360 ? Winds[(int)MathF.Round(degrees / 22.5f) % Winds.Length] : "" : Winds.Contains(text.ToLowerInvariant()) ? text : "";
     }
 
     /// <summary>What another program tells, checked: it becomes part of a file name.</summary>

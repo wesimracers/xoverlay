@@ -5,7 +5,7 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
 - [Overlays](#overlays)
-- [Target lap](#target-lap)
+- [A lap to compare with](#a-lap-to-compare-with)
 - [The engineer](#the-engineer)
 - [Setups](#setups)
 - [Buttons](#buttons)
@@ -61,7 +61,7 @@ Installed, it starts with Windows and sleeps until a game runs; *General* switch
 
 **Standings** is the same table in the car and out of it: your class with the first places and the cars around you, and below it the first cars of every other class under a heading of their own. How many rows each part has is your choice. In a race the table stands still: when your own car crosses the start/finish line, places, GAP and INT of all cars are measured in that one moment, and nothing moves until you come there again. LAST, tyres, PIT and the like come as they happen. While you stand in the pits or watch, the first car of your class sets the beat. If you would rather see it move all the time, choose *All the time* on the page *Race*.
 
-Green and red look the same to you? *Look* has a five-second check and a second set of colours.
+Green and red look the same to you? *Overlays*, *Look* has a five-second check and a second set of colours.
 
 ## Overlays
 
@@ -87,7 +87,7 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | Dashboard | RPM, Inputs and Delta in one piece, to place and to size at once |
-| RPM | When to shift, from the corner of your eye |
+| RPM | When to shift, from the corner of your eye. Close to the limit all of it is red, over the limit it flashes |
 | Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, so it is the one on which you came out of the pits, or you drove it before the app was there |
 | Inputs | Your pedals and your steering wheel as lines, beside your best lap or a lap file, with gear, speed and the wheel itself |
 | Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
@@ -107,19 +107,19 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 
-## Target lap
+## A lap to compare with
 
-Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
+*Overlays*, *Inputs*, *Compare with*: your best lap of this session, your optimum of this session (your best sectors in one lap), your best lap here from any evening, or a lap file, for example one of VRS. With a file you choose right below which one; *Always the fastest lap* needs no choice. *Dashboard* shows the same lap, because its middle is *Inputs*.
 
-The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
+There is nothing to set up for files. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders that belong to this car on this track. It goes by what stands in the file, because folders and names are often wrong. *Add a file* takes one from somewhere else.
 
-**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
+**What you see:** the overlay has a line for "now". Left of it are your own throttle (green), brake (red) and steering wheel (white, up is left) as thick lines, and beside them, thinner, what the other lap did at the same places. On the right its next three seconds run towards you: when the red reaches the line, that lap brakes. The number beside a braking point is the gear for the corner. You choose which lines you want, of yourself and of the other lap, how thick they are and how many seconds you see. There is no steering wheel in a lap file. The app learns from your own driving how far your wheel is turned when the car turns like that, and draws its line there.
 
-**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your own throttle (green), brake (red) and steering wheel (white, up is left) as thick lines, and beside them, thinner, what the other lap did at the same places. On the right its next three seconds run towards you: when the red reaches the line, that lap brakes. The number beside a braking point is the gear for the corner.
+**Where your time is:** after three clean laps the same page shows, further down, which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
 
-On the page *Overlays*, *Inputs*, you choose which lines you want, of yourself and of the other lap, and which lap that is: the one you drive against, your best lap, the lap file for this car and track, or both. You also set how thick the lines are and how many seconds you see. There is no steering wheel in a lap file. The app learns from your own driving how far your wheel is turned when the car turns like that, and draws its line there.
+**Your own names for corners:** open a corner there and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
 
-**To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
+**To hear it:** *Ticks before the braking point*, further down on the same page: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the other lap's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
 
 **The engineer** knows the lap too. In practice he tells you on the straight when one corner clearly costs you time, with the reason: "Three tenths in turn five. The target brakes ten metres later." Ask him where you are losing time, how the target takes a corner, or how you compare.
 
@@ -169,7 +169,7 @@ Good things to try:
 - "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.
-- *Mark this moment*: it stands under *After the race*, with the time at which iRacing's replay shows it. OBS and Twitch can mark it too (page *Chat*).
+- *Mark this moment*: it stands under *Race*, *After*, with the time at which iRacing's replay shows it. OBS and Twitch can mark it too (page *Chat*).
 
 **In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm* or say yes, the app sets it, and he says "set" only when the game shows it. Without a button for that he just tells you the numbers. If you come in with too little for the flag, he says so on your way to the pits and once more in the lane. The game's own Auto Fuel can put its amount back after you have confirmed; he tells you when it does. Switch it off if his number shall count.
 
@@ -211,7 +211,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where the setup on your car comes from; for older ones one answer counts for a whole folder. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is, and what you could turn on it you hear in the voice of Windows.
 
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. *Without notes* leaves out what the shop has written into the notes of an iRacing setup; your download keeps them. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. *Without notes* leaves out what the shop has written into the notes of an iRacing setup; your download keeps them. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `R_261222_F67_MOSTLY_CLOUDY_H71_W10`: race, week of 22 December, made for 67 °F, mostly cloudy, 71 % humidity and wind from the west with 10 mph. The weather stands there when the shop writes it into the notes, as VRS does. There is one of each kind (R, RW, E, EW, Q, QW) for a week: the usual one rather than the safe one, and the newer number. The others stay in your downloads. Files that are called only R, RW, E, EW, Q or QW are yours: they are never compared, renamed or replaced. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
 
 **On the grid** the engineer and the overlay *Now* tell you when the qualifying setup is still on the car, the one for a wet track in the dry, or one from before an update that has changed this car. They know that only from the name of the file, so they are silent when the name does not say it (a week like `261215` or a season like `26S4` is enough), or when you have changed the setup since.
 
@@ -231,17 +231,17 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Before and after a race
 
-**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. Le Mans Ultimate and rFactor 2 say how long a race is only when it has begun, so there the plans come at the green flag. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
+**Before the race** (*Race*, *Before*) says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. Le Mans Ultimate and rFactor 2 say how long a race is only when it has begun, so there the plans come at the green flag. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
 
-**After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
+**After the race** (*Race*, *After*) shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 
-**A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
+**A summary of every session** of more than ten laps stands under *Race*, *All races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
 
 **One small file for every race** lies in the folder `races_summary`, named by the number that iRacing gives the race. In it the engineer writes at most 200 words for the next time here, one to three things to do, how the car was and what the weather did. Beside them stand the numbers: result, pace, fuel, stops, and your incidents turn by turn. What happens just before a turn or just after it counts for that turn. Where turn follows turn, the border is where you brake or lift for the next one. Before the next race on that track the engineer knows these files.
 
-**Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
+**Ask about any race**, also weeks later: type your question under *Race*, *All races* or *After*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
-**Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
+**All races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
 **The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
 
@@ -251,9 +251,11 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Quiet while racing
 
-Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
+While a game is in front nothing opens by itself, on none of your monitors: windows, dialogs and notifications of other programs and of Windows are hidden and come back when you stop. What stood on another monitor before stays there, and what you open yourself, with the mouse, a key or a button of your wheel, is welcome. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed. *On every monitor* off means: only what lies over the game.
 
-Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
+**Windows' own "Do not disturb"** is switched on when a game starts, and stands as you had it when the game has ended, also after a crash. Microsoft describes no way for a program to do that. Where Windows does not take it, the page says so, and notifications are hidden all the same. You find them afterwards with the Windows key and N.
+
+Two things stay. Questions of Windows about security, passwords and administrator rights are never touched; when one about administrator rights has come during a race, the list says so and what usually causes it. And a program that runs with administrator rights cannot be hidden by one that does not.
 
 ## Clip of the last seconds
 
@@ -271,6 +273,7 @@ You had OBS only for this? Then you do not need it any more.
 
 Everything comes from your own PC, nothing goes to the internet.
 
+- **Start your stream with one press:** *Start my stream*, here or on a button of your wheel. The garage cover goes on, then come the programs that you have set to *When I start my stream* on the page *Scripts* (Streamfog, your camera), and a few seconds later OBS, which goes live with the profile and the scene it had the last time. So camera, places and overlays are as you have set them up there. When OBS is open already the app asks it to go live; for that its WebSocket server has to be on (page *Chat*, marks in your stream).
 - **Overlays for OBS:** own pictures with own columns, transparent. *Keep my strategy secret* removes fuel, stops and plans, because rivals may be watching.
 - **Garage cover:** hides your setup from viewers while the garage is open, and whenever the app is not sure.
 - **Pit wall:** several overlays on a phone or tablet. Scan the code. It can only look.
@@ -289,7 +292,7 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 ## Backup
 
-A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. Only its sign-ins lie locked together with those of all others, and leave with the old packages. *Add a folder* and *Add a file* take along whatever else you would miss.
+A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. That goes into the folder `quarantine` beside your backups for 30 days and is deleted then. Whoever puts the program back on the list before that has it all again. Only its sign-ins lie locked together with those of all others, and leave with the old packages. *Add a folder* and *Add a file* take along whatever else you would miss.
 
 **Where it goes**
 
@@ -306,7 +309,7 @@ When something looks much smaller than the last time, or has lost its sign-ins, 
 
 ## Scripts and links
 
-The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day while nobody plays. They run one after the other, in the order of the list, and the page shows what each one said.
+The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day or once a week while nobody plays. *Once a week* means the first day on which you use the PC, from the day on that you choose. Once it has ended well it rests until the next week; after a failure it tries again on the next day, three times at most. They run one after the other, in the order of the list, and the page shows what each one said.
 
 - *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
 - Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.

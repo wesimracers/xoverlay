@@ -45,6 +45,8 @@ public sealed class BackupBook
     public List<string> Off { get; set; } = [];
     /// <summary>Names of programs whose packages he wants to have deleted. Each stands here until that is done.</summary>
     public List<string> Drop { get; set; } = [];
+    /// <summary>Programs that are on the list again, and whose packages have to come out of the quarantine.</summary>
+    public List<string> Out { get; set; } = [];
     /// <summary>What large thing goes along: "iracing/laps".</summary>
     public List<string> Also { get; set; } = [];
     public List<OwnBackupFolder> Own { get; set; } = [];
