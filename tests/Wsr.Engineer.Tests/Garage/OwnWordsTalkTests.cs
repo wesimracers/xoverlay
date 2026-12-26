@@ -2,7 +2,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
-using Wsr.Engineer.Talk;
 using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests.GarageTests;
@@ -38,30 +37,29 @@ public sealed class OwnWordsTalkTests
     private static string Heard(GarageStage stage, int from)
     {
         stage.Live(14);
-        stage.Until(() => stage.Line.State == LineState.Silent, 20);
         return string.Join(' ', stage.Line.Heard.Skip(from).Select(heard => heard.Text));
     }
 
     [Theory]
     [InlineData("en", "The car felt sleepy.", "What do you mean by sleepy: the front slides, the rear slides, or something else?", "No grip at all, all four.",
-        "Got it. Sleepy means no grip, front and rear.", "It's sleepy again on exit.", "Sleepy, so no grip, front and rear, on the exit.")]
+        "Got it. Sleepy means no grip, front and rear. How long do you have for testing?", "It's sleepy again on exit.", "Sleepy, so no grip, front and rear, on the exit. How long do you have for testing?")]
     [InlineData("pt-BR", "Ficou boba.", "O que você quer dizer com boba: sai de frente, sai de traseira ou outra coisa?", "Sem aderência nenhuma, nas quatro.",
-        "Entendi. Boba quer dizer falta de aderência na frente e atrás.", "O carro tá meio bobo na saída.", "Boba, ou seja, falta de aderência na frente e atrás, na retomada.")]
+        "Entendi. Boba quer dizer falta de aderência na frente e atrás. Quanto tempo você tem pra testar?", "O carro tá meio bobo na saída.", "Boba, ou seja, falta de aderência na frente e atrás, na retomada. Quanto tempo você tem pra testar?")]
     [InlineData("pt-PT", "O carro está sonolento.", "O que queres dizer com sonolento: a frente escorrega, a traseira escorrega ou outra coisa?", "Não agarra, nem à frente nem atrás.",
-        "Percebido. Sonolento quer dizer falta de aderência na frente e atrás.", "Está sonolento na entrada.", "Sonolento, ou seja, falta de aderência na frente e atrás, na entrada.")]
+        "Percebido. Sonolento quer dizer falta de aderência na frente e atrás. Quanto tempo tens para testar?", "Está sonolento na entrada.", "Sonolento, ou seja, falta de aderência na frente e atrás, na entrada. Quanto tempo tens para testar?")]
     [InlineData("es-ES", "Está nerviosa.", "¿Qué quieres decir con nerviosa: se va de morro, se va de atrás u otra cosa?", "No tiene agarre, ni delante ni detrás.",
-        "Entendido. Nerviosa quiere decir falta de agarre en las cuatro.", "El coche está muy nervioso.", "Nerviosa, o sea, falta de agarre en las cuatro.")]
+        "Entendido. Nerviosa quiere decir falta de agarre en las cuatro. ¿Cuánto tiempo tienes para probar?", "El coche está muy nervioso.", "Nerviosa, o sea, falta de agarre en las cuatro. ¿Cuánto tiempo tienes para probar?")]
     [InlineData("es-419", "El auto quedó flojo.", "¿Qué quieres decir con flojo: se va de trompa, se va de cola u otra cosa?", "Sin agarre en las cuatro ruedas.",
-        "Entendido. Flojo quiere decir falta de agarre en las cuatro.", "Está flojo a la salida.", "Flojo, o sea, falta de agarre en las cuatro, a la salida.")]
+        "Entendido. Flojo quiere decir falta de agarre en las cuatro. ¿Cuánto tiempo tienes para probar?", "Está flojo a la salida.", "Flojo, o sea, falta de agarre en las cuatro, a la salida. ¿Cuánto tiempo tienes para probar?")]
     public void He_asks_once_what_a_word_means_and_knows_it_on_the_next_evening(string language, string said, string question, string answer, string learned, string later, string used)
     {
         var stage = Garage(language);
         Assert.Equal(question, Tell(stage, said));
-        Assert.StartsWith(learned, Tell(stage, answer), StringComparison.Ordinal);
+        Assert.Equal(learned, Tell(stage, answer));
         Assert.Equal((Feeling.NoGrip, FeelingPhase.Everywhere), stage.Lab.Words.Single() is var word ? (word.Means, word.Where) : default);
         // On another evening he says it along once, and then no more.
         stage = Garage(language);
-        Assert.StartsWith(used, Tell(stage, later), StringComparison.Ordinal);
+        Assert.Equal(used, Tell(stage, later));
         Assert.DoesNotContain(used.Split(',')[0] + ",", Tell(stage, later), StringComparison.Ordinal);
     }
 
@@ -88,10 +86,10 @@ public sealed class OwnWordsTalkTests
         Tell(stage, "It feels dopey.");
         Assert.True(stage.Desk.TakesButtons);
         Assert.Equal(["The front slides", "The rear slides", "Something else"], stage.Desk.Card.Keys.Select(key => key.Meaning));
-        Assert.Equal("Got it. Dopey means oversteer. Before or after you touch the throttle?", Press(stage, CommandKind.WorseThanBefore));
+        Assert.Equal("Got it. Dopey means oversteer. How long do you have for testing?", Press(stage, CommandKind.WorseThanBefore));
         Tell(stage, "It feels woolly.");
         Assert.Equal("Then tell me in other words what the car does.", Press(stage, CommandKind.SameAsBefore));
-        Assert.StartsWith("Got it. Woolly means understeer, on the way in. Try this: ", Tell(stage, "The front gives up on entry."), StringComparison.Ordinal);
+        Assert.Equal("Got it. Woolly means understeer, on the way in. How long do you have for testing?", Tell(stage, "The front gives up on entry."));
     }
 
     [Fact]
@@ -104,14 +102,15 @@ public sealed class OwnWordsTalkTests
         stage.Live(10);
         Tell(stage, "It feels sleepy.");
         Tell(stage, "The front slides.");
-        Assert.Equal("Got it. Sleepy means oversteer. Before or after you touch the throttle?", Tell(stage, "No, I mean the rear slides."));
-        Assert.StartsWith("Got it. Sleepy means no grip, front and rear. Try this: ", Tell(stage, "No, no grip at all."), StringComparison.Ordinal);
+        Assert.Equal("Got it. Sleepy means oversteer. How long do you have for testing?", Tell(stage, "No, I mean the rear slides."));
+        Assert.Equal("Got it. Sleepy means no grip, front and rear. How long do you have for testing?", Tell(stage, "No, no grip at all."));
         Assert.Equal("Then tell me in other words what the car does.", Tell(stage, "That's wrong."));
-        Assert.StartsWith("Got it. Sleepy means understeer, on the way in.", Tell(stage, "It pushes on entry."), StringComparison.Ordinal);
+        Assert.Equal("Got it. Sleepy means understeer, on the way in. How long do you have for testing?", Tell(stage, "It pushes on entry."));
         Assert.Equal([new OwnWord("sleepy", Feeling.Understeer, FeelingPhase.Entry, 0)], stage.Lab.Words);
         // What he has felt in the last run is noted once, as he means it.
         Assert.Equal([(Feeling.Understeer, FeelingPhase.Entry)], stage.Lab.ForAi().Said.Select(said => (said.Note.Feeling, said.Note.Phase)));
-        Assert.Equal((Feeling.Understeer, FeelingPhase.Entry, TestPhase.Load), stage.Lab.View.Test is { } test ? (test.Complaint, test.Where, test.Phase) : default);
+        Tell(stage, "45 minutes.");
+        Assert.Equal((Feeling.Understeer, FeelingPhase.Entry), stage.Lab.Propose(setups: false, 45, thorough: false, Feeling.Understeer, FeelingPhase.Entry) is { } plan ? (plan.Complaint, plan.Where) : default);
     }
 
     /// <summary>Only two words, but he was asked: the front, the rear or something else.</summary>
@@ -195,7 +194,7 @@ public sealed class OwnWordsTalkTests
         Assert.NotEqual("setup.offer", stage.Said.Last());
     }
 
-    /// <summary>What he proposes rests on what the word meant. Also a long time later, and for a word that he has known for weeks.</summary>
+    /// <summary>The changes that he proposes rest on what the word meant. Also a long time later, and for a word that he has known for weeks.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -209,17 +208,11 @@ public sealed class OwnWordsTalkTests
         }
         Tell(stage, "It feels sleepy.");
         if (!isOld) Tell(stage, "It has no grip.");
+        Tell(stage, "45 minutes.");
         stage.Live(90);
         Assert.Contains("springs", string.Join(' ', stage.Line.Heard.Select(heard => heard.Text)), StringComparison.Ordinal);
-        var now = Tell(stage, "Sleepy means it reacts slowly.");
-        Assert.StartsWith("Got it. Sleepy means slow reactions.", now, StringComparison.Ordinal);
-        Assert.Contains("a quicker front", now + Tell(stage, "What's next?"), StringComparison.Ordinal);
-        Assert.DoesNotContain("springs", now, StringComparison.Ordinal);
-        // A plan for an evening goes with it too.
-        stage = Garage();
-        Tell(stage, "I have 45 minutes and it feels sleepy.");
-        stage.Live(20);
-        Assert.StartsWith("Got it. Sleepy means no grip, front and rear. I'd start with this", Tell(stage, "Sleepy means it has no grip."), StringComparison.Ordinal);
+        Assert.StartsWith("Got it. Sleepy means slow reactions. I'd start with this", Tell(stage, "Sleepy means it reacts slowly."), StringComparison.Ordinal);
+        Assert.DoesNotContain("springs", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
     /// <summary>He hears what is to be changed, and only now notices what the engineer takes his word for. The test is not his any more.</summary>
@@ -244,7 +237,7 @@ public sealed class OwnWordsTalkTests
     /// <summary>He has explained the word, and answers the next question.</summary>
     [Theory]
     [InlineData("I mean, I have ten minutes.", "Before or after you touch the throttle?")]
-    [InlineData("No time, sorry.", "Alright, not now.")]
+    [InlineData("No time, sorry.", "Copy. Tell me when you want to test.")]
     public void An_answer_to_the_next_question_is_no_correction(string answer, string back)
     {
         var stage = Garage();
@@ -435,7 +428,7 @@ public sealed class OwnWordsTalkTests
     public void A_word_that_we_know_means_something_else_only_when_he_says_so()
     {
         var stage = Garage();
-        Assert.StartsWith("Before or after you touch the throttle?", Tell(stage, "The rear is loose."), StringComparison.Ordinal);
+        Assert.StartsWith("Copy, oversteer.", Tell(stage, "The rear is loose."), StringComparison.Ordinal);
         Assert.StartsWith("Got it. Loose means understeer.", Tell(stage, "With loose I mean the front slides."), StringComparison.Ordinal);
         Assert.StartsWith("Loose, so understeer.", Tell(stage, "It's loose."), StringComparison.Ordinal);
     }
