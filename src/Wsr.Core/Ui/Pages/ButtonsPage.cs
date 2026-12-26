@@ -1,6 +1,5 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
-using Wsr.Core.Scripts;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
@@ -53,7 +52,7 @@ public sealed partial class ButtonsPage : Page
     public override void Draw(Ui ui, IAppModel app)
     {
         (_ui, _app, _desk) = (ui, app, app.Service<IButtonDesk>());
-        (_now, _jobs) = (_desk.Now, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name), app.Service<IScriptDesk>().Rows.Select(static row => (row.Entry.Id, row.Entry.Name))));
+        (_now, _jobs) = (_desk.Now, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name)));
         if (Settings.Profiles.Count == 0) Settings.Profiles.Add(new ButtonProfile());
         // The page follows the profile in use, but never away from a line or profile that is being worked on.
         if (_now.Profile != _usedProfile && Line is null && !_profileOpen) (_usedProfile, _shownProfile) = (_now.Profile, "");

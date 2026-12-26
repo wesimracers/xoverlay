@@ -34,7 +34,6 @@ public sealed class AppSettings
     public ChatSettings Chat = new();
     public StreamSettings Stream = new();
     public RecordingSettings Recording = new();
-    public ClipSettings Clip = new();
 
     /// <summary>Variations of the normal layout, see <see cref="LayoutFor"/>.</summary>
     public List<LayoutSettings> Layouts = [];

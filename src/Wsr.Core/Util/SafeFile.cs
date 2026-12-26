@@ -80,9 +80,6 @@ public static class SafeFile
         }
     }
 
-    /// <summary>There was no room on the drive.</summary>
-    public static bool IsFull(Exception error) => (error.HResult & 0xFFFF) is 0x70 or 0x27 or 28;
-
     /// <summary>Tries again for two seconds. A virus scanner, a backup or the app of another Windows user may have the file open just now.</summary>
     public static void Patiently(Action work, int milliseconds = Patience)
     {

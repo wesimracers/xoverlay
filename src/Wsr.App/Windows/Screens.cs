@@ -30,13 +30,6 @@ internal static unsafe class Screens
 
     public static Screen Primary(List<Screen> all) => all.Find(screen => screen.Primary) ?? (all.Count > 0 ? all[0] : new Screen(0, "", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, float.NaN));
 
-    /// <summary>"\\.\DISPLAY1": the number of its socket, as the graphics card knows it. Empty when it is gone.</summary>
-    public static string SocketOf(Screen screen)
-    {
-        var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
-        return User32.GetMonitorInfo(screen.Handle, ref info) ? new string(info.Device) : "";
-    }
-
     [UnmanagedCallersOnly]
     private static int Visit(nint monitor, nint dc, Rect32* area, nint parameter)
     {
