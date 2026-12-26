@@ -731,3 +731,7 @@ es-419 | yes | El ritmo de él es igual al tuyo, y la distancia va creciendo. | 
 es-ES | yes | Empezaste la sesión bajando tiempos y sigues bajando.
 en | no | Ruiz is behind you, and he's coming down on you.
 pt-BR | no | O Ruiz tá atrás e vem baixando a diferença.
+# Quicker through a corner is not quicker on a lap, and the target lap is no car behind him.
+pt-BR | yes | Na 1 a referência freia no mesmo ponto que você e só passa 2 km/h mais rápido, então eu não correria atrás disso.
+en | yes | The target brakes where you do and goes 9 km/h quicker through the middle.
+es-ES | yes | La referencia frena donde tú y pasa 2 km/h más rápido por el medio.

@@ -79,6 +79,12 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
 
     internal IReadOnlyList<TalkScene> Scenes { get; init; } = TalkPaper.Scenes;
 
+    /// <summary>Names of the scenes, for <see cref="Only"/>.</summary>
+    public static IReadOnlyList<string> SceneNames { get; } = [.. TalkPaper.Scenes.Select(static scene => scene.Name)];
+
+    /// <summary>Only the questions of this scene. Empty = all of them.</summary>
+    public string Only { get; init; } = "";
+
     /// <summary>Where the engineer has the sheet of a car from.</summary>
     public ICarLibrary Cars { get; init; } = NoCars.Instance;
 
@@ -104,7 +110,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             Quick = Watched(parts.Quick), Deep = Watched(parts.Deep), Voice = new(new CascadeVoice(paper, "", mouth), "", ""), Mouth = new(mouth, "", ""), Ears = new(paper, "", ""), VoiceName = "", Checker = null,
         };
         List<TalkAnswer> answers = [];
-        foreach (var scene in Scenes)
+        foreach (var scene in Scenes.Where(scene => Only.Length == 0 || scene.Name.Equals(Only, StringComparison.OrdinalIgnoreCase)))
         {
             var own = Own(scene.Language);
             var lab = new SetupLab(NoKnowledge.Instance, Cars, RunAtOnce.Instance);
