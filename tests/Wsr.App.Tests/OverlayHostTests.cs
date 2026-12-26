@@ -69,7 +69,7 @@ public sealed class OverlayHostTests
         public int Pictures;
         public bool IsMoving = true;
 
-        public override OverlaySpec Spec { get; } = new() { Id = "runner", Title = "Runner", Purpose = "", Rate = WithTheGame, FreeSize = (60, 20), OnByDefault = true };
+        public override OverlaySpec Spec { get; } = new() { Id = "runner", Title = "Runner", Purpose = "", Rate = WithTheGame, FreeSize = (60, 20), OnByDefault = true, HoldsWhenBusy = false };
         public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
         public override bool Moves(OverlayContext context, OverlayStyle style) => IsMoving;
         public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Pictures++;
