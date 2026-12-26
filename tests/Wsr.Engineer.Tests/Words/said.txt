@@ -14,6 +14,19 @@ en | The rear steps out when I get back on the throttle | Oversteer Exit
 en | It's a bit loose on corner exit | Oversteer Exit, a little
 en | really loose under braking | Oversteer Braking, a lot
 en | It locks the fronts under braking | LocksFront Everywhere
+en | The front tyres lock under braking. | LocksFront Everywhere
+en | It's slow to change direction. | SlowToReact Everywhere
+en | I lose the rear when I touch the gas. | Oversteer Everywhere
+# As a Portuguese or a Spanish speaker says it in English.
+en | The front wheels block under braking. | LocksFront Everywhere
+en | The rear escape on the exit. | Oversteer Exit
+en | The car is going out of front. | Understeer Everywhere
+en | It goes out of rear on the entry. | Oversteer Entry
+en | The car no turn. | Understeer Everywhere
+pt-BR | Perco a traseira quando acelero. | Oversteer Exit
+pt-PT | Demora a mudar de direção. | SlowToReact Everywhere
+es-ES | Pierdo el morro en medio de la curva. | Understeer Middle
+es-419 | Tarda en cambiar de dirección. | SlowToReact Everywhere
 en | I get wheelspin out of the slow corners | NoTraction Exit
 en | It bottoms out on the straight | Bottoms Straight
 en | The car bounces over the kerbs | Bouncy Kerbs

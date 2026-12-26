@@ -120,7 +120,7 @@ public sealed partial class Director
     }
 
     /// <summary>Questions with one short answer that stands in the data.</summary>
-    private static readonly string[] JustNumbers = ["gap-ahead", "gap-behind", "gap-leader", "gaps", "who-ahead", "who-behind", "who-leads", "position", "lap-now", "laps", "last-lap", "best-lap", "fuel", "energy", "battery", "incidents"];
+    private static readonly string[] JustNumbers = ["gap-ahead", "gap-behind", "gap-leader", "gaps", "who-ahead", "who-behind", "who-leads", "position", "lap-now", "laps", "last-lap", "best-lap", "fuel", "energy", "battery", "incidents", "temperature"];
 
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
@@ -266,7 +266,7 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>Whom he means with "he": the car that was spoken of last, "ahead", "behind" or "leader". Empty when there was none.</summary>
+    /// <summary>Whom he means with "he": the car that was spoken of last, "ahead", "behind" or "leader". Empty when there was none, or more than one.</summary>
     private string Him
     {
         get
@@ -274,7 +274,7 @@ public sealed partial class Director
             if (JustHeard is not { Length: > 0 } heard) return "";
             string[] sides = ["ahead", "behind", "leader"];
             return sides.FirstOrDefault(side => heard.Contains(side, StringComparison.Ordinal))
-                ?? sides.FirstOrDefault(side => _last!.Facts.Any(fact => fact.Path.StartsWith(side + ".", StringComparison.Ordinal))) ?? "";
+                ?? (sides.Where(side => _last!.Facts.Any(fact => fact.Path.StartsWith(side + ".", StringComparison.Ordinal))).ToList() is [var one] ? one : "");
         }
     }
 
@@ -454,7 +454,7 @@ public sealed partial class Director
     /// <summary>What the engineer says about a topic by himself. Of what he must hear nothing is silenced by this.</summary>
     private static string[] KindsAbout(string topic) => topic switch
     {
-        "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
+        "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" or "temperature" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
         "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
     };
 

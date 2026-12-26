@@ -34,6 +34,7 @@ public sealed class SetupTestDriveTests
         public Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase) => null;
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
         public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, Facts);
+        public Contender? Further(Contender change, SetupSheet setup) => Recipes.OnTopOf(change, setup, Facts, isFurther: true);
         public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));
         public void Refuse(Contender change, Feeling complaint) => Refused.Add(change.SettingId);
         public void Check(Feeling answer, FeelingPhase phase, Evidence found) { }
@@ -666,6 +667,7 @@ public sealed class SetupTestDriveTests
         Run(test, 1);
         Press(test, Better);
         Assert.Equal((TestPhase.Choose, "One more", "Good now", "Take it off"), test.View() is { Answers: [var one, var two, var three] } asks ? (asks.Phase, one.Text, two.Text, three.Text) : default);
+        Assert.Equal(("It stays. One more step of it, or is it good now?", true), (test.View().Question, test.View().HasFurther));
         Press(test, Better);
         // It has helped, so first the same goes one step further.
         Assert.Equal((TestPhase.Load, Wing.Name, "9 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
@@ -754,6 +756,21 @@ public sealed class SetupTestDriveTests
         Assert.Equal((TestPhase.Done, true, "fixed", false), (test.View().Phase, test.View().StopChanging, test.View().First.Name, test.View().Loaded));
         // The last one has to come off again.
         Assert.Equal(["diff-preload"], test.View().ToDo.Select(item => item.Change.SettingId));
+    }
+
+    /// <summary>"None of it helped, so it's not the car" is not true when only the step after the one that has helped was one too many.</summary>
+    [Fact]
+    public void By_feel_one_step_too_many_is_no_sign_that_it_is_not_the_car()
+    {
+        var test = BeginByFeel(Wing, Bar, Diff);
+        foreach (var answer in new[] { Better, Same, Same, Same })
+        {
+            _bench.Load(test, test.View().Now.Sheet);
+            Run(test, 1);
+            Press(test, answer);
+            if (answer == Better) Press(test, Better);
+        }
+        Assert.Equal((TestPhase.Done, false, "8 degrees"), (test.View().Phase, test.View().StopChanging, test.View().First.Sheet.Values["Chassis/Rear/RearWingAngle"]));
     }
 
     [Fact]

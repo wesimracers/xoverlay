@@ -154,10 +154,10 @@ public sealed class TalkFormsTests
     }
 
     [Theory]
-    [InlineData("Is our fuel use normal for this kind of car?", "fuel")]
+    [InlineData("Is our fuel use normal for this kind of car?", "fuel-use")]
     [InlineData("How worn could the tyres be by now?", "tyres")]
     [InlineData("Are the others still out there with the same tyres?", "their-tyres")]
-    [InlineData("Can I still catch the car ahead?", "gap-ahead")]
+    [InlineData("Can I still catch the car ahead?", "catch-ahead")]
     [InlineData("Honestly, I wonder where I could be losing so much time today", "losing-time")]
     [InlineData("Am I losing time with this much fuel on board?", "fuel")]
     // Vague words, a number that asks for something particular, another car, two things at once.
@@ -171,40 +171,97 @@ public sealed class TalkFormsTests
 
     /// <summary>What drivers ask in ordinary words. "I didn't get that" to "when should I stop?" makes nobody want to ask again.</summary>
     [Theory]
-    [InlineData("en", "pit", "When should I stop?|Should I pit now or later?|Do I have to stop again?|Should I stay out?|Is my stop soon?")]
-    [InlineData("en", "rejoin", "What position will I be in after the stop?|Where will I be when I come out?")]
-    [InlineData("en", "goal", "Should I push?|Can I push now?|Push or save?|What should I do now?|What do I do?|Should I defend?")]
-    [InlineData("en", "update", "How am I doing?|Give me an update.|How are we looking?|What's the situation?|How's my race going?")]
+    [InlineData("en", "pit", "When should I stop?|Should I pit now or later?|Do I have to stop again?|Should I stay out?|Is my stop soon?|What lap do I pit?|When I should stop?|Can I do one more lap?|How many laps until I stop?|How much longer until the pit stop?")]
+    [InlineData("en", "pit-lane", "What is the pit speed limit?|Is the pit lane open?")]
+    [InlineData("en", "pit-cost", "How much time do I lose in the pits?|How long is the pit stop?")]
+    [InlineData("en", "which-tyre", "Should I go to slicks?|Do I need wets?")]
+    [InlineData("en", "refill", "Should I change tyres?|What tyres should I take?|Do I need new tyres?|How many liters do I need?")]
+    [InlineData("en", "rejoin", "What position will I be in after the stop?|Where will I be when I come out?|What happens if I pit now?|Who will be ahead of me after the stop?|Will I come out in traffic?")]
+    [InlineData("en", "goal", "Should I push?|Can I push now?|Push or save?|What should I do now?|What do I do?|Should I defend?|I should push?|Should I push to catch him?|How much do I need to save?")]
+    [InlineData("en", "update", "How am I doing?|Give me an update.|How are we looking?|What's the situation?|How's my race going?|Am I doing okay?|How is going?|How I am doing?")]
     [InlineData("en", "pace", "How's my pace?|Am I fast?|How is my pace compared to the leader?")]
     [InlineData("en", "traffic", "Is there a faster class coming?|Any traffic?|Is anyone lapping me?")]
-    [InlineData("en", "laps", "How long until the end?|Is the race over soon?")]
-    [InlineData("en", "gap-behind", "Is the guy behind faster?|Is the car behind getting closer?")]
-    [InlineData("en", "gap-ahead", "Am I faster than the car ahead?|Is the car in front pulling away?|Is he pulling away?")]
-    [InlineData("en", "gap-him", "Is he faster than me?|Can I catch him?")]
+    [InlineData("en", "laps", "How long until the end?|Is the race over soon?|How much time is missing?")]
+    [InlineData("en", "fuel", "How many laps can I still do?")]
+    [InlineData("en", "fuel-use", "How much fuel do I use per lap?")]
+    [InlineData("en", "to-the-end", "Can I go to the end?|Can I go until the end?")]
+    [InlineData("en", "damage", "What's wrong with my car?|Is the car okay?")]
+    [InlineData("en", "losing-time", "Where can I improve?|How do I go faster?|Which corner is my worst?")]
+    [InlineData("en", "gap-behind", "Is somebody behind me?")]
+    [InlineData("en", "gap-ahead", "Is he pulling away?")]
+    [InlineData("en", "gap-leader", "Am I a lap down?|How many laps down am I?|How far behind the leader am I?")]
+    [InlineData("en", "gap-him", "How far is he?|Is the gap growing?")]
+    [InlineData("en", "faster-behind", "Is the guy behind faster?|Is the car behind getting closer?")]
+    [InlineData("en", "faster-ahead", "Am I faster than the car ahead?|Is the car in front pulling away?")]
+    [InlineData("en", "faster-him", "Is he faster than me?|He is faster than me?|What's his pace?")]
+    [InlineData("en", "catch-him", "Can I catch him?|Can I pass him?")]
+    [InlineData("en", "catch-behind", "Should I let him pass?|Will he catch me?|Will the car behind catch me?|Is the car behind a threat?")]
     [InlineData("en", "stops-ahead", "Has the car ahead stopped?|Did the guy in front pit already?")]
     [InlineData("en", "stops-leader", "Has the leader made his pit stop?|Is the leader in the pits?")]
-    [InlineData("en", "stops-him", "Has he stopped yet?|Is he in the pits?")]
-    [InlineData("pt-BR", "pit", "Quando eu devo parar?|Paro agora ou depois?|Tenho que parar de novo?")]
-    [InlineData("pt-BR", "goal", "Devo acelerar?|Posso forçar?|O que eu faço agora?|Ataco ou economizo?")]
-    [InlineData("pt-BR", "update", "Como eu estou?|Como estamos?|Me atualiza.|Como está a corrida?")]
+    [InlineData("en", "stops-him", "Has he stopped yet?|Is he in the pits?|Is he going to pit?")]
+    [InlineData("pt-BR", "pit", "Quando eu devo parar?|Paro agora ou depois?|Tenho que parar de novo?|Qual volta eu paro?|Posso ficar mais uma volta?|Quantas paradas faltam?")]
+    [InlineData("pt-BR", "pit-lane", "Qual é o limite no box?|O pit tá aberto?")]
+    [InlineData("pt-BR", "pit-cost", "Quanto eu perco no box?|Quanto tempo demora a parada?")]
+    [InlineData("pt-BR", "which-tyre", "Quando eu troco pra slick?|Coloco pneu de chuva?")]
+    [InlineData("pt-BR", "refill", "Troco os pneus?|Preciso de pneu novo?|Quanto combustível preciso colocar?")]
+    [InlineData("pt-BR", "goal", "Devo acelerar?|Posso forçar?|O que eu faço agora?|Ataco ou economizo?|Devo segurar?")]
+    [InlineData("pt-BR", "update", "Como eu estou?|Como estamos?|Me atualiza.|Como está a corrida?|E aí, como é que tá?|Tô indo bem?")]
     [InlineData("pt-BR", "pace", "Como está o meu ritmo?")]
-    [InlineData("pt-BR", "rejoin", "Em que posição eu volto depois da parada?")]
-    [InlineData("pt-BR", "gap-him", "Ele é mais rápido que eu?|É mais rápido do que eu?|Dá pra alcançar ele?")]
+    [InlineData("pt-BR", "rejoin", "Em que posição eu volto depois da parada?|Em que posição eu volto?")]
+    [InlineData("pt-BR", "to-the-end", "Consigo terminar?")]
+    [InlineData("pt-BR", "losing-time", "Como eu fico mais rápido?|Onde eu posso melhorar?")]
+    [InlineData("pt-BR", "gap-behind", "Tem alguém atrás de mim?")]
+    [InlineData("pt-BR", "who-leads", "Quem tá ganhando?")]
+    [InlineData("pt-BR", "faster-him", "Ele é mais rápido que eu?|É mais rápido do que eu?|É mais rápido?")]
+    [InlineData("pt-BR", "catch-him", "Dá pra alcançar ele?|Posso passar ele?")]
+    [InlineData("pt-BR", "catch-behind", "Vai me pegar?|Devo deixar ele passar?")]
     [InlineData("pt-BR", "stops-leader", "O líder já parou?")]
+    [InlineData("pt-BR", "stops-him", "Já parou?|Tá no box?|Vai parar?|Quando ele para?")]
     [InlineData("pt-PT", "update", "Como é que estamos?|Ponto da situação?")]
     [InlineData("pt-PT", "goal", "Devo poupar?|O que é que faço?")]
     [InlineData("pt-PT", "stops-behind", "O de trás já parou?")]
-    [InlineData("es-ES", "pit", "¿Cuándo debo parar?|¿Paro ahora o después?")]
+    [InlineData("pt-PT", "catch-behind", "Vai apanhar-me?")]
+    [InlineData("es-ES", "pit", "¿Cuándo debo parar?|¿Paro ahora o después?|¿Cuántas paradas quedan?|¿Puedo quedarme una vuelta más?")]
+    [InlineData("es-ES", "pit-cost", "¿Cuánto pierdo en boxes?|¿Cuánto dura la parada?")]
+    [InlineData("es-ES", "which-tyre", "¿Pongo lluvia?")]
+    [InlineData("es-ES", "refill", "¿Cambio neumáticos?|¿Qué neumáticos pongo?")]
     [InlineData("es-ES", "goal", "¿Debo apretar?|¿Puedo atacar?|¿Qué hago ahora?")]
-    [InlineData("es-ES", "update", "¿Cómo voy?|Ponme al día.|¿Cómo va la carrera?")]
-    [InlineData("es-ES", "gap-him", "¿Es más rápido que yo?|¿Puedo alcanzarlo?")]
+    [InlineData("es-ES", "update", "¿Cómo voy?|Ponme al día.|¿Cómo va la carrera?|¿Voy bien?|¿Qué tal voy?|¿Cómo va la cosa?|¿Todo bien?")]
+    [InlineData("es-ES", "pace", "¿Qué ritmo llevo?")]
+    [InlineData("es-ES", "losing-time", "¿Dónde puedo mejorar?")]
+    [InlineData("es-ES", "gaps", "¿Qué diferencia tengo?")]
+    [InlineData("es-ES", "gap-leader", "¿Cuánto me lleva el líder?")]
+    [InlineData("es-ES", "who-behind", "¿Quién me sigue?")]
+    [InlineData("es-ES", "faster-him", "¿Es más rápido que yo?|¿Es más rápido?")]
+    [InlineData("es-ES", "catch-him", "¿Puedo alcanzarlo?|¿Lo cojo?")]
+    [InlineData("es-ES", "catch-behind", "¿Me va a pillar?|¿Lo dejo pasar?")]
+    [InlineData("es-ES", "stops-him", "¿Ya paró?|¿Está en boxes?|¿Cuántas veces ha parado?|¿Tiene que parar todavía?")]
+    [InlineData("es-ES", "stops-leader", "¿Cuándo para el líder?")]
     [InlineData("es-419", "stops-ahead", "¿Ya paró el de adelante?")]
+    // Many mix English in, whatever language he speaks.
+    [InlineData("pt-BR", "update", "How am I doing?")]
+    [InlineData("es-ES", "faster-him", "Is he faster than me?")]
     [InlineData("es-419", "laps", "¿Cuánto falta hasta el final?")]
     public void Without_a_brain_ordinary_words_are_understood_too(string language, string topic, string questions)
     {
         var spoken = Languages.Parse(language);
         // With a brain it is his question, so nothing of it may be taken for something simpler before.
         Assert.All(questions.Split('|'), question => Assert.Equal((question, topic), (question, Hearing.Understand(question, spoken) is { Kind: HeardKind.Question, Topic: var heard } ? heard : Hearing.Nearest(question, spoken))));
+    }
+
+    /// <summary>
+    /// Each of these was once answered with something else: his own lap for the pace of the leader, his own plan for "how was the stop?", the laps to go for "how many laps down is he?".
+    /// Nobody knows it by heart, so without an AI he has not understood it, and with one it is the AI's.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "What's the pace of the leader?|Is the leader in traffic?|What was the time of the leader?|What's the best lap in class?|What was the gap before the stop?|What position was I before the stop?|How was the stop?|How many laps down is he?")]
+    [InlineData("en", "Is Tanaka faster than me?|Can I catch Tanaka?|What's the gap to the guy behind him?|What's the gap between the leader and the second?|Where's my box?|Where can I overtake?|Can I pass under yellow?|What are my tyre pressures?|Where is he faster?|Where am I good?")]
+    [InlineData("pt-BR", "Como foi a parada?|Como foi minha parada?|Quem tá atrás dele?|O líder vai me dar uma volta?|Onde é meu box?|Qual era a diferença antes da parada?|Qual é a melhor volta da corrida?")]
+    [InlineData("es-ES", "¿Cómo fue la parada?|¿Quién va detrás de él?|¿En qué posición va?|¿Dónde está mi box?|¿Cuál es la mejor vuelta de la carrera?|¿Cuánto perdí en la parada?")]
+    public void Nobody_answers_another_question_than_he_has_asked(string language, string questions)
+    {
+        var spoken = Languages.Parse(language);
+        Assert.All(questions.Split('|'), question => Assert.Equal((question, HeardKind.Unsure, null), (question, Hearing.Understand(question, spoken).Kind, Hearing.Nearest(question, spoken))));
     }
 
     /// <summary>He tells something, or asks for what nobody here can know: an answer to another question would be worse than none.</summary>

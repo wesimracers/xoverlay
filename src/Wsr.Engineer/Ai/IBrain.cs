@@ -38,6 +38,9 @@ public sealed record BrainRequest(string Model, Manner Manner, string Rules, IRe
 
     /// <summary>So many entries at the start of the history will come again with the next question: the services shall remember them. <see cref="int.MaxValue"/> = the talk only grows.</summary>
     public int Lasting { get; init; }
+
+    /// <summary>The driver is in the car and waits for the voice. Nobody waits for a summary or for the workshop like that.</summary>
+    public bool IsWaitedFor { get; init; }
 }
 
 public abstract record BrainEvent;

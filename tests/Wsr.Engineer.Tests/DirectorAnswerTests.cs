@@ -227,14 +227,61 @@ public sealed class DirectorAnswerTests
         Assert.Equal("The car behind hasn't stopped yet.", race.Line.Heard[^1].Text);
         Assert.Equal(["answer.gap-leader"], Calls("gap-leader", 1));
         Assert.Equal(["answer.stops-leader"], Calls("stops-" + Hearing.Him, 1));
+        Assert.Equal(["answer.pit-cost"], Calls("pit-cost", 1));
+        Assert.Equal(["answer.pit-lane"], Calls("pit-lane", 1));
+        Assert.Equal(["answer.fuel-use"], Calls("fuel-use", 1));
+        Assert.Equal(["answer.which-tyre"], Calls("which-tyre", 1));
+        Assert.Equal("The track is dry, no rain.", race.Line.Heard[^1].Text);
 
-        string[] Calls(string topic, int count)
+        string[] Calls(string topic, int count) => CallsFor(race, topic, count);
+    }
+
+    /// <summary>"Is he faster than me?" means the one who was spoken of last, and "can I catch him?" never the one behind. After "3.8 ahead, 6.1 behind" it can be either of them: then he hears both.</summary>
+    [Theory]
+    [InlineData("who-ahead", "answer.faster-ahead", "answer.catch-ahead")]
+    [InlineData("who-behind", "answer.faster-behind", "answer.catch-ahead")]
+    [InlineData("gap-leader", "answer.gap-leader", "answer.gap-leader")]
+    [InlineData("gaps", "answer.faster-ahead answer.faster-behind", "answer.catch-ahead")]
+    [InlineData("fuel", "answer.faster-ahead answer.faster-behind", "answer.catch-ahead")]
+    public void He_is_the_one_who_was_spoken_of_last(string about, string faster, string caught)
+    {
+        var race = OnTrack(script: DemoScript.Busy with { Player = 4 });
+        race.Run(5);
+        foreach (var (topic, answer) in new[] { ("faster-", faster), ("catch-", caught) })
         {
-            var before = race.Line.Heard.Count;
-            Assert.True(race.Director.Handle(new Heard(HeardKind.Question, topic) { IsLast = true }, race.Race), topic);
-            race.Until(() => race.Line.Heard.Count >= before + count, 60);
-            return [.. race.Line.Heard.Skip(before).Take(count).Select(heard => heard.Call.Name)];
+            CallsFor(race, about, 1);
+            Assert.Equal(answer, string.Join(' ', CallsFor(race, topic + Hearing.Him, answer.Split(' ').Length)));
         }
+        Assert.Equal(["answer.catch-behind"], CallsFor(race, "catch-behind", 1));
+    }
+
+    /// <summary>"The track is dry, no rain" is no answer to "how hot is the track?".</summary>
+    [Fact]
+    public void Who_asks_how_hot_the_track_is_hears_degrees()
+    {
+        var race = OnTrack();
+        race.Game = frame => (frame.Weather.TrackTemp, frame.Weather.AirTemp) = (31, 22);
+        race.Run(1);
+        Assert.Equal(["answer.temperature"], CallsFor(race, Hearing.Understand("How hot is the track?", Language.English).Topic, 1));
+        Assert.Equal("Track thirty-one degrees, air twenty-two degrees.", race.Line.Heard[^1].Text);
+    }
+
+    /// <summary>"Should I push?" After the flag he hears that it is over, and no gaps.</summary>
+    [Fact]
+    public void After_the_flag_nobody_is_told_to_push_or_to_save()
+    {
+        var race = OnTrack(script: DirectorRace.Calm with { RaceSeconds = 400 });
+        Assert.True(race.Until(() => race.Race.Finish.Finished, 900));
+        Assert.Equal(["answer.laps"], CallsFor(race, "goal", 1));
+        Assert.Equal("The race is over.", race.Line.Heard[^1].Text);
+    }
+
+    private static string[] CallsFor(DirectorRace race, string topic, int count)
+    {
+        var before = race.Line.Heard.Count;
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, topic) { IsLast = true }, race.Race), topic);
+        race.Until(() => race.Line.Heard.Count >= before + count, 60);
+        return [.. race.Line.Heard.Skip(before).Take(count).Select(heard => heard.Call.Name)];
     }
 
     /// <summary>What he says to that question.</summary>

@@ -673,6 +673,20 @@ en    any  I don't have the weather.
 pt    any  Não tenho informação do tempo.
 es    any  No tengo datos del tiempo.
 
+[answer.temperature] 1
+? weather.track_c weather.air_c
+en    any  Track {weather.track_c}, air {weather.air_c}.
+pt    any  Pista a {weather.track_c}, ar a {weather.air_c}.
+es    any  Pista a {weather.track_c}, aire a {weather.air_c}.
+? weather.track_c
+en    any  Track {weather.track_c}.
+pt    any  Pista a {weather.track_c}.
+es    any  Pista a {weather.track_c}.
+?
+en    any  I don't have the temperature.
+pt    any  Não tenho a temperatura.
+es    any  No tengo la temperatura.
+
 [answer.forecast] 1
 ? weather.rain=yes weather.rain_ends_in_min
 en    any  I think the rain goes on for {weather.rain_ends_in_min}.
@@ -1230,3 +1244,145 @@ es-419 any  Todavía no sé quién paró.
 en     any  No faster class near you.
 pt     any  Nenhuma classe mais rápida por perto.
 es     any  Ninguna clase más rápida cerca.
+
+# "Is he faster than me?" And how far away he is.
+[answer.faster-ahead] 1
+? leader.is_me=yes
+en     any  Nobody ahead. You lead the class.
+pt-BR  any  Ninguém na frente. Você lidera a classe.
+pt-PT  any  Ninguém à frente. Lideras a classe.
+es-ES  any  Nadie delante. Lideras la clase.
+es-419 any  Nadie adelante. Lideras la clase.
+? ahead.pits=lane
+en     any  The car ahead is in the pits.
+pt-BR  any  O da frente está nos boxes.
+pt-PT  any  O da frente está nas boxes.
+es-ES  any  El de delante está en boxes.
+es-419 any  El de adelante está en boxes.
+? ahead.faster=me ahead.gap_s
+en     any  You're quicker, by {ahead.faster_by_s_per_lap}. He's {ahead.gap_s} ahead.
+pt-BR  any  Você é mais rápido, {ahead.faster_by_s_per_lap}. Ele tá {ahead.gap_s} na frente.
+pt-PT  any  És mais rápido, {ahead.faster_by_s_per_lap}. Ele está {ahead.gap_s} à frente.
+es-ES  any  Tú eres más rápido, {ahead.faster_by_s_per_lap}. Lo tienes a {ahead.gap_s} por delante.
+es-419 any  Tú eres más rápido, {ahead.faster_by_s_per_lap}. Lo tienes a {ahead.gap_s} adelante.
+? ahead.faster=him ahead.gap_s
+en     any  He's quicker, by {ahead.faster_by_s_per_lap}, and {ahead.gap_s} ahead.
+pt-BR  any  Ele é mais rápido, {ahead.faster_by_s_per_lap}, e tá {ahead.gap_s} na frente.
+pt-PT  any  Ele é mais rápido, {ahead.faster_by_s_per_lap}, e está {ahead.gap_s} à frente.
+es-ES  any  Él es más rápido, {ahead.faster_by_s_per_lap}, y va {ahead.gap_s} por delante.
+es-419 any  Él es más rápido, {ahead.faster_by_s_per_lap}, y va {ahead.gap_s} adelante.
+? ahead.faster=equal ahead.gap_s
+en     any  You're equally quick. He's {ahead.gap_s} ahead.
+pt-BR  any  Vocês estão no mesmo ritmo. Ele tá {ahead.gap_s} na frente.
+pt-PT  any  Estão no mesmo ritmo. Ele está {ahead.gap_s} à frente.
+es-ES  any  Vais igual de rápido. Lo tienes a {ahead.gap_s} por delante.
+es-419 any  Van igual de rápido. Lo tienes a {ahead.gap_s} adelante.
+= answer.gap-ahead
+
+[answer.faster-behind] 1
+? behind.pits=lane
+en     any  The car behind is in the pits.
+pt-BR  any  O de trás está nos boxes.
+pt-PT  any  O de trás está nas boxes.
+es-ES  any  El de detrás está en boxes.
+es-419 any  El de atrás está en boxes.
+? behind.faster=me behind.gap_s
+en     any  You're quicker, by {behind.faster_by_s_per_lap}. He's {behind.gap_s} behind.
+pt-BR  any  Você é mais rápido, {behind.faster_by_s_per_lap}. Ele tá {behind.gap_s} atrás.
+pt-PT  any  És mais rápido, {behind.faster_by_s_per_lap}. Ele está {behind.gap_s} atrás.
+es-ES  any  Tú eres más rápido, {behind.faster_by_s_per_lap}. Lo tienes a {behind.gap_s} por detrás.
+es-419 any  Tú eres más rápido, {behind.faster_by_s_per_lap}. Lo tienes a {behind.gap_s} atrás.
+? behind.faster=him behind.gap_s
+en     any  He's quicker, by {behind.faster_by_s_per_lap}, and {behind.gap_s} behind.
+pt-BR  any  Ele é mais rápido, {behind.faster_by_s_per_lap}, e tá {behind.gap_s} atrás.
+pt-PT  any  Ele é mais rápido, {behind.faster_by_s_per_lap}, e está {behind.gap_s} atrás.
+es-ES  any  Él es más rápido, {behind.faster_by_s_per_lap}, y va {behind.gap_s} por detrás.
+es-419 any  Él es más rápido, {behind.faster_by_s_per_lap}, y va {behind.gap_s} atrás.
+? behind.faster=equal behind.gap_s
+en     any  You're equally quick. He's {behind.gap_s} behind.
+pt-BR  any  Vocês estão no mesmo ritmo. Ele tá {behind.gap_s} atrás.
+pt-PT  any  Estão no mesmo ritmo. Ele está {behind.gap_s} atrás.
+es-ES  any  Vais igual de rápido. Lo tienes a {behind.gap_s} por detrás.
+es-419 any  Van igual de rápido. Lo tienes a {behind.gap_s} atrás.
+= answer.gap-behind
+
+# "Can I catch him?"
+[answer.catch-ahead] 1
+? ahead.catch_from_laps ahead.catch_to_laps ahead.gap_s
+en     any  You catch him in {ahead.catch_from_laps} to {ahead.catch_to_laps}. | You catch him in {ahead.catch_from_laps} to {ahead.catch_to_laps}. The gap is {ahead.gap_s}.
+pt-BR  any  Você alcança ele em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Você alcança ele em {ahead.catch_from_laps} a {ahead.catch_to_laps}. A diferença é {ahead.gap_s}.
+pt-PT  any  Apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}. A diferença é {ahead.gap_s}.
+es     any  Lo alcanzas en {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Lo alcanzas en {ahead.catch_from_laps} a {ahead.catch_to_laps}. La diferencia es {ahead.gap_s}.
+= answer.faster-ahead
+
+# "Will he catch me?", "should I let him by?"
+[answer.catch-behind] 1
+? behind.catch_from_laps behind.catch_to_laps behind.gap_s
+en     any  He catches you in {behind.catch_from_laps} to {behind.catch_to_laps}. | He catches you in {behind.catch_from_laps} to {behind.catch_to_laps}. The gap is {behind.gap_s}.
+pt-BR  any  Ele te alcança em {behind.catch_from_laps} a {behind.catch_to_laps}. | Ele te alcança em {behind.catch_from_laps} a {behind.catch_to_laps}. A diferença é {behind.gap_s}.
+pt-PT  any  Ele apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}. | Ele apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}. A diferença é {behind.gap_s}.
+es     any  Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. | Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. La diferencia es {behind.gap_s}.
+= answer.faster-behind
+
+[answer.pit-cost] 1
+? stop.loss_s
+en     any  A stop costs you {stop.loss_s}.
+pt-BR  any  Uma parada te custa {stop.loss_s}.
+pt-PT  any  Uma paragem custa-te {stop.loss_s}.
+es     any  Una parada te cuesta {stop.loss_s}.
+?
+en     any  I can't tell what a stop costs yet.
+pt-BR  any  Ainda não sei quanto custa uma parada.
+pt-PT  any  Ainda não sei quanto custa uma paragem.
+es     any  Aún no sé cuánto cuesta una parada.
+
+# "What's the speed limit in the pits?", "is the pit lane open?"
+[answer.pit-lane] 1
+? stop.pit_lane=closed
+en     any  The pit lane is closed.
+pt-BR  any  O pit lane tá fechado.
+pt-PT  any  As boxes estão fechadas.
+es-ES  any  El pit lane está cerrado.
+es-419 any  Los pits están cerrados.
+? rules.pit_speed_kmh
+en     any  Open, and the limit is {rules.pit_speed_kmh}. | The pit lane is open, and the limit is {rules.pit_speed_kmh}.
+pt-BR  any  Aberto, e o limite é {rules.pit_speed_kmh}. | O pit lane tá aberto, e o limite é {rules.pit_speed_kmh}.
+pt-PT  any  Abertas, e o limite é {rules.pit_speed_kmh}. | As boxes estão abertas, e o limite é {rules.pit_speed_kmh}.
+es-ES  any  Abierto, y el límite es {rules.pit_speed_kmh}. | El pit lane está abierto, y el límite es {rules.pit_speed_kmh}.
+es-419 any  Abiertos, y el límite es {rules.pit_speed_kmh}. | Los pits están abiertos, y el límite es {rules.pit_speed_kmh}.
+?
+en     any  The pit lane is open.
+pt-BR  any  O pit lane tá aberto.
+pt-PT  any  As boxes estão abertas.
+es-ES  any  El pit lane está abierto.
+es-419 any  Los pits están abiertos.
+
+# "How much do I burn a lap?"
+[answer.fuel-use] 1
+? energy.use_per_lap_pct energy.left_laps
+en     any  You use {energy.use_per_lap_pct} of energy a lap. | You use {energy.use_per_lap_pct} of energy a lap. Energy for {energy.left_laps}.
+pt-BR  any  Você gasta {energy.use_per_lap_pct} de energia por volta. | Você gasta {energy.use_per_lap_pct} de energia por volta. Energia pra {energy.left_laps}.
+pt-PT  any  Gastas {energy.use_per_lap_pct} de energia por volta. | Gastas {energy.use_per_lap_pct} de energia por volta. Energia para {energy.left_laps}.
+es     any  Gastas {energy.use_per_lap_pct} de energía por vuelta. | Gastas {energy.use_per_lap_pct} de energía por vuelta. Energía para {energy.left_laps}.
+? fuel.use_l_per_lap fuel.left_laps
+en     any  You burn {fuel.use_l_per_lap}. | You burn {fuel.use_l_per_lap}. Fuel for {fuel.left_laps}.
+pt-BR  any  Você gasta {fuel.use_l_per_lap}. | Você gasta {fuel.use_l_per_lap}. Combustível pra {fuel.left_laps}.
+pt-PT  any  Gastas {fuel.use_l_per_lap}. | Gastas {fuel.use_l_per_lap}. Combustível para {fuel.left_laps}.
+es     any  Gastas {fuel.use_l_per_lap}. | Gastas {fuel.use_l_per_lap}. Combustible para {fuel.left_laps}.
+= answer.fuel
+
+# "Should I go to slicks?", "do I need wets?"
+[answer.which-tyre] 1
+= tyres.switch
+? weather.track=dry weather.rain=no
+en     any  The track is dry, no rain.
+pt     any  A pista está seca, sem chuva.
+es     any  La pista está seca, sin lluvia.
+? weather.track
+en     any  I can't tell that yet. The track is {weather.track}.
+pt     any  Ainda não sei dizer. A pista está {weather.track}.
+es     any  Aún no te lo puedo decir. La pista está {weather.track}.
+?
+en     any  I can't tell that yet.
+pt     any  Ainda não sei dizer.
+es     any  Aún no te lo puedo decir.

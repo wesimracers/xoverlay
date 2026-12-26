@@ -298,7 +298,7 @@ public sealed partial class SentenceCheck
             if (state.Words == "says.fuel" && SentenceAround(read, at).Exists(part => part.Items.Exists(item => IsKind(item, FactKind.Litres) && item.Number is { } litres && !litres.Meanings.Any(meaning => Math.Abs(meaning.Value - _facts.ValueOf("fuel.left_l")) < 1.5)))) continue;
             if (state.Words == "says.gap")
             {
-                if (number.Bare && IsSomebody(read, clause[index].Start)) continue;
+                if (IsSomebody(read, clause[index].Start, number)) continue;
                 // "Two tenths up in sector one" is no gap.
                 if (near.PerLap || view.Own.HasFlag(Subject.AfterStop) || number.Can(FactKind.SecondsPerLap) || Find(clause, "somewhere") is not null || Stands(clause, index, "relative")) continue;
                 if (GapBetween(read, at, clause, index, view) is { } apart) return float.IsNaN(apart) || IsClose(number, new Fact("", FactKind.Seconds, apart, "", Trust.Measured), state) || IsBetweenTwo() ? null : new Wrong(new Fact("gap between them", FactKind.Seconds, apart, "", Trust.Measured), false);
@@ -352,8 +352,12 @@ public sealed partial class SentenceCheck
         }
     }
 
-    /// <summary>"The four in front of him" are cars, and "the 164 behind you" is one. In "está a 6,1" the little word says how far.</summary>
-    private bool IsSomebody(Sentence read, int start) => IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// "The four in front of him" are cars, and "the 164 behind you" is one: in Portuguese and Spanish the article alone makes a car of a number. In "está a 6,1" the little word
+    /// says how far, and "the 9.5 behind you" has tenths, which no car has.
+    /// </summary>
+    private bool IsSomebody(Sentence read, int start, FoundNumber number) => number.Meanings is { Count: > 0 } all && all.All(meaning => meaning.Kind is null or FactKind.Name && meaning.Value == Math.Floor(meaning.Value))
+        && IsAfterArticle(read, start) && !read.Text[..start].TrimEnd().EndsWith(" a", StringComparison.OrdinalIgnoreCase);
 
     private bool SaysTenths(Sentence read, int at) => SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number is { Bare: false } other && other.Meanings.Any(meaning => meaning.Kind == FactKind.Seconds && meaning.Value is > 0 and < 1)));
 
@@ -537,6 +541,8 @@ public sealed partial class SentenceCheck
         // "Stay on the wets, they are still faster."
         if (at > 0 && !read.Clauses[at].Starts && Find(clause, "they") is var (they, _) && ClaimsOf(read.Clauses[at - 1].Items).Find(claim => (claim.Meaning & KindsOfTyre) != 0) is { To: > 0 } tyre) claims.Add(tyre with { From = they, To = they + 1 });
         if (Find(clause, "says.still-out") is var (first, last)) claims.Add(new Found<Claim>(Claim.NotInPits, first, last, 1));
+        // "You took two tenths out of him on the last lap": what has become of the gap in five laps says nothing against that.
+        var isOfSomeLaps = Find(clause, "some-laps") is not null;
         foreach (var (word, from, to, _) in claims)
         {
             // An order holds whatever else the sentence says, unless he calls it his own opinion.
@@ -605,7 +611,7 @@ public sealed partial class SentenceCheck
             var fact = (negated ? shown : against)!.Value;
             Add(from, to, isOrder ? $"The strategist says otherwise: {fact.Path} is {fact.Text}. Follow him, or say that it is your own opinion." : $"The facts say otherwise: {fact.Path} is {(fact.Text.Length > 0 ? fact.Text : fact.Value.ToString("0.###"))}.");
 
-            Fact? Shown(Claim what) => _facts.Entries.Find(entry => (entry.Proves & what) != 0 && Concerns(entry, what, cars) && (!isRanked || entry.Subject.HasFlag(Subject.Faster)))?.Fact;
+            Fact? Shown(Claim what) => _facts.Entries.Find(entry => (entry.Proves & what) != 0 && Concerns(entry, what, cars) && (!isRanked || entry.Subject.HasFlag(Subject.Faster)) && !(isOfSomeLaps && entry.Fact.Path.EndsWith("gap_lately", StringComparison.Ordinal)))?.Fact;
         }
 
         void Add(int from, int to, string why) => problems.Add(new Problem(ProblemKind.Claim, read.Text[clause[from].Start..clause[to - 1].End], why));

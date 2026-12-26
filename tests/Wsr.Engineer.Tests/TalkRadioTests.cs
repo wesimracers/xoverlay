@@ -264,7 +264,7 @@ public sealed class TalkRadioTests
             stage.Radio.Say(new Call("answer.fuel", stage.Facts));
             return true;
         };
-        stage.Ask("Is our fuel use normal for this kind of car?").UntilSilent();
+        stage.Ask("Is that a normal amount of fuel for this kind of car?").UntilSilent();
 
         Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[0]);
         Assert.StartsWith("Fuel for eleven", stage.Speaker.Said[1], StringComparison.Ordinal);
@@ -470,7 +470,7 @@ public sealed class TalkRadioTests
         var data = Assert.IsType<RaceFacts>(first.History[^2]).Json;
         Assert.Contains("\"driver\":{\"is\":\"standing\",\"words_heard_sure_pct\":62,\"app_reads_it_as\":\"how many laps are in the tank\"}", data, StringComparison.Ordinal);
         Assert.Equal(["DriverSaid", "EngineerSaid", "RaceFacts", "DriverSaid"], second.History.Select(item => item.GetType().Name));
-        Assert.Equal(2, second.Lasting);
+        Assert.Equal((2, true), (second.Lasting, second.IsWaitedFor));
     }
 
 

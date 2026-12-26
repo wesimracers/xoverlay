@@ -270,6 +270,7 @@ public sealed class WorkshopTests : WithFolder
         Assert.Contains("[relative]", Assert.Single(_brain.Asked[0].History.OfType<RaceFacts>()).Json, StringComparison.Ordinal);
         Assert.EndsWith("THE CONTRACT", _brain.Asked[0].Rules, StringComparison.Ordinal);
         Assert.Contains("never an order", _brain.Asked[0].Rules, StringComparison.Ordinal);
+        Assert.False(_brain.Asked[0].IsWaitedFor);
         // Every call has its answer, or no later question would be possible.
         var calls = _brain.Asked[^1].History.OfType<BrainTurn>().SelectMany(static turn => turn.Calls).Select(static call => call.Id);
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));

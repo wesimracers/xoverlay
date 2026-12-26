@@ -58,6 +58,14 @@ public sealed class EngineerTryTests : WithFolder
         Assert.Equal(before, File.ReadAllText(saved));
     }
 
+    [Fact]
+    public void Another_AI_that_answers_while_he_drives_is_asked_with_less_thinking_too()
+    {
+        var engineer = new EngineerSettings();
+        Assert.True(EngineerTry.Changes(engineer, "effort=high") && EngineerTry.Changes(engineer, "thinking=little"));
+        Assert.All([engineer.DeepBrain, engineer.QuickBrain], brain => Assert.Equal((Effort.High, true), (brain.Effort, brain.Still)));
+    }
+
     [Theory]
     [InlineData("cents=abc")]
     [InlineData("cents=-5")]

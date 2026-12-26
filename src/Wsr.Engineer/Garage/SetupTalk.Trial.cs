@@ -55,6 +55,8 @@ internal sealed partial class SetupTalk
             else
             {
                 (_toldSecond, _reminded, _hasDriven) = (null, 0, false);
+                // One thing at a time: what he wants to try himself comes before what he was led to.
+                LeaveDials();
                 lab.Start(plan);
                 Say(("trial.start", Sheet("trial").Where("where", race.Track.PlaceOfCorner(corner))));
             }

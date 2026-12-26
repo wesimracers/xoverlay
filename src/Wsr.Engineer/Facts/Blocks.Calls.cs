@@ -526,6 +526,7 @@ internal sealed partial class Blocks
         Sheet.Block("rules");
         if (race.Info.PitTimes is { } times) Sheet.Word("pit", times.TyresBesideFuel ? "together" : "fuel_first");
         else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
+        Put("pit_speed", race.Info.Track.PitSpeedLimit, FactKind.Speed);
     }
 
     private void FirstLaps()
