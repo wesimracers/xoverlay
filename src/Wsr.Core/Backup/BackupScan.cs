@@ -75,6 +75,7 @@ public static class BackupScan
                     if (entry is DirectoryInfo next)
                     {
                         if (Array.Exists(leave, one => one.Leaves(below, isFolder: true)) || (take.Length > 0 && !Array.Exists(take, one => one.Reaches(below)))) continue;
+                        if (FolderShelf.IsOne(next.FullName)) continue;
                         // A link leads to somewhere else, mostly to a large folder on another drive, or in a circle. It is followed only where the list names it.
                         if (IsLink(next) && !Array.Exists(take, one => one.Names(below))) links++;
                         else Walk(next, below);

@@ -87,10 +87,10 @@ public sealed class BackupDriveTests : WithFolder
         Assert.Contains("wesimracers/ACER/NoPing/2026-12-25 20.15.zip", _drive.Paths());
         Assert.DoesNotContain("wesimracers/quarantine/NoPing, ACER", _drive.Paths());
         await shelf.DropAllAsync("ACER", "NoPing", default);
-        _time.Pass(TimeSpan.FromDays(29));
+        _time.Advance(29 * 86400);
         await Shelf().TidyAsync("ACER", default);
         Assert.Equal(2, _drive.Paths().Count(static path => path.StartsWith("wesimracers/quarantine/NoPing, ACER/", StringComparison.Ordinal)));
-        _time.Pass(TimeSpan.FromDays(2));
+        _time.Advance(2 * 86400);
         await Shelf().TidyAsync("ACER", default);
         Assert.Equal(["wesimracers", "wesimracers/ACER", "wesimracers/ACER/iRacing", "wesimracers/ACER/iRacing/2026-12-26 20.15.zip", "wesimracers/quarantine"], _drive.Paths());
         // A folder that he has called something else himself keeps that name.

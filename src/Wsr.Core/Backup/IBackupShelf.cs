@@ -169,6 +169,22 @@ public sealed class FolderShelf(string folder, TimeProvider time) : IBackupShelf
         return true;
     }, stop);
 
+    /// <summary>It is a folder with backups of this app. By its name alone it could be something of his.</summary>
+    public static bool IsOne(string folder)
+    {
+        if (Path.GetFileName(folder).Equals(BackupPack.EarlierRoot, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!Path.GetFileName(folder).Equals(BackupPack.Root, StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            return new DirectoryInfo(folder) is { Exists: true } root && root.EnumerateDirectories().SelectMany(static pc => pc.EnumerateDirectories()).Any(static program =>
+                program.Name.Length > 0 && (program.EnumerateFiles().Any(static file => BackupPack.MadeAt(file.Name) is not null) || program.Parent?.Name == BackupPack.Quarantine));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private void MustBeThere()
     {
         if (!Directory.Exists(folder)) throw new BackupException($"The folder {folder} is not there. Is the disk connected?", needsHim: true);

@@ -391,6 +391,10 @@ public sealed class BackupFaultTests : BackupRig
         Assert.Equal("There lies the backup itself.", desk.View.Trouble);
         desk.Add(Path.Combine(Pc, "own", "knowledge"));
         Assert.StartsWith("What this app keeps goes along by itself", desk.View.Trouble, StringComparison.Ordinal);
+        // A folder of his own with the same name is none.
+        desk.Add(Path.GetDirectoryName(Put("sources/wesimracers/notes.txt"))!);
+        await Done(desk);
+        Assert.Contains(desk.View.Rows, static row => row.Id.StartsWith("own:wesimracers", StringComparison.Ordinal) && row.Files == 1);
     }
 
     // ---- his list ----

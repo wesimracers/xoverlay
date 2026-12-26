@@ -17,8 +17,11 @@ public sealed class RpmOverlay : Overlay
     private const float ShareOfLimiter = 0.97f;
     /// <summary>m/s over the limit of the pit lane that a limiter needs to settle.</summary>
     private const float Tolerance = 0.4f;
+    /// <summary>Seconds of red, and as many without it, from the shift point on.</summary>
+    private const double Flash = 0.1;
     private int _lit;
     private bool _shift;
+    private double _shiftsSince;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -43,15 +46,19 @@ public sealed class RpmOverlay : Overlay
             return;
         }
         var share = player.Rpm / ShiftPoint(context);
-        _shift = share >= (_shift ? 1 - ShiftPlay : 1);
+        var shifts = share >= (_shift ? 1 - ShiftPlay : 1);
+        if (shifts && !_shift) _shiftsSince = race.Now;
+        _shift = shifts;
         if (_shift)
         {
-            // Higher than the blocks: a change of the whole shape is seen without looking, one more red block is not.
-            list.Fill(whole, theme.LapDown);
+            // Higher than the blocks, and it flashes: a change of the whole shape is seen without looking, one more red block is not.
+            list.Fill(whole, (int)((race.Now - _shiftsSince) / Flash) % 2 == 0 ? theme.Critical : theme.PanelAlt);
             return;
         }
         var level = (share - WakesAt) / (1 - WakesAt) * Blocks;
         if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
+        // Close to the limit all of them are red: nothing green tells him that there is time.
+        var isRed = _lit > RedFrom * Blocks;
         var gap = Math.Max(1, style.Unit * 2 / 3);
         var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
         // Inside of another overlay it goes from edge to edge.
@@ -61,7 +68,7 @@ public sealed class RpmOverlay : Overlay
             var left = edge + (i * room / Blocks);
             var right = edge + ((i + 1) * room / Blocks) - gap;
             var place = i / (float)Blocks;
-            var color = i >= _lit ? theme.PanelAlt : place >= RedFrom ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;
+            var color = i >= _lit ? theme.PanelAlt : isRed ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;
             list.Fill(Box.FromEdges(left, top, right, bottom), color);
         }
     }

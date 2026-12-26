@@ -432,10 +432,22 @@ public sealed class CockpitSignsTests
         // A third of a block up and down, over the border of one.
         for (var i = 0; i < 10; i++) Assert.Equal(13, At(0.852f - (i % 2 * 0.004f)));
         Assert.Equal(11, At(0.83f));
-        // Over the shift point the whole shape changes, and it stays while the limiter plays with the revs.
-        Assert.Equal((1, Colors.LapDown), (At(1.0f), Whole()));
-        Assert.Equal((1, Colors.LapDown), (At(0.98f), Whole()));
-        Assert.NotEqual(Colors.LapDown, At(0.95f) > 1 ? Colors.Gain : Whole());
+        // "When it goes over the limit it should flash red and not show green": the whole shape, and it goes on while the limiter plays with the revs.
+        revs = 1;
+        var seen = new List<Rgba>();
+        for (var i = 0; i < 12; i++)
+        {
+            revs = i % 2 == 0 ? 1 : 0.98f;
+            var list = stage.Run(0.05).Draw(rpm);
+            seen.Add(Assert.Single(list.Commands.ToArray()).Color);
+        }
+        Assert.Equal([Colors.Critical, Colors.PanelAlt], seen.Distinct());
+        Assert.InRange(seen.Zip(seen.Skip(1)).Count(static two => two.First != two.Second), 4, 6);
+        // Just below it nothing is green either, and further down it begins green.
+        Assert.True(At(0.985f - 0.02f) > 20);
+        Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt).Select(static command => command.Color).Distinct());
+        Assert.True(At(0.83f) > 1);
+        Assert.Equal(Colors.Gain, Whole());
 
         int At(float share)
         {

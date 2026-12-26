@@ -241,7 +241,9 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     {
         path = Path.TrimEndingDirectorySeparator(path);
         var isOurs = ((string[])["own", "data"]).Any(name => _world.Places.Of(name) is { } ours && BackupList.IsWithin(path, ours));
-        if (isOurs || path.Split(Path.DirectorySeparatorChar).Contains(BackupPack.Root, StringComparer.OrdinalIgnoreCase))
+        var liesInBackup = false;
+        for (var step = path; step is { Length: > 0 } && !liesInBackup; step = Path.GetDirectoryName(step)) liesInBackup = FolderShelf.IsOne(step);
+        if (isOurs || liesInBackup)
         {
             Update(view => view with { Trouble = isOurs ? "What this app keeps goes along by itself: it is the first one in the list." : "There lies the backup itself." });
             return;
