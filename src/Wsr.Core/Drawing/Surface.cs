@@ -239,11 +239,21 @@ public sealed unsafe class Surface : IDisposable
 
         // Between two columns the pen reaches from here to there, and within one both edges are straight lines.
         var (top, bottom) = Between(heights, beside, half, reach);
-        for (var i = 1; i <= until - from; i++)
+        for (var i = 0; i < until - from; i++)
         {
-            var (nextTop, nextBottom) = Between(heights, beside + i, half, reach);
+            var x = box.X + from + i;
+            // A foot on the ground does not move for seconds. Whole rows are many times quicker than one column after the other.
+            var same = i + 1;
+            while (same < needed && heights[same] == heights[i]) same++;
+            if (same - i - (2 * beside) is > 0 and var level)
+            {
+                Level(x, level, heights[i] - half, isArea ? box.Bottom : heights[i] + half, source);
+                i += level - 1;
+                (top, bottom) = Between(heights, beside + i + 1, half, reach);
+                continue;
+            }
+            var (nextTop, nextBottom) = Between(heights, beside + i + 1, half, reach);
             if (isArea) nextBottom = bottom = box.Bottom;
-            var x = box.X + from + i - 1;
             var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));
             // Only the edges are smooth. What lies between them is much in a filled area, and whole pixels are quick.
             var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));
@@ -262,6 +272,21 @@ public sealed unsafe class Surface : IDisposable
                     if (coverage != 0) Plot(x, y, source, coverage);
                 }
             }
+        }
+    }
+
+    /// <summary>A box whose upper and lower edge may lie within a pixel. The caller has looked whether its columns are visible.</summary>
+    private void Level(int x, int width, float top, float bottom, uint premultiplied)
+    {
+        var until = Math.Min((int)MathF.Ceiling(bottom), _clip.Bottom);
+        for (var y = Math.Max((int)MathF.Floor(top), _clip.Y); y < until; y++)
+        {
+            var source = Scale(premultiplied, Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y)));
+            var row = new Span<uint>(Pixels + ((long)y * Stride) + x, width);
+            var keep = 255 - (source >> 24);
+            if (keep == 0) row.Fill(source);
+            else
+                foreach (ref var pixel in row) pixel = source + Scale(pixel, keep);
         }
     }
 

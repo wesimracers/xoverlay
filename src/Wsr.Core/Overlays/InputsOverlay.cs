@@ -104,12 +104,12 @@ public sealed class InputsOverlay : Overlay
         if (!float.IsNaN(next)) Coming(target, style, list, coming with { Y = plot.Y, Height = plot.Height }, next, step);
         list.Fill(new Box(plot.X + now, 0, style.Hair, list.Height), theme.Key);
 
-        // How many samples ago it was, below 0 before the first one, and how far from that one to the next. Between two of them lies a straight line: on a large graph each is several columns wide, and their
-        // steps would be a staircase.
-        (int Back, float Share) BackTo(int x) =>
-            (newest - now + 1 + x) * (double)perColumn is >= 0 and var place && (long)place is var sample ? ((int)Math.Min(int.MaxValue, pedals.Taken - 1 - sample), (float)(place - sample)) : (-1, 0);
+        // How many samples ago it was, below 0 before the first one, and how far from that one to the next, in parts of 256. Between two of them lies a straight line: on a large graph each is several columns
+        // wide, and their steps would be a staircase.
+        (int Back, int Share) BackTo(int x) =>
+            (newest - now + 1 + x) * (double)perColumn is >= 0 and var place && (long)place is var sample ? ((int)Math.Min(int.MaxValue, pedals.Taken - 1 - sample), (int)((place - sample) * 256)) : (-1, 0);
 
-        static byte Mix(int older, int newer, float share) => (byte)(older + ((newer - older) * share) + 0.5f);
+        static byte Mix(int older, int newer, int share) => (byte)(older + ((((newer - older) * share) + 128) >> 8));
     }
 
     /// <summary>A lap that was bought is not for viewers.</summary>
