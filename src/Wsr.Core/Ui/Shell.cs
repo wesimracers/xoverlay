@@ -108,7 +108,6 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         ui.Family = null;
         if (ui.FamilyClicked < 0) return;
         Turn(Array.IndexOf(_menu, all[ui.FamilyClicked]));
-        ui.StartOver();
         ui.Changed();
     }
 

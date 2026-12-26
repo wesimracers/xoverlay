@@ -36,7 +36,11 @@ public sealed partial class Ui
         if (Family is var (what, names, chosen))
         {
             // Which page it is says the tab that is lit.
+            // They are the same on all of these pages, so the keyboard stays on them when it goes from one to the next.
+            var before = _scope;
+            _scope = Outside;
             FamilyClicked = Tabs(what, names, chosen);
+            _scope = before;
             if (help.Length > 0) Paragraph(help, UiTheme.Soft);
             return;
         }

@@ -50,19 +50,22 @@ using System; using System.Runtime.InteropServices;
 public interface IQuiet { [PreserveSig] int Get([MarshalAs(UnmanagedType.LPWStr)] out string profile); [PreserveSig] int Put([MarshalAs(UnmanagedType.LPWStr)] string profile); }
 public static class Quiet {
   [DllImport("user32")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
-  static IQuiet Make() { return (IQuiet)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("f53321fa-34f8-4b7f-b9a3-361877cb94cf"))); }
+  static IQuiet kept;
+  static IQuiet Make() { return kept ?? (kept = (IQuiet)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("f53321fa-34f8-4b7f-b9a3-361877cb94cf")))); }
+  public static void Drop() { if (kept != null) Marshal.ReleaseComObject(kept); kept = null; }
   public static string Now() { string p; int r = Make().Get(out p); return r.ToString("X") + " " + p; }
-  public static string Set(string p) { var t = System.Diagnostics.Stopwatch.StartNew(); int r = Make().Put(p); return "set " + p + ": " + r.ToString("X") + " in " + t.ElapsedMilliseconds + " ms, now " + Now(); }
+  public static string Set(string p) { int r = Make().Put(p); return "set " + p + ": " + r.ToString("X"); }
 }
 '@
 function Press([byte[]]$keys) { foreach ($k in $keys) { [Quiet]::keybd_event($k,0,0,0) }; [array]::Reverse($keys); foreach ($k in $keys) { [Quiet]::keybd_event($k,0,2,0) } }
-function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); try { Show-Toast $text | Out-Null } catch { "no platform: $($_.Exception.Message.Split("`n")[0])" }; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/$name.png"); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; [Probe]::Run(6000) }
-for ($i = 0; $i -lt 40; $i++) { try { Show-Toast 'warm' | Out-Null; break } catch { [Probe]::Run(1500) } }; "platform after $i tries"
-# After a new installation a rule of Windows keeps it quiet: away with it, as a person would.
-Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1000); [Probe]::Shot("$PWD/out/0.png"); Press 0x1B; [Probe]::Run(1500)
-"at the start: $([Quiet]::Now())"
+function Services { "   " + ((Get-Service Wpn* | ForEach-Object { "$($_.Name)=$($_.Status)" }) -join ' ') + ' pids ' + ((Get-CimInstance Win32_Service -Filter "Name LIKE 'Wpn%'" | ForEach-Object { $_.ProcessId }) -join ',') }
+function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); try { Show-Toast $text | Out-Null } catch { "   no platform: $($_.Exception.Message.Split("`n")[0])" }; [Probe]::Run(2500); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; Services; [Probe]::Run(5500) }
+for ($i = 0; $i -lt 40; $i++) { try { Show-Toast 'warm' | Out-Null; break } catch { [Probe]::Run(1500) } }; "platform after $i tries"; Services
+Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1000); Press 0x1B; [Probe]::Run(1500)
 Try-It '1-free' 'One'
-[Quiet]::Set('Microsoft.QuietHoursProfile.AlarmsOnly'); [Probe]::Run(500); Try-It '2-alarms' 'Two'
-[Quiet]::Set('Microsoft.QuietHoursProfile.Unrestricted'); [Probe]::Run(500); Try-It '3-free' 'Three'
-[Quiet]::Set('Microsoft.QuietHoursProfile.PriorityOnly'); [Probe]::Run(500); Try-It '4-priority' 'Four'
-[Quiet]::Set('Microsoft.QuietHoursProfile.Unrestricted'); [Probe]::Run(500); Try-It '5-free' 'Five'
+"get only: $([Quiet]::Now())"; Services; Try-It '2-after-get' 'Two'
+[Quiet]::Set('Microsoft.QuietHoursProfile.AlarmsOnly'); [Probe]::Run(700); Services; Try-It '3-alarms' 'Three'
+[Quiet]::Set('Microsoft.QuietHoursProfile.Unrestricted'); [Probe]::Run(700); Services; Try-It '4-free' 'Four'
+[Quiet]::Drop()
+"--- log"; Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Wpn|wpn|QuietHours|svchost' -and $_.LevelDisplayName -ne 'Information' } | Select-Object -First 8 | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $($_.ProviderName) $($_.Id) $($_.Message -replace '\s+', ' ')" }
+"--- by hand, for comparison"; Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1000); Press 0x1B; [Probe]::Run(1500); Services
