@@ -217,11 +217,13 @@ internal sealed class TyreNotice() : Notice("tyres")
     private const int LapsBefore = 2, Several = 3;
     private TyreKind _switch, _maybe;
     private int _freeFor;
+    /// <summary>The sectors of which he has heard that the other tyres are quicker there, one bit for each.</summary>
+    private int _ready;
     /// <summary>Somebody of his class was seen changing to another kind than his, and how many had it when he heard of them last.</summary>
     private bool _isTried;
     private int _others;
 
-    public override void Reset() => (_switch, _maybe, _freeFor, _isTried, _others) = (TyreKind.Unknown, TyreKind.Unknown, -1, false, 0);
+    public override void Reset() => (_switch, _maybe, _freeFor, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, -1, false, 0, 0);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -229,7 +231,7 @@ internal sealed class TyreNotice() : Notice("tyres")
         if (happened.Kind == RaceEventKind.TyreKindChanged)
         {
             // On the new kind of tyre the question starts afresh.
-            if (happened.Car == race.Me) (_switch, _maybe, _isTried, _others) = (TyreKind.Unknown, TyreKind.Unknown, false, 0);
+            if (happened.Car == race.Me) (_switch, _maybe, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, false, 0, 0);
             else _isTried |= race.SameClass(happened.Car, race.Me) && (TyreKind)happened.Value != race.Tyres.Kind(race.Me);
         }
         // What came while he was in the pits himself he hears a lap later.
@@ -265,6 +267,8 @@ internal sealed class TyreNotice() : Notice("tyres")
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
+        // Before the whole lap is ready one sector is: that is the time to think of the stop. Each of them once.
+        else if (!isReal && _switch == TyreKind.Unknown && (Blocks.SplitOf(race).Ready & ~_ready) != 0) Want(race, "tyres.sectors", AsLongAsTrue);
         // Only when all four are free, as on the card: "take new tyres" and then an order without them would be two answers.
         else if (stops is [{ Tyres: TyreMark.Unknown } stop, ..] && race.Strategy.TakesTyres(stop) && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].RealStops) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" or "rival.tyres" }) Drop();
@@ -275,6 +279,7 @@ internal sealed class TyreNotice() : Notice("tyres")
         var better = race.Weather.Crossover.Better;
         if (remark.Call == "tyres.switch") _switch = better;
         if (remark.Call == "tyres.maybe") _maybe = better;
+        if (remark.Call == "tyres.sectors") _ready |= Blocks.SplitOf(race).Ready;
         if (remark.Call == "tyres.free") _freeFor = race.Pits[race.Me].RealStops;
         if (remark.Call == "rival.tyres") _others = Blocks.OnOtherTyres(race).Count;
     }

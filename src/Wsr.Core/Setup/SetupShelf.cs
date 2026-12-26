@@ -27,6 +27,8 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
 {
     /// <summary>The store does not read files above a megabyte, and LMU writes 160 lines for a setup, twice as many as iRacing.</summary>
     private const int Most = 40, MostLines = 4500;
+    /// <summary>So long the name of a setup can come after its content.</summary>
+    private static readonly TimeSpan JustCame = TimeSpan.FromSeconds(10);
     private readonly ConcurrentDictionary<(Sim Sim, string Car), IReadOnlyList<ShelfSetup>> _cars = new();
     private volatile bool _boughtAllowed;
     private volatile Labels? _labels;
@@ -50,6 +52,13 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
         if (sheet.Values.Count == 0 || !SetupReader.StandsOnItsWheels(sheet)) return null;
         var setups = Of(sim, sheet.CarPath);
         var known = Find(setups, sheet);
+        // iRacing tells the content of the next setup and its name one after the other. When the content came first, this name, and where the game says it is from, belong to what has just come.
+        if (known is { Laps: 0 } && known.Print == before?.Print && known.Name != sheet.Name && now - known.First < JustCame)
+        {
+            var named = known with { Name = sheet.Name, Told = sheet.Origin, From = 0, IsCopy = false, Last = now, Build = build, Sheet = sheet };
+            Keep(sim, sheet.CarPath, [.. setups.Select(setup => setup == known ? named : setup)]);
+            return named;
+        }
         // iRacing tells the name of a setup and its content in two places. The content from before does not become the game's own because the name is already the next one's.
         var said = sheet.Origin == SetupOrigin.Game && known is not null && known.Print == before?.Print ? SetupOrigin.Unknown : sheet.Origin;
         var (from, isCopy) = known is null && said == SetupOrigin.Unknown ? ParentOf(setups, sheet, before) : (0, false);

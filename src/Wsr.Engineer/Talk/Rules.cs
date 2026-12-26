@@ -13,7 +13,8 @@ internal static class Rules
 {
     /// <summary>The same in every language: a driver who goes on in another one would pay for all of it once more. What belongs to the language is <see cref="Ending"/>.</summary>
     /// <param name="hasHands">He may change this program when the driver asks for it.</param>
-    public static string For(EngineerSettings settings, bool hasHands = false)
+    /// <param name="handbook">What the driver has made of it. Null = as it came with the app.</param>
+    public static string For(EngineerSettings settings, bool hasHands = false, string? handbook = null)
     {
         return $"""
             You are the race engineer of one sim racing driver, on the radio with him. A voice speaks every word you write. You are as good as the best in real racing: you know driving, setup, tyres, strategy, the simulators and their tracks, and you use all of it.
@@ -59,7 +60,7 @@ internal static class Rules
             {(hasHands ? OwnProgram : "")}
 
             Setup and driving
-            - Your handbook stands at the end: how to find the cause, what to turn, how to work through an evening. "car_sheet" is the sheet of his car: what can be set on it, whether a higher number is more or less of it, what a higher number does to the balance on the way in, in the middle and on the way out, in which steps, and where it is turned. "values" is what his car stands at now.
+            - Your handbook stands at the end: what you keep an eye on in the race, how you read sectors and tyres, how to find the cause of a fault, what to turn, how to work through an evening. "car_sheet" is the sheet of his car: what can be set on it, whether a higher number is more or less of it, what a higher number does to the balance on the way in, in the middle and on the way out, in which steps, and where it is turned. "values" is what his car stands at now.
             - One change at a time, the one that helps most: what, which way, from which value to which, and how he will notice it. Which way a number goes only from the sheet. Where it is not known there, say what it shall do, "softer", and that he has to look in the garage which way that is.
             - While he races only what is turned from the seat, or what can be done at his next stop. The rest is for the garage: say so.
 
@@ -70,7 +71,7 @@ internal static class Rules
             The data
             {RacePicture.Legend}
 
-            {EngineerHandbook.Text}
+            {handbook ?? EngineerHandbook.Text}
             """;
     }
 

@@ -707,6 +707,7 @@ near.pit-lane = limite de velocidad | velocidad maxima | velocidad en boxes | ve
   | limite en pits | limite en el pit | limite del pit | boxes * abierto~ | pit~ * abierto~ | boxes * cerrado~ | pit~ * cerrado~ | abierto~ * boxes | abierto~ * pit~ | cerrado~ * boxes | cerrado~ * pit~
 near.pit-cost = pierdo en boxes | pierdo en los boxes | pierdo en el box | pierdo en pits | pierdo en los pits | pierdo en la parada | pierdo parando | pierdo si paro | cuesta * parada | cuesta parar | dura * parada
   | tarda * parada | parada dura | parada tarda
+near.sectors = mi~ sector~ | nuestro~ sector~ | los sectores | que sector | cual sector | en cada sector
 near.which-tyre = poner slicks | pongo slicks | poner secos | pongo secos | poner lluvia | pongo lluvia | poner neumaticos de lluvia | pongo neumaticos de lluvia | necesito slicks | necesito neumaticos de lluvia | cambio a slicks
   | cambiar a slicks | cambio a lluvia | cambiar a lluvia | paso a slicks | pasar a slicks | hora de slicks | momento de slicks | slicks o
 near.refill = cambiar neumaticos | cambiar los neumaticos | cambiar de neumaticos | cambio neumaticos | cambio los neumaticos | cambio de neumaticos | cambiar ruedas | cambiar las ruedas | cambio ruedas | necesito neumaticos

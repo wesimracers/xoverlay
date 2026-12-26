@@ -70,7 +70,7 @@ public sealed class StreamPage : Page
     private void DrawStart(Ui ui, IAppModel app, StreamSettings stream)
     {
         var desk = app.Service<IStreamDesk>();
-        ui.Paragraph("One press: your programs for the camera and the picture start, the garage cover goes on, and OBS goes live with the profile and the scene it had the last time. So everything looks as you have set it up there.");
+        ui.Paragraph("One press: your programs for the camera and the picture start, the garage cover goes on, and OBS goes live with the scene it had the last time. So everything looks as you have set it up there.");
         ui.Space(6);
         if (ui.Button(desk.Works ? "Starting" : "Start my stream", ButtonLook.Primary) && !desk.Works) app.Do(new AppCommand(CommandKind.StartStream));
         if (desk.Says.Length > 0) ui.Paragraph(desk.Says);
@@ -81,6 +81,9 @@ public sealed class StreamPage : Page
             stream.ObsPath = file;
             app.Save();
         }
+        var able = desk.Setup.Profiles.Where(static profile => profile.CanStream).ToList();
+        if (able.Count == 0 && desk.Setup.Profiles.Count > 0) ui.Notice("OBS has no stream set up yet. In OBS: Settings, Stream.", UiTheme.Warn, Shapes.Info);
+        else if (able.Count > 0 && ui.Choice("Profile in OBS", ref stream.ObsProfile, [("", $"By itself: {desk.Setup.For("")!.Name}"), .. able.Select(static profile => (profile.Name, profile.Name))], "Only those in which a stream is set up.")) app.Save();
         var first = desk.First;
         if (ui.RowButton("Starts before OBS", first.Count > 0 ? Format.List(first) : "Nothing yet. Add Streamfog or another program for your camera on the page Scripts, and choose \"When I start my stream\".", "Open Scripts")) ui.GoTo = ScriptsPage.Name;
         if ((first.Count > 0 || ui.Filter.Length > 0) && ui.Slider("Give them time", ref stream.ObsWait, 0, 60, "s", "Then OBS follows, and finds the camera.")) app.Save(ui.SameStep);

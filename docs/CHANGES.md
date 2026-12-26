@@ -7,15 +7,20 @@ The app shows these lines to everybody before an update. One line for each thing
 - New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, once a day or once a week. A bin takes any of them off the list.
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
 - Quiet while racing covers all monitors now: nothing opens by itself while you drive, no window, no dialog and no notification, and Windows' own "Do not disturb" goes on with the game.
-- New: one press starts your stream: garage cover, camera programs, OBS.
+- New: one press starts your stream: garage cover, camera programs, OBS with the profile in which your stream is set up.
 - Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. You choose the lines and how thick they are, and compare with your best lap or your optimum of the session, your best lap ever or a lap file. The page Target lap is gone: all of it stands there.
 - Strategy ends where it has nothing more to say. The dark empty rows below are gone.
 - The app starts with Windows when it is installed. General switches that off.
 - In a replay only those overlays stay that you want in the garage.
-- New overlay Dashboard: RPM, Inputs and Delta in one piece.
+- New overlay Dashboard: RPM, Inputs and Delta in one piece. How thick the bars of RPM and Delta are is up to you, there and in their own windows.
+- Your engineer reads the sectors of the whole field: in which one you are weak, even or strong, where the car ahead and the one behind win their time, and while the track changes in which sector slicks or wets are quicker already. Ask him "how are my sectors?", also without an AI.
+- What the AI of your engineer knows is a text that you can read and change: page Engineer, AI. It is new and much more about the race: sectors, rivals, slicks or wets, stops.
+- iRacing's own setups car beside car: which GT3 has TC 3 in ringmeister? On the page Setup, Cars, and your engineer knows it too, also before a race.
+- Every column of a table has two arrows that move it to the left or to the right.
 - Standings and Relative can have Weather, Info and Fuel above or below their rows.
 - Delta is there from your first lap on: it compares with the lap on which you came out of the pits, and with ~ it says so.
-- Setups from shops can go into the folder of iRacing without the notes of the shop. Short names carry the weather, and there is one of each kind for a week.
+- Setups from shops can go into the folder of iRacing without the notes of the shop. Short names carry the weather, and there is one of each kind for a week, and its safe one.
+- The manuals of all your iRacing cars come by themselves, not only that of the car you drive.
 - RPM is red close to the limit and flashes over it.
 - The menu is shorter: Race holds what comes before and after a race, all your races and their settings, and Look is a part of Overlays.
 - Fixed: in a lone qualifying of iRacing, Relative, map and warnings showed cars that are not on your road.

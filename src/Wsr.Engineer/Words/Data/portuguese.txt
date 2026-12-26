@@ -714,6 +714,7 @@ near.pit-lane = limite de velocidade | velocidade maxima | velocidade no box | v
   | limite nos boxes | limite nas boxes | limite no pit | limite do pit | limite do box | box * abert~ | boxes * abert~ | pit * abert~ | box * fechad~ | boxes * fechad~ | pit * fechad~
 near.pit-cost = perco no box | perco nos boxes | perco na box | perco nas boxes | perco no pit | perco na parada | perco na paragem | perco parando | perco se parar | custa * parada | custa * paragem | custa parar | dura * parada
   | dura * paragem | demora * parada | demora * paragem | parada demora | parada dura | paragem demora | paragem dura | tempo * parada demora
+near.sectors = meu~ setor~ | meu~ sector~ | nosso~ setor~ | os setores | os sectores | qual setor | qual sector | que setor | que sector | em cada setor | em cada sector
 near.which-tyre = para slick~ | precisa de slick~ | preciso de slick~ | precisa de pneus de chuva | preciso de pneus de chuva | para pneus de chuva | para os pneus de chuva | colocar slick~ | coloco slick~ | ponho slick~
   | colocar pneus de chuva | coloco pneus de chuva | ponho pneus de chuva | trocar para chuva | troco para chuva | hora de slick~ | hora dos slick~ | slick~ ou | seco o bastante
 near.refill = trocar os pneus | trocar pneus | trocar de pneus | troco os pneus | troco pneus | troco de pneus | mudar os pneus | mudar de pneus | mudo os pneus | preciso de pneus | preciso trocar | pneus novos | jogo novo

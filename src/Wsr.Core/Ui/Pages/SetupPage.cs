@@ -13,11 +13,12 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed partial class SetupPage : Page
 {
-    private enum Tab : byte { Test, Setups, Results, Laps, Car, Shops }
+    private enum Tab : byte { Test, Setups, Results, Laps, Car, Cars, Shops }
 
     private readonly CarPanel _car = new();
     private readonly LapPanel _laps = new();
     private Tab _tab;
+    private readonly GameSetupCard _game = new();
     /// <summary>What the first part has shown last: the plan, a test in this phase, or one corner.</summary>
     private (TestPhase? Test, bool Corner) _shown;
 
@@ -25,7 +26,7 @@ public sealed partial class SetupPage : Page
     public override int Icon => Shapes.Wrench;
     public override double RefreshEvery => 0.5;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say")];
+        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say"), ("iRacing's own setups, car beside car", "default fixed baseline ringmeister compare cars TC traction control ABS wing")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -37,10 +38,11 @@ public sealed partial class SetupPage : Page
         if (isSearch || view.Place is not { } place)
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
-            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Shops]);
+            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Cars, Tab.Shops]);
             if (!isSearch && _tab == Tab.Laps) DrawLaps(ui, app);
+            if (!isSearch && _tab == Tab.Cars) _game.Draw(ui, lab.FromTheGame);
             if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
-            if (!isSearch && _tab is Tab.Laps or Tab.Shops) return;
+            if (!isSearch && _tab is Tab.Laps or Tab.Cars or Tab.Shops) return;
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
@@ -58,6 +60,7 @@ public sealed partial class SetupPage : Page
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, app, lab, view); break;
             case Tab.Laps: DrawLaps(ui, app); break;
+            case Tab.Cars: _game.Draw(ui, lab.FromTheGame); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
                 // "Start" stands far below the plan, and what is to do then at the top.

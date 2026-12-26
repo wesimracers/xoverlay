@@ -267,7 +267,7 @@ public sealed partial class Director
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
             // First he feels, then he hears times.
-            case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" or "pace" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
+            case "last-lap" or "best-lap" or "losing-time" or "sectors" or "target" or "target-corner" or "pace" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             // "Last lap, thirty-five two" would sound like a yes.
             case "last-lap" when race.Session.IsRace && race.Finish.LapsToGo is > 0 and < NearlyOver: Answer(race, [("answer.laps", new CallSubject(-1)), ("answer.last-lap", new CallSubject(-1))]); break;
             default: Answer(race, [.. known.Select(answer => (answer.Call, corner.Kind != PlaceKind.Unknown ? new CallSubject(-1, corner) : new CallSubject(answer.Car)))]); break;
@@ -329,7 +329,7 @@ public sealed partial class Director
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1, 1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race, and so does his target lap.
-        var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.target" or "answer.target-corner";
+        var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.sectors" or "answer.target" or "answer.target-corner";
         var shown = name.StartsWith("answer.", StringComparison.Ordinal) && !isOfToday ? race.OnScreen : race;
         try
         {
@@ -464,7 +464,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" or "temperature" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "sectors" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
     };
 
     // ---- one touch ----

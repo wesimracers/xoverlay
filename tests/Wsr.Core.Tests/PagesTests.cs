@@ -21,7 +21,7 @@ public sealed class PagesTests
     // A few laps of a small field are enough here and ready at once.
     static PagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
 
-    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
+    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
 
     private static StandInApp App(Action<StandInApp>? prepare = null)
     {
@@ -411,6 +411,34 @@ public sealed class PagesTests
         stage.Release();
         Assert.InRange(pulled, 7, 20);
         Assert.Equal(6, Digits());
+    }
+
+    /// <summary>"Columns on standings and relative, also any other widget, should allow the order, so I can move left-right": two arrows beside each of them, that nobody has to look for.</summary>
+    [Theory]
+    [InlineData("Relative")]
+    [InlineData("Standings")]
+    [InlineData("Fuel")]
+    [InlineData("Info")]
+    [InlineData("Weather")]
+    [InlineData("Sectors")]
+    public void Every_column_that_is_shown_has_two_arrows_that_move_it(string title)
+    {
+        var app = App();
+        var stage = new Stage(app, [new OverlaysPage()], 1180, 1600).Open("Overlays").Wait().Click(title).Wait();
+        var overlay = app.Overlays.Single(overlay => overlay.Spec.Title == title).Spec;
+        List<string> Order() => [.. app.Settings.Overlay(overlay).ColumnsInOrder(overlay).Where(static column => column.On && column.Spec.IsIn(Sim.IRacing)).Select(static column => column.Spec.Title)];
+        var before = Order();
+        var (first, second) = (before[0], before[1]);
+        stage.ClickIcon($"Move {first} to the right");
+        Assert.Equal([second, first, .. before.Skip(2)], Order());
+        stage.ClickIcon($"Move {first} to the left");
+        Assert.Equal(before, Order());
+        // To the very end, one place with every click, and there it stays.
+        for (var i = 0; i < before.Count + 2; i++) if (Order()[^1] != first) stage.ClickIcon($"Move {first} to the right");
+        Assert.Equal([.. before.Skip(1), first], Order());
+        // What is not shown has none.
+        var hidden = overlay.Columns.FirstOrDefault(column => !before.Contains(column.Title));
+        if (hidden is not null) Assert.DoesNotContain($"Move {hidden.Title} to the right", stage.Read(), StringComparison.Ordinal);
     }
 
     /// <summary>In the smallest window a row has no room for three ticks beside its name. They stood outside of their card.</summary>

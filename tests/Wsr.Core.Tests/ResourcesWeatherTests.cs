@@ -66,6 +66,29 @@ public sealed class ResourcesWeatherTests
         Assert.Contains(words, word => word.At < 420 && word.Crossover is { Better: TyreKind.Wet, Gain: < 0 });
     }
 
+    /// <summary>"I could see who is faster on wet or dry": by sector, and for each car that has changed.</summary>
+    [Fact]
+    public void Each_part_of_the_lap_and_each_car_says_what_the_other_tyres_bring()
+    {
+        var (seen, whole) = (0, 0);
+        Play(Drying with { Plants = [Changes(3, 200, TyreKind.Dry), Changes(7, 230, TyreKind.Dry), Changes(8, 260, TyreKind.Dry)] }, 640, look: (race, _) =>
+        {
+            if (race.Frame.SessionTime < 560 || race.Weather.Crossover is not { Trust: Trust.Measured } now) return;
+            TyreSplit[] parts = [race.Weather.OtherTyresIn(0, 0.3f), race.Weather.OtherTyresIn(0.3f, 0.7f), race.Weather.OtherTyresIn(0.7f, 1)];
+            whole++;
+            if (parts.Any(static part => float.IsNaN(part.Gain))) return;
+            seen++;
+            Assert.All(parts, static part => Assert.InRange(part.OnOther, 2, 3));
+            // Together they are the whole lap.
+            Assert.Equal(now.Gain, parts.Sum(static part => part.Gain), 0.8);
+            foreach (var car in (int[])[3, 7, 8])
+                if (race.Weather.TyresBring(car) is var bring && !float.IsNaN(bring)) Assert.Equal(now.Gain, bring, 1.2);
+            // Whoever stays on wets loses as much.
+            Assert.True(!(race.Weather.TyresBring(Me) > 0));
+        });
+        Assert.True(whole > 100 && seen > whole / 2, $"{seen} of {whole}");
+    }
+
     [Fact]
     public void One_car_alone_is_no_proof_in_its_first_lap()
     {

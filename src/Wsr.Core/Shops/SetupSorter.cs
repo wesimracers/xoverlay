@@ -196,8 +196,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     private (SortResult Result, List<Item> Homeless) PutAll(IEnumerable<Item> items, string addOn)
     {
         var (placed, there, taken, failed, homeless) = (new List<PlacedBatch>(), 0, 0, false, new List<Item>());
-        // Of several of one kind only one gets the short name: rather the usual one than the safe one, and rather the newer one.
-        foreach (var item in ShortNames ? items.OrderBy(static item => item.Setup.Safe).ThenByDescending(static item => item.Setup.Number) : items)
+        // Of several of one kind only one gets the short name: the newer one.
+        foreach (var item in ShortNames ? items.OrderByDescending(static item => item.Setup.Number) : items)
         {
             if (FolderOf(item) is not { } folder)
             {

@@ -21,12 +21,12 @@ public static class SampleFacts
         ("_kmh", FactKind.Speed, [0.84f, 0.28f, 1.4f, 2.8f, 0.56f, 5.9f]), ("_deg", FactKind.Angle, [0.052f, 0.017f, 0.035f, 0.07f, 0.087f, 0.026f]),
         (".stops", FactKind.Count, [1, 2, 3, 1, 2, 4]), (".cars", FactKind.Count, [3, 4, 5, 3, 6, 21]), (".changes", FactKind.Count, [2, 3, 4, 2, 5, 3]), (".clicks", FactKind.Count, [2, 3, 4, 2, 5, 3]), (".slides", FactKind.Count, [3, 4, 5, 3, 6, 7]), (".right", FactKind.Count, [8, 9, 7, 11, 10, 6]), (".asked", FactKind.Count, [10, 12, 11, 15, 13, 10]), (".page", FactKind.Count, [12, 3, 21, 1, 7, 30]), (".trouble", FactKind.Count, [3, 4, 5, 3, 6, 7]), (".races", FactKind.Count, [4, 6, 10, 5, 9, 10]), (".times", FactKind.Count, [3, 4, 2, 5, 3, 6]), ("race.laps", FactKind.Count, [24, 11, 32, 71, 15, 40]),
         ("race.gained", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("race.lost", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("since_start", FactKind.Places, [2, 1, 3, 5, 4, 1]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]), ("corner.turn", FactKind.Corner, [5, 1, 12, 3, 9, 21]),
-        ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
+        ("_sector", FactKind.Sector, [2, 1, 3, 2, 1, 3]), ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
     ];
 
     /// <summary>What a corner costs: nobody loses four seconds there.</summary>
     private static readonly float[] LostInCorner = [0.3f, 0.1f, 0.5f, 1.2f, 0.2f, 0.7f];
-    private static readonly string[] CornerBlocks = ["corner", "tip.", "lap.", "rhythm."];
+    private static readonly string[] CornerBlocks = ["corner", "tip.", "lap.", "rhythm.", "stand.", "split."];
 
     private static readonly (string Ending, string[] Values)[] Texts =
     [
@@ -71,7 +71,7 @@ public static class SampleFacts
             {
                 var values = known.Kind == FactKind.Seconds && CornerBlocks.Any(block => name.Contains(block, StringComparison.Ordinal)) ? LostInCorner : known.Values;
                 var value = text is null ? values[set % Sets] : float.Parse(text);
-                var bare = ending[0] == '_' && known.Kind is not (FactKind.LapNumber or FactKind.LapTime) ? key[..^ending.Length] : key;
+                var bare = ending[0] == '_' && known.Kind is not (FactKind.LapNumber or FactKind.LapTime or FactKind.Sector) ? key[..^ending.Length] : key;
                 if (text is null && known.Kind == FactKind.Laps && (name.EndsWith("used_laps", StringComparison.Ordinal) || name.Split('.')[0] is "order" or "test")) value = MathF.Ceiling(value);
                 sheet.Add(bare, value, known.Kind, known.Kind is FactKind.LitresPerLap or FactKind.SecondsPerLap ? 2 : 1);
             }

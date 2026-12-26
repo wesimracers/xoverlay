@@ -83,6 +83,9 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
     /// <summary>What the driver wants him to know in every talk. It may read a file, so never on the race thread.</summary>
     public Func<IReadOnlyList<string>> Notes { get; init; } = static () => [];
 
+    /// <summary>What he looks for and knows, see <see cref="Core.Knowledge.AiBook"/>. It may read a file. Asked once for every talk that begins.</summary>
+    public Func<string?> Handbook { get; init; } = static () => null;
+
     /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
     public bool HasGarage { get; init; }
 

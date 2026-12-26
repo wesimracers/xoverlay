@@ -240,6 +240,9 @@ public sealed partial class ShopDesk : IDisposable
 
     private void TellSoon() => Volatile.Write(ref _tellAt, Clock + Calm);
 
+    /// <summary>The folders of cars in which something lies. Any thread, reads the disk.</summary>
+    public IReadOnlyList<string> CarsWithSetups => [.. _places.Cars().Where(static car => car.IsUsed).Select(static car => car.Folder)];
+
     /// <summary>One message for everything that has come in one visit to a shop.</summary>
     private void TellNews()
     {

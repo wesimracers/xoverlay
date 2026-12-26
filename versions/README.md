@@ -1,0 +1,12 @@
+# Versions
+
+Every version with its code and its program, the newest first.
+
+| Version | What it is | Code | Program |
+|---|---|---|---|
+| wesimracers 0.2.0 | The app of now: overlays, buttons and a race engineer for iRacing, Le Mans Ultimate and rFactor 2 | [this repository](../README.md) | [dist/wesimracers.exe](../dist/wesimracers.exe) |
+| Overlay Manager 1.2 | The old overlays for iRacing, in Python. It gets no new versions | [overlay-manager-1.2](overlay-manager-1.2) | [OverlayApp.exe](overlay-manager-1.2/OverlayApp.exe) |
+
+The newest program always lies in [dist](../dist). When the next one comes, the one before moves here into a folder of its own, with a link to the commit it was built from. What is new in each stands in [CHANGES](../docs/CHANGES.md).
+
+wesimracers takes over the settings of Overlay Manager and changes nothing there. Close the old one before you drive with the new one, or you see everything twice.

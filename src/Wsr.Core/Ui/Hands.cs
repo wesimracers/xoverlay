@@ -42,7 +42,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
     /// <summary>The pages that hold settings of his own screen and his own ears. What others see, and what updates the app, is not among them.</summary>
     public static IReadOnlyList<Page> Pages() =>
     [
-        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),
+        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),
     ];
 
     /// <summary>Everything that can be set, in the order of the pages.</summary>

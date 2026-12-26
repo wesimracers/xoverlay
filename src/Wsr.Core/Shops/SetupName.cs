@@ -57,8 +57,8 @@ public sealed record SetupName
     }
 
     /// <summary>
-    /// The short name of the driver's own way: R_261222_F67_MOSTLY_CLOUDY_H71_W10. Kind, W for wet, the Tuesday of the race week, and the weather when it is known. Nothing behind that: he wants one setup of
-    /// every kind, not R1, R2 and a safe one beside each other. Null when it is not known what it is for.
+    /// The short name of the driver's own way: R_261222_F67_MOSTLY_CLOUDY_H71_W10. Kind, W for wet, the Tuesday of the race week, and the weather when it is known. Behind that only SAFE: he wants one setup of
+    /// every kind and its safe one, not R1, R2, BOP and FULL beside each other. Null when it is not known what it is for.
     /// </summary>
     public string? Short(DateOnly week)
     {
@@ -66,7 +66,7 @@ public sealed record SetupName
         // With a full tank or a number of litres it is for a long race.
         var letter = Kind == SetupKind.Race && (FullTank || Litres > 0) ? 'E' : Kind.ToString()[0];
         var weather = Weather is { } known ? $"_F{known.AirF}_{known.Sky}_H{known.Humidity}_{known.Wind}{known.WindMph}" : "";
-        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}";
+        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Safe ? "_SAFE" : "")}";
     }
 
     /// <summary>R, RW, E, EW, Q and QW alone are what he calls his own setups when what comes from a shop gets a short name.</summary>

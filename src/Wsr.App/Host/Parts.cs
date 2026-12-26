@@ -101,6 +101,7 @@ internal sealed class Parts : IDisposable
         lab = new SetupLab(memory.Knowledge, cars, Worker) { ShopOf = shops.ShopOf };
         Loop.Watch(lab.Follow);
         memory.NameOfSetup = sheet => lab.Shelf.ForAi(sheet).Label;
+        CarsWithSetups = () => shops.CarsWithSetups;
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
@@ -109,10 +110,13 @@ internal sealed class Parts : IDisposable
         WorkshopDesk? workshop = null;
         var notes = new DriverBook(Path.Combine(ownFolder, DriverBook.FileName));
         app.Offer(notes);
+        var handbook = new AiBook(Path.Combine(ownFolder, AiBook.Folder));
+        handbook.Prepare();
+        app.Offer(handbook);
         var hands = new AppHands(app, app.Post, () => workshop!, notes);
         engineer = new EngineerService(new EngineerSurroundings
         {
-            Hands = hands, Notes = notes,
+            Hands = hands, Notes = notes, Handbook = handbook,
             Dictates = () => chat?.Dictates == true, Book = Debug, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
@@ -190,7 +194,7 @@ internal sealed class Parts : IDisposable
         });
         var stream = new StreamDesk(new StreamSurroundings
         {
-            Settings = () => app.Settings.Stream, FindObs = StreamService.FindObs, ObsRuns = static () => Native.Programs.Runs(["obs64"]), StartObs = StreamService.StartObs, Web = _web, Secrets = secrets,
+            Settings = () => app.Settings.Stream, FindObs = StreamService.FindObs, ObsRuns = static () => Native.Programs.Runs(["obs64"]), StartObs = StreamService.StartObs, ReadSetup = StreamService.ReadSetup, Web = _web, Secrets = secrets,
             First = () => scripts.NamesFor(ScriptWhen.StreamStarts), StartFirst = () => scripts.Happened(ScriptWhen.StreamStarts), Cover = () => app.Post(() =>
             {
                 if (app.Settings.Stream.GarageCover) return;
@@ -201,11 +205,18 @@ internal sealed class Parts : IDisposable
         var incidents = new IncidentWatch(() => app.Settings.Clip is { On: true, Incidents: true }, () => app.Do(new AppCommand(CommandKind.SaveClip, "incident")));
         Loop.Watch(incidents.Follow);
         var slow = new SlowWorker();
-        var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
+        var oldLaps = new IbtFiles(IbtFiles.UsualPlace, cars, slow);
+        var oldFiles = new AllTelemetryFiles((".ibt", oldLaps), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
-            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
+            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : [],
+            new OtherReading(() => isReal && !lab.FromTheGame.FilesAreRead, async stop =>
+            {
+                // The setups that iRacing itself offers, as they were in the cars he has driven.
+                foreach (var (info, at) in await oldLaps.GameSetupsAsync(stop).ConfigureAwait(false)) lab.FromTheGame.Keep(info, at);
+                lab.FromTheGame.HaveReadFiles();
+            }));
         Services = [new DebugService(Debug, Loop, Overlays), recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, code, () => Loop.Status.Driving, (title, words, page) =>
         {
             if (MainWindow.IsInFront) return;
@@ -246,7 +257,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
             new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
         ];
     }
@@ -266,6 +277,8 @@ internal sealed class Parts : IDisposable
     public RaceLoop Loop { get; }
     public OverlayHost Overlays { get; }
     public ManualShelf Manuals { get; }
+    /// <summary>Cars of iRacing that he has setups of. Reads the disk.</summary>
+    public Func<IReadOnlyList<string>> CarsWithSetups { get; }
     public EarsService Ears { get; }
     public DebugBook Debug { get; }
     public BackupService Backup { get; }

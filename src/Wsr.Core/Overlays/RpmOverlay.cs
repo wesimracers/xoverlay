@@ -26,7 +26,7 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (420, 12), Least = (0.5f, 0.7f),
+        FreeSize = (420, 12), Least = (0.5f, 0.7f), DrawsPanel = true, Options = [BarThickness.Own],
     };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
@@ -38,10 +38,14 @@ public sealed class RpmOverlay : Overlay
         var (race, theme) = (context.Race, style.Theme);
         var player = race.Frame.Player;
         var whole = new Box(0, 0, list.Width, list.Height);
-        if (style is { SeeThrough: true, IsGuest: false }) list.Fill(whole, theme.Glass);
         var inLane = race.Me >= 0 && race.Pits[race.Me].InLane;
-        if (inLane || player.PitLimiter)
+        var isLimited = inLane || player.PitLimiter;
+        // The words for the pit lane need all of the window, however thin the bar is.
+        var bar = isLimited ? whole : BarThickness.Of(style, whole);
+        var ground = BarThickness.Ground(bar, whole);
+        if (isLimited)
         {
+            if (!style.IsGuest) list.Fill(ground, style.Panel);
             Limit(style, list, whole, race.Info.Track.PitSpeedLimit, inLane, player.Speed);
             return;
         }
@@ -52,15 +56,17 @@ public sealed class RpmOverlay : Overlay
         if (_shift)
         {
             // Higher than the blocks, and it flashes: a change of the whole shape is seen without looking, one more red block is not.
-            list.Fill(whole, (int)((race.Now - _shiftsSince) / Flash) % 2 == 0 ? theme.Critical : theme.PanelAlt);
+            list.Fill(ground, (int)((race.Now - _shiftsSince) / Flash) % 2 == 0 ? theme.Critical : theme.PanelAlt);
             return;
         }
+        if (!style.IsGuest) list.Fill(ground, style.Panel);
         var level = (share - WakesAt) / (1 - WakesAt) * Blocks;
         if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
         // Close to the limit all of them are red: nothing green tells him that there is time.
         var isRed = _lit > RedFrom * Blocks;
         var gap = Math.Max(1, style.Unit * 2 / 3);
-        var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
+        var air = bar == whole ? list.Height / 7 : 0;
+        var (top, bottom) = (bar.Y + air, bar.Bottom - air);
         // Inside of another overlay it goes from edge to edge.
         var (edge, room) = style.IsGuest ? (0, list.Width + gap) : (1, list.Width - 2);
         for (var i = 0; i < Blocks; i++)

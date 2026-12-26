@@ -1,6 +1,7 @@
 using Wsr.Lab;
 using Wsr.Tests;
 
+EngineerReport.SectorStarts = [.. Option(args, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)];
 return args switch
 {
     ["pages", var folder, .. var more] => PageSheet.Run(folder, Option(more, "only", ""), Option(more, "size", "1180x820,860x560"), Option(more, "scale", "1"), Option(more, "memory", ""), Option(more, "next", "")),
@@ -12,6 +13,7 @@ return args switch
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
     ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
+    ["sectors", .. var more] when more.Any(File.Exists) => SectorReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "0,0.31,0.72").Split(',').Select(float.Parse)], double.Parse(Option(more, "every", "60")), Option(more, "table", "")),
     ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)], Option(more, "live", "") == "yes"),
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
@@ -75,6 +77,7 @@ static int Usage()
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
     Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
     Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72] [live=yes]");
+    Console.WriteLine("wsr-lab sectors <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72] [every=60] [table=<laps.csv>]");
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab strategy dry|two|together|long|day|busy|traffic|drying|rain|lmu|<recording.wsr or old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
@@ -98,7 +101,7 @@ static int Usage()
     Console.WriteLine("wsr-lab inputs <output.png> <telemetry.ibt> [another.ibt (its best lap to compare with)] [at=80,95.5] [size=726x118] [with=compare:both;line:4] [clear=yes (see-through)] [ground=bright|dark]");
     Console.WriteLine("wsr-lab look <game-....look of a debug folder, or file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
-    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl] | telemetry.ibt ...] [scene=iracing|lmu|busy|gt3|calm|alone|drying|rain|trouble|short|oval] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
+    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl] | telemetry.ibt ...] [scene=iracing|lmu|busy|gt3|calm|alone|drying|rain|trouble|short|oval] [minutes=60] [sectors=0,0.31,0.72] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [corners=yes (what every lap has lost where)] [cars=yes (telemetry with all cars in it)] [session=race|practice|qualifying (another sign on the door of the same drive)] [habit=BrakesEarly|SlowInside|Lifts,0.29,20,<from second>,<until second>] [coach=yes (against the best lap of such a car)]");
     Console.WriteLine("wsr-lab ask <question> [the next question ...] [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [lang=en] [names=off] [character=calmpro|motivator|toughcoach]");
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");

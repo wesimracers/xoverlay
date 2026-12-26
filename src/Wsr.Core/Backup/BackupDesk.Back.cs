@@ -440,6 +440,8 @@ public sealed partial class BackupDesk
         var (data, own) = (places.Of("data")!, places.Of("own")!);
         var words = Path.Combine(own, DriverBook.FileName);
         var (settings, shops, known) = (SettingsStore.Read(data), SorterBook.Load(own), new DriverBook(words).Lines);
+        var forTheAi = new AiBook(Path.Combine(own, AiBook.Folder));
+        var text = forTheAi.Whole();
         var (done, failed) = (0, new List<string>());
         try
         {
@@ -455,6 +457,7 @@ public sealed partial class BackupDesk
             AskAgain(data, settings);
             AskAgain(own, shops);
             new DriverBook(words).AskAgain(known);
+            forTheAi.AskAgain(text);
         }
         catch (Exception)
         {

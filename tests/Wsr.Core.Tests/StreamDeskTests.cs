@@ -16,10 +16,11 @@ public sealed class StreamDeskTests : WithFolder
     private readonly List<string> _done = [], _told = [];
     private string[] _first = [];
     private bool _runs;
+    private ObsSetup _setup = ObsSetup.Unknown;
 
     private StreamDesk Desk(string? obs = @"C:\obs\bin\64bit\obs64.exe") => new(new StreamSurroundings
     {
-        Settings = () => _settings, FindObs = () => obs, ObsRuns = () => _runs, First = () => _first, StartFirst = () => _done.Add($"first {string.Join(',', _first)}"), Cover = () => _done.Add("cover"),
+        Settings = () => _settings, FindObs = () => obs, ObsRuns = () => _runs, ReadSetup = () => _setup, First = () => _first, StartFirst = () => _done.Add($"first {string.Join(',', _first)}"), Cover = () => _done.Add("cover"),
         StartObs = (file, arguments) =>
         {
             _done.Add($"{file} {arguments}");
@@ -57,6 +58,39 @@ public sealed class StreamDeskTests : WithFolder
         File.WriteAllText(_settings.ObsPath, "");
         await Press(Desk());
         Assert.StartsWith(_settings.ObsPath, _done[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>As it is on his PC: the last time OBS ran with a profile that only records the last seconds, and the stream is set up in the other one.</summary>
+    [Fact]
+    public async Task It_goes_live_with_the_profile_that_can_stream_and_starts_OBS_as_his_own_link_does()
+    {
+        Profile("Replay_Monitor_3", "[General]\r\nName=Replay Monitor 3\r\n", null, 1);
+        Profile("Untitled", "[Twitch]\r\nName=not this\r\nToken=abc\r\n[General]\r\nName=Untitled\r\n", """{"settings":{"key":"live_1"},"type":"rtmp_common"}""", 90);
+        Profile("Empty", "[General]\r\nName=Empty\r\n", "{}", 0);
+        File.WriteAllText(Path.Combine(_folder, "user.ini"), "[General]\r\nProfile=wrong\r\n[Basic]\r\nProfile=Replay Monitor 3\r\nSceneCollection=Untitled\r\n");
+        _setup = ObsSetup.Read(_folder, "--use-fake-ui-for-media-stream --startreplaybuffer --profile \"Replay Monitor 3\" --load=C:\\x");
+        Assert.Equal(("Replay Monitor 3", "--use-fake-ui-for-media-stream", 3), (_setup.Last, _setup.Words, _setup.Profiles.Count));
+        // Nothing of a key or a login is in what was read.
+        Assert.DoesNotContain("live_1", _setup.ToString() + string.Join(',', _setup.Profiles), StringComparison.Ordinal);
+        Assert.Equal("OBS starts and goes live with the profile Untitled, with the scene it had the last time.", await Press(Desk()));
+        Assert.Equal(@"C:\obs\bin\64bit\obs64.exe --use-fake-ui-for-media-stream --profile ""Untitled"" --startstreaming --minimize-to-tray", _done[^1]);
+
+        // The one of the last time counts when it can stream, and before all the one that he has chosen.
+        Profile("Replay_Monitor_3", "[General]\r\nName=Replay Monitor 3\r\n", """{"type":"rtmp_custom"}""", 1);
+        _setup = ObsSetup.Read(_folder);
+        Assert.Equal("Replay Monitor 3", _setup.For("")!.Name);
+        Assert.Equal("Untitled", _setup.For("Untitled")!.Name);
+        Assert.Equal("Replay Monitor 3", _setup.For("gone")!.Name);
+        _setup = new ObsSetup([new ObsProfile("Records", false, default)], "Records", "");
+        Assert.Contains("no stream set up yet", await Press(Desk()), StringComparison.Ordinal);
+
+        void Profile(string folder, string about, string? service, int daysAgo)
+        {
+            var place = Directory.CreateDirectory(Path.Combine(_folder, "basic", "profiles", folder)).FullName;
+            File.WriteAllText(Path.Combine(place, "basic.ini"), about);
+            File.SetLastWriteTimeUtc(Path.Combine(place, "basic.ini"), DateTime.UtcNow.AddDays(-daysAgo));
+            if (service is not null) File.WriteAllText(Path.Combine(place, "service.json"), service);
+        }
     }
 
     /// <summary>A second OBS would only ask whether it shall start twice.</summary>

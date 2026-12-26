@@ -72,7 +72,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     public bool CanThink => setup.Parts.Deep.Part is not null || setup.Parts.Quick.Part is not null;
 
-    private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands);
+    private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands, setup.Knows.Handbook());
     private string TheEnding => field ??= Rules.Ending(setup.Settings);
     private IReadOnlyList<ToolSpec> Tools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 

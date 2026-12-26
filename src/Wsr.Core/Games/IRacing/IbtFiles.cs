@@ -33,6 +33,15 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
         return [.. heads.Where(head => head.Driver == himself).Select(head => head.Head)];
     }
 
+    /// <summary>What the game knew in the files in which one of its own setups was on the car, untouched: the newest file of each car and setup. Only the beginning of each file is read.</summary>
+    public async Task<IReadOnlyList<(RaceInfo Info, DateTimeOffset At)>> GameSetupsAsync(CancellationToken stop)
+    {
+        var found = new Dictionary<(string Car, string Name), (RaceInfo, DateTimeOffset)>();
+        foreach (var path in await worker.RunAsync(() => Newest(int.MaxValue), stop).ConfigureAwait(false))
+            if (await worker.RunAsync(() => HeadOf(path), stop).ConfigureAwait(false) is { Info: var info, StartedAt: var at } && GameSetups.IsOwn(info)) found.TryAdd((info.PlayerCar.Path, info.Setup!.Name), (info, at));
+        return [.. found.Values];
+    }
+
     private (TelemetryHead Head, long Driver)? ShortHeadOf(string path) => HeadOf(path) is not { } head ? null
         : (new TelemetryHead(Sim.IRacing, head.StartedAt, DateTimeOffset.UnixEpoch.AddSeconds(head.ClockStart), NameOf(head.Info.Track), head.Info.PlayerCar.Path, KnowsCar: true, path, new FileInfo(path).Length), head.Driver);
 

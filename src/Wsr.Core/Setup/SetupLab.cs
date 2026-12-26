@@ -35,6 +35,10 @@ public sealed class SetupLab : ITestBench
     private string _car = "", _track = "";
     private bool _fixedByRules;
     private SetupSheet? _setup;
+    /// <summary>One of the game's own setups on the car, and since when nothing in it or its name has moved: iRacing tells the two one after the other.</summary>
+    private (SetupSheet? Sheet, double Since, bool IsKept) _gameSetup;
+    /// <summary>Seconds until both belong together.</summary>
+    private const double Settled = 3;
 
     // ---- worker ----
     private readonly SetupShelf _shelf;
@@ -70,6 +74,7 @@ public sealed class SetupLab : ITestBench
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
     {
         (_knowledge, _cars, _worker, _time) = (knowledge, cars, worker, time ?? TimeProvider.System);
+        FromTheGame = new GameSetups(knowledge, cars);
         (_shelf, _feelings, _words, _suits) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge), new OwnWords(knowledge), new SuitsBook(knowledge));
         Do(() =>
         {
@@ -78,6 +83,9 @@ public sealed class SetupLab : ITestBench
     }
 
     public ISetupShelf Shelf => _shelf;
+
+    /// <summary>What he has seen of the setups that come with the game, of all cars.</summary>
+    public GameSetups FromTheGame { get; }
 
     /// <summary>The shop that a setup is from, by the game, its car and its name. Empty = nobody knows. Asked on the worker.</summary>
     public Func<Sim, string, string, string> ShopOf { get; init; } = (_, _, _) => "";
@@ -140,6 +148,8 @@ public sealed class SetupLab : ITestBench
         var info = race.Info;
         if (info.PlayerCar.Path.Length > 0 && info.Track.Key.Length > 0 && (race.Epoch != _epoch || info.PlayerCar.Path != _car || info.Track.Key != _track)) Enter(race);
         if (!ReferenceEquals(info.Setup, _setup)) TakeSetup(info);
+        if (!ReferenceEquals(info.Setup, _gameSetup.Sheet)) _gameSetup = (info.Setup, race.Frame.Clock, false);
+        else if (!_gameSetup.IsKept && race.Frame.Clock - _gameSetup.Since > Settled) KeepGameSetup(info);
         if (info.Rules.FixedSetup != _fixedByRules) TakeRules(info.Rules);
         // A test may still be open when practice is over: then it waits, and he sees his times.
         race.FeelsFirst = _view.Test is { FeelsFirst: true } && !race.Session.IsForPlaces;
@@ -204,6 +214,12 @@ public sealed class SetupLab : ITestBench
         if (info.Setup is not { } sheet || info.PlayerCar.Path.Length == 0) return;
         sheet = sheet with { CarPath = info.PlayerCar.Path };
         Do(() => SetupIs(sheet));
+    }
+
+    private void KeepGameSetup(RaceInfo info)
+    {
+        _gameSetup.IsKept = true;
+        if (GameSetups.IsOwn(info)) Do(() => FromTheGame.Keep(info, _time.GetUtcNow()));
     }
 
     private void TakeRules(EventRules rules)

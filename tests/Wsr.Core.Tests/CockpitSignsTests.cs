@@ -419,7 +419,7 @@ public sealed class CockpitSignsTests
 
     // ---- revolutions ----
 
-    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt);
+    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt && command.Box.Width < list.Width);
 
     [Fact]
     public void Revs_that_swing_do_not_make_the_blocks_flicker()
@@ -445,7 +445,7 @@ public sealed class CockpitSignsTests
         Assert.InRange(seen.Zip(seen.Skip(1)).Count(static two => two.First != two.Second), 4, 11);
         // Just below it nothing is green either, and further down it begins green.
         Assert.True(At(0.985f - 0.02f) > 20);
-        Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt).Select(static command => command.Color).Distinct());
+        Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt && command.Color != Colors.Panel).Select(static command => command.Color).Distinct());
         Assert.True(At(0.83f) > 1);
         Assert.Equal(Colors.Gain, Whole());
 

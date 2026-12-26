@@ -80,6 +80,8 @@ public sealed class StreamSettings
     public string ObsAddress = "";
     /// <summary>For the press that starts the stream. Empty = where its installer says.</summary>
     public string ObsPath = "";
+    /// <summary>Name of the profile of OBS with which it goes live. Empty = found by itself, see <see cref="Chat.ObsSetup.For"/>.</summary>
+    public string ObsProfile = "";
     /// <summary>Seconds between his programs for camera and picture and OBS.</summary>
     public int ObsWait = 5;
 
