@@ -161,6 +161,23 @@ public sealed class TipTalkTests
         Assert.Contains(evening.Coached, tip => tip.Does.StartsWith("lifts", StringComparison.Ordinal));
     }
 
+    /// <summary>In real telemetry he lost a second in the last corner, was told so, and found three tenths of it on the next lap. "Same again", he heard, because he was no quicker there than he usually is.</summary>
+    [Fact]
+    public void Better_is_what_is_better_than_the_pass_that_he_was_told_of()
+    {
+        var evening = Practice();
+        evening.Drive(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f), 3, Spread).Drive(TargetStage.SlowerInside(Limit, 6, 13 / 3.6f), 1, Spread);
+        var before = evening.Line.Heard.Count;
+        evening.Drive(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f), 1, Spread);
+        var verdict = Assert.Single(evening.Line.Heard[before..], heard => heard.Call.Name is "tip.better" or "tip.same");
+        Assert.True(verdict.Call.Name == "tip.better", Story(evening));
+        var found = TargetStage.Lap(TargetStage.SlowerInside(Limit, 6, 13 / 3.6f)).Time - TargetStage.Lap(TargetStage.SlowerInside(Limit, 6, 8 / 3.6f)).Time;
+        var gained = verdict.Call.Facts.Facts.First(fact => fact.Path == "tip.gained_s").Value;
+        Assert.InRange(gained, found - 0.1f, found + 0.1f);
+        // And that there is more in it he hears too.
+        Assert.Contains(verdict.Call.Facts.Facts, fact => fact.Path == "tip.left_s");
+    }
+
     /// <summary>Turn five lies right behind turn four: in front of it nobody can say anything. So he hears it one corner earlier, and that this is not the one.</summary>
     [Fact]
     public void Where_there_is_no_calm_before_a_corner_he_hears_it_one_corner_earlier()

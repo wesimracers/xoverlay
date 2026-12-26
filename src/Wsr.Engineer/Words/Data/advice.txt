@@ -237,8 +237,8 @@ es    tough Él todavía tiene que parar. No pierdas tiempo. | Él todavía tien
 
 [rival.must-stop] 3 rival.place rival.left_laps
 en    any  {rival.place} must stop within {rival.left_laps}. | {rival.place} must stop within {rival.left_laps}. You can go {fuel.left_laps}.
-pt-BR any  {rival.place} tem que parar em até {rival.left_laps}. | {rival.place} tem que parar em até {rival.left_laps}. Você tem combustível pra {fuel.left_laps}.
-pt-PT any  {rival.place} tem de parar em {rival.left_laps} ou antes. | {rival.place} tem de parar em {rival.left_laps} ou antes. Tu tens combustível para {fuel.left_laps}.
+pt-BR any  {rival.place} tem que parar em no máximo {rival.left_laps}. | {rival.place} tem que parar em no máximo {rival.left_laps}. Você tem combustível pra {fuel.left_laps}.
+pt-PT any  {rival.place} tem de parar dentro de {rival.left_laps}. | {rival.place} tem de parar dentro de {rival.left_laps}. Tu tens combustível para {fuel.left_laps}.
 es    any  {rival.place} tiene que parar en {rival.left_laps} o antes. | {rival.place} tiene que parar en {rival.left_laps} o antes. Tú tienes para {fuel.left_laps}.
 
 [rival.saving] 4 rival.place

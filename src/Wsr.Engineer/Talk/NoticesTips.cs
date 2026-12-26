@@ -360,14 +360,15 @@ internal sealed class TipNotice() : Notice("coaching")
     {
         const float sameBrake = 3;
         var (loss, player) = (tip.Loss, race.Frame.Player);
-        var before = loss.Corner.Mine ?? loss.Newest;
-        // The better one of what he did last and of what he usually does: so nothing is praised that was only less bad.
-        var gained = Math.Min(loss.Newest.SecondsBetween(tip.From, tip.End), before.SecondsBetween(tip.From, tip.End)) - took;
+        var usual = loss.Corner.Mine ?? loss.Newest;
+        // The driver compares with the pass that he was told of. Was that one a slip, then with what he usually does: nothing is praised that was only no slip.
+        var before = loss.IsSlip ? usual : loss.Newest;
+        var gained = before.SecondsBetween(tip.From, tip.End) - took;
         var left = took - loss.Against.SecondsBetween(tip.From, tip.End);
         var isSlower = before.SpeedAt(tip.End) - player.Speed > Slower;
-        // Metres that he braked later than before, and later than on the lap he is compared with.
+        // Metres that he braked later than he usually does: from there the tip has counted.
         var asked = loss.Corner.Cause == TargetCause.BrakesLater;
-        var later = asked ? (LapPlace.Way(tip.Brakes, tip.Braked) - LapPlace.Way(tip.Brakes, BrakesOn(before, tip))) * race.Track.Length : float.NaN;
+        var later = asked ? (LapPlace.Way(tip.Brakes, tip.Braked) - LapPlace.Way(tip.Brakes, BrakesOn(usual, tip))) * race.Track.Length : float.NaN;
         if (gained >= Felt && !isSlower)
         {
             var isDone = HasIt(tip, took, player.Speed);
