@@ -248,9 +248,21 @@ public sealed partial class SentenceCheck
         if (WrongFor(read, at, index, view, near) is var (fact, isSure) && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
         {
             problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {(fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : fact.Value.ToString("0.###"))}."));
-            if (isSure && OtherEnd(read, at, index) is null) right.Add((item, fact));
+            if (isSure && OtherEnd(read, at, index) is null && SaysOfWhat(read, at)) right.Add((item, fact));
         }
         else if (support is not null) used.Add(new Use(support, item.Start, item.End, number.Limit));
+    }
+
+    /// <summary>
+    /// The clause says itself whom or what it means, or the one before it is "car ahead". "P3, eighteen seconds up the road" does not: whom that is about is only our
+    /// guess, and a sentence that is not said is better than one with a wrong number in it.
+    /// </summary>
+    private bool SaysOfWhat(Sentence read, int at)
+    {
+        var clause = read.Clauses[at].Items;
+        return FirstActor(clause) != Actor.Nobody || (_answers && _askedActor == Actor.Me) || Find(clause, "me") is not null || (SubjectsOf(clause) & ~Meaning.Who) != 0
+            || clause.Exists(item => _lexicon["gaps"].Contains(item.Word) || IsKind(item, FactKind.LapNumber))
+            || (at > 0 && !read.Clauses[at].Starts && (IsOnlyCar(read.Clauses[at - 1].Items) || Find(read.Clauses[at - 1].Items, "side-car") is not null));
     }
 
     /// <summary>The fact this number states wrongly, or null when it states none or is close enough.</summary>

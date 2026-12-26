@@ -300,6 +300,9 @@ public sealed class CheckTests
         Assert.Equal("Fuel for eleven and a half laps.", Said("Fuel for 19 laps."));
         Assert.Equal("", Said("Fuel for 19 laps, so you can push."));
         Assert.Equal("", Said("He's catching you."));
+        // "You're P9" can be put right. Whose place the other one shall be, nobody knows: better nothing than a second wrong one.
+        Assert.Equal("You're P four.", Said("You're P9."));
+        Assert.Equal("", Said("P9, and quicker than everybody."));
 
         static string Said(string sentence) => new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Text;
     }
