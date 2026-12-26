@@ -29,8 +29,6 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     private static readonly string[] Characters = ["calm", "warm", "tough"], Files = ["calls.txt", "advice.txt", "answers.txt", "radio.txt", "garage.txt"];
     private static readonly Lazy<Dictionary<string, Call>> All = new(Read);
     private readonly Dictionary<string, int> _said = [];
-    /// <summary>The words he used last for each call. Where only some of the wordings have room it could be the turn of the same ones again.</summary>
-    private readonly Dictionary<string, string> _last = [];
 
     /// <summary>One way to say a call, short for the short straights and long where there is room.</summary>
     internal readonly record struct Wording(string Language, string Character, string Short, string Long);
@@ -58,7 +56,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     {
         var found = All.Value[call];
         if (found.Parts is not [var first, var last]) return Done(call, Find(found, sheet, room));
-        // What stands before it gets the room that is left. Without room for both only what counts is said.
+        // What stands before it gets the room that is left. Without room for both only what counts is said, in its short form.
         var (opening, main) = (Find(All.Value[first], sheet, 0), Find(All.Value[last], sheet, 0));
         if (main is null) return Done(first, Find(All.Value[first], sheet, room)) is { } alone ? alone with { Call = call, Urgency = found.Urgency } : null;
         if (opening is not null && opening.Seconds + main.Seconds <= room)
@@ -68,13 +66,13 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
             main = Done(last, main)!;
             return new Line(call, found.Urgency, $"{opening.Text} {main.Text}", [.. opening.Facts.Union(main.Facts)], opening.Seconds + main.Seconds) { When = [.. opening.When, .. main.When] };
         }
-        return Done(last, Find(All.Value[last], sheet, room))! with { Call = call, Urgency = found.Urgency, IsCut = opening is not null };
+        return Done(last, main)! with { Call = call, Urgency = found.Urgency, IsCut = opening is not null };
     }
 
     /// <summary>The next time it is the turn of other words.</summary>
     private Line? Done(string call, Line? line)
     {
-        if (line is not null) (_said[call], _last[call]) = (_said.GetValueOrDefault(call) + 1, line.Text);
+        if (line is not null) _said[call] = _said.GetValueOrDefault(call) + 1;
         return line;
     }
 
@@ -85,27 +83,18 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
         {
             if (!part.Conditions.All(condition => Holds(condition, sheet))) continue;
             var wordings = part.Wordings.Where(IsMine).ToList();
-            var (turn, last) = (_said.GetValueOrDefault(found.Name), _last.GetValueOrDefault(found.Name));
-            Line? shortest = null, again = null;
+            var turn = _said.GetValueOrDefault(found.Name);
+            Line? shortest = null;
             for (var i = 0; i < wordings.Count; i++)
             {
                 var wording = wordings[(turn + i) % wordings.Count];
-                if (Finish(wording.Long, false) is { } full && full.Seconds <= room)
-                {
-                    if (full.Text != last) return full;
-                    again ??= full;
-                    continue;
-                }
+                if (Finish(wording.Long, false) is { } full && full.Seconds <= room) return full;
                 if (Finish(wording.Short, true) is not { } brief) continue;
                 // Where its short form is too long as well, another one may fit.
-                if (brief.Seconds <= room || room <= 0)
-                {
-                    if (brief.Text != last) return brief;
-                    again ??= brief;
-                }
+                if (brief.Seconds <= room || room <= 0) return brief;
                 if (!(brief.Seconds >= shortest?.Seconds)) shortest = brief;
             }
-            if ((again ?? shortest) is { } left) return left;
+            if (shortest is not null) return shortest;
 
             Line? Finish(string text, bool brief) => check.Say(Agree(text, sheet), brief) is var (words, facts) ? new Line(found.Name, found.Urgency, words, facts, time.Seconds(words)) { When = part.Conditions } : null;
         }

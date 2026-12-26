@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Wsr.Core.Drawing;
 
-public enum DrawKind : byte { Fill, Stroke, Text, Shape, Line, Trace, Path }
+public enum DrawKind : byte { Fill, Stroke, Text, Shape, Line, Trace }
 
 /// <summary>One thing to draw. Everything it needs is in here or in the pools of its list, so two lists can be compared.</summary>
 [StructLayout(LayoutKind.Auto)]
@@ -20,18 +20,10 @@ public struct DrawCommand
     public int Thickness;
     /// <summary>Font id or shape id.</summary>
     public int Resource;
-    /// <summary>Text, trace values or points in the pools of the list.</summary>
+    /// <summary>Text or trace values in the pools of the list.</summary>
     public int Start, Length;
-    /// <summary>The ends of a line; where the points of a path are counted from; the part of a pixel by which a shape, a text or a square fill is moved, see <see cref="DisplayList.Shift"/>.</summary>
     public float X0, Y0, X1, Y1;
     public ulong Hash;
-
-    internal static bool CanShift(DrawKind kind) => kind is DrawKind.Shape or DrawKind.Text or DrawKind.Fill;
-
-    internal readonly bool IsShifted => CanShift(Kind) && X0 + Y0 > 0;
-
-    /// <summary>All pixels it can touch. What is moved by a part of a pixel reaches into the next one.</summary>
-    internal readonly Box Reach => IsShifted ? Box with { Width = Box.Width + 1, Height = Box.Height + 1 } : Box;
 }
 
 /// <summary>
@@ -51,43 +43,20 @@ public sealed class DisplayList
     public int Count { get; private set; }
     /// <summary>Everything added from now on is only visible inside this area.</summary>
     public Box Clip { get; set; }
-    /// <summary>Shapes, texts and square fills added from now on lie this part of a pixel farther to the right and below: whatever glides would jump from pixel to pixel without it. From 0 to just under 1.</summary>
-    public (float X, float Y) Shift { get; set; }
-    /// <summary>So many of the first commands stand still, see <see cref="StandStill"/>.</summary>
-    public int Still { get; private set; }
-    /// <summary>Another number when what stands still looks different.</summary>
-    internal ulong StillHash { get; private set; }
     public ReadOnlySpan<DrawCommand> Commands => _commands.AsSpan(0, Count);
 
     public ReadOnlySpan<char> TextOf(in DrawCommand command) => _text.AsSpan(command.Start, command.Length);
 
     public ReadOnlySpan<byte> ValuesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);
 
-    /// <summary>x and y in turn, counted from X0 and Y0 of the command.</summary>
-    public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(ValuesOf(command));
-
     public void Begin(int width, int height, Rgba background)
     {
         Width = width;
         Height = height;
         Background = background;
-        Count = _textUsed = _valuesUsed = Still = 0;
+        Count = _textUsed = _valuesUsed = 0;
         Clip = new Box(0, 0, width, height);
-        Shift = default;
     }
-
-    /// <summary>
-    /// What has been written so far is the ground on which the rest moves, and rarely looks different. A painter with a <see cref="Backdrop"/> keeps it ready as pixels, so
-    /// what is written from now on costs only itself. Everybody else sees one list as always.
-    /// </summary>
-    public void StandStill()
-    {
-        (Still, StillHash) = (Count, Background.Value);
-        foreach (ref readonly var command in Commands) StillHash = Stir(StillHash, command.Hash);
-    }
-
-    /// <summary>Both are something that moves over the same ground.</summary>
-    public bool StandsOnSame(DisplayList other) => Still > 0 && Still == other.Still && StillHash == other.StillHash && Width == other.Width && Height == other.Height;
 
     /// <summary>Keeps a place for a rectangle whose size is only known later: the card behind the rows written next.</summary>
     public int FillLater()
@@ -114,7 +83,6 @@ public sealed class DisplayList
         foreach (ref readonly var command in other.Commands)
         {
             Clip = clip.Intersect(command.Clip.Offset(x, y));
-            Shift = command.IsShifted ? (command.X0, command.Y0) : default;
             var box = command.Box.Offset(x, y);
             switch (command.Kind)
             {
@@ -124,10 +92,9 @@ public sealed class DisplayList
                 case DrawKind.Shape: Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace: Trace(box, other.ValuesOf(command), command.Size, command.Color); break;
                 case DrawKind.Line: Line(command.X0 + x, command.Y0 + y, command.X1 + x, command.Y1 + y, command.Size, command.Color); break;
-                case DrawKind.Path: Path(other.PointsOf(command), command.Size, command.Color, command.X0 + x, command.Y0 + y); break;
             }
         }
-        (Clip, Shift) = (clip, default);
+        Clip = clip;
     }
 
     public void Fill(Box box, Rgba color, float radius = 0)
@@ -184,41 +151,18 @@ public sealed class DisplayList
         Seal(ref command);
     }
 
-    /// <summary>A line through many points, equally thick everywhere and round at its joints and ends: unlike many short lines it covers no pixel twice, so its edges stay smooth.</summary>
-    /// <param name="points">x and y in turn. The first point once more at the end closes it.</param>
-    /// <param name="x">Moves all of them.</param>
-    public void Path(ReadOnlySpan<float> points, float thickness, Rgba color, float x = 0, float y = 0)
-    {
-        if (points.Length < 4) return;
-        float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue, reach = (thickness * 0.5f) + 1;
-        for (var i = 0; i < points.Length; i += 2) (left, right, top, bottom) = (Math.Min(left, points[i]), Math.Max(right, points[i]), Math.Min(top, points[i + 1]), Math.Max(bottom, points[i + 1]));
-        var box = Box.FromEdges((int)MathF.Floor(left + x - reach), (int)MathF.Floor(top + y - reach), (int)MathF.Ceiling(right + x + reach), (int)MathF.Ceiling(bottom + y + reach));
-        ref var command = ref Add(DrawKind.Path, box, color);
-        command.Size = thickness;
-        (command.X0, command.Y0) = (x, y);
-        var bytes = MemoryMarshal.AsBytes(points);
-        Keep(ref command, bytes);
-        Seal(ref command, bytes);
-    }
-
     /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 255 the top.</summary>
-    /// <param name="thickness">0 = no line, but everything below it.</param>
     public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
     {
         if (box.IsEmpty || values.IsEmpty) return;
-        ref var command = ref Add(DrawKind.Trace, box, color);
-        command.Size = thickness;
-        Keep(ref command, values);
-        Seal(ref command, values);
-    }
-
-    private void Keep(ref DrawCommand command, ReadOnlySpan<byte> values)
-    {
         if (_valuesUsed + values.Length > _values.Length) Array.Resize(ref _values, Math.Max(_values.Length * 2, _valuesUsed + values.Length));
         values.CopyTo(_values.AsSpan(_valuesUsed));
-        (command.Start, command.Length) = (_valuesUsed, values.Length);
-        // Points are read as numbers of four bytes.
-        _valuesUsed += (values.Length + 3) & ~3;
+        ref var command = ref Add(DrawKind.Trace, box, color);
+        command.Size = thickness;
+        command.Start = _valuesUsed;
+        command.Length = values.Length;
+        _valuesUsed += values.Length;
+        Seal(ref command, values);
     }
 
     private ref DrawCommand Add(DrawKind kind, Box box, Rgba color)
@@ -230,7 +174,6 @@ public sealed class DisplayList
         command.Box = box;
         command.Clip = Clip;
         command.Color = color;
-        if (DrawCommand.CanShift(kind)) (command.X0, command.Y0) = Shift;
         return ref command;
     }
 
@@ -243,8 +186,11 @@ public sealed class DisplayList
         hash = Stir(hash, ((ulong)(uint)c.Clip.X << 32) | (uint)c.Clip.Y);
         hash = Stir(hash, ((ulong)(uint)c.Clip.Width << 32) | (uint)c.Clip.Height);
         hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.Size) << 32) | (uint)(c.Resource * 397) ^ (uint)c.Thickness);
-        if (c.Kind == DrawKind.Path || c.X0 != 0 || c.Y0 != 0) hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.X0) << 32) | BitConverter.SingleToUInt32Bits(c.Y0));
-        if (c.Kind == DrawKind.Line) hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.X1) << 32) | BitConverter.SingleToUInt32Bits(c.Y1));
+        if (c.Kind == DrawKind.Line)
+        {
+            hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.X0) << 32) | BitConverter.SingleToUInt32Bits(c.Y0));
+            hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.X1) << 32) | BitConverter.SingleToUInt32Bits(c.Y1));
+        }
         for (; payload.Length >= 8; payload = payload[8..]) hash = Stir(hash, MemoryMarshal.Read<ulong>(payload));
         ulong rest = (ulong)payload.Length << 56;
         for (var i = 0; i < payload.Length; i++) rest |= (ulong)payload[i] << (8 * i);
@@ -262,7 +208,7 @@ public sealed class DisplayList
 public sealed class DirtyRegion
 {
     private const int Most = 12;
-    private readonly Box[] _boxes = new Box[Most + 1], _joined = new Box[Most];
+    private readonly Box[] _boxes = new Box[Most + 1];
 
     public int Count { get; private set; }
     public ReadOnlySpan<Box> Boxes => _boxes.AsSpan(0, Count);
@@ -305,11 +251,6 @@ public sealed class DirtyRegion
             Add(whole);
             return;
         }
-        if (after.StandsOnSame(before))
-        {
-            CompareMoving(before, after);
-            return;
-        }
         var old = before.Commands;
         var now = after.Commands;
         int i = 0, j = 0;
@@ -322,56 +263,9 @@ public sealed class DirtyRegion
                 continue;
             }
             var (gone, added) = NextCommon(old[i..], now[j..]);
-            for (var end = i + gone; i < end; i++) Add(old[i].Reach.Intersect(old[i].Clip));
-            for (var end = j + added; j < end; j++) Add(now[j].Reach.Intersect(now[j].Clip));
+            for (var end = i + gone; i < end; i++) Add(old[i].Box.Intersect(old[i].Clip));
+            for (var end = j + added; j < end; j++) Add(now[j].Box.Intersect(now[j].Clip));
         }
-    }
-
-    /// <summary>
-    /// Of a field of cars nearly every one has moved a little, and each is painted by itself, see <see cref="Painter.PaintMoving"/>. Here it only counts what has to be handed to
-    /// the screen: a rectangle for each sixteenth of the window in which something has moved.
-    /// </summary>
-    private void CompareMoving(DisplayList before, DisplayList after)
-    {
-        const int side = 4;
-        ReadOnlySpan<DrawCommand> old = before.Commands, now = after.Commands;
-        Span<Box> parts = stackalloc Box[side * side];
-        parts.Clear();
-        for (var i = after.Still; i < Math.Max(old.Length, now.Length); i++)
-        {
-            if (i < old.Length && i < now.Length && old[i].Hash == now[i].Hash) continue;
-            if (i < old.Length) Take(old[i], parts);
-            if (i < now.Length) Take(now[i], parts);
-        }
-        foreach (var part in parts) Add(part);
-
-        void Take(in DrawCommand command, Span<Box> parts)
-        {
-            var box = command.Reach.Intersect(command.Clip);
-            if (box.IsEmpty) return;
-            ref var part = ref parts[((box.X + (box.Width / 2)) * side / after.Width) + (side * ((box.Y + (box.Height / 2)) * side / after.Height))];
-            part = part.Union(box);
-        }
-    }
-
-    /// <summary>The same in fewer pieces: two become one where that adds fewer pixels than this.</summary>
-    public ReadOnlySpan<Box> Joined(int fewer)
-    {
-        Boxes.CopyTo(_joined);
-        var count = Count;
-        for (var i = 0; i < count; i++)
-        {
-            for (var j = i + 1; j < count; j++)
-            {
-                var union = _joined[i].Union(_joined[j]);
-                if (union.Area - _joined[i].Area - _joined[j].Area >= fewer) continue;
-                (_joined[i], _joined[j]) = (union, _joined[--count]);
-                // It is larger now, and may reach one that was looked at before.
-                i = -1;
-                break;
-            }
-        }
-        return _joined.AsSpan(0, count);
     }
 
     /// <summary>How many commands each list must skip until both go on with the same one, so that one extra marker does not repaint everything after it.</summary>
@@ -405,75 +299,21 @@ public sealed class DirtyRegion
     }
 }
 
-/// <summary>The part of a picture that stands still, see <see cref="DisplayList.StandStill"/>, as pixels: painted when it has changed, and copied from then on. One for each window.</summary>
-public sealed class Backdrop : IDisposable
-{
-    private Surface? _picture;
-    private ulong _holds;
-
-    internal Surface Of(DisplayList list, FontSet fonts)
-    {
-        if (_picture is { } old && (old.Width != list.Width || old.Height != list.Height)) Dispose();
-        if (_picture is { } ready && _holds == list.StillHash) return ready;
-        _picture ??= new Surface(list.Width, list.Height);
-        Painter.Paint(_picture, list, list.Commands[..list.Still], fonts, [_picture.Bounds], ground: null);
-        _holds = list.StillHash;
-        return _picture;
-    }
-
-    public void Dispose()
-    {
-        _picture?.Dispose();
-        _picture = null;
-    }
-}
-
 /// <summary>Paints a display list, or only the changed parts of it, into a surface.</summary>
 public static class Painter
 {
     private const string Ellipsis = "\u2026";
 
-    /// <param name="backdrop">Keeps what stands still in this window. Without one everything is painted anew.</param>
-    public static void Paint(Surface surface, DisplayList list, FontSet fonts, ReadOnlySpan<Box> areas, Backdrop? backdrop = null)
-    {
-        if (list.Still > 0 && backdrop is not null) Paint(surface, list, list.Commands[list.Still..], fonts, areas, backdrop.Of(list, fonts));
-        else Paint(surface, list, list.Commands, fonts, areas, ground: null);
-    }
-
-    /// <summary>
-    /// Paints everything that moves anew over the ground on which it moves: where it was the ground comes back, and then all of it is painted where it is now. For a window that
-    /// shows the picture before, on the same ground (<see cref="DisplayList.StandsOnSame"/>).
-    /// </summary>
-    public static void PaintMoving(Surface surface, DisplayList before, DisplayList list, FontSet fonts, Backdrop backdrop)
-    {
-        var ground = backdrop.Of(list, fonts);
-        surface.Clip = surface.Bounds;
-        var last = default(Box);
-        foreach (ref readonly var gone in before.Commands[before.Still..])
-        {
-            // Most things have a dark edge below them, which is a little larger.
-            var box = gone.Reach.Intersect(gone.Clip);
-            if (box.Intersect(last) != box) surface.Copy(ground, last = box);
-        }
-        foreach (ref readonly var command in list.Commands[list.Still..])
-        {
-            surface.Clip = command.Clip;
-            Draw(surface, list, fonts, command);
-        }
-        surface.Clip = surface.Bounds;
-    }
-
-    internal static void Paint(Surface surface, DisplayList list, ReadOnlySpan<DrawCommand> commands, FontSet fonts, ReadOnlySpan<Box> areas, Surface? ground)
+    public static void Paint(Surface surface, DisplayList list, FontSet fonts, ReadOnlySpan<Box> areas)
     {
         foreach (var area in areas)
         {
             surface.Clip = area;
-            if (ground is null) surface.Erase(area, list.Background);
-            else surface.Copy(ground, area);
-            foreach (ref readonly var command in commands)
+            surface.Erase(area, list.Background);
+            foreach (ref readonly var command in list.Commands)
             {
                 var visible = command.Clip.Intersect(area);
-                if (!command.Reach.Overlaps(visible)) continue;
+                if (!command.Box.Overlaps(visible)) continue;
                 surface.Clip = visible;
                 Draw(surface, list, fonts, command);
             }
@@ -487,12 +327,10 @@ public static class Painter
     {
         switch (command.Kind)
         {
-            case DrawKind.Fill when command.IsShifted: surface.FillShifted(command.Box, command.X0, command.Y0, command.Color); break;
             case DrawKind.Fill: surface.FillRound(command.Box, command.Size, command.Color); break;
             case DrawKind.Stroke: surface.StrokeRound(command.Box, command.Size, command.Thickness, command.Color); break;
-            case DrawKind.Shape: surface.DrawShape(command.Box, Shapes.ById(command.Resource), command.Color, command.Size, command.X0, command.Y0); break;
+            case DrawKind.Shape: surface.DrawShape(command.Box, Shapes.ById(command.Resource), command.Color, command.Size); break;
             case DrawKind.Line: surface.Line(command.X0, command.Y0, command.X1, command.Y1, command.Size, command.Color); break;
-            case DrawKind.Path: surface.Path(list.PointsOf(command), command.X0, command.Y0, command.Box, command.Size, command.Color); break;
             case DrawKind.Trace: surface.Trace(command.Box, list.ValuesOf(command), command.Size, command.Color); break;
             case DrawKind.Text: DrawText(surface, list.TextOf(command), fonts.ById(command.Resource), command); break;
         }
@@ -502,7 +340,7 @@ public static class Painter
     {
         var box = command.Box;
         var clip = surface.Clip;
-        surface.Clip = clip.Intersect(command.Reach);
+        surface.Clip = clip.Intersect(box);
         var width = font.Measure(text);
         var tooLong = width > box.Width + 0.5f;
         if (tooLong)
@@ -517,10 +355,10 @@ public static class Painter
             TextAlign.Right => box.Right - width,
             _ => box.X,
         };
-        x = MathF.Round((Math.Max(box.X, x) + command.X0) * 4) / 4;
+        x = MathF.Round(Math.Max(box.X, x) * 4) / 4;
         var baseline = box.Y + ((box.Height + font.CapHeight + 1) / 2);
-        x = font.Draw(surface, x, baseline, text, command.Color, command.Y0);
-        if (tooLong) font.Draw(surface, x, baseline, Ellipsis, command.Color, command.Y0);
+        x = font.Draw(surface, x, baseline, text, command.Color);
+        if (tooLong) font.Draw(surface, x, baseline, Ellipsis, command.Color);
         surface.Clip = clip;
     }
 }

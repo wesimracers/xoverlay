@@ -1,138 +1,22 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
-# The version before one size counted for all: from the 25th, 20:55.
-git fetch -q --depth 1 origin dacc5ed218ecc3fb6e2fdce8064cd4eeb6e039a7 && git worktree add -q --detach ../before FETCH_HEAD && (cd ../before && dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u)
-cp -r ../before/app app-before; ls -la app/wesimracers.exe app-before/wesimracers.exe
-cat > whole.ps1 <<'PS'
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
-public static class W {
-  [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rr, B; }
-  public delegate bool Each(IntPtr window, IntPtr l);
-  [DllImport("user32")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32")] public static extern void mouse_event(uint what, int x, int y, int d, UIntPtr extra);
-  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
-  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out R place);
-  [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
-  [DllImport("user32")] public static extern bool EnumWindows(Each each, IntPtr l);
-  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr window, StringBuilder text, int most);
-  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr window, StringBuilder text, int most);
-  [DllImport("user32")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
-  public static string[] Overlays() {
-    var found = new List<string>();
-    EnumWindows((window, l) => {
-      var text = new StringBuilder(200); GetClassNameW(window, text, 200);
-      if (text.ToString() != "wesimracers.overlay" || !IsWindowVisible(window)) return true;
-      GetWindowTextW(window, text, 200); R r; GetWindowRect(window, out r);
-      if (!text.ToString().EndsWith("(name)")) found.Add(text.ToString().Substring(12) + ": " + r.L + "," + r.T + " " + (r.Rr - r.L) + " x " + (r.B - r.T));
-      return true; }, IntPtr.Zero);
-    found.Sort(StringComparer.Ordinal); return found.ToArray(); }
-  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {
-    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Turned, Fixed;
-    public short Color, Duplex, YResolution, Option, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Pixels;
-    public int Bits, Width, Height, Flags, Frequency, A, B, C, D, E, F, G, H; }
-  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
-  public static int Screen(int width, int height) { var mode = new Mode(); mode.Size = (short)Marshal.SizeOf(typeof(Mode)); mode.Fields = 0x180000; mode.Width = width; mode.Height = height; return ChangeDisplaySettingsW(ref mode, 0); }
-}
-'@
-[void][W]::SetProcessDPIAware()
-"screen: $([W]::Screen(1920, 1080)), now $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
-Start-Sleep 2
-(New-Object -ComObject Shell.Application).MinimizeAll()
-$its = [Windows.Automation.AutomationElement]
-function Shot($name) {
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-    $picture.Save("$PWD/out/$name.png")
-}
-function Place($title) {
-    $r = New-Object W+R
-    if (-not [W]::GetWindowRect([W]::FindWindowW('wesimracers.overlay', "wesimracers $title"), [ref]$r)) { return $null }
-    [pscustomobject]@{ X = $r.L; Y = $r.T; Wide = $r.Rr - $r.L; High = $r.B - $r.T; Right = $r.Rr; Bottom = $r.B }
-}
-function Say($title) { $p = Place $title; if ($p) { "$title $($p.X),$($p.Y) $($p.Wide) x $($p.High)" } else { "$title is not there" } }
-function Down { [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
-function Up { [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
-function Drag([int]$x, [int]$y, [int]$dx, [int]$dy, [switch]$holds, [int]$steps = 24) {
-    [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; Down; Start-Sleep -Milliseconds 80
-    for ($i = 1; $i -le $steps; $i++) { [void][W]::SetCursorPos([int]($x + $dx * $i / $steps), [int]($y + $dy * $i / $steps)); Start-Sleep -Milliseconds 30 }
-    if (-not $holds) { Start-Sleep -Milliseconds 100; Up; Start-Sleep -Milliseconds 700 }
-}
-function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
-function Window { $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window')) }
-function Things($name) { $w = Window; if ($w) { @($w.FindAll('Descendants', (Having $its::NameProperty $name))) } else { @() } }
-function Press($name) { $one = @(Things $name); if ($one.Count) { $one[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 } else { "PROBLEM no button $name" | Out-Host } }
-function Choose($name) { foreach ($one in Things $name) { try { $one.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1; return } catch { } }; "PROBLEM cannot choose $name" | Out-Host }
-function Value($name) { foreach ($one in Things $name) { try { return $one.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { } }; 'nothing' }
-# His sizes as the version before wrote them.
-$on = @{}
-foreach ($one in @(@('relative', 1.36, 40, 640), @('standings', 1.3, 1250, 60), @('fuel', 1, 700, 960), @('info', 1, 40, 60), @('weather', 1.1, 40, 140), @('tyres', 1, 40, 900), @('map', 2, 760, 420), @('heart', 1.5, 560, 60), @('now', 1, 520, 200), @('inputs', 1, 1200, 900), @('delta', 1, 900, 900))) {
-    $on[$one[0]] = @{ on = $true; placed = $true; showInGarage = $true; textSize = $one[1]; x = $one[2]; y = $one[3] } }
-$his = @{ format = 1; general = @{ firstRunDone = $true }; look = @{ textSize = 0.8 }; overlays = $on } | ConvertTo-Json -Depth 5
-function Folder($name, $from) { $d = Join-Path $PWD "data/$name"; New-Item -ItemType Directory -Force $d | Out-Null; if ($from) { Copy-Item "$from/settings.json" "$d/settings.json" } else { $his | Set-Content -Encoding ascii "$d/settings.json" }; $d }
-$new = Resolve-Path 'app/wesimracers.exe'; $old = Resolve-Path 'app-before/wesimracers.exe'
-function Start-It($program, $data, $more = @()) { $script:p = Start-Process $program -ArgumentList (@('--data', "`"$data`"", '--no-sound') + $more) -PassThru; $null = $script:p.Handle; Start-Sleep 7 }
-function Faults($data) { Get-Content "$data/logs/*.log" -ErrorAction SilentlyContinue | Select-String ' error | warn |crash' | Select-Object -First 10 | ForEach-Object { "LOG $($_.Line)" } }
-function Arrange { Choose 'Overlays'; Press 'Move overlays on screen'; Start-Sleep 3 }
-
-"=== closed in the middle of pulling, as another program does it"
-$data = Folder 'closing'
-Start-It $new $data; Choose 'Overlays'; Choose 'Info'; Press 'Move overlays on screen'; Start-Sleep 3
-$i = Place 'Info'; Drag ($i.Right - 3) ($i.Bottom - 3) 260 30
-$first = Say 'Info'; "pulled once: $first, the page says $(Value 'Size') %, $(Value 'Width') x $(Value 'Height')"
-$i = Place 'Info'; Drag ($i.Right - 3) ($i.Bottom - 3) -120 -14 -holds
-"in his hand: $(Say 'Info')"
-taskkill /PID $p.Id | Out-Host
-$ended = $p.WaitForExit(15000); Up
-"ended: $ended, code $($p.ExitCode); overlays left: $(([W]::Overlays()).Count)"
-if (-not $ended) { Stop-Process $p -Force; $p.WaitForExit() }
-$kept = Get-Content -Raw "$data/settings.json" | ConvertFrom-Json
-"the file: format $($kept.format), look $($kept.look.textSize), info $($kept.overlays.info | Select-Object textSize, wide, high, x, y, anchor | ConvertTo-Json -Compress)"
-Start-It $new $data; Arrange
-"started again: $(Say 'Info')"
-"=== killed in the middle of pulling"
-$before = Say 'Weather'; $w = Place 'Weather'; Drag ($w.Right - 3) ($w.Bottom - 3) 90 12 -holds
-"$before, in his hand $(Say 'Weather')"
-Stop-Process $p -Force; $p.WaitForExit(); Up
-Start-It $new $data; Choose 'Overlays'; Choose 'Weather'; Press 'Move overlays on screen'; Start-Sleep 3
-"started again: $(Say 'Weather')"
-"=== two clicks on its name"
-$w = Place 'Weather'; [void][W]::SetCursorPos($w.X + 20, $w.Y - 10); Start-Sleep -Milliseconds 300; Down; Up; Down; Up; Start-Sleep 1
-"$(Say 'Weather'); the page says $(Value 'Size') %"
-"=== done moving, by the keyboard, while he holds it"
-$w = Place 'Weather'; Drag ($w.Right - 3) ($w.Bottom - 3) 200 26 -holds
-$inHand = Say 'Weather'; Press 'Done moving'; Up; Start-Sleep 2
-Press 'Move overlays on screen'; Start-Sleep 2; "in his hand $inHand, arranging again $(Say 'Weather')"
-"=== all four corners and edges of the map, over the edges of the screen"
-foreach ($pull in @(@(-3, -3, 900, 800), @(3, 3, -900, -800), @(-3, 3, 700, -700), @(3, -3, -1100, 900))) {
-    $m = Place 'Map'; $x = if ($pull[0] -lt 0) { $m.Right + $pull[0] } else { $m.X + $pull[0] }; $y = if ($pull[1] -lt 0) { $m.Bottom + $pull[1] } else { $m.Y + $pull[1] }
-    Drag $x $y $pull[2] $pull[3]; "pulled by $($pull[2]), $($pull[3]): $(Say 'Map')"; $m = Place 'Map'
-    if ($m.X -lt 0 -or $m.Y -lt 0 -or $m.Right -gt 1920 -or $m.Bottom -gt 1080) { 'PROBLEM it leaves the screen' }
-}
-Shot '1-the-map-as-large-as-the-screen'
-[void][W]::SetCursorPos(100, 1000); Press 'Done moving'
-Stop-Process $p; $p.WaitForExit(); Faults $data
-
-"=== the old program and the new file"
-$a = Folder 'a'; Start-It $old $a @('--demo', '--background'); Start-Sleep 8; $was = [W]::Overlays(); "the old one with his file:"; $was; Shot '2-old-program'; Stop-Process $p; $p.WaitForExit()
-$b = Folder 'b'; Start-It $new $b @('--demo', '--background'); Start-Sleep 8; $now = [W]::Overlays(); Shot '3-new-program'; Stop-Process $p; $p.WaitForExit()
-"the new one with the same file:"; Compare-Object $was $now | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
-# Something is changed in the new one, so that it writes the file.
-Start-It $new $b; Arrange; $t = Place 'Tyres'; Drag ($t.X + 40) ($t.Y + 30) 300 0; $f = Place 'Fuel'; Drag ($f.Right - 3) ($f.Y + 12) 100 0; "moved and pulled: $(Say 'Tyres'), $(Say 'Fuel')"; Press 'Done moving'; Start-Sleep 3; Stop-Process $p; $p.WaitForExit()
-"format $((Get-Content -Raw "$b/settings.json" | ConvertFrom-Json).format)"
-$c = Folder 'c' $b; Start-It $old $c @('--demo', '--background'); Start-Sleep 8; $then = [W]::Overlays(); Shot '4-old-program-with-the-new-file'
-"the old one with the new file runs: $(-not $p.HasExited)"; Compare-Object $was $then | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
-Stop-Process $p; $p.WaitForExit(); Faults $c
-# And it writes the file too.
-Start-It $old $c; Arrange; $h = Place 'Heart rate'; Drag ($h.X + 40) ($h.Y + 20) 0 300; "moved with the old one: $(Say 'Heart rate')"; Press 'Done moving'; Start-Sleep 3; Stop-Process $p; $p.WaitForExit()
-$d = Folder 'd' $c; Start-It $new $d @('--demo', '--background'); Start-Sleep 8; $last = [W]::Overlays(); Shot '5-new-program-after-the-old-one'
-"the new one after the old one has written the file:"; Compare-Object $now $last | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }
-Stop-Process $p; $p.WaitForExit(); Faults $d
-PS
-powershell -ExecutionPolicy Bypass -File whole.ps1
-rm -rf app app-before
+mkdir -p lab m work/ears work/better-ears && base64 -d <<'X' | gunzip > lab/says.json
+H4sICG8KL2sCA3NheXMzLmpzb24AzZm/btswEMZf5aA5KGy2XbIE3dq9QIeiCGiLjmhTUiBKcZKiUxYjzZAWXZLsGTx16RAUyBJ0oPUUfZMe6TSwLclhFNH2pj8G+ePHT3fH88fPHve9bWi3Wq0t8ASN9vDOY5GHd5Kad97beAg9mgCXkAYMBKM+S3b0L7pUMv2LTGZU6AcHMe+aJ4Pt/XCXCnaonwp2wISeBa/5PtXvg/yM4qj5SP1Qt3pkn4LIR9xn6nbH+7IFzYCJOPMXuFiRi6yei6ZsUa/erh8ndL16hVnYEaxEMkmjdI6tNc82OTVw3/JzdQNqfAx3P9WFIczPfXU5i0gceK2oXY09JS68VhCuvXqwErNt0o6Wm66x+NFeihZm3QB6GRPgx/AOIsZ8SGPo8YjL4FHjlQSTooxhPpqcpZMT6PXzUYZ6XuBk5gqoGkM0lRRSlFcvaByp8eTE0SJKTGoTeHAJ9GEFeK/xgfYNO05FNThO5g67aOGyb4tUcPNy8Ml3PsvOHcFX+vvx2FBLd+Lc85sPXuZzt4YhTt1uEw3XrXll8bCaEEkql/EmRPAelSlLMAfRyCSiLuakDgt45NcpL2bEV1ehVllzXeEUmI58nALz0QD3A+86PMCLvp7HAa9l1TEj+d11aERF4LtrmapLndnPo2l+Hzyk/M7fX781OIrtiNyuLNkYpa3LFDJL/OerHTKGloXP0qGfnRqEOLT28jBYyx/EoZ/ZhpujwtJOwt3LSuL3TAgIGQwDNqVNKI9ApjRJ5Ys61ciMxqnG1KnxjMNQXRnQw3zE+hEeGlJDrCdpmtSy/GgvB1U3KyC1qjVaC6DCgGJ2NqgmMBhYjAWgYachwgWvdZHxLG2JM7/ubySpXZ+sCRcQZ65dGrXWJax9Q+2ZQevV0iI+Fj7QhEF4BOlRwmStEqFw4MhH8XCIA2PUDzElaLI+JgS50xiaXQlAysH0ac0lm1W+X4No1lm9eA5DuMkpjn1f4oW6DDSGG6vL44USpGHHseb2lTTuOYsWmc2+EgeGs+jjrmhXn9HnsvwoXlfCfQhi3QXW3WUe7Wm+rqBS1vmXal4/3YLQ3e//je8x1uxGwIEwx6NGCe3S8Lx6mRn1vjtl4PqGDavzZtmsUi5ZC5t9lq2lHXHivMdiyqrgLDtIZD1wT24SrRDOuiP05JDy6R9b/WuAmR8AAA==
+X
+base64 -d <<'X' | gunzip > lab/speak2.py
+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
+X
+base64 -d <<'X' | gunzip > lab/measure.ps1
+H4sICG8KL2sCA21lYXN1cmUzLnBzMQCFVW1v2zYQ/u5fcdAM2Nok106zrpVRIE6TLMGWJqgz5IPjDax1ttlIpEHScT1V/313lOWXJMAMmBCPD3l3zz08/gSn2s3hUarUgp4CCmNhTiO4OYIVOQ16yYsrSTg2TqWSdo4pLIyeGZEnsJoLx0trWBnpMIK5XkGm1Qwk2cUj2giESiscismcPGQLNKAQU9tpLAQd0x5ZZ6SajZuDxSKC7Wzo3e8ZzoQTe9ObpQsbzU0s8BHaX9Dq7AnjW0EB82Fhhz/74He+RLC1hnzGVXzlMAc/3q0XCGfS4MRps4b4QpsJAnuEH0Bj/HmZZf3K8OJYjqt2XOXwElPZK1hjqo3npt3MhJotxQxBKjhpR/RvoWpFwGMYhlA0gH6jq5vOhcxwnCT3TPsgy+7wu2sHPqMHi84RQbbzzWoV0OYimKFCI7IgKYKpNNZ9WaozrTBInFliGQWoZpJKYhhAe7w5ClbCKDpoMJngwmEaJL0oqCMMkqAFv8A24lFvTNNWUJat0AfZnOospUp/hGCT7UNzl+CoOw4D4sciKoKMtCEspuOToqx2U1knaJm5oRPGxbeb+bbe8cDMljkq96e0DoI49toNgo3fIIA4TrnsQUVLwJZbYe3d3CzJs6IK0um1o84l6TRD73w1J3KhHSvt9tft+XciO62rwL9d5Ta6prr9jrtoV2hlbsQE6W7F58ZoM5g4qRUMyYNy2fqTVlSrJZKs7ufEQHzz9RuJDgpo/tO5SiFWuAuB5uW+d0/UI10+5rgOgVDMrJzWCTDFHfYjpLJtxrOQKvuIp2Paz/LfuB6uLd0A2pFl6IO1nYExYu15Lg+d1yTuzuoM0rR90t5Gc2vkk3B4jTldpKH8F98dwxvoXZ+G0Za1zr021IdmQ3Svrd6ieHwVUQPutBPZhnJt7mSOlWmIE+07yMFRtyS/9JV4wnCb2y7LSnzDDHEB8bXMMmmrQ6HX7TZ22FbRTS4vkzxPrC2h6JUJoEqpVfrmWRyVIKaO9FG8TS66JdgWxFQglgppEzmXvZsR7UrOkvukU+Qc9m2cJMQ7nI+TjeFB6o1DkbJWSKGVJP7Atd1XU1M8r2Wfz/flI/tJ2wN+APXCczpuX6kUM5S0NNREVmUP+5yS5fbI+0Y8kKaWylHYvfHWawvqJ6HoEmm1v9zXB3KZ0qUkPj1r16cRfOC3qteFr5jRU1Mc8UIEuSZPvpdUBG8s+MTnHrOlD6tKQgRz4CMrft2DFu8q1KKWETimuPitqlefXjX9SPUs3pd+paog0xRtWRqNpHLjdj3dpPsGjsLx/4F+hs6HA1TcG0cVg6Pj7dfOdrT9estfW3L3JLkr+2LzorS4Rab8nPiPmBA5mhZ3g096sa7ev7qBPvht1RtCRnrUnvfveA/RJwjPKJZDUEJLLHNuQNTxnh+fp9SVz9VEp1yav+4u3r/WCSHOhaNUWn/HJJiSEiwb/wFIZBhXwAgAAA==
+X
+get() { curl -sSL --retry 8 --retry-all-errors --retry-delay 15 -o "$2" "https://huggingface.co/$1" || echo "failed $1"; }
+N=istupakov/cohere-transcribe-2.0-nano-onnx/resolve/f9ea5867af8688f80787dc1eac46125de7d4d30b; for f in vocab.txt decoder-model.int8.onnx encoder-model.int8.onnx; do get $N/$f work/better-ears/$f & done
+O=csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0; for f in tokens.txt joiner.int8.onnx decoder.int8.onnx encoder.int8.onnx; do get $O/$f work/ears/$f & done
+curl -sSL -o e.zip https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg &
+(cd m; for v in kokoro-multi-lang-v1_0 vits-piper-pt_BR-faber-medium vits-piper-pt_BR-cadu-medium vits-piper-pt_BR-jeff-medium vits-piper-es_ES-davefx-medium vits-piper-es_MX-claude-high; do curl -sSL --retry 5 -o $v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$v.tar.bz2 && tar xjf $v.tar.bz2 && rm $v.tar.bz2; done; ls) &
+python -m pip -q install onnxruntime numpy scipy 2>&1 | tail -1
+dotnet publish src/Wsr.App -c Release -o app -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; wait
+python -c "import zipfile; z=zipfile.ZipFile('e.zip'); [open('work/ears/'+n.split('/')[-1],'wb').write(z.read(n)) for n in z.namelist() if n.startswith('runtimes/win-x64/native/')]"; cp work/ears/onnxruntime.dll work/better-ears/; ls -la work/ears work/better-ears app/wesimracers.exe
+date +%T; PYTHONIOENCODING=utf8 PYTHONUTF8=1 python lab/speak2.py lab/says.json m sounds; date +%T
+powershell -NoProfile -ExecutionPolicy Bypass -File lab/measure.ps1 -App app/wesimracers.exe -Sounds sounds -Data work -Out out/ears 2>&1; date +%T
+mkdir -p out/some; true; ls out/ears; rm -rf app

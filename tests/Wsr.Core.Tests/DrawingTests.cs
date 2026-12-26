@@ -31,23 +31,6 @@ public sealed class DrawingTests
         Assert.Contains(new Box(100, 0, 80, 20), region.Boxes.ToArray());
     }
 
-    /// <summary>In small text the curve below the line would only be a grey row. In large text an 8 without it looks as if somebody had cut it off.</summary>
-    [Theory]
-    [InlineData(15, false)]
-    [InlineData(24, false)]
-    [InlineData(33, true)]
-    [InlineData(72, true)]
-    public void Round_digits_stand_on_the_line_when_small_and_are_round_when_large(int size, bool isRound)
-    {
-        var font = new FontSet([new BuiltInFonts()], BuiltInFonts.Family).Get(BuiltInFonts.Family, 600, size);
-        using var surface = new Surface(size, size * 2);
-        font.Draw(surface, 1, size + 10, "8", Rgba.White);
-        var rows = Enumerable.Range(0, surface.Height).Select(row => surface.Row(row).ToArray().Sum(pixel => (pixel >> 24) / 255f)).ToArray();
-        var bottom = Array.FindLastIndex(rows, ink => ink > 0);
-        Assert.Equal(isRound, bottom >= size + 10);
-        if (isRound) Assert.InRange(rows[bottom] / rows.Max(), 0, 0.5f);
-    }
-
     [Fact]
     public void A_filled_half_pixel_gives_half_coverage()
     {
@@ -85,51 +68,6 @@ public sealed class DrawingTests
             for (var y = 0; y < surface.Height; y++)
                 for (var x = 0; x < surface.Width; x++)
                     Assert.Equal(Surface.Coverage((thickness / 2) + 0.5f - Surface.Distance(x + 0.5f, y + 0.5f, x0, y0, x1, y1)), surface.Row(y)[x] >> 24);
-        }
-    }
-
-    /// <summary>He makes the graph of his pedals twice as large: its flat parts were four pixels thick then, and where he had pressed or let go there was a line as thin as a hair.</summary>
-    [Theory]
-    [InlineData(1, 1)]
-    [InlineData(1.8f, 3)]
-    [InlineData(3, 12)]
-    [InlineData(5, 20)]
-    [InlineData(5, 400)]
-    [InlineData(14, 60)]
-    public void A_curve_is_as_thick_where_it_is_steep_as_where_it_is_flat(float thickness, int columns)
-    {
-        const int flat = 40, height = 220;
-        // Along the ground, up to the top within so many columns, and on.
-        byte[] values = [.. new byte[flat], .. Enumerable.Range(1, columns - 1).Select(i => (byte)(255 * i / columns)), .. Enumerable.Repeat((byte)255, flat)];
-        using var surface = new Surface(values.Length, height);
-        surface.Trace(surface.Bounds, values, thickness, Rgba.White);
-        Assert.Equal(thickness, Column(flat / 2), 0.05f);
-        Assert.Equal(thickness, Column(values.Length - (flat / 2)), 0.05f);
-        // Halfway up, across the line and not along the row.
-        var slope = (height - thickness) / columns;
-        var across = surface.Row(height / 2).ToArray().Sum(pixel => (pixel >> 24) / 255f) * slope / MathF.Sqrt(1 + (slope * slope));
-        Assert.InRange(across, thickness * 0.85f, (thickness * 1.15f) + 0.2f);
-
-        float Column(int x) => Enumerable.Range(0, height).Sum(y => (surface.Row(y)[x] >> 24) / 255f);
-    }
-
-    /// <summary>What the target did is an area behind his own lines. It is see-through, so a pixel that is painted twice would be seen.</summary>
-    [Fact]
-    public void Everything_below_a_curve_is_filled_once_and_nothing_above_it()
-    {
-        byte[] values = [0, 0, 40, 160, 255, 255, 90, 90, 91, 0, 0];
-        using var surface = new Surface(values.Length + 4, 64);
-        surface.Trace(new Box(2, 0, values.Length, 64), values, 0, new Rgba(0x80FFFFFF));
-        for (var x = 0; x < surface.Width; x++)
-        {
-            var share = Enumerable.Range(0, surface.Height).Select(y => surface.Row(y)[x] >> 24).ToArray();
-            Assert.All(share, alpha => Assert.InRange(alpha, 0u, 0x80u));
-            Assert.Equal(share.Order(), share);
-            var i = x - 2;
-            // At the borders of a column the curve is halfway to the next one.
-            float Height(int at) => values[Math.Clamp(at, 0, values.Length - 1)] * 64 / 255f;
-            var filled = i < 0 || i >= values.Length ? 0 : ((Height(i - 1) + Height(i)) / 4) + ((Height(i) + Height(i + 1)) / 4);
-            Assert.Equal(filled, share.Sum(alpha => (float)alpha) / 0x80, 0.3f);
         }
     }
 
