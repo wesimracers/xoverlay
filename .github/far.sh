@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter 'FullyQualifiedName~Backup|FullyQualifiedName~Script|FullyQualifiedName~Clip|FullyQualifiedName~Sharing|FullyQualifiedName~DataPlace' 2>&1 | grep -aE '^  Failed|Passed!|Failed!|Error Message|Assert|Expected|Actual|: line| in .*:line' -A2 | cut -c1-260 | head -110; dotnet test tests/Wsr.App.Tests -c Release --nologo -p:RunAnalyzers=false --filter 'FullyQualifiedName~Script|FullyQualifiedName~Backup' 2>&1 | grep -aE '^  Failed|Passed!|Failed!|Error Message|Expected|Actual' -A2 | cut -c1-260 | head -40
+dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:| error " -A7 | grep -v "^--$\|^  Passed" | tail -100; test ${PIPESTATUS[0]} -eq 0

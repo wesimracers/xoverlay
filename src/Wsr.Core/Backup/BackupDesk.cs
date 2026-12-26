@@ -58,7 +58,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     /// <summary>For a job that is still at work when the app ends.</summary>
     private TimeSpan _patience = TimeSpan.FromSeconds(3);
     private DateTime _touched;
-    private bool _isOver;
+    private bool _isOver, _looksAgain;
     private volatile BackupView _view = BackupView.Empty;
 
     public BackupDesk(BackupSurroundings world)
@@ -154,13 +154,18 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
 
     // ---- what he chooses ----
 
-    public void Look() => Begin(BackupWork.Looking, stop =>
+    public void Look()
     {
-        var clouds = _world.Clouds();
-        lock (_gate) _clouds = clouds;
-        LookAtAll(stop);
-        return Task.CompletedTask;
-    });
+        // What he has just added while something else goes on is looked at after that.
+        lock (_gate) _looksAgain = !_job.IsCompleted;
+        Begin(BackupWork.Looking, stop =>
+        {
+            var clouds = _world.Clouds();
+            lock (_gate) _clouds = clouds;
+            LookAtAll(stop);
+            return Task.CompletedTask;
+        });
+    }
 
     public void Choose(BackupTo to, string folder = "")
     {
@@ -238,27 +243,17 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     /// <summary>Whoever expects his scripts in the backup expects also what they need. So the folder of a script that stays where it is goes along by itself, until he takes it off the list.</summary>
     private void TakeScriptsAlong(CancellationToken stop)
     {
-        var scripts = _world.Scripts();
+        // Of a folder in which everything of his lies only the script itself.
+        List<(string Script, string Path, bool IsFile)> scripts = [.. _world.Scripts().Select(script => Path.GetDirectoryName(script) is { } folder && !IsWide(folder) ? (script, folder, false) : (script, script, true))];
         static bool IsFor(OwnBackupFolder own, string script) => own.IsFile ? own.Path.Equals(script, StringComparison.OrdinalIgnoreCase) : BackupList.IsWithin(script, own.Path);
-        List<OwnBackupFolder> gone;
-        List<string> fresh;
-        lock (_gate)
-        {
-            gone = [.. _book.Own.Where(own => own.IsForScripts && !scripts.Any(script => IsFor(own, script)))];
-            fresh = [.. scripts.Where(script => !_book.Own.Exists(own => IsFor(own, script)))];
-        }
-        if (gone.Count + fresh.Count == 0) return;
+        bool IsMissing(BackupBook book, (string Script, string Path, bool IsFile) one) => !book.NotAgain.Contains(one.Path, StringComparer.OrdinalIgnoreCase) && !book.Own.Exists(own => IsFor(own, one.Script));
+        bool IsLeft(OwnBackupFolder own) => own.IsForScripts && !scripts.Exists(one => IsFor(own, one.Script));
+        lock (_gate) if (!_book.Own.Exists(IsLeft) && !scripts.Exists(one => IsMissing(_book, one))) return;
         Note(book =>
         {
-            book.Own.RemoveAll(gone.Contains);
-            foreach (var script in fresh)
-            {
-                // Where everything of his lies, only the script itself.
-                var isFile = Path.GetDirectoryName(script) is not { } folder || IsWide(folder);
-                var path = isFile ? script : Path.GetDirectoryName(script)!;
-                if (book.NotAgain.Contains(path, StringComparer.OrdinalIgnoreCase) || book.Own.Exists(own => IsFor(own, script))) continue;
-                book.Own.Add(new OwnBackupFolder(FreeName(book, path), path, isFile, IsForScripts: true));
-            }
+            book.Own.RemoveAll(IsLeft);
+            foreach (var one in scripts)
+                if (IsMissing(book, one)) book.Own.Add(new OwnBackupFolder(FreeName(book, one.Path), one.Path, one.IsFile, IsForScripts: true));
         }, stop);
 
         bool IsWide(string folder) => Path.GetPathRoot(folder) == folder || ((string[])["profile", "documents", "public"]).Any(name => _world.Places.Of(name) is { } place && place.Equals(folder, StringComparison.OrdinalIgnoreCase))
@@ -281,7 +276,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             book.Kept.Remove(program.Name);
             if (!book.Drop.Contains(program.Name)) book.Drop.Add(program.Name);
         });
-        // When something else is going on, or the place cannot be reached, it follows with the next backup.
+        // When something else is going on it follows after that, and when the place cannot be reached with the next backup.
         if (withBackups) Begin(BackupWork.Deleting, stop => DropUnwantedAsync(Shelf(), stop));
     }
 
@@ -322,7 +317,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             Show();
             var place = _book.To == BackupTo.Folder ? Path.Combine(_book.Folder, BackupPack.Root) : $"your Google Drive, folder \"{BackupPack.Root}\"";
             File.WriteAllText(Path.Combine(folder, BackupSheet.FileName), BackupSheet.Write(PcName, place, HasKeys ? _view.Code : "", client));
-            KeepsCode();
+            if (HasKeys) KeepsCode();
             return "";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -371,8 +366,18 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
                 lock (_gate) _view = Shown(_view) with { Work = BackupWork.Nothing, Doing = "", SignInLink = "", Trouble = trouble };
                 _world.Changed();
             });
+            _job.ContinueWith(_ => GoOn(work), TaskScheduler.Default);
         }
         _world.Changed();
+    }
+
+    /// <summary>What he has asked for while something else was going on.</summary>
+    private void GoOn(BackupWork last)
+    {
+        bool looks, drops;
+        lock (_gate) (looks, drops, _looksAgain) = (_looksAgain && !_isOver, _book.Drop.Count > 0 && last != BackupWork.Deleting && !_isOver && !_world.GameRuns(), false);
+        if (looks) Look();
+        else if (drops) Begin(BackupWork.Deleting, stop => DropUnwantedAsync(Shelf(), stop));
     }
 
     private static async Task<string> TroubleOfAsync(BackupWork work, Func<CancellationToken, Task> job, CancellationToken stop)
