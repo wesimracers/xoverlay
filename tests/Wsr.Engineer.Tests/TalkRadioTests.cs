@@ -105,6 +105,22 @@ public sealed class TalkRadioTests
         Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
     }
 
+    /// <summary>A touch can be a yes to what he has asked. The contact of a worn button that breaks at the beginning is none, and nothing of the words is lost.</summary>
+    [Fact]
+    public void A_press_that_breaks_off_at_its_beginning_is_no_touch()
+    {
+        var stage = new TalkStage();
+        stage.Down(Hard);
+        stage.Run(0.1).Up();
+        stage.Run(0.15).Down(Hard);
+        stage.Run(1).Up();
+        stage.UntilSilent();
+
+        Assert.Equal(0, stage.Taps);
+        Assert.Equal([Fuel], stage.Speaker.Said);
+        Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
+    }
+
     [Fact]
     public void A_button_that_sticks_counts_as_let_go_after_a_minute()
     {
@@ -387,6 +403,38 @@ public sealed class TalkRadioTests
         // The next question works: the look-up has its answer in the story.
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
+    }
+
+    /// <summary>The app reads it back and asks, so the brain has nothing more to say. And a yes can never come from a brain.</summary>
+    [Fact]
+    public void An_order_for_the_stop_that_only_a_brain_understands_is_read_back_like_every_other()
+    {
+        var stage = new TalkStage();
+        stage.Quick.Script.Enqueue(["tool:order_for_the_stop {\"fuel\":\"litres\",\"number\":20,\"how\":\"exactly\",\"tyres\":\"none\",\"kind\":\"not_said\",\"windscreen\":\"not_said\",\"fast_repair\":\"not_said\"}"]);
+        stage.Direct = (heard, _) =>
+        {
+            if (heard.Kind != HeardKind.PitOrder) return false;
+            stage.Radio.Say(new Call("pit.order", new FactSheet(new(true, true), true).Block("pit").Outside("row", "twenty litres, no tyres", 60)));
+            return true;
+        };
+        stage.Ask("Splash twenty in her and let the boots be, will you?").UntilSilent();
+        var wish = stage.Handled.Single(heard => heard.Kind == HeardKind.PitOrder).Wish!;
+        Assert.Equal((StopFuel.Amount, 20, StopUnit.Litres, PitService.None, null), (wish.Fuel, wish.Amount, wish.Unit, wish.Tyres, wish.Agrees));
+        Assert.Equal(["Twenty litres, no tyres. Yes?"], stage.Speaker.Said);
+        Assert.Equal(1, stage.Quick.Started);
+    }
+
+    /// <summary>A "yes" sets something in the game, so whoever takes it has to know how clearly it was heard.</summary>
+    [Theory]
+    [InlineData(float.NaN, true)]
+    [InlineData(0.9f, true)]
+    [InlineData(0.6f, false)]
+    public void What_was_not_clearly_heard_is_marked(float certainty, bool isSure)
+    {
+        var stage = new TalkStage { Direct = (_, _) => true };
+        stage.Voice.Certainty = certainty;
+        stage.Ask("Yes").UntilSilent();
+        Assert.Equal(isSure, stage.Handled.Single().IsSure);
     }
 
     /// <summary>"Copy, no more tyre talk", and three laps later he talks about tyres: a brain cannot promise that, but it can have it done.</summary>

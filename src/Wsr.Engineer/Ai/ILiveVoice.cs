@@ -17,7 +17,11 @@ public sealed record LiveHeard(string Text) : LiveVoiceEvent;
 public sealed record LiveSaid(string Delta) : LiveVoiceEvent;
 
 /// <summary>The driver has asked something. Comes once per question, after the button is up and the text is complete.</summary>
-public sealed record LiveQuestion(string Id, string Text) : LiveVoiceEvent;
+public sealed record LiveQuestion(string Id, string Text) : LiveVoiceEvent
+{
+    /// <summary>See <see cref="ISpeechToTextSession.Certainty"/>.</summary>
+    public float Certainty { get; init; } = float.NaN;
+}
 
 /// <summary>A speech is over. All its sound and all its words came before this.</summary>
 public sealed record LiveSilent : LiveVoiceEvent;

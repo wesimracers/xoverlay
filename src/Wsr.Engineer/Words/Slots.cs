@@ -37,14 +37,14 @@ internal static class Slots
                 problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", Missing(facts, path)));
                 continue;
             }
-            if (speaker.Say(entry.Fact, Meaning.LeavesMinuteOut(entry.Fact.Path, brief)) is not { } words)
+            if (speaker.Say(entry.Fact, brief) is not { } words)
             {
                 problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", entry.Fact.Kind == FactKind.NotReported
                     ? "The game does not report this. Say so, or leave it out."
                     : "This word is not for speaking. Say it in your own words."));
                 continue;
             }
-            if (entry.Fact.Kind == FactKind.Where) words = Meaning.IsOnlyItsName(entry.Fact.Path) ? speaker.Named(entry.Fact.Where) : Place(text, filled, entry.Fact.Where, speaker, lexicon);
+            if (entry.Fact.Kind == FactKind.Where) words = Place(text, filled, entry.Fact.Where, speaker, lexicon);
             // "Car {ahead.car}" must not become "car car eight", "P{me.place}" not "p primeiro".
             if (words.IndexOf(' ', StringComparison.Ordinal) is > 0 and var first && EndsWith(text, words[..first])) text.Length = text.ToString().TrimEnd().Length - first;
             else if (entry.Fact.Kind == FactKind.Place && EndsWith(text, "p")) text.Length = text.ToString().TrimEnd().Length - 1;

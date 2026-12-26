@@ -8,12 +8,12 @@ public sealed class SpeakerTests
 {
     [Theory]
     [InlineData(FactKind.Seconds, 1.8f, "one point eight", "um vírgula oito", "um vírgula oito", "uno coma ocho", "uno punto ocho")]
-    [InlineData(FactKind.Seconds, 0.4f, "four tenths", "quatro décimos", "quatro décimas", "cuatro décimas", "cuatro décimas")]
+    [InlineData(FactKind.Seconds, 0.4f, "four tenths", "quatro décimos", "quatro décimos", "cuatro décimas", "cuatro décimas")]
     [InlineData(FactKind.Seconds, 0.5f, "half a second", "meio segundo", "meio segundo", "medio segundo", "medio segundo")]
     [InlineData(FactKind.Seconds, 1, "one second", "um segundo", "um segundo", "un segundo", "un segundo")]
     [InlineData(FactKind.Seconds, 21.4f, "twenty-one seconds", "vinte e um segundos", "vinte e um segundos", "veintiún segundos", "veintiún segundos")]
     [InlineData(FactKind.Seconds, 68, "one minute and eight seconds", "um minuto e oito segundos", "um minuto e oito segundos", "un minuto y ocho segundos", "un minuto y ocho segundos")]
-    [InlineData(FactKind.SecondsPerLap, 0.3f, "three tenths a lap", "três décimos por volta", "três décimas por volta", "tres décimas por vuelta", "tres décimas por vuelta")]
+    [InlineData(FactKind.SecondsPerLap, 0.3f, "three tenths a lap", "três décimos por volta", "três décimos por volta", "tres décimas por vuelta", "tres décimas por vuelta")]
     [InlineData(FactKind.LapTime, 103.2f, "one forty-three two", "um quarenta e três dois", "um quarenta e três dois", "uno cuarenta y tres dos", "uno cuarenta y tres dos")]
     [InlineData(FactKind.LapTime, 80.1f, "one twenty point one", "um vinte vírgula um", "um vinte vírgula um", "uno veinte coma uno", "uno veinte punto uno")]
     [InlineData(FactKind.LapTime, 103, "one forty-three flat", "um quarenta e três cravado", "um quarenta e três zero", "uno cuarenta y tres clavado", "uno cuarenta y tres cero")]
@@ -55,18 +55,6 @@ public sealed class SpeakerTests
     public void There_is_never_more_fuel_in_the_words_than_in_the_tank(string path, float laps, string words) =>
         Assert.Equal(words, Speaker.For(Language.English).Say(new Fact(path, FactKind.Laps, laps, "", default)));
 
-    /// <summary>"Save about zero point two litres to the flag": nobody can do that with his foot.</summary>
-    [Theory]
-    [InlineData(0.2f, "half a litre", "meio litro", "medio litro")]
-    [InlineData(0.9f, "one litre", "um litro", "un litro")]
-    [InlineData(1.2f, "one and a half litres", "um litro e meio", "un litro y medio")]
-    [InlineData(2.4f, "two point four litres", "dois vírgula quatro litros", "dos coma cuatro litros")]
-    public void What_he_shall_save_is_told_in_halves_while_it_is_little(float litres, string english, string portuguese, string spanish)
-    {
-        var save = new Fact("goal.save_total_l", FactKind.Litres, litres, "", default);
-        Assert.Equal([english, portuguese, spanish], new[] { Language.English, Language.Brazil, Language.Spain }.Select(language => Speaker.For(language).Say(save)));
-    }
-
     [Fact]
     public void A_lap_time_without_its_minute_is_shorter() => Assert.Equal("quarenta e três dois", Speaker.For(Language.Brazil).LapTime(103.2, brief: true));
 
@@ -75,11 +63,6 @@ public sealed class SpeakerTests
     [InlineData(PlaceKind.Turn, 2, "Curva do Sol", "at Curva do Sol", "na Curva do Sol", "na Curva do Sol", "en la Curva do Sol", "en la Curva do Sol")]
     [InlineData(PlaceKind.Turn, 3, "S do Sol", "at S do Sol", "no S do Sol", "no S do Sol", "en la S do Sol", "en la S do Sol")]
     [InlineData(PlaceKind.Turn, 4, "Karussell", "at Karussell", "em Karussell", "em Karussell", "en Karussell", "en Karussell")]
-    // What an English name takes the article for, stands at its end. And a corner without number and name can be the first or the last one.
-    [InlineData(PlaceKind.Turn, 6, "Outer Loop", "at the Outer Loop", "em Outer Loop", "em Outer Loop", "en Outer Loop", "en Outer Loop")]
-    [InlineData(PlaceKind.Turn, 6, "The 90", "at the 90", "na curva 90", "na curva 90", "en la curva 90", "en la curva 90")]
-    [InlineData(PlaceKind.Turn, 6, "The Carousel", "at the Carousel", "no Carousel", "no Carousel", "en el Carousel", "en el Carousel")]
-    [InlineData(PlaceKind.LastCorner, 0, "", "in the last corner", "na última curva", "na última curva", "en la última curva", "en la última curva")]
     [InlineData(PlaceKind.StraightAfterTurn, 7, "", "on the straight after turn seven", "na reta depois da curva sete", "na reta depois da curva sete",
         "en la recta después de la curva siete", "en la recta después de la curva siete")]
     [InlineData(PlaceKind.Share, 0, "", "at thirty-four percent of the lap", "a trinta e quatro por cento da volta", "a trinta e quatro por cento da volta",

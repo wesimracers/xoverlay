@@ -300,22 +300,17 @@ internal sealed class WeatherNotice() : Notice("weather")
     private double _toldAt, _rainAt;
     /// <summary>Where the track goes and since when, and what he believes about it: what he was told, or has seen himself at the start.</summary>
     private TrackTrend _trend, _believes;
-    private double _trendSince, _nextAsk, _rainsSince;
-    /// <summary>The last he has heard is that the rain has stopped.</summary>
-    private bool _isOver;
+    private double _trendSince, _nextAsk;
 
     /// <summary>Somebody can understand a forecast he reads aloud.</summary>
     public bool CanListen { get; set; }
 
     public override TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : TalkLevel.Normal;
 
-    public override void Reset() => (_toldAt, _rainAt, _trend, _believes, _trendSince, _nextAsk, _rainsSince, _isOver) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, TrackTrend.Unknown, 0, 0, 0, false);
+    public override void Reset() => (_toldAt, _rainAt, _trend, _believes, _trendSince, _nextAsk) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, TrackTrend.Unknown, 0, 0);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
-        if (happened.Kind == RaceEventKind.RainStarted) _rainsSince = race.Now;
-        // A few drops more after "the rain has stopped", and then the same words again: nobody has missed them.
-        if (happened.Kind == RaceEventKind.RainStopped && _isOver && race.Now - _rainsSince < OneStory) return;
         var call = happened.Kind switch { RaceEventKind.RainStarted => "rain.start", RaceEventKind.RainStopped => "rain.stop", RaceEventKind.DeclaredWet or RaceEventKind.DeclaredDry => "weather.declared", _ => "" };
         // What race control allows is more than what he sees on the screen himself.
         if (call.Length > 0 && race.Me >= 0 && (race.Now - _toldAt > OneStory || call == "weather.declared")) Want(race, call, 90, new(-1, Event: happened));
@@ -352,7 +347,6 @@ internal sealed class WeatherNotice() : Notice("weather")
         else
         {
             _toldAt = race.Now;
-            if (remark.Fate == Fate.Said && remark.Call is "rain.start" or "rain.stop") _isOver = remark.Call == "rain.stop";
             if (remark.Call is "track.drying" or "track.wetter") _believes = remark.Call == "track.drying" ? TrackTrend.Drying : TrackTrend.GettingWetter;
         }
     }
