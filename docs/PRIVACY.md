@@ -16,14 +16,13 @@
 | New files in your Windows folder *Downloads* | Stay on your PC. The app looks for setups and lap files among them and gives your game a copy when you want that. Of the place they came from it keeps the name of the shop, never the address | While the app runs and you are not driving. Every Windows user decides for himself, and it can be switched off: *Setup*, *Shops* |
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
-| The setup on your car, your last five sessions on this track, and which overlays are on | The AI service you chose | With every question that the AI answers. Never the values of a bought setup, unless you allow it |
-| What your setup tests have shown | The AI service you chose | Only when you talk about setups, and for the summary after practice |
+| Your setup, and what your setup tests have shown | The AI service you chose | Only when you talk about setups, and for the summary after practice. Never a bought setup, unless you allow it |
 | Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
-| The free ears of the engineer, 500 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears* or *Get his better ears*. *Remove* deletes them |
+| The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
 | Voices of Windows for his other languages, 160 MB | Windows fetches them from Microsoft | Only after you have clicked *Install* |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | The settings that a wish of yours is about, and what they are set to | The AI service you chose | Only when you want something in the app to be different. Never a key, and nothing of the settings that only you can change |

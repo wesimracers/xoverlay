@@ -43,26 +43,57 @@ public sealed class FactsExamTests
         Assert.Empty(faults);
     }
 
-    /// <summary>The planted sentences are all stopped. Of the answers with another number in them, which an AI may have worked out itself, at least half are: those whose words say what the number is.</summary>
     [Fact]
-    public void What_is_wrong_does_not_get_through()
+    public void Not_one_wrong_sentence_gets_through()
     {
-        string[] numbers = ["invented number", "wrong car", "stale value"];
-        var (planted, others, tried) = (new List<string>(), new List<string>(), 0);
+        var passed = new List<string>();
+        var tried = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var question in ExamPaper.Questions.Where(question => question.Form is null))
         {
             var sheet = Known(question);
             var earlier = ExamScenes.Get(question.Scene).Play.Earlier;
             foreach (var language in Languages)
+            {
                 foreach (var (kind, text) in ExamBrains.Wrong(question, sheet, earlier, language))
                 {
-                    if (numbers.Contains(kind)) tried++;
-                    if (ExamBrains.Say(text, sheet, question.Asked(language), language) is (var heard, null)) (numbers.Contains(kind) ? others : planted).Add($"{kind} [{question.Name}] {language.Code()}: {text} -> {heard}");
+                    tried[kind] = tried.GetValueOrDefault(kind) + 1;
+                    if (ExamBrains.Say(text, sheet, question.Asked(language), language) is (var heard, null)) passed.Add($"{kind} [{question.Name}] {language.Code()}: {text} -> {heard}");
                 }
+            }
         }
-        Show("exam-bad", planted.Concat(others).Prepend($"{others.Count} of {tried} numbers"));
-        Assert.Empty(planted);
-        Assert.True(others.Count * 2 <= tried, $"{others.Count} of {tried}");
+        Show("exam-bad", passed.Prepend(string.Join(", ", tried.Select(kind => $"{kind.Key} {kind.Value}"))));
+        Assert.Empty(passed);
+    }
+
+    /// <summary>
+    /// The right number of another thing: every other value of its kind takes the place of the right one, by its name and in words. A check
+    /// that only looks for the number lets all of them through.
+    /// </summary>
+    [Fact]
+    public void A_right_number_in_the_wrong_place_does_not_get_through()
+    {
+        // These are of the same car, or of him some laps ago: by their name they can still be put in, in words nowhere.
+        string[] unexplained = ["gap_after_lap", "event_", "bill_", "spread"];
+        var (passed, tried) = (new List<string>(), 0);
+        foreach (var question in ExamPaper.Questions.Where(question => question.Form is null))
+        {
+            var sheet = Known(question);
+            foreach (var language in Languages)
+            {
+                if (question.Answer(language, sheet) is not { } answer) continue;
+                foreach (var (path, other, text, isByName) in ExamBrains.Swapped(answer, sheet, language))
+                {
+                    if (isByName && unexplained.Any(name => other.Contains(name, StringComparison.Ordinal))) continue;
+                    // "Faltam quinze voltas" may be the race or the fuel, and it is true of both.
+                    if (path == "session.to_go_laps" && other == "fuel.short_laps" && language.IsPortuguese()) continue;
+                    tried++;
+                    if (ExamBrains.Say(text, sheet, question.Asked(language), language) is (var heard, null)) passed.Add($"[{question.Name}] {language.Code()} {other} as {path}: {heard}");
+                }
+            }
+        }
+        Show("exam-swapped", passed.Prepend($"{tried} tried"));
+        Assert.True(tried > 1500, $"{tried} tried");
+        Assert.Empty(passed);
     }
 
     /// <summary>The strategist is asked in the exam too. Until he has enough laps he does not know; this is what is said when he does.</summary>

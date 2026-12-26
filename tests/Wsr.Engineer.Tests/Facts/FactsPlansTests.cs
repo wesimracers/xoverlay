@@ -308,8 +308,8 @@ public sealed class FactsPlansTests : IDisposable
         })
             foreach (var number in new[] { "{goal.net_gap_ahead_s}", Speaker.For(language).Say(sheet.Find("goal.net_gap_ahead_s")!.Value) })
             {
-                Assert.Equal("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(right, number)).Complaint);
-                Assert.NotEqual("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(wrong, number)).Complaint);
+                Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(right, number)).Complaint);
+                Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(wrong, number)).Complaint);
             }
     }
 

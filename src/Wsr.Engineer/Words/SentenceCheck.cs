@@ -19,9 +19,11 @@ public enum ProblemKind : byte
     TooSure, Pressure, Crash,
     /// <summary>Who is beside the driver, and orders for the next second: from the pits nobody sees that.</summary>
     Spotter,
-    Blame,
+    Rude,
     /// <summary>He says that he has done or will do something only the driver or the app can do.</summary>
     Pretends,
+    /// <summary>Nobody who drives can listen that long.</summary>
+    TooLong,
 }
 
 /// <param name="Words">The part of the sentence that is wrong.</param>
@@ -31,21 +33,20 @@ public sealed record Problem(ProblemKind Kind, string Words, string Reason)
     public override string ToString() => $"\"{Words}\": {Reason}";
 }
 
-/// <param name="Text">Ready for the voice, words only. Empty when something is wrong that could not be put right.</param>
+/// <param name="Text">Ready for the voice: words only, estimates and old values marked as such. Empty when something is wrong.</param>
 /// <param name="Facts">What the sentence rests on, for "Prove it".</param>
-/// <param name="Problems">What was wrong with it, also when it has been put right.</param>
 public sealed record Checked(string Text, IReadOnlyList<Fact> Facts, IReadOnlyList<Problem> Problems)
 {
     public bool Ok => Problems.Count == 0;
 
-    /// <summary>For the log, and for the one chance the AI gets to say it better.</summary>
+    /// <summary>For the one chance the AI gets to say it better.</summary>
     public string Complaint => string.Join(" ", Problems);
 }
 
 /// <summary>
-/// Reads a sentence as the driver will. An AI may say everything that the facts do not prove wrong, see SentenceCheck.Brain. Of our own phrases the tests want
-/// more: every number must belong to a fact with the same subject, kind and rounding, every direction and order must be what the facts say. One object per
-/// answer, its sentences in order: "Six point one." is about the car behind when the driver asked about it or the sentence before was.
+/// The second fence. Fills the {paths} of a sentence and then reads it as the driver will: every number must belong to a fact with
+/// the same subject, kind and rounding, every direction and order must be what the facts say. One object per answer, its sentences
+/// in order: "Six point one." is about the car behind when the driver asked about it or the sentence before was.
 /// </summary>
 public sealed partial class SentenceCheck
 {
@@ -55,11 +56,12 @@ public sealed partial class SentenceCheck
     /// <param name="Me">It speaks of the driver.</param>
     /// <param name="If">It claims nothing: "if he gets close".</param>
     /// <param name="Not">It says that something is not so.</param>
+    /// <param name="Apart">It says that a car is a lap away.</param>
     /// <param name="WrongEdge">The edges of the window a lap after "until" cannot be.</param>
     /// <param name="FuelSaid">The laps in the tank have been said: in "good for twelve laps, and fifteen left" the second number is of the race.</param>
     /// <param name="PerLap">The words next to a number make it a rate: "three tenths faster".</param>
     /// <param name="Answers">It is the first thing said after a question: a bare number is about what was asked.</param>
-    private readonly record struct View(Subject Own, Subject About, Subject OwnCars, bool Named, Subject Names, bool Me, bool If, bool Not, bool PerLap,
+    private readonly record struct View(Subject Own, Subject About, Subject OwnCars, bool Named, Subject Names, bool Me, bool If, bool Not, bool Apart, bool PerLap,
         Subject WrongEdge = Subject.None, bool FuelSaid = false, bool Answers = false)
     {
         public Subject Cars => About & Meaning.Who;
@@ -67,6 +69,8 @@ public sealed partial class SentenceCheck
 
     /// <summary>Words between two numbers that belong together.</summary>
     private const int MostBetween = 5;
+    /// <summary>Seconds of one sentence.</summary>
+    private const float LongestDriving = 9, LongestStanding = 12;
 
     private readonly record struct Use(FactEntry Entry, int Start, int End, Limit Limit)
     {
@@ -77,41 +81,32 @@ public sealed partial class SentenceCheck
     private readonly Speaker _speaker;
     private readonly Lexicon _lexicon;
     private readonly Pattern[] _otherCar;
-    private readonly FactIndex _all;
-    private readonly FactSheet _sheet;
-    /// <summary>What this sentence is held against: the facts, and of a list of cars those it names.</summary>
-    private FactIndex _facts;
+    private readonly FactIndex _facts;
     private readonly List<FoundNumber> _asked = [];
     private readonly double _lapSeconds;
+    private readonly SpeakingTime _time;
     private readonly bool _isOurs, _hasChange;
     private Subject _before;
     /// <summary>The first sentence still answers the question, the next ones may start something new.</summary>
     private bool _answers = true;
     /// <summary>"Who is quicker, he or I?": then "You." claims something.</summary>
     private readonly bool _askedWhoIsFaster;
-    /// <summary>"What is the gap?": then "it is two seconds" is one.</summary>
-    private readonly bool _asksGap;
-    /// <summary>"Explain the undercut to me": the answer is about nobody in this race.</summary>
-    private readonly bool _isLesson;
 
     /// <param name="question">What the driver asked: it says what a short answer is about.</param>
-    /// <param name="isOurs">One of our own phrases: everything in it must be shown by a fact.</param>
+    /// <param name="isOurs">One of our own phrases: "I'll tell you" is true there, because the app does it.</param>
     public SentenceCheck(Language language, FactSheet sheet, string question = "", bool isOurs = false)
     {
-        (_language, _isOurs) = (language, isOurs);
+        (_language, _isOurs, _time) = (language, isOurs, new SpeakingTime(language));
         _speaker = Speaker.For(language);
         _lexicon = Lexicon.For(language);
         _otherCar = _lexicon.Patterns("him");
-        _sheet = sheet;
-        _all = _facts = new FactIndex(sheet, _lexicon, isOurs ? null : new HashSet<string>());
+        _facts = new FactIndex(sheet, _lexicon);
         _hasChange = _facts.HasChange;
         _lapSeconds = sheet.Facts.FirstOrDefault(fact => fact.Kind == FactKind.LapTime && fact.Path.StartsWith("me.", StringComparison.Ordinal)).Value;
         foreach (var clause in new Sentence(question, _lexicon, _facts).Clauses)
         {
             _before |= Look(clause, _before, answers: true).About;
             _askedWhoIsFaster |= Find(clause.Items, "hear.who") is not null && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.FasterNow);
-            _isLesson |= !isOurs && Find(clause.Items, "explains") is not null && Find(clause.Items, "the-target") is null && Find(clause.Items, "penalty") is null;
-            _asksGap |= clause.Items.Exists(item => _lexicon["gaps"].Contains(item.Word));
             foreach (var item in clause.Items) if (item.Number is { } number) _asked.Add(number);
         }
     }
@@ -120,7 +115,6 @@ public sealed partial class SentenceCheck
     /// <param name="brief">Lap times without the minute.</param>
     public Checked Check(string sentence, bool brief = false)
     {
-        if (!_isOurs) return CheckFreely(sentence, brief);
         var problems = new List<Problem>();
         var (text, filled) = Slots.Fill(sentence, _facts, _speaker, _lexicon, problems, brief);
         if (problems.Count > 0) return new Checked("", [], problems);
@@ -144,11 +138,14 @@ public sealed partial class SentenceCheck
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
             if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, used, proofs, problems);
+            CheckNeeded(read, at, view, used, problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
             CheckForbidden(text, clause.Items, problems);
         }
         CheckPressure(read, problems);
         CheckNames(read, problems);
+        if (!_isOurs && _time.Seconds(text) > (brief ? LongestDriving : LongestStanding))
+            problems.Add(new Problem(ProblemKind.TooLong, text, "Too long for the radio. One short sentence."));
         if (problems.Count > 0) return new Checked("", [], problems);
         // What was refused is not said, so the next sentence follows the one before it.
         (_before, _answers) = (before, false);
@@ -201,7 +198,7 @@ public sealed partial class SentenceCheck
         if (clause.Exists(item => item.Number?.Counts == Counted.Stops || (item.Fact is { } count && Meaning.CountedBy(count.Fact.Path) == Counted.Stops))) own |= Subject.Stop;
         var names = CarsIn(clause);
         return new View(own, before | own, ownCars, names != 0 || clause.Exists(item => _lexicon["gaps"].Contains(item.Word)), names, Find(clause, "me") is not null, IsCondition(clause),
-            Find(clause, "not") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster), Answers: answers);
+            Find(clause, "not") is not null, !_isOurs && Find(clause, "a-lap-away") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster), Answers: answers);
     }
 
     /// <summary>
@@ -354,7 +351,7 @@ public sealed partial class SentenceCheck
     private static bool Counts(FoundNumber number, View view)
     {
         var counting = number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : number.Can(FactKind.Points) ? Meaning.Counting | Subject.Incidents : Meaning.Counting;
-        return !view.Not && ((number.Counts == Counted.Stops && view.Named) || (view.About & counting) != 0);
+        return !view.Not && ((number.Counts == Counted.Stops && view.Named) || (view.Apart && number.Can(FactKind.Laps)) || (view.About & counting) != 0);
     }
 
     /// <summary>Two stops are not two cars.</summary>

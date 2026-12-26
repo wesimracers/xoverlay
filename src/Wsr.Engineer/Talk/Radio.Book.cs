@@ -15,16 +15,13 @@ public sealed partial class Radio
 
     public DebugBook Book { get; init; } = DebugBook.None;
 
-    /// <summary>Learns what the check made of every sentence that an AI has written, see <see cref="Inquiry.Judged"/>.</summary>
-    internal Action<string, Checked> Judged { get; init; } = static (_, _) => { };
-
     /// <summary>After every press that was more than a touch.</summary>
     private void KeepSound(Press press)
     {
         _kept = "";
         if (press.Kept is not { Count: > 0 } pieces) return;
         var sound = pieces.SelectMany(piece => piece).ToArray();
-        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s{(press.Deaf > 0.05 ? $", without the first {press.Deaf:0.00} s, because the microphone had to wake up" : "")}";
+        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s";
         if (press.IsNote) Book.Say(You, "(a note for himself)", _kept[2..]);
     }
 
@@ -33,14 +30,6 @@ public sealed partial class Radio
         if (!Book.IsOn) return;
         var meaning = heard.Kind != HeardKind.Unsure ? $"{heard.Kind} {heard.Topic}".TrimEnd().ToLowerInvariant() : _thinker.CanThink ? "not one of the sentences he knows, so the AI is asked" : "not one of the sentences he knows";
         Book.Say(You, text, meaning + _kept);
-    }
-
-    /// <summary>When an answer sounds odd, this tells whether the AI has written it or the check has made it.</summary>
-    private void Judge(string sentence, Checked result)
-    {
-        Judged(sentence, result);
-        if (Book.IsOn && result is { Problems.Count: > 0 } or { Text.Length: 0 })
-            Book.Say(result.Text.Length > 0 ? "PUT RIGHT" : "HELD BACK", $"the AI wrote: \"{sentence}\"", result.Problems.Count > 0 ? result.Complaint : "he had talked long enough");
     }
 
     /// <summary>He wanted to say it, and it never came to that.</summary>

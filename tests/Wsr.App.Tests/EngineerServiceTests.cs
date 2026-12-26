@@ -264,12 +264,12 @@ public sealed class EngineerServiceTests
         {
             using var room = new EngineerRoom();
             room.Apply(settings => TalkButton.Set(settings.Buttons, "Key:F9"));
-            Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Deep));
+            Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
             Assert.Contains("To hear you he needs his free ears", room.Service.State.Text, StringComparison.Ordinal);
 
             room.Secrets.Write("openai", Key);
             room.Service.Check();
-            Assert.Equal(("Windows voice", "ChatGPT", "ChatGPT", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Deep, room.Service.Crew.Missing));
+            Assert.Equal(("Windows voice", "ChatGPT", "ChatGPT", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick, room.Service.Crew.Missing));
             Assert.Contains("thinks with ChatGPT", room.Service.State.Text, StringComparison.Ordinal);
             Assert.NotNull(room.Service.EarsFor(room.Settings.Engineer));
 
@@ -282,7 +282,7 @@ public sealed class EngineerServiceTests
 
             room.Secrets.Write("openai", null);
             room.Service.Check();
-            Assert.Equal("", room.Service.Crew.Deep);
+            Assert.Equal("", room.Service.Crew.Quick);
             Assert.DoesNotContain(log, line => line.Contains(Key, StringComparison.Ordinal));
             Assert.DoesNotContain(Key, room.Service.KeyNote("openai") + room.Service.State.Text, StringComparison.Ordinal);
         }
