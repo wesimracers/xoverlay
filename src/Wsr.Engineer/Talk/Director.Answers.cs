@@ -288,7 +288,7 @@ public sealed partial class Director
             Say(race, _again!);
             return false;
         }
-        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1, 1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
+        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race, and so does his target lap.
         var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.target" or "answer.target-corner";
         var shown = name.StartsWith("answer.", StringComparison.Ordinal) && !isOfToday ? race.OnScreen : race;
@@ -414,7 +414,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
     };
 
     // ---- one touch ----
@@ -451,7 +451,7 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark)) Mute(race, notice.KindOf(remark));
+        if (!notice.Forget(remark)) Mute(race, notice.Kind);
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
     }

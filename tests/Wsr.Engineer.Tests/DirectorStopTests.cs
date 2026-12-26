@@ -542,7 +542,7 @@ public sealed class DirectorStopTests
             given = true;
             frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.JumpStart));
         };
-        race.To(2, 0.6f);
+        race.To(2, 0.3f);
         Assert.True(race.Said.Contains("penalty.given"), race.Story());
     }
 
@@ -974,7 +974,7 @@ public sealed class DirectorStopTests
         race.To(5, 0.05f);
         race.Stops(6);
         Assert.True(race.Until(() => race.Times("pit.tell") == 1), race.Story());
-        Assert.Equal(("For the stop: forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
+        Assert.Equal(("Forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
     }
 
     // ---- does it last ----

@@ -82,7 +82,6 @@ internal sealed class SpanishSpeaker : Speaker
     public override string Named(Place place) => place switch
     {
         { Kind: PlaceKind.StraightAfterTurn } => "recta después " + Places.After("de", place with { Kind = PlaceKind.Turn }, out _),
-        { Kind: PlaceKind.FirstCorner } => "primera curva", { Kind: PlaceKind.LastCorner } => "última curva",
         { Name.Length: > 0 } => place.Name,
         { Turn: > 0 } => "curva " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} por ciento de la vuelta",

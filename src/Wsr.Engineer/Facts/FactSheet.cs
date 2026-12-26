@@ -85,7 +85,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     public FactSheet Where(string key, Place place)
     {
         var own = Clean(place.Name ?? "", 24);
-        var name = place.Kind switch { PlaceKind.FirstCorner => "first corner", PlaceKind.LastCorner => "last corner", _ => own.Length > 0 ? own : place.Turn > 0 ? $"turn {place.Turn}" : "" };
+        var name = own.Length > 0 ? own : place.Turn > 0 ? $"turn {place.Turn}" : "";
         var text = (place.Kind, name.Length) switch
         {
             (PlaceKind.Unknown, _) => "",
