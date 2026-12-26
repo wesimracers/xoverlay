@@ -167,7 +167,8 @@ public sealed class WorkshopTests : WithFolder
         File.WriteAllText(Path.Combine(Folder, Relative), Before);
         File.Delete(Path.Combine(Folder, "src/Wsr.Core/New.cs"));
         File.WriteAllText(Path.Combine(Folder, "change.patch"), patch);
-        using var git = Process.Start(new ProcessStartInfo("git", ["apply", "change.patch"]) { WorkingDirectory = Folder, RedirectStandardError = true, Environment = { ["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Folder) } })!;
+        // Where git is set up to make the line ends of Windows, it would do that here too.
+        using var git = Process.Start(new ProcessStartInfo("git", ["-c", "core.autocrlf=false", "apply", "change.patch"]) { WorkingDirectory = Folder, RedirectStandardError = true, Environment = { ["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Folder) } })!;
         Assert.True(git.WaitForExit(20000) && git.ExitCode == 0, git.StandardError.ReadToEnd() + patch);
         Assert.Equal((wanted, "class New;\n"), (Now(Relative), Now("src/Wsr.Core/New.cs")));
     }

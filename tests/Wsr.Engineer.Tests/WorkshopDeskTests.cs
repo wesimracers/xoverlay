@@ -399,7 +399,9 @@ public sealed class WorkshopDeskTests : WorkshopEvening
         desk.Hand("Three rows");
         await desk.Work;
         Assert.Equal((WorkshopStep.Waits, "Three rows"), (desk.State.Step, desk.Wish));
-        Assert.All(["Three rows", Path.Combine(_folder, "source"), "src/Wsr.App/Program.cs"], part => Assert.Contains(part, desk.ForAnotherAi, StringComparison.Ordinal));
+        Assert.All(["Three rows", Path.Combine(Path.GetFileName(_folder), "source"), "src/Wsr.App/Program.cs"], part => Assert.Contains(part, desk.ForAnotherAi, StringComparison.Ordinal));
+        // On Windows this folder lies in that of his account, and the name of it is nobody's business.
+        if (OperatingSystem.IsWindows()) Assert.DoesNotContain(Environment.UserName, desk.ForAnotherAi, StringComparison.OrdinalIgnoreCase);
 
         await Builds("Nothing is changed in the source yet.");
         Write(File1, "rows = 3; Process.Start(x);\n");
