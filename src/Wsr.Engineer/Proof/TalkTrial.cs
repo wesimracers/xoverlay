@@ -68,7 +68,12 @@ internal sealed record TalkAnswer(TalkScene Scene, TalkMoment Moment, FactSheet 
 public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeech, DebugBook, EngineerParts> make, decimal limit)
 {
     // In seconds.
-    private const double Held = 0.3, Look = 0.02, LongestAnswer = 400;
+    private const double Look = 0.02, LongestAnswer = 400;
+    /// <summary>
+    /// So long somebody needs for a short question. Meanwhile the service reads what comes again with every question; when the question were there before it is through, it would read all of it
+    /// twice, and the driver would pay for both.
+    /// </summary>
+    private const double Held = 1.5;
     /// <summary>The director may wait for a quiet place on the track before he answers.</summary>
     private const double LongestSilence = 7, Afterwards = 0.3;
     /// <summary>"One moment": he hears it while an answer takes long, and it is none.</summary>
@@ -78,6 +83,12 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
     private readonly Purse _purse = new(limit);
 
     internal IReadOnlyList<TalkScene> Scenes { get; init; } = TalkPaper.Scenes;
+
+    /// <summary>Names of the scenes, for <see cref="Only"/>.</summary>
+    public static IReadOnlyList<string> SceneNames { get; } = [.. TalkPaper.Scenes.Select(static scene => scene.Name)];
+
+    /// <summary>Only the questions of this scene. Empty = all of them.</summary>
+    public string Only { get; init; } = "";
 
     /// <summary>Where the engineer has the sheet of a car from.</summary>
     public ICarLibrary Cars { get; init; } = NoCars.Instance;
@@ -104,7 +115,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
             Quick = Watched(parts.Quick), Deep = Watched(parts.Deep), Voice = new(new CascadeVoice(paper, "", mouth), "", ""), Mouth = new(mouth, "", ""), Ears = new(paper, "", ""), VoiceName = "", Checker = null,
         };
         List<TalkAnswer> answers = [];
-        foreach (var scene in Scenes)
+        foreach (var scene in Scenes.Where(scene => Only.Length == 0 || scene.Name.Equals(Only, StringComparison.OrdinalIgnoreCase)))
         {
             var own = Own(scene.Language);
             var lab = new SetupLab(NoKnowledge.Instance, Cars, RunAtOnce.Instance);

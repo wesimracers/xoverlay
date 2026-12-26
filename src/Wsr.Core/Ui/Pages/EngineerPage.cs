@@ -356,7 +356,7 @@ public sealed class EngineerPage : Page
         var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, Ui.OrNow(SessionLimits, engineer.SessionLimit, "$0.##"), $"This session: ${session:F2}");
         changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, Ui.OrNow(MonthLimits, engineer.MonthlyLimit, "$0.##"), $"This month: ${month:F2}. At the limit he goes on with fixed sentences and the Windows voice.");
         if (ui.Filter.Length == 0 && ui.More("What it costs"))
-            ui.Document("- An answer with Sonnet at medium effort: about one cent, so a little more than half a dollar for an evening with 60 questions. More effort and larger models cost more.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
+            ui.Document("- An answer with Sonnet at medium effort: 1 to 1.5 cents, and once in an hour about 6 more for all that he knows about setups and driving. An evening of three hours with 60 questions stays below a dollar. More effort and larger models cost more.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
                 + "- Live voice of ChatGPT: about 30 cents for the same race, about $2.25 when it stays connected all the time.\n- Once for every voice you choose: the sentences that cannot wait, like \"Box this lap\". About 3 cents with Gemini or Grok, 12 with ChatGPT.\n- With a ChatGPT plan thinking costs nothing extra.\nPrices of December 2026. The amounts above are counted by this app; the bill of the company is what counts.");
         return changed;
     }

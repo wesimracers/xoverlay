@@ -70,7 +70,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
             _written.Clear();
             (_rules, _background, _folder) = ("", "", folder);
         }
-        if (request.Rules != _rules) Line("RULES", _rules = request.Rules);
+        if (request.WholeRules() is var rules && rules != _rules) Line("RULES", _rules = rules);
         if (request.Background != _background) Line("RACE DATA THAT SELDOM CHANGES", _background = request.Background);
         foreach (var item in request.History)
         {

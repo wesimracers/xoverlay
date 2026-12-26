@@ -175,7 +175,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         using var fresh = Start();
         Assert.False(fresh.HasExited);
         await CloseAsync(fresh);
-        Assert.Contains($"wesimracers 1.0.0+{commit[..7]}", await File.ReadAllTextAsync(Path.Combine(data, "logs", "wesimracers.log")), StringComparison.Ordinal);
+        Assert.Matches($@"wesimracers \d+\.\d+\.\d+\+{commit[..7]}", await File.ReadAllTextAsync(Path.Combine(data, "logs", "wesimracers.log")));
         Tell("exchanged");
 
         // Windows lets the next one not start: everything is as before.

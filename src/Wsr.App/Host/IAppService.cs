@@ -7,6 +7,8 @@ namespace Wsr.App.Host;
 /// <param name="Text">One short sentence for the user, in plain words: what is going on and what to do.</param>
 internal sealed record ServiceState(Health Health, string Text)
 {
+    /// <summary>Which of several parts of the service says it. Empty = the service itself.</summary>
+    public string Who { get; init; } = "";
     public static readonly ServiceState Off = new(Health.Off, "Off");
 }
 

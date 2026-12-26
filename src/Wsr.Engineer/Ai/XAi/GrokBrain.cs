@@ -57,7 +57,7 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
             if (!request.MayLookUp) json.WriteString("tool_choice", "none");
         }
         json.WriteStartArray("input");
-        WriteMessage(json, "system", $"{request.Rules}\n\n{Marks}");
+        WriteMessage(json, "system", request.WholeRules(Marks));
         history();
         json.WriteEndArray();
     }

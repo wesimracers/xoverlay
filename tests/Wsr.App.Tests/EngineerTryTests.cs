@@ -58,6 +58,24 @@ public sealed class EngineerTryTests : WithFolder
         Assert.Equal(before, File.ReadAllText(saved));
     }
 
+    /// <summary>His limit has ended the trial before the last scene: it can be asked alone, and he does not pay for the others twice.</summary>
+    [Fact]
+    public void The_questions_of_one_scene_can_be_asked_alone()
+    {
+        Directory.CreateDirectory(Own);
+        File.WriteAllText(Path.Combine(Own, "settings.json"), """{"engineer":{"on":true,"deepBrain":{"provider":"anthropic","model":"claude-sonnet-5-6"}}}""");
+        new SecretStore(Own).Write("anthropic", "sk-invented-0123456789");
+        EngineerTry.Talk(Result, Own, ["cents=2,5", "only=setup", "--data", Own], () => new Line());
+        var page = File.ReadAllText(Path.Combine(Result, "result.md"));
+        Assert.Contains("**1. It pushes in the slow corners. What do we change?**", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Gap ahead?", page, StringComparison.Ordinal);
+
+        var line = new Line();
+        Assert.Equal(1, EngineerTry.Talk(Path.Combine(Result, "other"), Own, ["only=zebra"], () => line));
+        Assert.Equal(0, line.Asked);
+        Assert.Contains("there is no scene \"zebra\". There are Race, Practice, Setup.", File.ReadAllText(Path.Combine(Result, "other", "progress.txt")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Another_AI_that_answers_while_he_drives_is_asked_with_less_thinking_too()
     {

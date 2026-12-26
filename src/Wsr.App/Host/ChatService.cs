@@ -72,7 +72,7 @@ internal sealed class ChatService : IAppService
             var services = _desk.View.Services.Values;
             foreach (var health in (ReadOnlySpan<Health>)[Health.Attention, Health.Waiting, Health.Off])
                 foreach (var service in services)
-                    if (service.Health == health) return new ServiceState((Health)health, service.Text);
+                    if (service.Health == health) return new ServiceState(health, service.Text) { Who = service.Name };
             return services.Any() ? new ServiceState(Health.Good, $"{string.Join(", ", services.Select(service => service.Name))} connected") : ServiceState.Off;
         }
     }

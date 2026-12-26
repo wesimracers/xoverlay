@@ -17,11 +17,11 @@ namespace Wsr.App.Tools;
 /// </summary>
 internal static class EngineerTry
 {
-    private const string Most = "cents=", Thinks = "thinking=", Tries = "effort=";
+    private const string Most = "cents=", Thinks = "thinking=", Tries = "effort=", Part = "only=";
 
     /// <summary>
     /// Started with --talk, a folder, and perhaps "cents=50": the most that it may cost. One dollar when nothing is said. With "effort=low" or "thinking=little" he is asked like that and
-    /// not as it is set: so the same questions show what is quick enough and still good.
+    /// not as it is set: so the same questions show what is quick enough and still good. "only=setup" asks the questions of one scene.
     /// </summary>
     /// <param name="open">The way to the internet, closed when all is over.</param>
     /// <returns>0 when an AI has got all the questions.</returns>
@@ -31,15 +31,18 @@ internal static class EngineerTry
         var said = string.Join(' ', more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)));
         var words = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
-        if (LimitIn(string.Join(' ', words.Where(word => !Changes(settings.Engineer, word)))) is not { } limit)
+        var only = words.LastOrDefault(static word => word.StartsWith(Part, StringComparison.OrdinalIgnoreCase))?[Part.Length..] ?? "";
+        var isKnown = only.Length == 0 || TalkTrial.SceneNames.Contains(only, StringComparer.OrdinalIgnoreCase);
+        if (!isKnown || LimitIn(string.Join(' ', words.Where(word => !word.StartsWith(Part, StringComparison.OrdinalIgnoreCase) && !Changes(settings.Engineer, word)))) is not { } limit)
         {
-            tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar. {Tries}low and {Thinks}little may stand beside it.");
+            tell(isKnown ? $"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar. {Tries}low, {Thinks}little and {Part}setup may stand beside it."
+                : $"Nothing was asked: there is no scene \"{only}\". There are {string.Join(", ", TalkTrial.SceneNames)}.");
             return false;
         }
         // Both are needed until the last answer: they may only be closed when the trial is over.
         using var web = open();
         using var worker = new Worker();
-        var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit) { Cars = new CarLibrary(Path.Combine(SetUpHere.DataOf(ownFolder), "my-cars.json")) };
+        var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit) { Only = only, Cars = new CarLibrary(Path.Combine(SetUpHere.DataOf(ownFolder), "my-cars.json")) };
         return await trial.RunAsync(folder, worker, tell, CancellationToken.None).ConfigureAwait(false);
     });
 

@@ -131,7 +131,8 @@ public sealed partial class Ui
         return TextBoxAt(new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32)), title, ref value, placeholder, secret, most, live);
     }
 
-    public bool TextBoxAt(Box box, string name, ref string value, string placeholder = "", bool secret = false, int most = 256, bool live = false)
+    /// <param name="unit">It is for a number of these. A click chooses all of the number, so that what is typed takes its place, and the unit waits at the end of the box. Null = it is for text.</param>
+    public bool TextBoxAt(Box box, string name, ref string value, string placeholder = "", bool secret = false, int most = 256, bool live = false, string? unit = null)
     {
         var id = Id(name);
         var touch = Interact(id, box, ownKeys: true);
@@ -160,19 +161,26 @@ public sealed partial class Ui
                     return Changed();
                 }
             }
-            List.Text(inner, value.Length == 0 ? placeholder : secret ? Dots(value) : value, Body, value.Length == 0 ? UiTheme.Off : UiTheme.Strong);
+            List.Text(inner, value.Length == 0 ? placeholder : secret ? Dots(value) : unit is { Length: > 0 } ? $"{value} {unit}" : value, Body, value.Length == 0 ? UiTheme.Off : UiTheme.Strong);
             return false;
         }
-        if (_editId != id)
+        if (unit is { Length: > 0 })
+        {
+            var wide = (int)MathF.Ceiling(Small.Measure(unit));
+            List.Text(new Box(inner.Right - wide, box.Y, wide + 1, box.Height), unit, Small, UiTheme.Soft);
+            inner = inner with { Width = inner.Width - wide - Px(4) };
+        }
+        var isNew = _editId != id;
+        if (isNew)
         {
             if (_editId != 0) (_leftBehind, Again) = ((_editId, _edit), true);
             (_editId, _edit, _editBefore, _caret, _mark, _editShift, _editReported) = (id, value, value, value.Length, 0, 0, false);
-            if (touch.Started) _mark = _caret;
+            if (touch.Started && unit is null) _mark = _caret;
         }
         _editPlace = box;
         var inSight = List.Clip.Intersect(inner);
         var before = _edit;
-        _edit = Host.Edit(new EditBox(id, _edit, placeholder, inner, inSight, secret, most)) ?? EditHere(box, inner, touch, placeholder, secret, most);
+        _edit = Host.Edit(new EditBox(id, _edit, placeholder, inner, inSight, secret, most, IsNumber: unit is not null)) ?? EditHere(box, inner, touch, placeholder, secret, most, keepsAll: unit is not null && (isNew || _event.Kind != UiEventKind.Down));
         if (_edit != before && inSight != inner) (_reveal, Again) = ((id, box), true);
         var done = _event is { Kind: UiEventKind.Key, Key: UiKey.Enter or UiKey.Escape };
         if (done)
@@ -190,10 +198,10 @@ public sealed partial class Ui
     }
 
     /// <summary>The editor of the toolkit itself, for systems without a Windows text field. Returns the text as it is now.</summary>
-    private string EditHere(Box box, Box inner, in Touch touch, string placeholder, bool secret, int most)
+    private string EditHere(Box box, Box inner, in Touch touch, string placeholder, bool secret, int most, bool keepsAll)
     {
         var shown = secret ? Dots(_edit) : _edit;
-        if (touch.Held && _event.Kind is UiEventKind.Down or UiEventKind.Move)
+        if (touch.Held && !keepsAll && _event.Kind is UiEventKind.Down or UiEventKind.Move)
         {
             _caret = Nearest(shown, _mouseX - inner.X + _editShift);
             if (touch.Started && !_event.Shift) _mark = _caret;

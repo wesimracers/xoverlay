@@ -70,12 +70,12 @@ public sealed class AppToolsTests
         stage.Brain.Script.Enqueue(["Relative shows {program_1.now} cars ahead now."]);
         stage.Ask("Speak Portuguese from now on").UntilSilent();
         Assert.Equal(["Relative shows seven cars ahead now."], stage.Speaker.Said);
-        Assert.DoesNotContain("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.DoesNotContain("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].WholeRules(), StringComparison.Ordinal);
         Assert.Contains("7 cars ahead", stage.Radio.Talk.Answer, StringComparison.Ordinal);
         stage.Brain.Answers = static _ => ["Combust\u00EDvel para {fuel.left_laps}."];
         stage.Ask("Como ficamos com a estrat\u00E9gia?").UntilSilent();
         Assert.Equal("Combust\u00EDvel para onze voltas e meia.", stage.Speaker.Said[^1]);
-        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].WholeRules(), StringComparison.Ordinal);
     }
 
     /// <summary>The check was made for races: "larger" is a gap there, "yellow flag" a danger, and "done" a lie. After a change these are plain words, and without one they stay what they were.</summary>

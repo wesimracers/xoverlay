@@ -22,6 +22,8 @@ public sealed class Sizing
     /// <summary>The same in pixels.</summary>
     private readonly int _size;
     private readonly (float Wide, float High) _shape;
+    /// <summary>What its names have got of the room, in pixels.</summary>
+    private readonly int _longer;
 
     /// <param name="settings">As it is now.</param>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
@@ -31,6 +33,7 @@ public sealed class Sizing
         (_isFree, _size) = (overlay.Spec.FreeSize.Width > 0, OverlayStyle.SizeOf(valuePixels, settings.TextSize));
         var style = new OverlayStyle(overlay.Spec, settings, look, context.Race.Info, fonts, valuePixels);
         Now = overlay.Measure(context, style);
+        (Between, _longer) = (style.Between, style.LongerNames);
         // A round picture has one shape in every room.
         KeepsShape = Measure(_size, 2, 1).Width == Measure(_size, 1, 1).Width;
         // Pixels from an earlier version are a shape too, as soon as somebody touches it.
@@ -39,6 +42,9 @@ public sealed class Sizing
     }
 
     public (int Width, int Height) Now { get; }
+
+    /// <summary>Pixels between two of its columns, 0 = it has fewer than two.</summary>
+    public int Between { get; }
 
     /// <summary>It can only be made larger or smaller as a whole.</summary>
     public bool KeepsShape { get; }
@@ -58,6 +64,15 @@ public sealed class Sizing
     {
         Try(_size, _shape.Wide, _shape.High);
         _trial.TextSize = textSize;
+        return _trial.Copy();
+    }
+
+    /// <summary>The settings with its columns so many pixels apart: all of it gets as wide as that makes it. Only long names keep what they have got of the room.</summary>
+    public OverlaySettings Spaced(int pixels)
+    {
+        _trial.ColumnSpace = OverlayStyle.SpaceFor(Math.Max(1, pixels), _size);
+        var width = Measure(_size, 1, _shape.High).Width;
+        Try(_size, _longer == 0 ? 1 : (float)(width + _longer) / width, _shape.High);
         return _trial.Copy();
     }
 

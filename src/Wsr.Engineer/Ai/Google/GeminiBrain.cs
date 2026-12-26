@@ -31,7 +31,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
         json.WriteString("model", request.Model);
         json.WriteBoolean("store", false);
         json.WriteBoolean("stream", true);
-        json.WriteString("system_instruction", $"{request.Rules}\n\n{Marks}");
+        json.WriteString("system_instruction", request.WholeRules(Marks));
         json.WriteStartObject("generation_config");
         if (HowFor(request) is { } how) json.WriteString("thinking_level", how.Still ? "minimal" : how.Effort switch { Effort.Low => "low", Effort.Medium => "medium", Effort.High => "high", _ => "xhigh" });
         json.WriteNumber("max_output_tokens", request.MaxOutputTokens + RoomToThink(request.Manner.Effort));

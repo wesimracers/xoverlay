@@ -156,7 +156,7 @@ public sealed class AppSettings
     /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size, and so does this one when it reads
     /// what the older one has written: he goes back for a day, or another Windows user of the same folder has not updated yet.
     /// </summary>
-    internal void TakeEarlierSizes(bool hasShapes)
+    internal void TakeEarlierSizes()
     {
         const string now = "now", width = "width";
         // The phone is a screen of his own and has his look, viewers have another one.
@@ -165,8 +165,8 @@ public sealed class AppSettings
             foreach (var size in sizes)
             {
                 if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
-                // One that he has pulled with a version in between keeps its width.
-                if ((Format < 2 || !hasShapes) && size.Wide == 1) size.Wide = 0;
+                // One version kept a table from an even earlier one as wide as it had been, and wrote a 0 for that. Its columns were far apart then, and he did not like it.
+                if (size.Wide == 0) size.Wide = 1;
             }
             look.TextSize = 1;
         }
@@ -264,8 +264,7 @@ public abstract class OverlaySize
     /// </summary>
     public float TextSize = 1;
     /// <summary>
-    /// He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room. Wide is 0 in settings from an earlier version: as wide as that one drew
-    /// it, see <see cref="ColumnSpec.Before"/>.
+    /// He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room.
     /// </summary>
     public float Wide = 1, High = 1;
     /// <summary>In pixels, in place of the start size, only for overlays with a free size: from Overlay Manager and from earlier versions. 0 = as it starts. It goes when he changes the size.</summary>
@@ -307,6 +306,8 @@ public sealed class OverlaySettings : OverlaySize
     public bool ShowInGarage;
     /// <summary>In the user's order. Columns added by a newer version come at their normal place.</summary>
     public List<ColumnSettings> Columns = [];
+    /// <summary>How far they stand apart, 1 = as designed. Like the columns themselves it is the same in every game.</summary>
+    public float ColumnSpace = 1;
     /// <summary>Overlay-specific choices by option id. Only values that differ from the start value need to be here.</summary>
     public Dictionary<string, string> Options = [];
 

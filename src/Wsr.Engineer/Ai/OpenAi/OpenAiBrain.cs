@@ -183,7 +183,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             json.WriteBoolean("parallel_tool_calls", true);
         }
         json.WriteStartArray("input");
-        WriteMessage(json, "developer", request.Rules);
+        WriteMessage(json, "developer", request.WholeRules());
         if (request.Background.Length > 0) WriteItem(json, new RaceFacts(request.Background), request);
         foreach (var item in request.History) WriteItem(json, item, request);
         json.WriteEndArray();

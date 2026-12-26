@@ -89,7 +89,7 @@ public sealed class OverlaysPage : Page
             app.Save();
         }
 
-        public bool Changed => Now.Rate != 0 || !Now.IsStart(spec) || Now.SeeThrough is not null || Now.ShowInGarage != spec.InGarageByDefault || Now.Options.Count > 0
+        public bool Changed => Now.Rate != 0 || Now.ColumnSpace != 1 || !Now.IsStart(spec) || Now.SeeThrough is not null || Now.ShowInGarage != spec.InGarageByDefault || Now.Options.Count > 0
             || !Now.ColumnsInOrder(spec).SequenceEqual(new OverlaySettings().ColumnsInOrder(spec));
 
         private List<ColumnSettings> Columns() =>
@@ -140,6 +140,8 @@ public sealed class OverlaysPage : Page
         return _game != Sim.None ? _game : running != Sim.None ? running : app.Settings.FirstGame;
     }
 
+    /// <summary>Pixels between two columns, as far as the bar goes.</summary>
+    private const int MostBetween = 40;
     private const string SamePlaces = "Same places in all games", OwnPlaces = "Own places in every game";
 
     /// <summary>In every game the driver has other windows on his screen, so each one keeps its own places. The rest is the same in all.</summary>
@@ -457,6 +459,16 @@ public sealed class OverlaysPage : Page
             var (start, least, (width, height)) = (sizing.Start, sizing.Least, sizing.Now);
             if (ui.Slider("Width", ref width, least.Width, Math.Max(width, Math.Min(screen.Area.Width, 3 * start.Width)), "px")) Take(sizing.To(width, sizing.Now.Height, Edges.Right, out _));
             if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "Or pull its edges while you move the overlays.")) Take(sizing.To(sizing.Now.Width, height, Edges.Bottom, out _));
+        }
+        var between = sizing.Between;
+        if (between > 0 && ui.Slider("Space between columns", ref between, 1, Math.Max(between, MostBetween), "px", "Less makes it narrower. Its letters stay as large as they are."))
+        {
+            var spaced = sizing.Spaced(between);
+            it.Change(changed =>
+            {
+                changed.ColumnSpace = spaced.ColumnSpace;
+                changed.SetSize(spaced);
+            }, ui.SameStep);
         }
         if (!now.IsStart(spec) && ui.Link("Back to the start size")) it.Change(changed => changed.StartAgain(spec));
 

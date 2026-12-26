@@ -660,10 +660,13 @@ internal sealed class StageBrain(TalkStage stage, string provider) : IBrain
     public int Started { get; private set; }
     public int Paid { get; private set; }
 
-    public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop)
+    /// <summary>Seconds the service takes to read what comes with every question.</summary>
+    public double Reads { get; set; }
+
+    public async ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop)
     {
         WarmedUp = stablePart;
-        return default;
+        if (Reads > 0) await stage.Wait(Reads, stop);
     }
 
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)

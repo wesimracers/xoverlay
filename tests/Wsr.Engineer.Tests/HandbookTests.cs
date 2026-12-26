@@ -8,6 +8,7 @@ using Wsr.Engineer.Garage;
 using Wsr.Engineer.Handbook;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Tests.GarageTests;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
@@ -23,6 +24,46 @@ public sealed partial class HandbookTests
         foreach (var language in new[] { "en", "pt-BR", "es-ES" })
             foreach (var character in Enum.GetValues<Character>())
                 Assert.EndsWith(EngineerHandbook.Text, Rules.For(new EngineerSettings { Language = language, Character = character }), StringComparison.Ordinal);
+    }
+
+    /// <summary>In the first trial with a real key the first question in another language cost seven cents: the service had kept the handbook, but behind a sentence in English.</summary>
+    [Fact]
+    public void Another_language_changes_only_what_stands_behind_all_of_it()
+    {
+        foreach (var character in Enum.GetValues<Character>())
+        {
+            var all = Enum.GetValues<Language>().Select(language => new EngineerSettings { Language = language.Code(), Character = character }).ToList();
+            Assert.Single(all.Select(static settings => Rules.For(settings)).Distinct());
+            Assert.Equal(all.Count, all.Select(Rules.Ending).Distinct().Count());
+        }
+        Assert.EndsWith("A corner is \"T5\".", Rules.Ending(new EngineerSettings { Language = "en" }), StringComparison.Ordinal);
+        Assert.EndsWith("Uma curva é \"curva 5\".", Rules.Ending(new EngineerSettings { Language = "pt-BR" }), StringComparison.Ordinal);
+        Assert.EndsWith("Una curva es \"curva 5\".", Rules.Ending(new EngineerSettings { Language = "es-419" }), StringComparison.Ordinal);
+        var stage = new TalkStage(new() { Language = "pt-BR" });
+        stage.Brain.Script.Enqueue(["Tá tranquilo."]);
+        stage.Ask("O que você acha da corrida até agora, sinceramente?").UntilSilent();
+        Assert.StartsWith("The language\nFale sempre português do Brasil", Assert.Single(stage.Brain.Requests).Ending, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// And the very first question of an hour cost 16 cents in place of 8: it went out while the service still read the rules for it, so it read them twice. Now it waits for that, and never long: a
+    /// service that does not come to an end with it gets the question all the same.
+    /// </summary>
+    /// <param name="asked">Seconds from the button to the question on its way. He holds it for 1.2 seconds, and what he has said is understood a moment later.</param>
+    [Theory]
+    [InlineData(0.5, 1.7)]
+    [InlineData(2.5, 2.8)]
+    [InlineData(60, 5.7)]
+    public void The_first_question_waits_until_the_service_has_read_the_rules(double reads, double asked)
+    {
+        var stage = new TalkStage();
+        stage.Brain.Reads = reads;
+        stage.Brain.Script.Enqueue(["Good so far, just keep your rhythm."]);
+        var down = stage.Now;
+        stage.Ask("Honestly, what do you make of the race so far?").Until(() => stage.Brain.Requests.Count == 1, "the question", most: 10);
+        Assert.InRange(stage.Now - down, asked - 0.4, asked + 0.4);
+        stage.UntilSilent();
+        Assert.Equal("Good so far, just keep your rhythm.", stage.Speaker.Said[^1]);
     }
 
     /// <summary>His own wish: they hardly matter in these simulators now.</summary>

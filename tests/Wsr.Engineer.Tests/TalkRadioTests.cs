@@ -894,7 +894,7 @@ public sealed class TalkRadioTests
         stage.Brain.Answers = _ => ["Combust\u00EDvel para {fuel.left_laps}."];
         stage.Ask("E agora, como ficamos com a estrat\u00E9gia?").UntilSilent();
         Assert.Equal("Combust\u00EDvel para onze voltas e meia.", stage.Speaker.Said[^1]);
-        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].WholeRules(), StringComparison.Ordinal);
     }
 
     [Fact]

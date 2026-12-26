@@ -64,7 +64,9 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 *Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. Pull a corner to make one larger or smaller, pull an edge to give it more or less room: everything in it is drawn for that size. A double click brings the start size back.
 
-On the page *Overlays* a click on a name shows what else can be changed, with the same sizes as numbers. 100 % is the size it starts with. Tables have columns you can switch on, move and rename. *Look* makes all overlays larger or smaller at once.
+On the page *Overlays* a click on a name shows what else can be changed, with the same sizes as numbers. 100 % is the size it starts with. Tables have columns you can switch on, move and rename, and *Space between columns* says how many pixels stand between them. *Look* makes all overlays larger or smaller at once.
+
+Every bar has its number in a box beside it, on all pages: move the bar for a rough value, or click the number, type the exact one and press Enter.
 
 | Overlay | It answers |
 |---|---|
@@ -136,7 +138,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Grok | yes | yes | yes |
 | Free ears and Windows | – | yes | yes |
 
-Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
+Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. With Claude Sonnet an answer cost 1 to 1.5 cents in a measured trial, and once in an hour 6 more for all that he knows about setups and driving. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
 **Which AI thinks, and how hard**, you choose on the page *Engineer* under *His brain*: the company, the model, the effort, and for models that can do it an answer without thinking, or a faster one for more money. Sonnet and Opus always think before they speak: *Little* keeps that as short as they can. It starts with the middle model of the company at medium effort. Below it stands what an answer really takes and costs. When a company takes your model away, its usual one answers, and the page says so. *Another AI while I drive* is for a quicker one at the wheel. The workshop uses the same AI until you choose another one there.
 
@@ -260,7 +262,7 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
-**Your pulse** comes straight from your strap or watch, over the Bluetooth of this PC: no account, no phone, nothing to pair. Switch *Heart rate* on, press *Search*, and click *This is mine* beside the name of your strap. From then on it is found by itself at every start.
+**Your pulse** comes straight from your strap or watch, over the Bluetooth of this PC: no account, no phone, nothing to pair. The overlay is one line, or a box that looks like the one of *Wind* (page *Overlays*, *Heart rate*, *Look*). Switch *Heart rate* on, press *Search*, and click *This is mine* beside the name of your strap. From then on it is found by itself at every start.
 
 - **It is not in the list?** A strap talks to one device at a time. Close Pulsoid, or what else holds it on your phone. Watches and bands send their pulse only when that is switched on: with Amazfit it is "Heart rate push" in the app Zepp. Wear it, on the table it may be silent.
 - **The strap must stay with the phone?** *Another way* takes the address of a widget of Pulsoid; its free plan is enough. Whoever used Overlay Manager has one already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
