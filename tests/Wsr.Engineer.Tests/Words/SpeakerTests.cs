@@ -55,6 +55,18 @@ public sealed class SpeakerTests
     public void There_is_never_more_fuel_in_the_words_than_in_the_tank(string path, float laps, string words) =>
         Assert.Equal(words, Speaker.For(Language.English).Say(new Fact(path, FactKind.Laps, laps, "", default)));
 
+    /// <summary>"Save about zero point two litres to the flag": nobody can do that with his foot.</summary>
+    [Theory]
+    [InlineData(0.2f, "half a litre", "meio litro", "medio litro")]
+    [InlineData(0.9f, "one litre", "um litro", "un litro")]
+    [InlineData(1.2f, "one and a half litres", "um litro e meio", "un litro y medio")]
+    [InlineData(2.4f, "two point four litres", "dois vírgula quatro litros", "dos coma cuatro litros")]
+    public void What_he_shall_save_is_told_in_halves_while_it_is_little(float litres, string english, string portuguese, string spanish)
+    {
+        var save = new Fact("goal.save_total_l", FactKind.Litres, litres, "", default);
+        Assert.Equal([english, portuguese, spanish], new[] { Language.English, Language.Brazil, Language.Spain }.Select(language => Speaker.For(language).Say(save)));
+    }
+
     [Fact]
     public void A_lap_time_without_its_minute_is_shorter() => Assert.Equal("quarenta e três dois", Speaker.For(Language.Brazil).LapTime(103.2, brief: true));
 
@@ -65,7 +77,8 @@ public sealed class SpeakerTests
     [InlineData(PlaceKind.Turn, 4, "Karussell", "at Karussell", "em Karussell", "em Karussell", "en Karussell", "en Karussell")]
     // What an English name takes the article for, stands at its end. And a corner without number and name can be the first or the last one.
     [InlineData(PlaceKind.Turn, 6, "Outer Loop", "at the Outer Loop", "em Outer Loop", "em Outer Loop", "en Outer Loop", "en Outer Loop")]
-    [InlineData(PlaceKind.Turn, 6, "The 90", "at the 90", "em The 90", "em The 90", "en The 90", "en The 90")]
+    [InlineData(PlaceKind.Turn, 6, "The 90", "at the 90", "na curva 90", "na curva 90", "en la curva 90", "en la curva 90")]
+    [InlineData(PlaceKind.Turn, 6, "The Carousel", "at the Carousel", "no Carousel", "no Carousel", "en el Carousel", "en el Carousel")]
     [InlineData(PlaceKind.LastCorner, 0, "", "in the last corner", "na última curva", "na última curva", "en la última curva", "en la última curva")]
     [InlineData(PlaceKind.StraightAfterTurn, 7, "", "on the straight after turn seven", "na reta depois da curva sete", "na reta depois da curva sete",
         "en la recta después de la curva siete", "en la recta después de la curva siete")]

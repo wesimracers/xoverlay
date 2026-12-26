@@ -83,7 +83,7 @@ internal sealed class PortugueseSpeaker : Speaker
     {
         { Kind: PlaceKind.StraightAfterTurn } => "reta depois " + Places.After("de", place with { Kind = PlaceKind.Turn }, out _),
         { Kind: PlaceKind.FirstCorner } => "primeira curva", { Kind: PlaceKind.LastCorner } => "última curva",
-        { Name.Length: > 0 } => place.Name,
+        { Name.Length: > 0 } => WithoutThe(place.Name),
         { Turn: > 0 } => "curva " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} por cento da volta",
     };

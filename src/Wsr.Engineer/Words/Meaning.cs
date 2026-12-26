@@ -217,6 +217,9 @@ internal static class Meaning
             : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor | Subject.Target)) != 0 ? Rounding.Down : Rounding.Nearest;
     }
 
+    /// <summary>Fuel that he shall save, in litres.</summary>
+    public static bool IsToSave(string path) => Of(path).HasFlag(Subject.Save) && !IsImperial(path);
+
     public static bool IsImperial(string path) => Parts(path) is [.., "gal" or "f" or "mph"] or [.., "gal", "per", "lap"];
 
     public static Counted CountedBy(string path)
