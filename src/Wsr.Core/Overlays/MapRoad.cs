@@ -373,7 +373,8 @@ internal sealed class MapRoad
                         var far = (farther < 0 ? close : gap) + (MathF.Abs(x) * halfWidth) + (MathF.Abs(y) * halfHeight) + (Math.Max(0, farther) * halfHeight * 0.6f);
                         (x, y) = (foot.X + (x * far), foot.Y + (y * far));
                         if (before is { } old) cost += Math.Min(3, (MathF.Abs(old.X - x) + MathF.Abs(old.Y - y)) / (2 * halfHeight));
-                        if (cost >= least || !IsFree(x, y, halfWidth, halfHeight)) continue;
+                        cost += Among(x, y, halfWidth, halfHeight);
+                        if (cost >= least) continue;
                         cost += Beside(x, y, halfWidth, halfHeight, turn, gap, close, least - cost);
                         if (cost < least) (at, least) = ((x, y), cost);
                     }
@@ -413,13 +414,19 @@ internal sealed class MapRoad
         return cost;
     }
 
-    /// <summary>It is inside of the window, and nothing else stands there.</summary>
-    private bool IsFree(float x, float y, float halfWidth, float halfHeight)
+    /// <summary>What somebody finds who looks at what stands around it: <see cref="Nowhere"/> at the edge of the window and where something else stands, and a little more than nothing where two numbers form a column.</summary>
+    private float Among(float x, float y, float halfWidth, float halfHeight)
     {
-        if (x < halfWidth + Edge || y < halfHeight + Edge || x > _room.Width - halfWidth - Edge || y > _room.Height - halfHeight - Edge) return false;
-        // Two numbers beside each other would be read as one.
+        const float crowded = 3;
+        if (x < halfWidth + Edge || y < halfHeight + Edge || x > _room.Width - halfWidth - Edge || y > _room.Height - halfHeight - Edge) return Nowhere;
+        var cost = 0f;
         foreach (var other in _beside)
-            if (Math.Abs(other.X - x) < halfWidth + other.HalfWidth + halfHeight && Math.Abs(other.Y - y) < halfHeight + other.HalfHeight + 1) return false;
-        return true;
+        {
+            var (across, down) = (Math.Abs(other.X - x) - halfWidth - other.HalfWidth, Math.Abs(other.Y - y) - halfHeight - other.HalfHeight);
+            // Two numbers beside each other would be read as one.
+            if (across < halfHeight && down < 1) return Nowhere;
+            if (across < 2 * halfHeight && down < 2 * halfHeight) cost = crowded;
+        }
+        return cost;
     }
 }
