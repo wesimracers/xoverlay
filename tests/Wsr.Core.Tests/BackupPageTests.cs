@@ -71,7 +71,7 @@ public sealed class BackupPageTests
         _desk.View = StandInBackup.Rig() with { To = BackupTo.GoogleDrive, SignedIn = true };
         var stage = Open();
         stage.ClickIcon("Remove Simucube Tuner");
-        Assert.Contains("It goes into the bin of your Google Drive, where it stays for 30 days.", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("It goes into the folder \"quarantine\" of your Google Drive, and is deleted after 30 days.", stage.Read(), StringComparison.Ordinal);
         Assert.Empty(_desk.Asked);
         stage.Click("Delete that too");
         Assert.Equal("take off simucube with its backups", _desk.Asked[^1]);

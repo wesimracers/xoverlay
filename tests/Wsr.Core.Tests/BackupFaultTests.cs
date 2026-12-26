@@ -333,7 +333,7 @@ public sealed class BackupFaultTests : BackupRig
     public async Task An_old_file_that_cannot_be_deleted_there_ends_no_backup()
     {
         Put("documents/JoyToKey/JoyToKey.ini");
-        using var desk = Desk(shelf: new Stubborn(new FolderShelf(Shelf)));
+        using var desk = Desk(shelf: new Stubborn(new FolderShelf(Shelf, _clock)));
         desk.Choose(BackupTo.Folder, Shelf);
         desk.WithKeys(false);
         for (var day = 0; day < 10; day++)
@@ -358,6 +358,7 @@ public sealed class BackupFaultTests : BackupRig
         public Task GetAsync(BackupPack pack, string file, Action<long> got, CancellationToken stop) => shelf.GetAsync(pack, file, got, stop);
         public Task DropAsync(BackupPack pack, CancellationToken stop) => throw new BackupException("It is held.");
         public Task DropAllAsync(string pc, string name, CancellationToken stop) => throw new BackupException("It is held.");
+        public Task TakeOutAsync(string pc, string name, CancellationToken stop) => throw new BackupException("It is held.");
         public Task TidyAsync(string pc, CancellationToken stop) => throw new BackupException("It is held.");
     }
 
@@ -421,8 +422,10 @@ public sealed class BackupFaultTests : BackupRig
         using var next = Desk();
         await NextDay(next);
         Assert.Equal(["mine/2026-12-26 20.15.zip"], Kept());
+        // Put back on the list, what lay in the quarantine is there again.
         next.PutBack("joytokey");
         await Done(next);
+        Assert.Contains("JoyToKey/2026-12-26 20.15.zip", Kept());
         await NextDay(next);
         Assert.Contains("JoyToKey/2026-12-29 20.15.zip", Kept());
     }

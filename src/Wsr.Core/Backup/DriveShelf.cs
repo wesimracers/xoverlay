@@ -18,21 +18,40 @@ internal sealed class DriveShelf(Login login, TimeProvider time) : IBackupShelf
     private const int Piece = 4 << 20, MostTries = 5;
     /// <summary>A slow line needs its time for one piece.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+    /// <summary>Our notes at a file: when it came into the quarantine. And the names of its folders among the others: no PC can be called like that.</summary>
+    private const string Gone = "gone", InQuarantine = "//" + BackupPack.Quarantine;
     private readonly Dictionary<string, string> _folders = [];
+    /// <summary>In which folder a file lies: he may have moved it himself.</summary>
+    private readonly Dictionary<string, string> _parents = [];
+    private readonly List<(BackupPack Pack, DateTime Since)> _gone = [];
+    /// <summary>The folder of all, while it still has its first name.</summary>
+    private string _earlier = "";
 
     public async Task<IReadOnlyList<BackupPack>> ListAsync(CancellationToken stop)
     {
         List<BackupPack> all = [];
         _folders.Clear();
+        _parents.Clear();
+        _gone.Clear();
+        _earlier = "";
         for (var page = ""; ;)
         {
-            var answer = await AskAsync(WebCall.Get($"{Files}?q={Uri.EscapeDataString("trashed=false and appProperties has { key='wsr' and value='1' }")}&spaces=drive&pageSize=1000&fields={Uri.EscapeDataString("nextPageToken,files(id,name,size,sha256Checksum,appProperties)")}{(page.Length > 0 ? $"&pageToken={Uri.EscapeDataString(page)}" : "")}"), stop).ConfigureAwait(false);
+            var answer = await AskAsync(WebCall.Get($"{Files}?q={Uri.EscapeDataString("trashed=false and appProperties has { key='wsr' and value='1' }")}&spaces=drive&pageSize=1000&fields={Uri.EscapeDataString("nextPageToken,files(id,name,parents,size,sha256Checksum,appProperties)")}{(page.Length > 0 ? $"&pageToken={Uri.EscapeDataString(page)}" : "")}"), stop).ConfigureAwait(false);
             foreach (var file in answer.Items("files"))
             {
                 var notes = file.Get("appProperties");
-                if (notes.Text("folder").Length > 0) _folders.TryAdd(notes.Text("folder"), file.Text("id"));
+                if (file.Items("parents").FirstOrDefault() is { ValueKind: JsonValueKind.String } parent) _parents[file.Text("id")] = parent.GetString()!;
+                if (notes.Text("folder").Length > 0)
+                {
+                    _folders.TryAdd(notes.Text("folder"), file.Text("id"));
+                    if (notes.Text("folder") == "/" && file.Text("name") == BackupPack.EarlierRoot) _earlier = file.Text("id");
+                }
                 else if (DateTime.TryParse(notes.Text("made"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var made) && long.TryParse(file.Text("size"), out var size))
-                    all.Add(new BackupPack(notes.Text("pc"), notes.Text("program"), made, size, notes.Text("sha") is { Length: > 0 } sha ? sha : file.Text("sha256Checksum"), file.Text("id")));
+                {
+                    var pack = new BackupPack(notes.Text("pc"), notes.Text("program"), made, size, notes.Text("sha") is { Length: > 0 } sha ? sha : file.Text("sha256Checksum"), file.Text("id"));
+                    if (DateTime.TryParse(notes.Text(Gone), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var since)) _gone.Add((pack, since));
+                    else all.Add(pack);
+                }
             }
             if ((page = answer.Text("nextPageToken")).Length == 0) return all;
         }
@@ -40,9 +59,7 @@ internal sealed class DriveShelf(Login login, TimeProvider time) : IBackupShelf
 
     public async Task<BackupPack> PutAsync(BackupPack pack, string file, Action<long> sent, CancellationToken stop)
     {
-        var root = await FolderAsync("", BackupPack.Root, "", stop).ConfigureAwait(false);
-        var pc = await FolderAsync(Short(pack.Pc), pack.Pc, root, stop).ConfigureAwait(false);
-        var folder = await FolderAsync(Short($"{pack.Pc}/{pack.Name}"), pack.Name, pc, stop).ConfigureAwait(false);
+        var folder = await RoomAsync(pack.Pc, pack.Name, stop).ConfigureAwait(false);
         var about = Json.Write(json =>
         {
             json.WriteString("name", pack.FileName);
@@ -166,12 +183,65 @@ internal sealed class DriveShelf(Login login, TimeProvider time) : IBackupShelf
 
     public async Task DropAllAsync(string pc, string name, CancellationToken stop)
     {
-        foreach (var pack in (await ListAsync(stop).ConfigureAwait(false)).Where(pack => pack.Pc == pc && pack.Name == name)) await DropAsync(pack, stop).ConfigureAwait(false);
+        var packs = (await ListAsync(stop).ConfigureAwait(false)).Where(pack => pack.Pc == pc && pack.Name == name).ToList();
+        if (packs.Count > 0)
+        {
+            var place = await RoomInQuarantineAsync(pc, name, stop).ConfigureAwait(false);
+            foreach (var pack in packs) await MoveAsync(pack.Id, place, time.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), stop).ConfigureAwait(false);
+        }
         if (_folders.Remove(Short($"{pc}/{name}"), out var folder)) await ToTheBinAsync(folder, stop).ConfigureAwait(false);
     }
 
-    /// <summary>What is cut off here never becomes a file. Google forgets it after a week.</summary>
-    public Task TidyAsync(string pc, CancellationToken stop) => Task.CompletedTask;
+    public async Task TakeOutAsync(string pc, string name, CancellationToken stop)
+    {
+        await ListAsync(stop).ConfigureAwait(false);
+        var packs = _gone.Where(one => one.Pack.Pc == pc && one.Pack.Name == name).ToList();
+        if (packs.Count == 0) return;
+        var place = await RoomAsync(pc, name, stop).ConfigureAwait(false);
+        foreach (var (pack, _) in packs) await MoveAsync(pack.Id, place, null, stop).ConfigureAwait(false);
+        if (_folders.Remove(KeyInQuarantine(pc, name), out var folder)) await ToTheBinAsync(folder, stop).ConfigureAwait(false);
+    }
+
+    /// <summary>What is cut off on its way here never becomes a file. Google forgets it after a week. What has been in the quarantine for long enough goes for good, and the folder of all gets its new name once.</summary>
+    public async Task TidyAsync(string pc, CancellationToken stop)
+    {
+        await ListAsync(stop).ConfigureAwait(false);
+        if (_earlier.Length > 0) await ChangeAsync(_earlier, "", static json => json.WriteString("name", BackupPack.Root), stop).ConfigureAwait(false);
+        foreach (var program in _gone.GroupBy(static one => (one.Pack.Pc, one.Pack.Name)))
+        {
+            var old = program.Where(one => time.GetUtcNow().UtcDateTime - one.Since > BackupPack.InQuarantine).ToList();
+            foreach (var (pack, _) in old) await AskAsync(new WebCall("DELETE", $"{Files}/{Uri.EscapeDataString(pack.Id)}"), stop).ConfigureAwait(false);
+            if (old.Count == program.Count() && _folders.Remove(KeyInQuarantine(program.Key.Pc, program.Key.Name), out var folder)) await ToTheBinAsync(folder, stop).ConfigureAwait(false);
+        }
+    }
+
+    private static string KeyInQuarantine(string pc, string name) => Short($"{InQuarantine}/{pc}/{name}");
+
+    private async Task<string> RoomInQuarantineAsync(string pc, string name, CancellationToken stop)
+    {
+        var root = await FolderAsync("", BackupPack.Root, "", stop).ConfigureAwait(false);
+        var all = await FolderAsync(InQuarantine, BackupPack.Quarantine, root, stop).ConfigureAwait(false);
+        return await FolderAsync(KeyInQuarantine(pc, name), $"{name}, {pc}", all, stop).ConfigureAwait(false);
+    }
+
+    /// <summary>The folder of one program of one PC.</summary>
+    private async Task<string> RoomAsync(string pc, string name, CancellationToken stop)
+    {
+        var root = await FolderAsync("", BackupPack.Root, "", stop).ConfigureAwait(false);
+        return await FolderAsync(Short($"{pc}/{name}"), name, await FolderAsync(Short(pc), pc, root, stop).ConfigureAwait(false), stop).ConfigureAwait(false);
+    }
+
+    /// <param name="since">When it came into the quarantine, null = it comes out of it.</param>
+    private Task MoveAsync(string id, string folder, string? since, CancellationToken stop) =>
+        ChangeAsync(id, _parents.TryGetValue(id, out var before) && before != folder ? $"&addParents={Uri.EscapeDataString(folder)}&removeParents={Uri.EscapeDataString(before)}" : "", json =>
+        {
+            json.WriteStartObject("appProperties");
+            json.WriteString(Gone, since);
+            json.WriteEndObject();
+        }, stop);
+
+    private async Task ChangeAsync(string id, string more, Action<Utf8JsonWriter> change, CancellationToken stop) =>
+        await AskAsync(new WebCall("PATCH", $"{Files}/{Uri.EscapeDataString(id)}?fields=id{more}") { Body = Json.Write(change), ContentType = "application/json; charset=UTF-8" }, stop).ConfigureAwait(false);
 
     /// <param name="key">How we find it again, also when he calls it something else.</param>
     private async Task<string> FolderAsync(string key, string name, string parent, CancellationToken stop)

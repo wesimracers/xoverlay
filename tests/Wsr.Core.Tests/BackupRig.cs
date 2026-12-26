@@ -18,7 +18,7 @@ public abstract class BackupRig : WithFolder
 
     private protected string Pc => Path.Combine(_folder, "pc");
     private protected string Shelf => Path.Combine(_folder, "disk");
-    private protected string Root => Path.Combine(Shelf, "wesimracers backup");
+    private protected string Root => Path.Combine(Shelf, "wesimracers");
 
     private protected sealed class Places(string root, bool isShared = false) : IBackupPlaces
     {
@@ -49,7 +49,7 @@ public abstract class BackupRig : WithFolder
         return new BackupDesk(new BackupSurroundings
         {
             Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai"], GameRuns = () => _plays, Pc = name, Mark = () => mark, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
-            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = folder => shelf ?? new FolderShelf(folder),
+            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = (folder, time) => shelf ?? new FolderShelf(folder, time),
         });
     }
 

@@ -46,10 +46,10 @@ public sealed class BackupTests : BackupRig
         Assert.Equal(("", BackupWork.Nothing, _clock.GetUtcNow().UtcDateTime), (view.Trouble, view.Work, view.LastGood));
         Assert.Equal(["Le Mans Ultimate/2026-12-26 20.15.zip", "OBS Studio/2026-12-26 20.15.zip", "iRacing/2026-12-26 20.15.zip", "wesimracers/2026-12-26 20.15.zip"], Kept());
         // Anybody can open it, also when this app is gone.
-        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers backup/ACER/iRacing/2026-12-26 20.15.zip")))
+        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/ACER/iRacing/2026-12-26 20.15.zip")))
             Assert.Equal(["documents/iRacing/app.ini", "documents/iRacing/controls.cfg", "documents/iRacing/setups/porsche992rgt3/ROA/race.sto", "what-is-in-it.json"], zip.Entries.Select(static entry => entry.FullName).Order(StringComparer.Ordinal));
         // The key of his stream is not in there, and the page says that it exists.
-        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers backup/ACER/OBS Studio/2026-12-26 20.15.zip"))) Assert.DoesNotContain(zip.Entries, static entry => entry.Name == "service.json");
+        using (var zip = ZipFile.OpenRead(Path.Combine(Shelf, "wesimracers/ACER/OBS Studio/2026-12-26 20.15.zip"))) Assert.DoesNotContain(zip.Entries, static entry => entry.Name == "service.json");
         Assert.False(desk.IsDue || desk.IsDueAtTheEnd);
         Assert.Equal((3, true, false), (view.Rows.Single(static row => row.Id == "iracing").Files, view.Rows.Single(static row => row.Id == "iracing").IsKept, view.Rows.Single(static row => row.Id == "iracing").Shrunk));
 
@@ -70,7 +70,7 @@ public sealed class BackupTests : BackupRig
         Assert.Equal(["iRacing/2026-12-26 20.15.zip", "iRacing/2026-12-27 19.15.zip"], Kept().Where(static name => name.StartsWith("iRacing", StringComparison.Ordinal)));
         Assert.Equal(5, Kept().Length);
         // What he has thrown away there comes again.
-        File.Delete(Path.Combine(Shelf, "wesimracers backup/ACER/Le Mans Ultimate/2026-12-26 20.15.zip"));
+        File.Delete(Path.Combine(Shelf, "wesimracers/ACER/Le Mans Ultimate/2026-12-26 20.15.zip"));
         _clock.Now += TimeSpan.FromHours(24);
         desk.BackUp();
         await Done(desk);
@@ -247,7 +247,7 @@ public sealed class BackupTests : BackupRig
         foreach (var name in (string[])["iRacing", "A folder of mine"])
         {
             var note = new BackupNote { Program = "iracing", Name = name, Pc = "ACER", Made = _clock.GetUtcNow().UtcDateTime };
-            var folder = Path.Combine(Shelf, "wesimracers backup", "ACER", name);
+            var folder = Path.Combine(Shelf, "wesimracers", "ACER", name);
             Directory.CreateDirectory(folder);
             using (var zip = ZipFile.Open(Path.Combine(folder, "2026-12-26 20.15.zip"), ZipArchiveMode.Create))
             {
@@ -278,7 +278,7 @@ public sealed class BackupTests : BackupRig
         desk.Choose(BackupTo.Folder, Shelf);
         desk.BackUp();
         await Done(desk);
-        var file = Path.Combine(Shelf, "wesimracers backup/ACER/iRacing/2026-12-26 20.15.zip");
+        var file = Path.Combine(Shelf, "wesimracers/ACER/iRacing/2026-12-26 20.15.zip");
         File.WriteAllBytes(file, File.ReadAllBytes(file)[..^40]);
         desk.FindBackups();
         var made = (await Done(desk)).Back.Single(static row => row.Name == "iRacing").Versions[0];
