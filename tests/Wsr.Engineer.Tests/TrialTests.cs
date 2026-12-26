@@ -157,11 +157,28 @@ public sealed class TrialTests : WithFolder
         Assert.Contains("| 2 | 0.5 s | 0.00 s | - | (nothing) |", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Ears_that_do_not_work_are_not_tried_with_every_file()
+    {
+        for (var i = 1; i <= 9; i++) File.WriteAllBytes(Path.Combine(_folder, $"{i}.wav"), Wav.Write(new short[8000], 16_000));
+        List<string> told = [];
+        Assert.False(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(new Deaf(), "", ""), told.Add, CancellationToken.None));
+        Assert.Equal((4, "The other files were not tried."), (told.Count, told[^1]));
+    }
+
     [Theory]
     [InlineData("O carro tá na curva cinco.", "O carro está na curva 5.", 6, 0)]
     [InlineData("Paro agora?", "Para agora.", 2, 1)]
     [InlineData("Fico na pista?", "", 3, 3)]
     public void A_number_in_digits_and_a_short_form_are_no_mistakes(string said, string heard, int words, int wrong) => Assert.Equal((words, wrong), WordCount.Of(said, heard, Engineer.Words.Language.Brazil));
+
+    /// <summary>A service that never answers.</summary>
+    private sealed class Deaf : ISpeechToText
+    {
+        public string Provider => "openai";
+        public int SampleRate => 16_000;
+        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => throw AiFaults.New(AiErrorKind.Timeout, Provider, "");
+    }
 
     /// <summary>Ears that write down one text after the other. The first question comes twice, because it also wakes them up.</summary>
     private sealed class Writers(params (string Raw, string Repaired)[] texts) : ISpeechToText
