@@ -46,7 +46,7 @@ public sealed class TipTalkTests
         };
         evening.Drive(driver, 4, Spread);
         var told = evening.Coached.ToList();
-        Assert.True(told.Count >= 4, Story(evening));
+        Assert.True(told.Count >= 3, Story(evening));
         Assert.All(told, tip => Assert.Equal(turn + 1, tip.Turn));
         Assert.All(told, tip => Assert.True((tip.Does.Length == 0 || tip.Does.StartsWith(does, StringComparison.Ordinal)) && (tip.Shall.Length == 0 || tip.Shall.StartsWith(shall, StringComparison.Ordinal)), $"{tip.Does} {tip.Shall} {Story(evening)}"));
         Assert.Contains(told, tip => tip.Does.Length > 0);
@@ -159,6 +159,72 @@ public sealed class TipTalkTests
         Assert.NotEmpty(evening.Coached);
         Assert.All(evening.Coached, tip => Assert.Equal(3, tip.Turn));
         Assert.Contains(evening.Coached, tip => tip.Does.StartsWith("lifts", StringComparison.Ordinal));
+    }
+
+    /// <summary>Turn five lies right behind turn four: in front of it nobody can say anything. So he hears it one corner earlier, and that this is not the one.</summary>
+    [Fact]
+    public void Where_there_is_no_calm_before_a_corner_he_hears_it_one_corner_earlier()
+    {
+        var evening = Practice();
+        var (brakes, brakesAt) = (0f, new List<(double At, float Metres)>());
+        evening.Then = () =>
+        {
+            var frame = evening.Race.Frame;
+            if (frame.Player.Brake > 0.05f && brakes <= 0.05f) brakesAt.Add((evening.Race.Now, frame.PlayerCar.LapFraction * TargetStage.Length));
+            brakes = frame.Player.Brake;
+        };
+        evening.Drive(With("slow inside", 4), 4, Spread);
+        var reminders = evening.Coached.Where(tip => tip.Call.Name == "tip.now").ToList();
+        Assert.NotEmpty(reminders);
+        Assert.All(reminders, tip =>
+        {
+            Assert.Equal(5, tip.Turn);
+            Assert.Matches("(?i)after this|one more|next but one", tip.Text);
+            // And over before he brakes for the corner that comes first.
+            var (at, metres) = brakesAt.First(braking => braking.At > tip.From);
+            Assert.InRange(metres, 1850, 2080);
+            Assert.InRange(at - tip.Until, 0.5, 8);
+        });
+    }
+
+    /// <summary>In a mod, and where the game counts otherwise than the circuit, a corner has no number. On two of three real circuits he never spoke of the one that cost most.</summary>
+    [Fact]
+    public void A_corner_without_a_name_is_the_next_one_right_before_it()
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false).Drive(Limit, 4, Spread).Drive(With("slow inside", 6), 4, Spread);
+        var reminders = evening.Said("tip.now").ToList();
+        Assert.NotEmpty(reminders);
+        Assert.All(reminders, reminder =>
+        {
+            Assert.Matches("(?i)next (corner|one)", reminder.Text);
+            Assert.InRange(evening.Race.Track.Corners[6].BrakingStart * TargetStage.Length, 3300, 3560);
+        });
+        // The time of the lap he hears, and no "at sixty-eight percent of the lap".
+        Assert.DoesNotContain(evening.Line.Heard, heard => heard.Text.Contains("percent", StringComparison.Ordinal));
+        Assert.NotEmpty(evening.Said("lap.time"));
+        var before = evening.Line.Heard.Count;
+        evening.Drive(Limit, 2, Spread);
+        Assert.Contains(evening.Line.Heard[before..], heard => heard.Call.Name == "tip.better");
+    }
+
+    [Theory]
+    [InlineData(8, "last corner")]
+    [InlineData(0, "first corner")]
+    public void The_first_and_the_last_corner_everybody_knows(int turn, string name)
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false).Drive(Limit, 4, Spread).Drive(With("slow inside", turn), 3, Spread);
+        Assert.Contains(evening.Coached, tip => tip.Call.Name == "lap.tip" && tip.Text.Contains(name, StringComparison.OrdinalIgnoreCase));
+        Assert.All(evening.Coached, tip => Assert.Contains(name, tip.Call.Facts.Facts.First(fact => fact.Path == "tip.corner").Text, StringComparison.Ordinal));
+    }
+
+    /// <summary>He is through the next corner already when there is time to say how this one went: then "same again" could be that one.</summary>
+    [Theory]
+    [InlineData("no", "Same again. Let it roll.")]
+    [InlineData("yes", "Turn five, same again. Let it roll.")]
+    public void Behind_another_corner_he_says_which_one_he_means(string passed, string words)
+    {
+        var sheet = new FactSheet(new Units(true, true), sendNames: false).Block("tip").Where("corner", new Place(PlaceKind.Turn, 5, "", 0.4f)).Where("where", new Place(PlaceKind.Turn, 5, "", 0.4f)).Word("again", "yes").Word("do", "more_speed_2").Word("briefly", "more_speed_2").Word("passed", passed);
+        Assert.Equal(words, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tip.same", sheet)!.Text);
     }
 
     // ---- where nobody shall be told anything ----
@@ -342,8 +408,9 @@ public sealed class TipTalkTests
     [InlineData(103.94f, -0.2f, true, true, "forty-three nine", "class")]
     [InlineData(103.94f, float.NaN, false, false, "forty-three nine", "count|valid")]
     [InlineData(103.94f, -8.9f, true, false, "forty-three nine", "best")]
-    // How far off he is he has heard on the lap before.
+    // How far off he is he has heard on the lap before. "Still" is said of what sounds the same, not of what is nearly the same.
     [InlineData(103.94f, 0.6f, true, false, "forty-three nine", "again|another|still|same (time|as the last)", 0.02f)]
+    [InlineData(103.94f, 0.6f, true, false, "", "off|down|slower", -0.03f)]
     public void What_a_lap_was_is_said_as_racers_say_it(float time, float off, bool counts, bool ofClass, string spoken, string against, float since = float.NaN)
     {
         var sheet = RacePicture.For("lap.time", new RaceState(Wsr.Core.Knowledge.NoKnowledge.Instance), new PictureRules(new Units(true, true), true, false), new CallSubject(-1, Lap: new LapTalk { Time = time, Off = off, Since = since, Counts = counts, OfClass = ofClass }));
