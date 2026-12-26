@@ -442,7 +442,7 @@ public sealed class FactsPlansTests : IDisposable
         var toGo = Race.Finish.LapsToGo;
         void Save(float litres) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 35.2f, 52.8f, litres / toGo, Lap));
         Save(0.5f);
-        Assert.Equal("Save about zero point five litres to the flag. Then we need no other stop.", Say("goal.save"));
+        Assert.Equal("Save about half a litre to the flag. Then we need no other stop.", Say("goal.save"));
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));

@@ -224,6 +224,17 @@ public sealed class TipTalkTests
         Assert.Contains(evening.Line.Heard[before..], heard => heard.Call.Name == "tip.better");
     }
 
+    /// <summary>Recorded with two readings a second, two of eleven corners were known. "You're slow in the last corner", he said, and it was somewhere on the half of the lap before it.</summary>
+    [Theory]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void Where_only_some_of_the_corners_are_known_he_speaks_of_none(int turn)
+    {
+        var evening = new Evening(null, settings => settings.Engineer.TalkLevel = TalkLevel.Normal, hasNumbers: false, turns: 18).Drive(Limit, 4, Spread).Drive(With("slow inside", turn), 4, Spread);
+        Assert.DoesNotContain(evening.Line.Heard, heard => heard.Call.Name.StartsWith("tip.", StringComparison.Ordinal) || heard.Text.Contains("corner", StringComparison.OrdinalIgnoreCase));
+        Assert.NotEmpty(evening.Said("lap.time"));
+    }
+
     [Theory]
     [InlineData(8, "last corner")]
     [InlineData(0, "first corner")]

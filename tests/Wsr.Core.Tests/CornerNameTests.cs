@@ -62,6 +62,9 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal((PlaceKind.Share, PlaceKind.Share, PlaceKind.LastCorner), Kinds());
         Planted([.. corners.Select(corner => corner.Number == corners.Count ? corner with { Slows = false } : corner)]);
         Assert.Equal((PlaceKind.FirstCorner, PlaceKind.Share, PlaceKind.Share), Kinds());
+        // Two of eleven were found, and the second one was "the last corner" to him: it lay in the middle of the lap.
+        track = Evening(_store, change: info => info with { Track = info.Track with { TurnCount = corners.Count * 2 } }).Race.Track;
+        Assert.Equal((PlaceKind.Share, PlaceKind.Share, PlaceKind.Share), Kinds());
 
         (PlaceKind, PlaceKind, PlaceKind) Kinds() => (track.PlaceOfCorner(1).Kind, track.PlaceOfCorner(4).Kind, track.PlaceOfCorner(track.Corners.Count).Kind);
         void Planted(IReadOnlyList<Corner> all) => typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(track, all);

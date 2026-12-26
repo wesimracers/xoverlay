@@ -275,9 +275,12 @@ internal sealed class TipNotice() : Notice("coaching")
     private TargetLoss? SlipOf(RaceState race, IReadOnlyList<TargetLoss> corners, int lap, float off) =>
         !_isRace && corners.MaxBy(loss => loss.Now) is { IsSlip: true, Now: >= Slip } most && !(most.Now < Explains * off) && DoneOn(most) <= lap && CanBeTold(race, most) ? most : null;
 
-    /// <summary>A corner that has no name can only be spoken of right before it, "next corner": so there has to be something to do, and calm on the way there.</summary>
+    /// <summary>
+    /// A corner that has no name can only be spoken of right before it, "next corner": so there has to be something to do, and calm on the way there. And it must be certain that the
+    /// time was lost in this one.
+    /// </summary>
     private static bool CanBeTold(RaceState race, TargetLoss loss) => loss.Now < Accident && !IsSlippery(race, loss.Corner)
-        && (race.Track.PlaceOfCorner(loss.Corner.Corner.Number).HasName() || (CanBeDone(loss) && WorthOf(loss) >= WithoutName && LapTime(race) >= HalfLap && !float.IsNaN(RemindAt(race, loss.Corner.Corner).Before)));
+        && (race.Track.PlaceOfCorner(loss.Corner.Corner.Number).HasName() || (race.Track.KnowsMost() && CanBeDone(loss) && WorthOf(loss) >= WithoutName && LapTime(race) >= HalfLap && !float.IsNaN(RemindAt(race, loss.Corner.Corner).Before)));
 
     /// <summary>The lap on which he was done with this corner. Above all laps when he does not want to hear of it.</summary>
     private int DoneOn(TargetLoss loss) => (uint)loss.Corner.Corner.Number < (uint)_done.Length ? _done[loss.Corner.Corner.Number] : int.MaxValue / 2;
