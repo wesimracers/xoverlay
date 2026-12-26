@@ -179,7 +179,8 @@ internal static class Meaning
         if (fact.Kind == FactKind.Word)
         {
             var text = fact.Text.Replace('_', ' ');
-            var key = IsTyre(fact.Path) ? "tyre" : Parts(fact.Path)[^1];
+            // A fast repair that is left is no damage: in iRacing it is there in nearly every race.
+            var key = IsTyre(fact.Path) ? "tyre" : fact.Path == "damage.fast_repair" ? "" : Parts(fact.Path)[^1];
             if (key == "tyre" || !(Proves.TryGetValue(text, out var claim) || Proves.TryGetValue($"{string.Join(' ', Parts(fact.Path)[^2..])} {text}", out claim))) claim = Proves.GetValueOrDefault($"{key} {text}");
             return claim | fact.Path switch
             {

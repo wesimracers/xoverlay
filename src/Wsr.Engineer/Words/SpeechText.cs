@@ -74,10 +74,14 @@ public static class SpeechText
                     "t" => speaker.Named(new Place(PlaceKind.Turn, (int)next.Value, "", 0)),
                     "s" when next.Value <= 9 => speaker.Say(new Fact("", FactKind.Sector, (float)next.Value, "", Trust.Measured)),
                     "#" => at > 0 && lexicon["label.car"].Contains(tokens[at - 1].Text) ? speaker.CarDigits(next.Text) : speaker.CarNumber(next.Text),
+                    // "L32", "V32"
+                    _ when token.Text == lexicon["label.lap"][0][..1] && text[token.Start] is 'L' or 'V' => speaker.Say(new Fact("", FactKind.LapNumber, (float)next.Value, "", Trust.Measured)),
                     _ when token.Kind == TokenKind.Word => $"{text[token.Start..token.End].ToUpperInvariant()} {speaker.Number((long)next.Value)}",
                     _ => null,
                 };
                 if (words is not null) last = at + 1;
+                // "The GT3s behind you" are cars and no seconds.
+                if (words is not null && token.Text.Length > 1 && at + 2 < tokens.Count && tokens[at + 2] is { Text: "s" } many && many.Start == next.End) (words, last) = (words + "s", at + 2);
                 // "T1-T3"
                 if (words is not null && at > 0 && IsNumber(tokens[at - 1]) && text[tokens[at - 1].End..token.Start] is "-" or "\u2013") (words, copied) = ($"{lexicon["to"][0]} {words}", token.Start);
             }
@@ -110,6 +114,13 @@ public static class SpeechText
             if (IsNumber(before) && lexicon["short-unit"].Contains(key)) return (speaker.UnitName(lexicon.Numbers.Units[key], one: before is { Kind: TokenKind.Whole, Value: 1 }), at + length - 1);
         }
         if (token.Text is "-" or "\u2013" && IsNumber(before) && before.End == token.Start && at + 1 < tokens.Count && IsNumber(tokens[at + 1])) return (lexicon["to"][0], at);
+        // "22/25 points", and "a 50/50 call".
+        var next = at + 1 < tokens.Count ? tokens[at + 1] : Token.None;
+        if (token.Text == "/" && before.Kind == TokenKind.Whole && next.Kind == TokenKind.Whole && next.Value != before.Value && !(at > 1 && (tokens[at - 2].Text == "t" || lexicon["label.corner"].Contains(tokens[at - 2].Text)))) return (lexicon["of"][0], at);
+        // "T1/T2", "T8/9"
+        if (token.Text == "/" && (next.Kind == TokenKind.Word || (IsNumber(before) && next.Kind == TokenKind.Whole && next.Value != before.Value))) return (",", at);
+        // "54.5% → 54%"
+        if (token.Text == "\u2192" && IsNumber(next)) return (lexicon["to"][0], at);
         if (token.Text == "+") return (lexicon["plus"][0], at);
         var raw = text[token.Start..token.End];
         var shouted = token.Kind == TokenKind.Word && raw.Length > 1 && raw.All(char.IsUpper) && !lexicon["acronym"].Contains(token.Text) && (raw.Length > 4 || lexicon.Knows(token.Text));
