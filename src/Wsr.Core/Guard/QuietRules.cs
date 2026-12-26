@@ -12,11 +12,13 @@ namespace Wsr.Core.Guard;
 /// <param name="Elsewhere">It covers a part of another monitor.</param>
 /// <param name="IsNew">It has opened just now. What stood on the other monitor before belongs there.</param>
 /// <param name="Passive">It lies on top and never takes the keyboard: an overlay, or a notification that a program draws itself.</param>
-public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed, bool AskedFor = false, bool Elsewhere = false, bool IsNew = false,
+// public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed, bool AskedFor = false);  // 261226-174142 CLA
+public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed, bool AskedFor = false, bool Elsewhere = false, bool IsNew = false,  // 261226-174142 CLA
     bool Passive = false);
 
 /// <summary><see cref="SendOff"/> is for a notification of Windows: out of sight, and Windows itself puts the next one in its place again.</summary>
-public enum QuietAction : byte { LeaveAlone, MoveAway, Hide, SendOff }
+// public enum QuietAction : byte { LeaveAlone, MoveAway, Hide }  // 261226-174142 CLA
+public enum QuietAction : byte { LeaveAlone, MoveAway, Hide, SendOff }  // 261226-174142 CLA
 
 /// <param name="ReturnFocus">Give the keyboard back to the game.</param>
 public readonly record struct QuietDecision(QuietAction Action, bool ReturnFocus)
@@ -38,7 +40,8 @@ public static class QuietRules
         "bdeunlock", "fveprompt", "fvenotify", "EhStorAuthn", "Microsoft.AAD.BrokerPlugin", "UserOOBEBroker", "AccountsControlHost", "BioEnrollmentHost", "wlrmdr",
         // The firewall asks through the first one, in older versions of Windows through the second one.
         "PickerHost", "rundll32",
-        "Taskmgr", "WerFaultSecure", "TextInputHost", "osk", "Narrator", "Magnify", "AtBroker", "dwm", "csrss", "winlogon",
+        // "Taskmgr", "WerFault", "WerFaultSecure", "TextInputHost", "osk", "Narrator", "Magnify", "AtBroker", "dwm", "csrss", "winlogon",  // 261226-174142 CLA
+        "Taskmgr", "WerFaultSecure", "TextInputHost", "osk", "Narrator", "Magnify", "AtBroker", "dwm", "csrss", "winlogon",  // 261226-174142 CLA
         "StartMenuExperienceHost", "SearchHost", "ShellHost", "ShellExperienceHost", "EasyAntiCheat", "EasyAntiCheat_EOS", "start_protected_game",
     };
 
@@ -60,15 +63,21 @@ public static class QuietRules
 
     public static QuietDecision For(in StrangerWindow window, ShieldSettings settings, bool otherMonitor)
     {
-        if (!settings.On || window.Program.Length == 0 || window.Overlay || (window.Passive && (!settings.EveryMonitor || Overlays.Contains(window.Program)))) return QuietDecision.Nothing;
+        // if (!settings.On || window.Program.Length == 0 || window.Overlay) return QuietDecision.Nothing;  // 261226-174142 CLA
+        if (!settings.On || window.Program.Length == 0 || window.Overlay || (window.Passive && (!settings.EveryMonitor || Overlays.Contains(window.Program)))) return QuietDecision.Nothing;  // 261226-174142 CLA
         if (window.AskedFor || window.SinceUserActed < settings.OwnActionGrace) return QuietDecision.Nothing;
         if (IsNotification(window)) return settings is { EveryMonitor: true, CatchPopups: true } ? new QuietDecision(QuietAction.SendOff, false) : QuietDecision.Nothing;
         if (Untouchable.Contains(window.Program) || Launchers.Contains(window.Program) || ShellClasses.Contains(window.Class) || IsGame(window.Program, settings)) return QuietDecision.Nothing;
         if (!settings.BlockAll && Allowed(window, settings)) return QuietDecision.Nothing;
+        // var disturbs = window.CameToFront || window.OverGame;  // 261226-174142 CLA
+        // removed  261226-174142 CLA
         var isInTheWay = window.OverGame || (settings.EveryMonitor && window is { Elsewhere: true, IsNew: true });
-        if (!window.CameToFront && !isInTheWay) return QuietDecision.Nothing;
-        var action = !settings.CatchPopups || !isInTheWay ? QuietAction.LeaveAlone
-            : settings is { EveryMonitor: false, MovePopupsToOtherMonitor: true } && otherMonitor && !window.FillsScreen ? QuietAction.MoveAway : QuietAction.Hide;
+        // if (!disturbs) return QuietDecision.Nothing;  // 261226-174142 CLA
+        if (!window.CameToFront && !isInTheWay) return QuietDecision.Nothing;  // 261226-174142 CLA
+        // var action = !settings.CatchPopups || !window.OverGame ? QuietAction.LeaveAlone  // 261226-174142 CLA
+        var action = !settings.CatchPopups || !isInTheWay ? QuietAction.LeaveAlone  // 261226-174142 CLA
+            // : settings.MovePopupsToOtherMonitor && otherMonitor && !window.FillsScreen ? QuietAction.MoveAway : QuietAction.Hide;  // 261226-174142 CLA
+            : settings is { EveryMonitor: false, MovePopupsToOtherMonitor: true } && otherMonitor && !window.FillsScreen ? QuietAction.MoveAway : QuietAction.Hide;  // 261226-174142 CLA
         return new QuietDecision(action, window.CameToFront && settings.ReturnFocus);
     }
 

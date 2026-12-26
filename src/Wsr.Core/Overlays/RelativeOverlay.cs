@@ -5,7 +5,8 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>Cars around the player on the road. The question it answers: who is near me, and do I fight or let go?</summary>
-public sealed class RelativeOverlay : TableOverlay
+// public sealed class RelativeOverlay : Overlay  // 261226-160929 CLA
+public sealed class RelativeOverlay : TableOverlay  // 261226-160929 CLA
 {
     public override OverlaySpec Spec { get; } = new()
     {
@@ -30,7 +31,8 @@ public sealed class RelativeOverlay : TableOverlay
 
     public override bool WantsClicks(OverlayStyle style) => HasColumn(style, "report");
 
-    protected override AppCommand ClickRows(OverlayContext context, OverlayStyle style, int x, int y)
+    // public override AppCommand Click(OverlayContext context, OverlayStyle style, int x, int y)  // 261226-160929 CLA
+    protected override AppCommand ClickRows(OverlayContext context, OverlayStyle style, int x, int y)  // 261226-160929 CLA
     {
         foreach (var column in style.Columns)
         {
@@ -53,13 +55,15 @@ public sealed class RelativeOverlay : TableOverlay
         return false;
     }
 
-    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style)
+    // public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)  // 261226-160929 CLA
+    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style)  // 261226-160929 CLA
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
         return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
-    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)
+    // public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)  // 261226-160929 CLA
+    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)  // 261226-160929 CLA
     {
         var race = context.Race;
         var y = 0;

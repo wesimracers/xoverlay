@@ -146,7 +146,8 @@ public sealed class ButtonsImportTests
     [Fact]
     public void Every_command_of_the_app_has_plain_words()
     {
-        var jobs = ButtonWords.Jobs([("relative", "Relative")], ["Night"], [("a1", "Clean up")]);
+        // var jobs = ButtonWords.Jobs([("relative", "Relative")], ["Night"]);  // 261226-110601 CLA
+        var jobs = ButtonWords.Jobs([("relative", "Relative")], ["Night"], [("a1", "Clean up")]);  // 261226-110601 CLA
         Assert.Equal(Enum.GetValues<CommandKind>().Except([CommandKind.None]).Order(), jobs.Select(job => job.Command.Kind).Distinct().Order());
         Assert.Equal(jobs.Count, jobs.Select(job => job.Title).Distinct().Count());
         Assert.All(jobs, job => Assert.Equal(job.Command, AppCommand.Parse(job.Command.ToString())));

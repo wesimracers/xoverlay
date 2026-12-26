@@ -183,7 +183,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             ChoiceOf(engineer.QuickBrain), ChoiceOf(engineer.DeepBrain),
             engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
-            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, _with.Handbook.Text.GetHashCode(StringComparison.Ordinal), string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+            // settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));  // 261226-201731 CLA
+            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, _with.Handbook.Text.GetHashCode(StringComparison.Ordinal), string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));  // 261226-201731 CLA
         if (_shift is null || choices != _choices || engineer.Language != _language)
         {
             // He has gone over to the language of the driver, and the settings have followed him: nothing has to be interrupted for that.

@@ -51,14 +51,16 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader, Away, WonLaps) = (default, -1, 0, -1);
-        _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = Alone = false;
+        // _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = false;  // 261226-111726 CLA
+        _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = Alone = false;  // 261226-111726 CLA
     }
 
     public override void Begin() => Race.Events.Add(RaceEventKind.SessionStarted);
 
     public override void Update()
     {
-        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit, Alone) = (session.Kind, session.Name, session.TimeLimit, session.Alone);
+        // if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit) = (session.Kind, session.Name, session.TimeLimit);  // 261226-111726 CLA
+        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit, Alone) = (session.Kind, session.Name, session.TimeLimit, session.Alone);  // 261226-111726 CLA
         Phase = Frame.Phase;
         TimeLeft = Math.Max(0, Frame.TimeRemaining);
         (Away, _seenAt) = (Frame.SessionTime - _seenAt is > Hole and var away ? away : 0, Frame.SessionTime);

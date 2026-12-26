@@ -16,7 +16,8 @@ public sealed class RacePage : Page
     public override void Draw(Ui ui, IAppModel app)
     {
         var race = app.Settings.Race;
-        ui.PageTitle("Settings for the race");
+        // ui.PageTitle("Race");  // 261226-174142 CLA
+        ui.PageTitle("Settings for the race");  // 261226-174142 CLA
         var changed = DrawFuel(ui, race, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
         changed |= DrawShiftPoint(ui, app, race);
         changed |= DrawClosing(ui, race);

@@ -13,7 +13,8 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed partial class SetupPage : Page
 {
-    private enum Tab : byte { Test, Setups, Results, Laps, Car, Cars, Shops }
+    // private enum Tab : byte { Test, Setups, Results, Laps, Car, Shops }  // 261226-201731 CLA
+    private enum Tab : byte { Test, Setups, Results, Laps, Car, Cars, Shops }  // 261226-201731 CLA
 
     private readonly CarPanel _car = new();
     private readonly LapPanel _laps = new();
@@ -26,7 +27,8 @@ public sealed partial class SetupPage : Page
     public override int Icon => Shapes.Wrench;
     public override double RefreshEvery => 0.5;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say"), ("iRacing's own setups, car beside car", "default fixed baseline ringmeister compare cars TC traction control ABS wing")];
+        // [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say")];  // 261226-201731 CLA
+        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say"), ("iRacing's own setups, car beside car", "default fixed baseline ringmeister compare cars TC traction control ABS wing")];  // 261226-201731 CLA
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -38,11 +40,13 @@ public sealed partial class SetupPage : Page
         if (isSearch || view.Place is not { } place)
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
-            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Cars, Tab.Shops]);
+            // if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Shops]);  // 261226-201731 CLA
+            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Cars, Tab.Shops]);  // 261226-201731 CLA
             if (!isSearch && _tab == Tab.Laps) DrawLaps(ui, app);
             if (!isSearch && _tab == Tab.Cars) _game.Draw(ui, lab.FromTheGame);
             if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
-            if (!isSearch && _tab is Tab.Laps or Tab.Cars or Tab.Shops) return;
+            // if (!isSearch && _tab is Tab.Laps or Tab.Shops) return;  // 261226-201731 CLA
+            if (!isSearch && _tab is Tab.Laps or Tab.Cars or Tab.Shops) return;  // 261226-201731 CLA
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
@@ -94,7 +98,48 @@ public sealed partial class SetupPage : Page
 
     private void DrawTabs(Ui ui, ShopDesk shops, IReadOnlyList<Tab> tabs)
     {
-        var names = tabs.Select(tab => tab == Tab.Shops && shops.View.Waiting.Count(question => question.Missing.Length == 0) is > 0 and var asks ? $"{tab} ({asks})" : tab.ToString()).ToList();
+        // var line = ui.Take(ui.Px(42));  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // var (menu, x) = (ui.Id("parts"), line.X);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // ui.List.Fill(new Box(line.X, line.Bottom - ui.Px(1), line.Width, ui.Px(1)), UiTheme.Border);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // ui.Describe(menu, UiRole.Menu, "Parts of this page", line, focusable: false);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // using (ui.OneStop("parts", follows: true))  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+            // foreach (var tab in tabs)  // 261226-174142 CLA
+            // removed  261226-174142 CLA
+            // {  // 261226-174142 CLA
+            // removed  261226-174142 CLA
+                // var asks = tab == Tab.Shops ? shops.View.Waiting.Count(question => question.Missing.Length == 0) : 0;  // 261226-174142 CLA
+        var names = tabs.Select(tab => tab == Tab.Shops && shops.View.Waiting.Count(question => question.Missing.Length == 0) is > 0 and var asks ? $"{tab} ({asks})" : tab.ToString()).ToList();  // 261226-174142 CLA
+                // var (name, isOn) = (asks > 0 ? $"{tab} ({asks})" : tab.ToString(), tab == _tab || (tab == tabs[0] && !tabs.Contains(_tab)));  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // var box = new Box(x, line.Y, ui.ButtonWidth(name, -1) + ui.Px(8), ui.Px(34));  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // var touch = ui.Interact(ui.Id(name), box, chosen: isOn);  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // ui.Describe(ui.Id(name), UiRole.Entry, name, box, on: isOn, parent: menu);  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // if (touch.Hover) ui.Cursor = UiCursor.Hand;  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // if (touch.Hover) ui.List.Fill(box, UiTheme.Hover, ui.Px(6));  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // if (touch.Focused) ui.FocusRing(box, ui.Px(6));  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // ui.List.Text(box, name, ui.BodyBold, UiTheme.Strong, TextAlign.Center);  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // if (isOn) ui.List.Fill(new Box(box.X + ui.Px(8), line.Bottom - ui.Px(3), box.Width - ui.Px(16), ui.Px(3)), UiTheme.Accent, ui.Px(1.5f));  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // if (touch.Clicked) (_tab, _) = (tab, ui.Changed());  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+                // x = box.Right + ui.Px(4);  // 261226-174142 CLA
+                // removed  261226-174142 CLA
+            // }  // 261226-174142 CLA
+            // removed  261226-174142 CLA
+        // ui.Space(14);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
         if (ui.Tabs("Parts of this page", names, Math.Max(0, tabs.ToList().IndexOf(_tab))) is >= 0 and var clicked) (_tab, _) = (tabs[clicked], ui.Changed());
     }
 

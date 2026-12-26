@@ -59,7 +59,8 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
 $data = "$Out/replay"
 New-Item -ItemType Directory -Force $data | Out-Null
 $on = @{}
-foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true; showInGarage = $id -in 'relative', 'map' } }
+# foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }  # 261226-174142 CLA
+foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true; showInGarage = $id -in 'relative', 'map' } }  # 261226-174142 CLA
 @{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
 $running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'replay=yes', 'event=71234999', 'at=600', 'minutes=5', "log=$data/game.txt" -PassThru
 Start-Sleep 5
@@ -70,7 +71,8 @@ $running.Kill(); Stop-Process $p; $p.WaitForExit()
 $log = Get-Content "$data/logs/*.log"
 $log
 if ($log -match ' error ') { $failed += 'replay: there are errors in the log' }
-if (-not ($log -match '\| (relative|map) [\d.]+ ms')) { $failed += 'replay: the overlays did not follow it' }
+# if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
+if (-not ($log -match '\| (relative|map) [\d.]+ ms')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
 if ($log -match '\| (inputs|rpm|standings) [\d.]+ ms') { $failed += 'replay: overlays show that belong to the car alone' }
 
 # An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
@@ -94,7 +96,8 @@ function Having($property, $value) { New-Object Windows.Automation.PropertyCondi
 $window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
 # The lap stands on the page of Inputs.
 foreach ($name in 'Overlays', 'Inputs') {
-    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+# $window.FindFirst('Descendants', (Having $its::NameProperty 'Target lap')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
+    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
     Start-Sleep 2
 }
 Start-Sleep 3

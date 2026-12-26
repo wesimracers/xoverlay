@@ -19,8 +19,10 @@ namespace Wsr.Engineer.Garage;
 /// <param name="show">Puts the passage that was found on the driver's screen.</param>
 internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual, Action<ManualSection> show, IRaceArchive? archive)
 {
-    private const string SetupName = "get_setup", ManualName = "read_manual", OfTheGame = "compare_game_setups";
-    private const int MostRows = 40, MostNames = 30, MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;
+    // private const string SetupName = "get_setup", ManualName = "read_manual";  // 261226-201731 CLA
+    private const string SetupName = "get_setup", ManualName = "read_manual", OfTheGame = "compare_game_setups";  // 261226-201731 CLA
+    // private const int MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;  // 261226-201731 CLA
+    private const int MostRows = 40, MostNames = 30, MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;  // 261226-201731 CLA
     /// <summary>Seconds after he has named the manual in which it may be read for him.</summary>
     private const double AskedWithin = 90;
 
@@ -68,7 +70,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public Task<FactSheet>? AnswerAsync(ToolCall call, RaceState race, PictureRules rules)
     {
         if (PastRaceTalk.IsOurs(call)) return PastRaceAsync(call, race, rules);
-        if (call.Name is not (SetupName or ManualName or OfTheGame)) return null;
+        // if (call.Name is not (SetupName or ManualName)) return null;  // 261226-201731 CLA
+        if (call.Name is not (SetupName or ManualName or OfTheGame)) return null;  // 261226-201731 CLA
         if (!AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked)) asked = default;
         var sheet = new FactSheet(rules.Units, rules.Names);
         var info = race.Info;
@@ -78,7 +81,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             try
             {
                 if (call.Name == OfTheGame) OwnOfTheGame(sheet, asked);
-                else if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);
+                // if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);  // 261226-201731 CLA
+                else if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);  // 261226-201731 CLA
                 else Setup(sheet, info, asked);
             }
             catch (Exception error)
@@ -343,7 +347,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).ToHashSet();
         // His laps, his sectors, and where he loses against himself, the others and the target lap.
         string[] about = ["lap_", Blocks.LastLapAgainst, "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
-        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || fact.Path.Contains(".usual_sector_", StringComparison.Ordinal) || (his.Contains(BlockOf(fact))
+        // foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))  // 261226-201731 CLA
+        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || fact.Path.Contains(".usual_sector_", StringComparison.Ordinal) || (his.Contains(BlockOf(fact))  // 261226-201731 CLA
             && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);
     }

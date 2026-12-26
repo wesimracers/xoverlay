@@ -60,7 +60,8 @@ internal static class Program
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
         // The helpers that hear and film stay for hours without ever asking for messages, so they must not have a window, not even one of Windows' own.
-        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);
+        // if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);  // 261226-110601 CLA
+        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);  // 261226-110601 CLA
         var result = args switch
         {
             [EarsHelper.Command] => EarsHelper.Run(),

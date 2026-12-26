@@ -24,7 +24,8 @@ public sealed class DriverBook(string file = "")
         "# For example: I brake with the left foot. Or: I like a calm rear. Or: Never tell me about the cars behind me.",
     ];
     private readonly Lock _use = new();
-    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) _known = (default, 0, [], "", []);
+    // private (DateTime Written, long Length, string[] Lines, string Problem) _known = (default, 0, [], "");  // 261226-140050 CLA
+    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) _known = (default, 0, [], "", []);  // 261226-140050 CLA
 
     /// <summary>What he wants, one thing after the other.</summary>
     public IReadOnlyList<string> Lines
@@ -119,6 +120,10 @@ public sealed class DriverBook(string file = "")
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
+                // Log.Error("writing the notes for the engineer", error);  // 261226-140050 CLA
+                // removed  261226-140050 CLA
+                // return $"{FileName} cannot be written right now. Close it in other programs and try again.";  // 261226-140050 CLA
+                // removed  261226-140050 CLA
                 return NotWritten(error);
             }
         }
@@ -134,25 +139,32 @@ public sealed class DriverBook(string file = "")
         }
     }
 
-    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) Look()
+    // private (DateTime Written, long Length, string[] Lines, string Problem) Look()  // 261226-140050 CLA
+    private (DateTime Written, long Length, string[] Lines, string Problem, string[] Waiting) Look()  // 261226-140050 CLA
     {
-        if (file.Length == 0) return (default, 0, [], "", []);
+        // if (file.Length == 0) return (default, 0, [], "");  // 261226-140050 CLA
+        if (file.Length == 0) return (default, 0, [], "", []);  // 261226-140050 CLA
         try
         {
             var now = new FileInfo(file);
-            if (!now.Exists) return _known = (default, 0, [], "", []);
+            // if (!now.Exists) return _known = (default, 0, [], "");  // 261226-140050 CLA
+            if (!now.Exists) return _known = (default, 0, [], "", []);  // 261226-140050 CLA
             if (_known.Lines is not null && (now.LastWriteTimeUtc, now.Length) == (_known.Written, _known.Length)) return _known;
-            if (now.Length > LargestFile) return _known = (now.LastWriteTimeUtc, now.Length, [], $"{FileName} is larger than 100 KB, so nothing of it reaches him.", []);
+            // if (now.Length > LargestFile) return _known = (now.LastWriteTimeUtc, now.Length, [], $"{FileName} is larger than 100 KB, so nothing of it reaches him.");  // 261226-140050 CLA
+            if (now.Length > LargestFile) return _known = (now.LastWriteTimeUtc, now.Length, [], $"{FileName} is larger than 100 KB, so nothing of it reaches him.", []);  // 261226-140050 CLA
             var all = File.ReadAllLines(file);
-            string[] lines = [.. all.Where(static line => !IsRemark(line)).Select(Clean).Where(static line => line.Length > 0).Select(static line => line.Length > LongestLine ? line[..LongestLine] : line)];
+            // string[] lines = [.. File.ReadAllLines(file).Where(static line => !IsRemark(line)).Select(Clean).Where(static line => line.Length > 0).Select(static line => line.Length > LongestLine ? line[..LongestLine] : line)];  // 261226-140050 CLA
+            string[] lines = [.. all.Where(static line => !IsRemark(line)).Select(Clean).Where(static line => line.Length > 0).Select(static line => line.Length > LongestLine ? line[..LongestLine] : line)];  // 261226-140050 CLA
             string[] waiting = [.. all.Where(static line => line.StartsWith(FromBackup, StringComparison.Ordinal)).Select(static line => line[FromBackup.Length..])];
-            return _known = (now.LastWriteTimeUtc, now.Length, lines.Length > MostLines ? lines[..MostLines] : lines, lines.Length > MostLines ? $"Only the first {MostLines} lines of {FileName} reach him." : "", waiting);
+            // return _known = (now.LastWriteTimeUtc, now.Length, lines.Length > MostLines ? lines[..MostLines] : lines, lines.Length > MostLines ? $"Only the first {MostLines} lines of {FileName} reach him." : "");  // 261226-140050 CLA
+            return _known = (now.LastWriteTimeUtc, now.Length, lines.Length > MostLines ? lines[..MostLines] : lines, lines.Length > MostLines ? $"Only the first {MostLines} lines of {FileName} reach him." : "", waiting);  // 261226-140050 CLA
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // His editor may be writing it at this moment. What was known a moment ago still counts.
             Log.Error("reading the notes for the engineer", error);
-            return _known.Lines is null ? _known = (default, 0, [], "", []) : _known;
+            // return _known.Lines is null ? _known = (default, 0, [], "") : _known;  // 261226-140050 CLA
+            return _known.Lines is null ? _known = (default, 0, [], "", []) : _known;  // 261226-140050 CLA
         }
     }
 

@@ -21,7 +21,8 @@ public sealed class PagesTests
     // A few laps of a small field are enough here and ready at once.
     static PagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
 
-    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
+    // private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];  // 261226-201731 CLA
+    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];  // 261226-201731 CLA
 
     private static StandInApp App(Action<StandInApp>? prepare = null)
     {
@@ -321,11 +322,13 @@ public sealed class PagesTests
     {
         Screen Side(string id, int x, int width) => new(2, id, new Box(x, 0, width, 1080), new Box(x, 0, width, 1080), false, 1, 0.3f);
         var app = App(app => app.Settings.Shield.MovePopupsToOtherMonitor = false);
-        Assert.True(Open("Quiet", app).Shows("Windows, dialogs and notifications that come by themselves are hidden until you stop."));
+        // Assert.True(Open("Quiet", app).Shows("Hides them until you stop."));  // 261226-174142 CLA
+        Assert.True(Open("Quiet", app).Shows("Windows, dialogs and notifications that come by themselves are hidden until you stop."));  // 261226-174142 CLA
         app.Screens = [app.Screens[0], Side("left", -1280, 1280), Side("right", 1920, 1920)];
         // On every monitor there is nowhere to go to.
         Assert.False(Open("Quiet", app).Shows("Where they go"));
-        var stage = Open("Quiet", app).Click("On every monitor").Click("Hidden until you stop").Click("To the right one, 1920 x 1080");
+        // var stage = Open("Quiet", app).Click("Hidden until you stop").Click("To the right one, 1920 x 1080");  // 261226-174142 CLA
+        var stage = Open("Quiet", app).Click("On every monitor").Click("Hidden until you stop").Click("To the right one, 1920 x 1080");  // 261226-174142 CLA
         Assert.Equal((true, "right"), (app.Settings.Shield.MovePopupsToOtherMonitor, app.Settings.Shield.OtherMonitor));
         app.Screens = [app.Screens[0], app.Screens[1]];
         Assert.True(stage.Send(default).Shows("To another monitor"));
