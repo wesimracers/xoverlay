@@ -29,6 +29,7 @@ public sealed class ScriptsPage : Page
             _hasLooked = true;
             desk.LookAtLinks();
         }
+        desk.Watch();
         ui.PageTitle(Name, "Your own scripts and programs at the right moment: when Windows starts, when a game starts or ends, once a day, or on a button of your wheel.");
         var rows = desk.Rows;
         DrawList(ui, desk, rows);
@@ -41,7 +42,7 @@ public sealed class ScriptsPage : Page
     private void DrawList(Ui ui, IScriptDesk desk, IReadOnlyList<ScriptRow> rows)
     {
         using var card = ui.Card("Scripts and programs", rows.Count > 1 ? "Those with the same moment start one after the other, from top to bottom. Drag them into your order." : "");
-        if (rows.Count == 0) ui.Paragraph("Add a script, or a program that you always need beside your games. A script is copied into the folder of this app, so your backup has it. It runs with your rights, and no AI can add or start one.", UiTheme.Soft);
+        if (rows.Count == 0) ui.Paragraph("Add a script, or a program that you always need beside your games. Your backup takes the scripts along. They run with your rights, and no AI can add or start one.", UiTheme.Soft);
         var order = rows.Select(static row => row.Entry.Id).ToList();
         if (ui.Filter.Length == 0 && ui.Reorder("scripts", order, 52, (box, i) => DrawRow(ui, desk, box, rows.First(row => row.Entry.Id == order[i])))) desk.Arrange(order);
         ui.Space(6);
@@ -62,8 +63,9 @@ public sealed class ScriptsPage : Page
     private void DrawRow(Ui ui, IScriptDesk desk, Box box, ScriptRow row)
     {
         var (entry, room) = (row.Entry, box.Inset(0, ui.Px(2)));
-        var button = new Box(room.Right - ui.Px(44), room.Y + ((room.Height - ui.Px(34)) / 2), ui.Px(36), ui.Px(34));
-        if (ui.SurfaceAt(room, entry.Name, entry.Id == _open, spare: ui.Px(52)))
+        var bin = new Box(room.Right - ui.Px(44), room.Y + ((room.Height - ui.Px(34)) / 2), ui.Px(36), ui.Px(34));
+        var button = bin with { X = bin.X - ui.Px(42) };
+        if (ui.SurfaceAt(room, entry.Name, entry.Id == _open, spare: ui.Px(94)))
         {
             _open = entry.Id == _open ? "" : entry.Id;
             ui.Changed();
@@ -77,6 +79,13 @@ public sealed class ScriptsPage : Page
             if (ui.IconAt(button, $"Stop {entry.Name}", Shapes.Cross, UiTheme.Warn)) desk.Stop(entry.Id);
         }
         else if (ui.IconAt(button, $"Run {entry.Name}", Shapes.Play, UiTheme.Accent, enabled: row is { IsAllowed: true, IsThere: true, IsRunning: false })) desk.Run(entry.Id);
+        if (ui.IconAt(bin, $"Remove {entry.Name}", Shapes.Trash)) Remove(ui, desk, entry);
+    }
+
+    private static void Remove(Ui ui, IScriptDesk desk, ScriptEntry entry)
+    {
+        desk.Remove(entry.Id);
+        ui.Toast($"{entry.Name} is off the list", "Undo", desk.PutBack);
     }
 
     private static (string Words, Rgba Color) InWords(ScriptRow row)
@@ -98,13 +107,13 @@ public sealed class ScriptsPage : Page
     private void DrawOne(Ui ui, IScriptDesk desk, ScriptRow row)
     {
         var entry = row.Entry;
-        using var card = ui.Card(entry.Name, entry.IsProgram ? entry.File : entry.StaysThere ? $"{entry.File}. It uses files beside it, so it stays there. Your backup has it when you add this folder on the page Backup." : $"{entry.File}, in the folder of this app");
+        using var card = ui.Card(entry.Name, entry.IsProgram ? entry.File : entry.StaysThere ? $"{entry.File}. It uses files beside it, so it stays there. Your backup takes its folder along." : $"{entry.File}, in the folder of this app. Your backup takes it along.");
         using var own = ui.Scope(entry.Id);
         if (!row.IsAllowed && row.IsThere)
         {
             ui.Notice(entry.IsProgram ? "It came with your backup. Do you want it to start on this PC?" : "Its file has changed, or it came with your backup. Look at it, and let it run when it is what you want.", UiTheme.Warn, Shapes.Warning);
             var pressed = entry.IsProgram ? ui.Buttons(("Let it run", ButtonLook.Primary)) + 1 : ui.Buttons(("Look at it", ButtonLook.Primary), ("Let it run", ButtonLook.Normal));
-            if (pressed == 0 && !entry.IsProgram) ui.Host.OpenFile(PlaceOf(desk, entry));
+            if (pressed == 0 && !entry.IsProgram) ui.Host.OpenFile(row.Place);
             else if (pressed == 1 && !ui.Doubled) desk.Allow(entry.Id);
         }
         var changed = ui.TextBox("Name", ref entry.Name, most: 60);
@@ -126,15 +135,10 @@ public sealed class ScriptsPage : Page
         ui.Space(6);
         switch (entry.IsProgram ? ui.Buttons(("Take it off the list", ButtonLook.Normal)) + 1 : ui.Buttons(("Open it in the editor", ButtonLook.Normal), ("Take it off the list", ButtonLook.Normal)))
         {
-            case 0 when !entry.IsProgram: ui.Host.OpenFile(PlaceOf(desk, entry)); break;
-            case 1 when !ui.Doubled:
-                desk.Remove(entry.Id);
-                ui.Toast(entry.StaysThere ? $"{entry.Name} is off the list" : $"{entry.Name} is off the list. Its file is kept in \"scripts-removed\".");
-                break;
+            case 0 when !entry.IsProgram: ui.Host.OpenFile(row.Place); break;
+            case 1 when !ui.Doubled: Remove(ui, desk, entry); break;
         }
     }
-
-    private static string PlaceOf(IScriptDesk desk, ScriptEntry entry) => entry.StaysThere ? entry.File : Path.Combine(desk.Folder, entry.File);
 
     // ---- links ----
 

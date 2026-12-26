@@ -145,5 +145,10 @@ public sealed class SettingsStore
         Changed?.Invoke(_current);
     }
 
+    /// <summary>The settings in this folder, for whoever has to look into them before the app begins. Null when there are none that can be read.</summary>
+    internal static AppSettings? Read(string folder) => SafeFile.Read(Path.Combine(folder, "settings.json"), From);
+
+    internal static void Write(string folder, AppSettings settings) => SafeFile.Write(Path.Combine(folder, "settings.json"), Bytes(settings), keepOld: false);
+
     internal static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
 }

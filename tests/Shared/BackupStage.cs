@@ -14,10 +14,12 @@ internal sealed class StandInBackup : IBackupDesk
     public void Choose(BackupTo to, string folder = "") => Asked.Add($"choose {to} {folder}".TrimEnd());
     public void AtTheEnd(bool on) => Asked.Add($"at the end {on}");
     public void Tick(string id, bool on) => Asked.Add($"{(on ? "with" : "without")} {id}");
-    public void Add(string folder) => Asked.Add($"add {folder}");
-    public void Remove(string id) => Asked.Add($"remove {id}");
+    public void Add(string path, bool isFile = false) => Asked.Add($"add {(isFile ? "file " : "")}{path}");
+    public void TakeOff(string id, bool withBackups) => Asked.Add($"take off {id}{(withBackups ? " with its backups" : "")}");
+    public void PutBack(string id) => Asked.Add($"put back {id}");
     public void Agree(string id) => Asked.Add($"agree {id}");
     public void WithKeys(bool on) => Asked.Add($"keys {on}");
+    public void KeepsCode() => Asked.Add("keeps the code");
     public string SaveSheet(string folder)
     {
         Asked.Add($"sheet {folder}");
@@ -29,6 +31,7 @@ internal sealed class StandInBackup : IBackupDesk
     public void Stop() => Asked.Add("stop");
     public void FindBackups() => Asked.Add("find");
     public void From(string pc) => Asked.Add($"from {pc}");
+    public void Put(string name, string folder) => Asked.Add($"put {name} into {folder}");
     public void Pick(string name, DateTime? made) => Asked.Add(made is null ? $"leave {name}" : $"pick {name} {made:MM-dd HH:mm}");
     public void Open(string code) => Asked.Add($"open {code}");
     public void Compare() => Asked.Add("compare");
@@ -43,7 +46,7 @@ internal sealed class StandInBackup : IBackupDesk
         BackupRow Row(string id, string name, string group, int files, double mb, int logins = 0, bool isKept = true) => new(id, name, group, true, files, (long)(mb * (1 << 20)), last, isKept, false) { Logins = logins, FilesBefore = files };
         return new BackupView
         {
-            To = BackupTo.Folder, Folder = @"F:\", Pc = "RIG (Max)", LastGood = last, HasLooked = true, WantsClient = true, SignIn = ["Steam", "iRacing", "Discord", "VRS"],
+            To = BackupTo.Folder, Folder = @"F:\", Pc = "RIG (Max) 7K2Q", LastGood = last, HasLooked = true, WantsClient = true, SignIn = ["Steam", "iRacing", "Discord", "VRS"],
             Rows =
             [
                 Row("wesimracers", "wesimracers", "This app", 214, 3) with { More = [new("wesimracers/recordings", "Recordings of your races", "This app", false, 0, 0, null, false, false)] },
@@ -66,7 +69,7 @@ internal sealed class StandInBackup : IBackupDesk
         IReadOnlyList<DateTime> days = [rig.LastGood!.Value, rig.LastGood!.Value.AddDays(-1), rig.LastGood!.Value.AddDays(-3)];
         return rig with
         {
-            LastGood = null, Pc = "NEW (Max)", Pcs = ["RIG (Max)"], From = "RIG (Max)", Rows = [rig.Rows[0] with { Files = 4, KeptAt = null, IsKept = false }, rig.Rows[1] with { Files = 9, Size = 60_000, KeptAt = null, IsKept = false }],
+            LastGood = null, Pc = "NEW (Max) 4XDA", Pcs = [new("RIG (Max) 7K2Q", rig.LastGood!.Value)], From = "RIG (Max) 7K2Q", Rows = [rig.Rows[0] with { Files = 4, KeptAt = null, IsKept = false }, rig.Rows[1] with { Files = 9, Size = 60_000, KeptAt = null, IsKept = false }],
             Back =
             [
                 new("iRacing", days, days[0]) { Plan = Plan("iracing", 7175, 9, 0) }, new("Le Mans Ultimate", days, days[0]) { Plan = Plan("lmu", 0, 0, 0, 781) }, new("OBS Studio", days, days[0]) { Plan = Plan("obs", 61, 0, 3), Running = ["OBS Studio"] },

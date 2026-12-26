@@ -8,11 +8,13 @@ namespace Wsr.Core.Ui.Pages;
 public sealed partial class BackupPage
 {
     private string _code = "";
+    /// <summary>He has clicked "Take it back", and hears what that does.</summary>
+    private bool _takesBack;
 
     private void DrawBack(Ui ui, IAppModel app, IBackupDesk desk, BackupView view)
     {
         using var card = ui.Card("Bring it back", view.LastGood is null && view.Pcs is { Count: > 0 } ? "There is a backup here already." : "On a new PC, or when something was lost.");
-        if (view.CanUndo && ui.RowButton("What you brought back last", "The files that were there before are kept.", "Take it back", enabled: !_isBusy)) desk.TakeBack();
+        if (view.Brought is { } brought) DrawBrought(ui, desk, brought);
         if (view.WantsStart && ui.RowButton("The settings of wesimracers are ready", "They take their places when it starts again.", "Start again now", ButtonLook.Primary, enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
         foreach (var word in view.After) ui.Notice(word, UiTheme.Accent, Shapes.Info);
         if (view.To == BackupTo.Nowhere)
@@ -32,8 +34,8 @@ public sealed partial class BackupPage
         }
         if (view.Pcs.Count > 1)
         {
-            var chosen = ui.Chips("pcs", view.Pcs, i => view.Pcs[i] == view.From);
-            if (chosen >= 0 && !_isBusy) desk.From(view.Pcs[chosen]);
+            var chosen = ui.Chips("pcs", [.. view.Pcs.Select(static pc => $"{pc.Name}, {Moment(pc.Newest)}")], i => view.Pcs[i].Name == view.From);
+            if (chosen >= 0 && !_isBusy) desk.From(view.Pcs[chosen].Name);
         }
         else ui.Paragraph($"From \"{view.From}\"", UiTheme.Soft);
         foreach (var row in view.Back)
@@ -63,12 +65,42 @@ public sealed partial class BackupPage
         }
     }
 
+    private void DrawBrought(Ui ui, IBackupDesk desk, BroughtBack brought)
+    {
+        var what = brought.Names.Count > 0 ? Format.List(brought.Names) : "Files of your backup";
+        if (!_takesBack)
+        {
+            if (!ui.RowButton($"Brought back {Moment(brought.At)}", $"{what}. What was there before is kept.", "Take it back", enabled: !_isBusy)) return;
+            _takesBack = true;
+            ui.Changed();
+            return;
+        }
+        ui.Notice($"{what}: everything becomes what it was before {Moment(brought.At)}. What you have changed since then is not lost, it goes into a folder of its own.", UiTheme.Warn, Shapes.Warning);
+        var answer = ui.Buttons(("Yes, take it back", ButtonLook.Primary), ("Leave it", ButtonLook.Normal));
+        if (answer < 0) return;
+        _takesBack = false;
+        ui.Changed();
+        if (answer == 0 && !_isBusy) desk.TakeBack();
+    }
+
     private void DrawRow(Ui ui, IBackupDesk desk, ReturnRow row)
     {
         using var own = ui.Scope($"back {row.Name}");
         var choice = row.Chosen ?? DateTime.MinValue;
         IReadOnlyList<(DateTime, string)> days = [(DateTime.MinValue, "Leave it"), .. row.Versions.Select(static made => (made, Format.Capital(Moment(made))))];
         if (ui.Choice(row.Name, ref choice, days, InWords(row)) && !_isBusy) desk.Pick(row.Name, choice == DateTime.MinValue ? null : choice);
+        if (row is not { IsOwn: true, Plan: not null, Result: "" }) return;
+        // What a backup says about places counts for nothing. He sees it, and decides.
+        if (row.Place.Length > 0)
+        {
+            if (ui.RowButton("It goes to", row.Place, "Another folder", enabled: !_isBusy) && ui.Host.PickFolder($"Where shall {row.Name} go?") is { } other) desk.Put(row.Name, other);
+            return;
+        }
+        ui.Paragraph($"{row.Name} is a folder that you had added yourself. It was in {row.Was}. Where shall it go?", UiTheme.Text);
+        var answer = row.CanGoBack ? ui.Buttons(("There again", ButtonLook.Primary), ("Choose a folder", ButtonLook.Normal)) : ui.Buttons(("Choose a folder", ButtonLook.Primary)) is 0 ? 1 : -1;
+        if (_isBusy) return;
+        if (answer == 0) desk.Put(row.Name, row.Was);
+        else if (answer == 1 && ui.Host.PickFolder($"Where shall {row.Name} go?") is { } place) desk.Put(row.Name, place);
     }
 
     private static string InWords(ReturnRow row)
@@ -76,6 +108,7 @@ public sealed partial class BackupPage
         if (row.Result.Length > 0) return row.Result;
         if (row.Plan is not { } plan) return "";
         if (row.Running.Count > 0) return $"Close {Format.List(row.Running)} first.";
+        if (row is { IsOwn: true, Place: "" }) return $"{Format.Count(plan.Files.Count, "file")}.";
         List<string> words = [];
         void Add(ReturnKind kind, string what)
         {
@@ -85,7 +118,7 @@ public sealed partial class BackupPage
         Add(ReturnKind.Other, "different");
         Add(ReturnKind.Same, "the same");
         if (plan.Count(ReturnKind.NoPlace) is > 0 and var lost) words.Add($"{lost} without a place on this PC{(plan.Program.Folders.Any(static folder => folder.At.StartsWith("{steam", StringComparison.Ordinal)) ? ": install the game first" : "")}");
-        return Format.Capital(string.Join(", ", words)) + ".";
+        return $"{Format.Capital(string.Join(", ", words))}.{(plan.Note.Missed.Count > 0 ? $" {plan.Note.Missed.Count} {(plan.Note.Missed.Count == 1 ? "was" : "were")} open in another program on that day, so look for {(plan.Note.Missed.Count == 1 ? "it" : "them")} in an older one." : "")}";
     }
 
     private void DrawLock(Ui ui, IBackupDesk desk, ReturnRow row)

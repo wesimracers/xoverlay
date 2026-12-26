@@ -47,6 +47,13 @@ public sealed class BackupServiceTests : WithFolder
         await desk.Job;
         Assert.Equal((Health.Good, true), (service.State.Health, desk.View.LastGood is not null));
         Assert.Single(Directory.GetFiles(safe, "*.zip", SearchOption.AllDirectories));
+        // As soon as something is locked he has to take the code with him, and Home says so until he has.
+        _secrets.Write("anthropic", "sk-invented");
+        desk.BackUp();
+        await desk.Job;
+        Assert.Equal((Health.Attention, "Keep the code for your sign-ins somewhere else than on this PC"), (service.State.Health, service.State.Text));
+        desk.KeepsCode();
+        Assert.Equal(Health.Good, service.State.Health);
 
         // The disk is gone for days: he hears it once a day, and not on the first evening.
         Directory.Delete(safe, recursive: true);

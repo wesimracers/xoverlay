@@ -43,6 +43,8 @@ public sealed record BackupProgram
     public string After { get; set; } = "";
     /// <summary>The driver has added it himself.</summary>
     [JsonIgnore] public bool IsOwn { get; set; }
+    /// <summary>Where a folder of his own shall go on this PC, when it comes back. Empty for all others: where they belong stands in our list.</summary>
+    [JsonIgnore] public string Root { get; set; } = "";
 }
 
 /// <summary>Its login stays behind: Windows ties it to this PC, or it is nobody's business to collect it.</summary>
@@ -51,7 +53,7 @@ public sealed record BackupSignIn(string Name, string Seen);
 /// <summary>Where Windows and Steam keep things on this PC.</summary>
 public interface IBackupPlaces
 {
-    /// <summary>The folder behind a name: documents, savedgames, roaming, local, programdata, public, programs86, steam, "steam:2399420" for a game, own and data for this app. Null when this PC does not have it.</summary>
+    /// <summary>The folder behind a name: documents, savedgames, roaming, local, profile, programdata, public, programs86, steam, "steam:2399420" for a game, own and data for this app. Null when this PC does not have it.</summary>
     string? Of(string name);
 }
 
@@ -65,6 +67,9 @@ public sealed class BackupList
         using var stream = typeof(BackupList).Assembly.GetManifestResourceStream("backup-programs.json")!;
         return JsonSerializer.Deserialize(stream, BackupJson.Default.BackupList)!;
     });
+
+    /// <summary>What Windows keeps for this user first, his whole profile after it.</summary>
+    private static readonly string[] Names = ["documents", "savedgames", "roaming", "local", "profile", "programdata", "public", "programs86", "steam"];
 
     public static BackupList Known => Ours.Value;
 
@@ -87,6 +92,18 @@ public sealed class BackupList
         rest = rest.Replace('/', Path.DirectorySeparatorChar);
         return root.Length == 0 ? Path.IsPathFullyQualified(rest) ? rest : null : rest.Length == 0 ? root : Path.Combine(root, rest);
     }
+
+    /// <summary>"C:\Users\Max\Documents\iRacing" is "{documents}/iRacing": on the next PC he may be called otherwise.</summary>
+    public static string Tokened(IBackupPlaces places, string path)
+    {
+        foreach (var name in Names)
+            if (places.Of(name) is { Length: > 0 } root && IsWithin(path, root)) return $"{{{name}}}{path[Path.TrimEndingDirectorySeparator(root).Length..].Replace(Path.DirectorySeparatorChar, '/')}";
+        return path.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    /// <summary>It is this folder, or lies in it.</summary>
+    public static bool IsWithin(string path, string folder) =>
+        path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>For people who open the backup themselves: "{documents}/iRacing" lies in "Documents/iRacing", "E:/Overlays" in "E/Overlays".</summary>
     public static string InWords(string at)
@@ -137,5 +154,8 @@ public readonly struct PathPattern
 [JsonSerializable(typeof(BackupList))]
 [JsonSerializable(typeof(BackupNote))]
 [JsonSerializable(typeof(BackupBook))]
+[JsonSerializable(typeof(OwnWish))]
+[JsonSerializable(typeof(BroughtBack))]
+[JsonSerializable(typeof(KeysBefore))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 internal sealed partial class BackupJson : JsonSerializerContext;

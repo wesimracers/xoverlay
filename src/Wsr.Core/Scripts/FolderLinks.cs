@@ -33,9 +33,6 @@ public sealed record LinkRow(FolderLink Link, string Place, string Goes, LinkHea
 /// <param name="make">Makes the link of Windows that needs no administrator: place, target.</param>
 public sealed class FolderLinks(IBackupPlaces places, Action<string, string> make)
 {
-    /// <summary>The longest name first: a folder of the driver lies in his profile as well as on the disk.</summary>
-    private static readonly string[] Names = ["documents", "savedgames", "roaming", "local", "programdata", "public", "programs86", "steam"];
-
     /// <summary>All links that stand in the folders of the known programs now.</summary>
     public IReadOnlyList<FolderLink> Find()
     {
@@ -98,9 +95,13 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
             if (Path.GetFullPath(target).StartsWith(Path.GetFullPath(row.Place) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return "The folder it leads to lies in the link itself.";
             Directory.CreateDirectory(target);
             Directory.CreateDirectory(Path.GetDirectoryName(row.Place)!);
+            // First the new one, under another name: what Windows does not want must not cost him the old one.
+            var fresh = row.Place + " (new)";
+            if (TargetOf(fresh) is not null) Directory.Delete(fresh);
+            make(fresh, target);
             // Only the sign goes, or an empty folder. What it leads to stays.
             if (Directory.Exists(row.Place) || TargetOf(row.Place) is not null) Directory.Delete(row.Place);
-            make(row.Place, target);
+            Directory.Move(fresh, row.Place);
             return "";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -110,12 +111,5 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
         }
     }
 
-    /// <summary>"C:\Users\Max\Documents\iRacing" is "{documents}/iRacing": on the next PC he may be called otherwise.</summary>
-    public string Tokened(string path)
-    {
-        foreach (var name in Names)
-            if (places.Of(name) is { Length: > 0 } root && (path.Equals(root, StringComparison.OrdinalIgnoreCase) || path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-                return $"{{{name}}}{path[Path.TrimEndingDirectorySeparator(root).Length..].Replace(Path.DirectorySeparatorChar, '/')}";
-        return path.Replace(Path.DirectorySeparatorChar, '/');
-    }
+    public string Tokened(string path) => BackupList.Tokened(places, path);
 }

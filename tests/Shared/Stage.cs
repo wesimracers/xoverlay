@@ -258,6 +258,15 @@ internal sealed class Stage : IUiHost
     /// <summary>Clicks on one of several equal texts, counted from the top.</summary>
     public Stage Click(string text, int number) => Send(default).FindAll(text) is var all && number < all.Count ? ClickIn(all[number]) : throw NotThere(text);
 
+    /// <summary>Clicks on something that has no words, by the name that a screen reader says.</summary>
+    public Stage ClickIcon(string name)
+    {
+        _ui.Nodes ??= [];
+        Send(default);
+        var box = (_ui.Nodes.Find(node => node.Name == name) ?? throw NotThere(name)).Box;
+        return Click(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+    }
+
     /// <summary>Clicks to the right of where a text begins: into the box behind it, or on the arrow beside it.</summary>
     public Stage ClickBeside(string text, int right) => Send(default).Find(text) is { } box ? Click(box.X + right, box.Y + (box.Height / 2)) : throw NotThere(text);
 

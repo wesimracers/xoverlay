@@ -335,6 +335,15 @@ public sealed partial class ButtonsPage
 
     private void DrawLaunch(ButtonAction action)
     {
+        if (action.Asks)
+        {
+            _ui.Notice($"This came with your backup, and nobody knows whether somebody has changed it there. Shall the button open {action.Path}{(action.Arguments.Length > 0 ? $" {action.Arguments}" : "")} on this PC?", UiTheme.Warn, Shapes.Warning);
+            if (_ui.Button("Yes, let it start", ButtonLook.Primary) && !_ui.Doubled)
+            {
+                action.Asks = false;
+                Keep();
+            }
+        }
         var changed = _ui.TextBox("Program, file, folder or web page", ref action.Path, "C:\\...  or  https://...", most: 1000);
         switch (_ui.Buttons(("Choose a file", ButtonLook.Normal), ("Choose a folder", ButtonLook.Normal)))
         {
@@ -343,7 +352,11 @@ public sealed partial class ButtonsPage
         }
         changed |= _ui.TextBox("Start options", ref action.Arguments, "none", "Text a program gets when it starts. Most need none.", most: 2000);
         changed |= _ui.TextBox("Start in folder", ref action.Folder, "its own folder", most: 1000);
-        if (changed) Keep();
+        // if (changed) Keep();  // 261226-121615 CLA
+        if (!changed) return;  // 261226-121615 CLA
+        // What he has typed himself he need not allow.
+        action.Asks = false;
+        Keep();
     }
 
     private void DrawLayerChoice(ButtonAction action, InputId input)

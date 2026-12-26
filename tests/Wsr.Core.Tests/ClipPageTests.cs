@@ -34,7 +34,7 @@ public sealed class ClipPageTests
         Assert.True(_app.Settings.Clip.On);
         Assert.True(stage.Shows("Begins when a game has a session") && stage.Shows("No button saves it yet"), stage.Read());
         // What it costs stands beside what he chooses, for his screen.
-        Assert.True(stage.Shows("The last 30 seconds stay in memory, about 115 MB of it.") && stage.Shows("One clip has about 75 MB."), stage.Read());
+        Assert.True(stage.Shows("The last 30 seconds stay in memory, about 205 MB in all.") && stage.Shows("One clip has about 75 MB."), stage.Read());
         stage.Click("1 min").Click("60").Click("High");
         Assert.Equal((60, 60, ClipQuality.High), (_app.Settings.Clip.Seconds, _app.Settings.Clip.PerSecond, _app.Settings.Clip.Quality));
         Assert.True(stage.Shows("The last minute stay") || stage.Shows("One clip has about 455 MB."), stage.Read());

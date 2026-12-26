@@ -112,6 +112,12 @@ internal static class PageSheet
         ("backup-start", at => Backing(at, static view => view with { To = BackupTo.Nowhere, Folder = "", LastGood = null, Clouds = [new CloudFolder("Google Drive", @"G:\My Drive")] })),
         ("backup", at => Backing(at, static view => view)),
         ("backup-what", at => Backing(at, static view => view with { Rows = [view.Rows[0], view.Rows[1] with { Shrunk = true, Files = 212, Size = 900_000 }, .. view.Rows.Skip(2)] }).Turn(at, 5)),
+        ("backup-off", at => Backing(at, static view => view with { To = BackupTo.GoogleDrive, SignedIn = true, WithKeys = true, HasLocked = true, Code = "7KQF2-9M2XA-0C4TD-RW8HE-5BNJ3", Off = [new ProgramOff("noping", "NoPing"), new ProgramOff("x-mouse", "X-Mouse Button Control")] }).ClickIcon("Remove ButtKicker HaptiConnect")),
+        ("backup-own", at => Backing(at, static view => StandInBackup.NewPc() with
+        {
+            Pcs = [new("RIG (Max) 7K2Q", DateTime.Now.Date.AddHours(-1.75)), new("RIG (Max) 4XDA", DateTime.Now.Date.AddDays(-90))], Brought = new BroughtBack(DateTime.Now.Date.AddDays(-20), ["iRacing", "OBS Studio"]),
+            Back = [StandInBackup.NewPc().Back[0], new("Dashboards", StandInBackup.NewPc().Back[0].Versions, StandInBackup.NewPc().Back[0].Versions[0]) { IsOwn = true, Plan = StandInBackup.NewPc().Back[3].Plan, At = "E:/Dashboards", Was = @"E:\Dashboards", CanGoBack = true }],
+        })),
         ("backup-keys", at => Backing(at, static view => view with { WithKeys = true, Code = "7KQF2-9M2XA-0C4TD-RW8HE-5BNJ3" }).Turn(at, 60)),
         ("backup-saving", at => Backing(at, static view => view with { Work = BackupWork.Saving, Doing = "Le Mans Ultimate", Share = 0.62f })),
         ("backup-trouble", at => Backing(at, static view => view with { Trouble = @"The folder F:\ is not there. Is the disk connected?", IsOpen = true })),

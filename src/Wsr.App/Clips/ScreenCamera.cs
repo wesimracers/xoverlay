@@ -115,7 +115,9 @@ internal sealed unsafe class ScreenCamera : IDisposable
         _copier = copier;
         Film32.CopyNote note;
         ((delegate* unmanaged<nint, Film32.CopyNote*, void>)Com.Method(_copier, 7))(_copier, &note);
-        return note;
+        // Windows hands out the pictures of a turned screen as they lie in the card. Nobody races on one, and a black film would help nobody.
+        const uint asItIs = 1;
+        return note.Turned <= asItIs ? note : throw new ExternalException("A screen that is turned cannot be filmed. Choose another one.");
     }
 
     private nint Texture(uint width, uint height, uint format, uint uses)

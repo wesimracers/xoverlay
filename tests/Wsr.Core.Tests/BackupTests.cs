@@ -7,53 +7,8 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>His fear: "the whole computer crash and lose everything". So what is kept must be whole, and what is brought back must land where it was, and nowhere else.</summary>
-public sealed class BackupTests : WithFolder
+public sealed class BackupTests : BackupRig
 {
-    private readonly MemorySecrets _secrets = new();
-    private readonly StandingClock _clock = new(new DateTimeOffset(2026, 12, 26, 20, 15, 30, TimeSpan.Zero));
-    private readonly List<string> _running = [];
-    private bool _plays;
-
-    private string Pc => Path.Combine(_folder, "pc");
-    private string Shelf => Path.Combine(_folder, "disk");
-
-    /// <summary>A PC is a folder in which every place of Windows has one of its own.</summary>
-    private sealed class Places(string root, bool isShared = false) : IBackupPlaces
-    {
-        public HashSet<string> Missing { get; } = [];
-
-        public string? Of(string name) => Missing.Contains(name) ? null : Path.Combine(root, name is "data" && !isShared ? "own" : name.Replace(':', '-'));
-    }
-
-    private string Put(string path, string content = "x", string? pc = null, int daysAgo = 3)
-    {
-        var file = Path.Combine([pc ?? Pc, .. path.Split('/')]);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, content);
-        File.SetLastWriteTimeUtc(file, _clock.GetUtcNow().UtcDateTime.AddDays(-daysAgo));
-        return file;
-    }
-
-    private BackupDesk Desk(string? pc = null, string name = "ACER", bool isShared = false, Places? places = null)
-    {
-        pc ??= Pc;
-        Directory.CreateDirectory(Path.Combine(pc, "own"));
-        Directory.CreateDirectory(Shelf);
-        return new BackupDesk(new BackupSurroundings
-        {
-            Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai"], GameRuns = () => _plays, Pc = name, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
-            Running = names => [.. names.Where(_running.Contains)],
-        });
-    }
-
-    private static async Task<BackupView> Done(BackupDesk desk)
-    {
-        await desk.Job;
-        return desk.View;
-    }
-
-    private string[] Kept(string pc = "ACER") => Directory.Exists(Path.Combine(Shelf, "wesimracers backup", pc)) ? [.. Directory.GetFiles(Path.Combine(Shelf, "wesimracers backup", pc), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(Shelf, "wesimracers backup", pc), file).Replace('\\', '/')).Order(StringComparer.Ordinal)] : [];
-
     private void AnEvening()
     {
         Put("documents/iRacing/app.ini", "[Graphics]");
@@ -65,6 +20,7 @@ public sealed class BackupTests : WithFolder
         Put("documents/iRacing/setups/old.tmp", "rubbish");
         Put("steam-2399420/UserData/player/Settings/Spa/wet.svm", "svm");
         Put("steam-2399420/UserData/Replays/large.vcr", "replay");
+        Put("roaming/obs-studio/global.ini", "[General]");
         Put("roaming/obs-studio/basic/profiles/Main/basic.ini", "[Video]");
         Put("roaming/obs-studio/basic/profiles/Main/service.json", "{\"key\":\"live_secret\"}");
         Put("own/settings.json", "{}");
@@ -78,6 +34,7 @@ public sealed class BackupTests : WithFolder
         using var desk = Desk();
         Assert.False(desk.IsDue);
         desk.Choose(BackupTo.Folder, Shelf);
+        desk.WithKeys(false);
         // He may still be looking what shall go along.
         Assert.Equal((false, true), (desk.IsDue, desk.IsDueAtTheEnd));
         _clock.Now += TimeSpan.FromSeconds(150);
@@ -125,8 +82,7 @@ public sealed class BackupTests : WithFolder
     {
         AnEvening();
         Put("own-things/dash/a.json");
-        using var desk = Desk();
-        desk.Choose(BackupTo.Folder, Shelf);
+        using var desk = Ready();
         desk.Look();
         var view = await Done(desk);
         Assert.Equal(["iracing", "lmu", "obs", "wesimracers"], view.Rows.Select(static row => row.Id).Order(StringComparer.Ordinal));
@@ -145,7 +101,7 @@ public sealed class BackupTests : WithFolder
         again.Look();
         view = await Done(again);
         Assert.Equal((false, true, BackupTo.Folder), (view.Rows.Single(static row => row.Id == "obs").On, view.Rows.Single(static row => row.Id == "iracing").More[0].On, view.To));
-        again.Remove("own:dash");
+        again.TakeOff("own:dash", withBackups: false);
         Assert.DoesNotContain(again.View.Rows, static row => row.IsOwn);
     }
 
@@ -154,8 +110,7 @@ public sealed class BackupTests : WithFolder
     public async Task A_program_that_has_lost_most_of_its_files_does_not_push_its_good_ones_out()
     {
         for (var i = 0; i < 10; i++) Put($"documents/iRacing/setups/car/{i}.sto", "a setup");
-        using var desk = Desk();
-        desk.Choose(BackupTo.Folder, Shelf);
+        using var desk = Ready();
         desk.BackUp();
         await Done(desk);
         for (var i = 0; i < 8; i++) File.Delete(Path.Combine(Pc, "documents", "iRacing", "setups", "car", $"{i}.sto"));
@@ -176,12 +131,12 @@ public sealed class BackupTests : WithFolder
     {
         var now = new DateTime(2026, 12, 26, 20, 0, 0, DateTimeKind.Utc);
         var packs = Enumerable.Range(0, 500).SelectMany(day => (BackupPack[])[new("ACER", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day), 1, "", $"{day}"), new("ACER", day % 2 == 0 ? "iRacing" : "LMU", now.AddDays(-day).AddHours(-5), 1, "", $"{day} at noon")]).ToList();
-        var stay = packs.Except(BackupDesk.TooOld(packs, now)).Where(static pack => pack.Name == "iRacing").Select(static pack => pack.Made).ToList();
+        var stay = packs.Except(BackupDesk.TooOld(packs)).Where(static pack => pack.Name == "iRacing").Select(static pack => pack.Made).ToList();
         // Of a day with two of them the later one.
         Assert.Equal(Enumerable.Range(0, 7).Select(i => now.AddDays(-2 * i)), stay.Take(7));
         // The newest of January to November, and what is left of last December.
         Assert.Equal([11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 12], stay.Skip(7).Select(static made => made.Month));
-        Assert.Empty(BackupDesk.TooOld(packs.Where(static pack => !pack.Id.Contains("noon", StringComparison.Ordinal)).Take(14), now));
+        Assert.Empty(BackupDesk.TooOld(packs.Where(static pack => !pack.Id.Contains("noon", StringComparison.Ordinal)).Take(14)));
     }
 
     [Fact]
@@ -192,7 +147,6 @@ public sealed class BackupTests : WithFolder
         using (var old = Desk())
         {
             old.Choose(BackupTo.Folder, Shelf);
-            old.WithKeys(true);
             old.Tick("iracing/laps", true);
             await Done(old);
             old.BackUp();
@@ -213,7 +167,7 @@ public sealed class BackupTests : WithFolder
         desk.Choose(BackupTo.Folder, Shelf);
         desk.FindBackups();
         var view = await Done(desk);
-        Assert.Equal(["ACER"], view.Pcs);
+        Assert.Equal([new BackupPc("ACER", new DateTime(2026, 12, 26, 20, 15, 0, DateTimeKind.Utc))], view.Pcs);
         Assert.Equal(["iRacing", "Le Mans Ultimate", "OBS Studio", "wesimracers", "Keys and sign-ins"], view.Back.Select(static row => row.Name));
         Assert.All(view.Back, row => Assert.Equal(!row.IsLocked, row.Chosen is not null));
         desk.Open("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
@@ -240,29 +194,27 @@ public sealed class BackupTests : WithFolder
         Assert.Equal(("Close OBS Studio first.", "Close OBS Studio first."), (Result("OBS Studio"), Result("Keys and sign-ins")));
         Assert.Equal("Ready. It comes with the next start of wesimracers.", Result("wesimracers"));
         Assert.StartsWith("Look at your controls in iRacing", Assert.Single(view.After), StringComparison.Ordinal);
-        Assert.True(view is { CanUndo: true, WantsStart: true });
+        Assert.True(view is { Brought.Names: ["iRacing", "wesimracers"], WantsStart: true });
         Assert.False(File.Exists(Path.Combine(fresh, "own", "settings.json")));
 
         _running.Clear();
         desk.BringBack();
         view = await Done(desk);
         Assert.Equal("{\"key\":\"live_secret\"}", File.ReadAllText(Path.Combine(fresh, "roaming", "obs-studio", "basic", "profiles", "Main", "service.json")));
-        Assert.Equal(("sk-invented", code), (_secrets.Read("anthropic"), view.Code));
+        Assert.Equal(("sk-invented", code, true), (_secrets.Read("anthropic"), view.Code, view.KeepsCode));
         // With the next start, before anything is open.
-        BackupDesk.Finish(Path.Combine(fresh, "own"), places, _clock.GetUtcNow().UtcDateTime);
+        BackupDesk.Finish(Path.Combine(fresh, "own"), places);
         Assert.Equal("{}", File.ReadAllText(Path.Combine(fresh, "own", "settings.json")));
         Assert.False(File.Exists(Path.Combine(fresh, "own", "debug", "large.wsr")));
-        BackupDesk.Finish(Path.Combine(fresh, "own"), places, _clock.GetUtcNow().UtcDateTime);
+        BackupDesk.Finish(Path.Combine(fresh, "own"), places);
     }
 
     [Fact]
     public async Task What_he_has_brought_back_can_be_taken_back()
     {
         AnEvening();
-        using var desk = Desk();
-        desk.Choose(BackupTo.Folder, Shelf);
-        desk.BackUp();
-        await Done(desk);
+        using var desk = Ready();
+        await BackUp(desk);
         Put("documents/iRacing/app.ini", "newer");
         File.Delete(Path.Combine(Pc, "documents", "iRacing", "controls.cfg"));
         desk.FindBackups();
@@ -276,7 +228,7 @@ public sealed class BackupTests : WithFolder
         Assert.Equal("[Graphics]", File.ReadAllText(Path.Combine(Pc, "documents", "iRacing", "app.ini")));
         desk.TakeBack();
         var view = await Done(desk);
-        Assert.Equal(("", "newer", false, false), (view.Trouble, File.ReadAllText(Path.Combine(Pc, "documents", "iRacing", "app.ini")), File.Exists(Path.Combine(Pc, "documents", "iRacing", "controls.cfg")), view.CanUndo));
+        Assert.Equal(("", "newer", false, null), (view.Trouble, File.ReadAllText(Path.Combine(Pc, "documents", "iRacing", "app.ini")), File.Exists(Path.Combine(Pc, "documents", "iRacing", "controls.cfg")), view.Brought));
     }
 
     /// <summary>A backup lies on somebody else's server. Whoever gets at it must not be able to put a program into the start folder of Windows with it.</summary>
@@ -366,17 +318,11 @@ public sealed class BackupTests : WithFolder
     public async Task A_new_pc_with_the_old_name_does_not_write_into_the_backup_of_the_old_one()
     {
         AnEvening();
-        using (var old = Desk())
-        {
-            old.Choose(BackupTo.Folder, Shelf);
-            old.BackUp();
-            await Done(old);
-        }
-        var before = Kept();
+        using (var old = Ready(mark: "7K2Q")) await BackUp(old);
+        var before = Kept("ACER 7K2Q");
         var fresh = Path.Combine(_folder, "fresh");
         Put("documents/iRacing/app.ini", "as installed", fresh);
-        using var desk = Desk(fresh);
-        desk.Choose(BackupTo.Folder, Shelf);
+        using var desk = Ready(fresh, mark: "4XDA");
         for (var day = 0; day < 10; day++)
         {
             Put("documents/iRacing/app.ini", $"day {day}", fresh, daysAgo: 0);
@@ -384,10 +330,11 @@ public sealed class BackupTests : WithFolder
             desk.BackUp();
             Assert.Equal("", (await Done(desk)).Trouble);
         }
-        Assert.Equal("ACER 2", desk.View.Pc);
-        Assert.Equal(before, Kept());
+        Assert.Equal("ACER 4XDA", desk.View.Pc);
+        Assert.Equal(4, before.Length);
+        Assert.Equal(before, Kept("ACER 7K2Q"));
         // Of the ten days the last seven. The last one of December is among them.
-        Assert.Equal(7, Kept("ACER 2").Length);
+        Assert.Equal(7, Kept("ACER 4XDA").Length);
     }
 
     /// <summary>Windows gives half a minute. A film of his races would be cut off there every evening, and nothing else would ever get its turn.</summary>
@@ -396,8 +343,7 @@ public sealed class BackupTests : WithFolder
     {
         AnEvening();
         using (var large = File.Create(Put("documents/iRacing/lapfiles/large.blap"))) large.SetLength(70 << 20);
-        using var desk = Desk();
-        desk.Choose(BackupTo.Folder, Shelf);
+        using var desk = Ready();
         desk.Tick("iracing/laps", true);
         await Done(desk);
         await desk.BackUpAtTheEndAsync(default);

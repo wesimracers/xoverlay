@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Scripts;
@@ -37,7 +38,7 @@ public sealed class ScriptEntry
 
 public enum ScriptKind : byte { None, PowerShell, Command, WindowsHost, Python, AutoHotkey, Program }
 
-public static class ScriptFile
+public static partial class ScriptFile
 {
     public static ScriptKind KindOf(string file) => Path.GetExtension(file).ToUpperInvariant() switch
     {
@@ -54,6 +55,18 @@ public static class ScriptFile
     public static bool AsksForItsFolder(string text) =>
         Array.Exists((string[])["$PSScriptRoot", "$MyInvocation", "%~dp0", "%~f0", "__file__", "sys.argv[0]", "A_ScriptDir", "A_ScriptFullPath", "WScript.ScriptFullName"], word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>It names something that lies beside it, "folders.json", or takes over another Python file from there.</summary>
+    /// <param name="beside">Names of the files and folders there, without its own.</param>
+    public static bool NamesOneOf(string text, IEnumerable<string> beside)
+    {
+        const int shortest = 4;
+        var taken = Imports().Matches(text).Select(static match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        return beside.Any(name => (name.Length >= shortest && name.Contains('.') && text.Contains(name, StringComparison.OrdinalIgnoreCase)) || taken.Contains(Path.GetFileNameWithoutExtension(name)));
+    }
+
+    [GeneratedRegex(@"^\s*(?:import|from)\s+(\w+)", RegexOptions.Multiline)]
+    private static partial Regex Imports();
+
     /// <summary>For a dialog that chooses one.</summary>
     public const string Filter = "Scripts and programs|*.ps1;*.cmd;*.bat;*.vbs;*.js;*.wsf;*.py;*.pyw;*.ahk;*.exe;*.com;*.lnk;*.url";
 }
@@ -66,7 +79,7 @@ public sealed class ScriptState
     public int? Code { get; set; }
     /// <summary>The last lines that it has written, or why it did not run.</summary>
     public string Said { get; set; } = "";
-    /// <summary>What the driver has let in: the print of the file, or the way to the program. Another one, and he is asked again.</summary>
+    /// <summary>What the driver has let in: the print of the file, or the way to the program, with its moment and the words behind it. Another one, and he is asked again.</summary>
     public string Allowed { get; set; } = "";
 }
 

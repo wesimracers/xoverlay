@@ -21,6 +21,7 @@ internal sealed class BackupPlaces(UserFolders user, Folders ours, string test) 
         "savedgames" => user.SavedGames,
         "roaming" => In("Roaming", Environment.SpecialFolder.ApplicationData),
         "local" => In("Local", Environment.SpecialFolder.LocalApplicationData),
+        "profile" => test.Length > 0 ? test : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         "programdata" => In("ProgramData", Environment.SpecialFolder.CommonApplicationData),
         "public" => test.Length > 0 ? Path.Combine(test, "Public") : Environment.GetEnvironmentVariable("PUBLIC"),
         "programs86" => In("Programs86", Environment.SpecialFolder.ProgramFilesX86),
@@ -58,6 +59,19 @@ internal sealed class BackupPlaces(UserFolders user, Folders ours, string test) 
         void Add(string name, IEnumerable<string> places)
         {
             if (places.FirstOrDefault(static place => place.Length > 0 && Directory.Exists(place)) is { } there) found.Add(new CloudFolder(name, there));
+        }
+    }
+
+    /// <summary>The program of Google makes a drive of its own for its cloud, and that one is gone as soon as the program ends. It asks the drive, so not on the thread of the window.</summary>
+    public static bool Vanishes(string folder)
+    {
+        try
+        {
+            return Path.GetPathRoot(folder) is { Length: 3 } root && new DriveInfo(root) is { IsReady: true } drive && drive.VolumeLabel.StartsWith("Google Drive", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
         }
     }
 

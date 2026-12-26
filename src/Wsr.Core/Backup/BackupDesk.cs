@@ -1,3 +1,4 @@
+using System.Text;
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
 using Wsr.Core.Ui.Pages;
@@ -14,6 +15,8 @@ public sealed record BackupSurroundings
     /// <summary>Names of keys that work on every PC. A login that renews itself works in one place only and is not among them.</summary>
     public IReadOnlyList<string> Keys { get; init; } = [.. AiService.All.Select(static service => service.Id), YouTubeChat.KeySecret, DiscordChat.Secret, Obs.Secret, Pulsoid.Widget];
     public required Func<bool> GameRuns { get; init; }
+    /// <summary>His scripts that stay where they are, because they need what lies beside them.</summary>
+    public Func<IReadOnlyList<string>> Scripts { get; init; } = static () => [];
     /// <summary>Which of these programs run now.</summary>
     public required Func<IReadOnlyList<string>, IReadOnlyList<string>> Running { get; init; }
     public required IWeb Web { get; init; }
@@ -25,6 +28,8 @@ public sealed record BackupSurroundings
     public BackupList List { get; init; } = BackupList.Known;
     /// <summary>A name for this PC and its Windows user: two of them have two backups.</summary>
     public string Pc { get; init; } = "This PC";
+    /// <summary>What makes that name one that no other PC has, see <see cref="BackupBook.Name"/>.</summary>
+    public Func<string> Mark { get; init; } = static () => SpareCode.New()[..4];
     public string Version { get; init; } = "";
     public TimeProvider Time { get; init; } = TimeProvider.System;
     /// <summary>Something on the page is another one now. Any thread.</summary>
@@ -38,15 +43,20 @@ public sealed record BackupSurroundings
 public sealed partial class BackupDesk : IBackupDesk, IDisposable
 {
     /// <summary>Name of the code among the own logins.</summary>
-    private const string CodeName = "backup-code", OwnId = "wesimracers", OwnFolder = "own:", Stopped = "Stopped. The next backup goes on from there.";
+    private const string CodeName = "backup-code", OwnFolder = "own:", Stopped = "Stopped. The next backup goes on from there.";
+    /// <summary>This app itself in the list of programs.</summary>
+    internal const string OwnId = "wesimracers";
     private readonly BackupSurroundings _world;
     /// <summary>Around the book, the view and what was found: the page asks and changes while a backup is at work.</summary>
     private readonly Lock _gate = new();
     private readonly BackupBook _book;
     private readonly Dictionary<string, BackupFound> _found = [];
+    private IReadOnlyList<BackupProgram>? _all;
     private IReadOnlyList<CloudFolder> _clouds = [];
     private CancellationTokenSource? _stop;
     private Task _job = Task.CompletedTask;
+    /// <summary>For a job that is still at work when the app ends.</summary>
+    private TimeSpan _patience = TimeSpan.FromSeconds(3);
     private DateTime _touched;
     private bool _isOver;
     private volatile BackupView _view = BackupView.Empty;
@@ -55,6 +65,8 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     {
         _world = world;
         _book = BackupBook.Load(world.Own);
+        if (_book.Name.Length == 0) _book.Name = $"{CleanName(world.Pc)} {world.Mark()}".TrimEnd();
+        _broughtBack = NewestBrought();
         Show();
     }
 
@@ -63,15 +75,39 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     /// <summary>What it is doing now. It never fails.</summary>
     public Task Job => _job;
 
-    private static string CleanName(string name) => string.Concat(name.Select(static letter => char.IsLetterOrDigit(letter) || letter is '-' or '_' or ' ' or '(' or ')' ? letter : '-')).Trim(' ', '-') is { Length: > 0 } clean ? clean : "PC";
+    /// <summary>For the name of a folder. Google keeps a note of 124 bytes with it, and letters of other scripts have two or three.</summary>
+    private static string CleanName(string name)
+    {
+        const int most = 90;
+        var clean = string.Concat(name.Select(static letter => char.IsLetterOrDigit(letter) || letter is '-' or '_' or ' ' or '(' or ')' ? letter : '-')).Trim(' ', '-');
+        while (Encoding.UTF8.GetByteCount(clean) > most) clean = clean[..^1];
+        return clean.TrimEnd(' ', '-') is { Length: > 0 } good ? good : "PC";
+    }
 
-    private IReadOnlyList<BackupProgram> Programs
+    /// <summary>What can lie in a backup: all programs that we know, and what he has added himself.</summary>
+    private IReadOnlyList<BackupProgram> All
     {
         get
         {
-            lock (_gate) return [.. _world.List.Programs, .. _book.Own.Select(static own => new BackupProgram { Id = OwnFolder + own.Name, Name = own.Name, Group = "Your own folders", Folders = [new BackupFolder { At = own.Path.Replace('\\', '/') }], IsOwn = true })];
+            lock (_gate) return _all ??= [.. _world.List.Programs, .. _book.Own.Select(ProgramOf)];
         }
     }
+
+    /// <summary>Those that he has not taken off the list.</summary>
+    private IReadOnlyList<BackupProgram> Listed
+    {
+        get
+        {
+            lock (_gate) return [.. All.Where(program => !_book.Off.Contains(program.Id))];
+        }
+    }
+
+    private BackupProgram ProgramOf(OwnBackupFolder own) => new()
+    {
+        Id = OwnFolder + own.Name, Name = own.Name, Group = own.IsForScripts ? "Folders of your scripts" : "Your own folders and files", IsOwn = true,
+        // His documents are elsewhere on the next PC, or he is called otherwise there.
+        Folders = [own.IsFile ? new BackupFolder { At = BackupList.Tokened(_world.Places, Path.GetDirectoryName(own.Path) ?? own.Path), Take = [Path.GetFileName(own.Path)] } : new BackupFolder { At = BackupList.Tokened(_world.Places, own.Path) }],
+    };
 
     private DateTime Now => _world.Time.GetUtcNow().UtcDateTime;
 
@@ -83,14 +119,38 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
     /// It is time, while the PC runs. The usual moment is when it goes off, so here only what that has left, or for a PC that is never switched off. Whoever is just choosing what shall go along is not hurried, and after a
     /// failure it waits for an hour.
     /// </summary>
-    public bool IsDue => CanStart && Now - _touched > TimeSpan.FromMinutes(2) && (_book.IsOpen || _book.LastGood is not { } last || Now - last > TimeSpan.FromHours(_book.AtTheEnd ? 30 : 20))
-        && !(_book.LastTry > (_book.LastGood ?? DateTime.MinValue) && Now - _book.LastTry < TimeSpan.FromHours(1));
+    public bool IsDue => CanStart && !(Past(_touched) is { } touched && Now - touched <= TimeSpan.FromMinutes(2)) && (_book.IsOpen || LastGood is not { } last || Now - last > TimeSpan.FromHours(_book.AtTheEnd ? 30 : 20))
+        && !(Past(_book.LastTry) is { } tried && tried > (LastGood ?? DateTime.MinValue) && Now - tried < TimeSpan.FromHours(1));
 
-    /// <summary>The PC goes off. Whoever only starts it again an hour later has nothing new to keep.</summary>
-    public bool IsDueAtTheEnd => _book.AtTheEnd && CanStart && (_book.IsOpen || _book.LastGood is not { } last || Now - last > TimeSpan.FromHours(4));
+    /// <summary>The PC goes off. Whoever only starts it again has nothing new to keep. But an evening counts, also when something was left over from the day before and followed at its beginning.</summary>
+    public bool IsDueAtTheEnd => _book.AtTheEnd && CanStart && (_book.IsOpen || LastGood is not { } last || Now - last > TimeSpan.FromHours(1));
 
-    /// <summary>Three days without one, although it was tried: he believes that he has a backup, and has none.</summary>
-    public bool IsOverdue => _book.To != BackupTo.Nowhere && _book.LastTry > (_book.LastGood ?? _book.Chosen) && Now - (_book.LastGood ?? _book.Chosen) > TimeSpan.FromDays(3);
+    private DateTime? LastGood => Past(_book.LastGood);
+
+    /// <summary>A clock that was wrong once has written down a time that has not come yet. That one counts for nothing: else there would be no backup until then.</summary>
+    private DateTime? Past(DateTime? time) => time <= Now + TimeSpan.FromHours(1) ? time : null;
+
+    private static readonly TimeSpan Long = TimeSpan.FromDays(3);
+
+    /// <summary>What he has to hear although he does not look at the page: he believes that he has a backup, and has none. Three days without one, although it was tried, or a program that waits so long for his word. Null = all is well.</summary>
+    public (string Title, string Text)? Alarm
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_book.To == BackupTo.Nowhere) return null;
+                var since = LastGood ?? Past(_book.Chosen) ?? DateTime.MinValue;
+                if (Past(_book.LastTry) > since && Now - since > Long) return ("No backup for three days", _view.Trouble.Length > 0 ? _view.Trouble : "It was cut short every time. The page Backup says more.");
+                return _book.Asks.FirstOrDefault(name => _book.Kept.GetValueOrDefault(name) is { } kept && Now - kept.Made > Long) is { } asks ? ("One program is not kept any more", Waits(asks)) : null;
+            }
+        }
+    }
+
+    public bool IsOverdue => Alarm is not null;
+
+    /// <summary>For the driver, about a program that has much less than the last time.</summary>
+    public static string Waits(string name) => $"{name} has much less than before, so it is not kept any more. Say on the page Backup if that is right.";
 
     // ---- what he chooses ----
 
@@ -102,12 +162,34 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         return Task.CompletedTask;
     });
 
-    public void Choose(BackupTo to, string folder = "") => Change(book =>
+    public void Choose(BackupTo to, string folder = "")
     {
-        if (book.To == to && book.Folder == folder) return;
-        (book.To, book.Folder, book.Kept, book.LastGood, book.LastTry, book.IsOpen, book.Chosen) = (to, folder, [], null, null, false, Now);
-        _view = _view with { Pcs = null, Back = [], From = "", Trouble = "" };
-    });
+        lock (_gate) if (_book.To == to && _book.Folder == folder) return;
+        // One that is on its way goes to the place of before, and counts for nothing here.
+        if (_view.Work is BackupWork.Saving or BackupWork.Deleting) Stop();
+        Change(book =>
+        {
+            (book.To, book.Folder, book.Kept, book.Asks, book.Drop, book.LastGood, book.LastTry, book.IsOpen, book.Chosen) = (to, folder, [], [], [], null, null, false, Now);
+            _view = _view with { Pcs = null, Back = [], From = "", Trouble = "" };
+        });
+    }
+
+    private bool HasKeys => _book.To != BackupTo.Nowhere && !_book.WithoutKeys;
+
+    /// <summary>One for all that is locked from now on. When Windows cannot open his logins any more it is gone too: then there is another one, and he has to write that down. Whoever comes from another PC may still type in the one that he has.</summary>
+    private void MakeSureOfCode()
+    {
+        if (!HasKeys || _world.Secrets.Has(CodeName)) return;
+        try
+        {
+            _world.Secrets.Write(CodeName, SpareCode.New());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("making the code for the backup", error);
+        }
+        lock (_gate) _book.KeepsCode = false;
+    }
 
     public void AtTheEnd(bool on) => Change(book => book.AtTheEnd = on);
 
@@ -120,46 +202,127 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             list.Remove(id);
             if (isIn) list.Add(id);
             // With much less in it, it would look as if something was lost.
-            if (isMore && !on && Programs.FirstOrDefault(program => id.StartsWith(program.Id + "/", StringComparison.Ordinal)) is { } program) book.Kept.Remove(program.Name);
+            if (isMore && !on && All.FirstOrDefault(program => id.StartsWith(program.Id + "/", StringComparison.Ordinal)) is { } program) book.Kept.Remove(program.Name);
         });
         // What is large has not been counted yet.
         if (isMore) Look();
     }
 
-    public void Add(string folder)
+    public void Add(string path, bool isFile = false)
     {
-        folder = Path.TrimEndingDirectorySeparator(folder);
-        var name = CleanName(Path.GetFileName(folder) is { Length: > 0 } last ? last : folder);
+        path = Path.TrimEndingDirectorySeparator(path);
+        var isOurs = ((string[])["own", "data"]).Any(name => _world.Places.Of(name) is { } ours && BackupList.IsWithin(path, ours));
+        if (isOurs || path.Split(Path.DirectorySeparatorChar).Contains(BackupPack.Root, StringComparer.OrdinalIgnoreCase))
+        {
+            Update(view => view with { Trouble = isOurs ? "What this app keeps goes along by itself: it is the first one in the list." : "There lies the backup itself." });
+            return;
+        }
         Change(book =>
         {
-            if (book.Own.Exists(known => known.Path.Equals(folder, StringComparison.OrdinalIgnoreCase))) return;
-            var free = name;
-            for (var more = 2; Programs.Any(known => known.Name.Equals(free, StringComparison.OrdinalIgnoreCase)); more++) free = $"{name} {more}";
-            book.Own.Add(new OwnBackupFolder(free, folder));
+            book.NotAgain.RemoveAll(known => known.Equals(path, StringComparison.OrdinalIgnoreCase));
+            if (book.Own.FindIndex(known => known.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is >= 0 and var at) book.Own[at] = book.Own[at] with { IsForScripts = false };
+            else book.Own.Add(new OwnBackupFolder(FreeName(book, path), path, isFile));
         });
         Look();
     }
 
-    public void Remove(string id) => Change(book => book.Own.RemoveAll(own => OwnFolder + own.Name == id));
+    private string FreeName(BackupBook book, string path)
+    {
+        var name = CleanName(Path.GetFileName(path) is { Length: > 0 } last ? last : path);
+        var free = name;
+        // Not the name of one whose packages are about to be deleted either.
+        for (var more = 2; _world.List.Programs.Select(static known => known.Name).Concat(book.Own.Select(static own => own.Name)).Concat(book.Drop).Contains(free, StringComparer.OrdinalIgnoreCase); more++) free = $"{name} {more}";
+        return free;
+    }
 
+    /// <summary>Whoever expects his scripts in the backup expects also what they need. So the folder of a script that stays where it is goes along by itself, until he takes it off the list.</summary>
+    private void TakeScriptsAlong(CancellationToken stop)
+    {
+        var scripts = _world.Scripts();
+        static bool IsFor(OwnBackupFolder own, string script) => own.IsFile ? own.Path.Equals(script, StringComparison.OrdinalIgnoreCase) : BackupList.IsWithin(script, own.Path);
+        List<OwnBackupFolder> gone;
+        List<string> fresh;
+        lock (_gate)
+        {
+            gone = [.. _book.Own.Where(own => own.IsForScripts && !scripts.Any(script => IsFor(own, script)))];
+            fresh = [.. scripts.Where(script => !_book.Own.Exists(own => IsFor(own, script)))];
+        }
+        if (gone.Count + fresh.Count == 0) return;
+        Note(book =>
+        {
+            book.Own.RemoveAll(gone.Contains);
+            foreach (var script in fresh)
+            {
+                // Where everything of his lies, only the script itself.
+                var isFile = Path.GetDirectoryName(script) is not { } folder || IsWide(folder);
+                var path = isFile ? script : Path.GetDirectoryName(script)!;
+                if (book.NotAgain.Contains(path, StringComparer.OrdinalIgnoreCase) || book.Own.Exists(own => IsFor(own, script))) continue;
+                book.Own.Add(new OwnBackupFolder(FreeName(book, path), path, isFile, IsForScripts: true));
+            }
+        }, stop);
+
+        bool IsWide(string folder) => Path.GetPathRoot(folder) == folder || ((string[])["profile", "documents", "public"]).Any(name => _world.Places.Of(name) is { } place && place.Equals(folder, StringComparison.OrdinalIgnoreCase))
+            || (_world.Places.Of("profile") is { } home && ((string[])["Desktop", "Downloads"]).Any(name => Path.Combine(home, name).Equals(folder, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public void TakeOff(string id, bool withBackups)
+    {
+        if (All.FirstOrDefault(program => program.Id == id) is not { } program) return;
+        Change(book =>
+        {
+            if (book.Own.Find(own => OwnFolder + own.Name == id) is { } own)
+            {
+                book.Own.Remove(own);
+                if (own.IsForScripts) book.NotAgain.Add(own.Path);
+            }
+            else if (!book.Off.Contains(id)) book.Off.Add(id);
+            book.Asks.Remove(program.Name);
+            if (!withBackups) return;
+            book.Kept.Remove(program.Name);
+            if (!book.Drop.Contains(program.Name)) book.Drop.Add(program.Name);
+        });
+        // When something else is going on, or the place cannot be reached, it follows with the next backup.
+        if (withBackups) Begin(BackupWork.Deleting, stop => DropUnwantedAsync(Shelf(), stop));
+    }
+
+    public void PutBack(string id)
+    {
+        Change(book =>
+        {
+            book.Off.Remove(id);
+            if (All.FirstOrDefault(program => program.Id == id) is { } program) book.Drop.Remove(program.Name);
+        });
+        Look();
+    }
+
+    /// <summary>From now on what is there now is what the next time is measured against.</summary>
     public void Agree(string id) => Change(book =>
     {
-        if (_found.TryGetValue(id, out var found)) book.Agreed[found.Program.Name] = found.Print;
+        if (All.FirstOrDefault(program => program.Id == id) is not { } program) return;
+        book.Kept.Remove(program.Name);
+        book.Asks.Remove(program.Name);
     });
 
     public void WithKeys(bool on)
     {
-        if (on && !_world.Secrets.Has(CodeName)) _world.Secrets.Write(CodeName, SpareCode.New());
-        Change(book => book.WithKeys = on);
+        Change(book => book.WithoutKeys = !on);
+        MakeSureOfCode();
+        Show();
     }
+
+    public void KeepsCode() => Change(static book => book.KeepsCode = true);
 
     public string SaveSheet(string folder)
     {
         try
         {
-            var client = _world.GoogleClient is null && _book.To == BackupTo.GoogleDrive ? Client : null;
+            // Google shows an app only what the same client has made. When a version brings one along, the backup of whoever began with his own goes on with that.
+            var client = _book.To == BackupTo.GoogleDrive && Client is { } his && his.Id != _world.GoogleClient?.Id ? Client : null;
+            MakeSureOfCode();
+            Show();
             var place = _book.To == BackupTo.Folder ? Path.Combine(_book.Folder, BackupPack.Root) : $"your Google Drive, folder \"{BackupPack.Root}\"";
-            File.WriteAllText(Path.Combine(folder, BackupSheet.FileName), BackupSheet.Write(PcName, place, _book.WithKeys ? _view.Code : "", client));
+            File.WriteAllText(Path.Combine(folder, BackupSheet.FileName), BackupSheet.Write(PcName, place, HasKeys ? _view.Code : "", client));
+            KeepsCode();
             return "";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -174,12 +337,19 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         lock (_gate)
         {
             change(_book);
+            _all = null;
             _touched = Now;
             _book.Save(_world.Own);
             _view = Shown(_view);
         }
         _world.Changed();
     }
+
+    /// <summary>What a job writes down. After it was stopped it writes nothing any more: he may have chosen another place meanwhile.</summary>
+    private void Note(Action<BackupBook> change, CancellationToken stop) => Change(book =>
+    {
+        if (!stop.IsCancellationRequested) change(book);
+    });
 
     // ---- one thing after the other ----
 
@@ -245,10 +415,8 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
 
     private void Show() => Update(Shown);
 
-    private string PlaceName => _book.To == BackupTo.Folder ? _book.Folder : $"{_book.To}";
-
     /// <summary>What this PC is called there.</summary>
-    private string PcName => _book.Names.GetValueOrDefault(PlaceName) ?? CleanName(_world.Pc);
+    private string PcName => _book.Name;
 
     private BackupView Shown(BackupView view)
     {
@@ -257,9 +425,10 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
             return view with
             {
                 To = _book.To, Folder = _book.Folder, Pc = PcName, AtTheEnd = _book.AtTheEnd, SignedIn = _world.Secrets.Has(DriveShelf.Secret), WantsClient = _world.GoogleClient is null, Clouds = _clouds, HasLooked = _found.Count > 0,
-                LastGood = _book.LastGood, IsOpen = _book.IsOpen, WithKeys = _book.WithKeys, Code = _world.Secrets.Read(CodeName) is { } code ? SpareCode.Shown(code) : "", Rows = [.. Programs.Select(RowOf).OfType<BackupRow>()],
+                LastGood = LastGood, IsOpen = _book.IsOpen, WithKeys = !_book.WithoutKeys, KeepsCode = _book.KeepsCode, HasLocked = _book.Kept.ContainsKey(BackupPack.Keys), Code = _world.Secrets.Read(CodeName) is { } code ? SpareCode.Shown(code) : "", Rows = [.. Listed.Select(RowOf).OfType<BackupRow>()],
+                Off = [.. All.Where(program => _book.Off.Contains(program.Id)).Select(static program => new ProgramOff(program.Id, program.Name))], Asks = [.. _book.Asks], KeysMissed = _book.Kept.GetValueOrDefault(BackupPack.Keys)?.Missed ?? 0,
                 SignIn = [.. _world.List.SignIn.Where(one => BackupList.Resolve(_world.Places, one.Seen) is { } seen && Directory.Exists(seen)).Select(static one => one.Name)],
-                CanUndo = NewestBefore() is not null, WantsStart = File.Exists(Path.Combine(_world.Own, Waiting, WaitingName)),
+                Brought = _broughtBack, WantsStart = WishThatWaits() is not null,
             };
         }
     }
@@ -271,10 +440,13 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         if (!_found.TryGetValue(program.Id, out var found) || (found.Files.Count == 0 && kept is null && !program.IsOwn)) return null;
         var logins = found.Files.Count(static file => file.IsLogin);
         // Nothing but a login: it is in the locked package or nowhere.
-        if (logins == found.Files.Count && logins > 0) kept = _book.WithKeys ? _book.Kept.GetValueOrDefault(BackupPack.Keys) : null;
-        return new BackupRow(program.Id, program.Name, program.Group, !_book.Without.Contains(program.Id), found.Files.Count, found.Size, kept?.Made, kept is not null && (kept.Print == found.Print || logins == found.Files.Count), HasShrunk(found))
+        var isAllLogin = logins == found.Files.Count && logins > 0;
+        if (isAllLogin) kept = HasKeys ? _book.Kept.GetValueOrDefault(BackupPack.Keys) : null;
+        var isKept = kept is not null && (isAllLogin ? kept.Missed == 0 && found.Files.All(file => file.Written < kept.Made.AddMinutes(1)) : kept.Print == found.Print);
+        return new BackupRow(program.Id, program.Name, program.Group, !_book.Without.Contains(program.Id), found.Files.Count, found.Size, kept?.Made, isKept, HasShrunk(found))
         {
-            IsOwn = program.IsOwn, Place = program.IsOwn ? program.Folders[0].At : "", Logins = logins, Unread = found.Unread, FilesBefore = kept?.Files ?? 0,
+            IsOwn = program.IsOwn, Place = _book.Own.Find(own => OwnFolder + own.Name == program.Id)?.Path ?? "", Logins = logins, Unread = found.Unread, Links = found.Links, TooMany = found.TooMany, FilesBefore = kept?.Files ?? 0,
+            Missed = isAllLogin ? 0 : kept?.Missed ?? 0, WholeAt = isAllLogin ? null : kept?.Whole, IsHuge = found.Size > Huge,
             More = [.. program.More.Where(more => BackupList.Resolve(_world.Places, more.At) is { } root && more.Take.Any(take => Directory.Exists(Path.Combine(root, take.TrimEnd('/')))))
                 .Select(more => new BackupRow($"{program.Id}/{more.Id}", more.Name, program.Group, _book.Also.Contains($"{program.Id}/{more.Id}"), 0, 0, null, false, false))],
         };
@@ -284,21 +456,32 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
 
     private void LookAtAll(CancellationToken stop)
     {
-        foreach (var program in Programs)
+        TakeScriptsAlong(stop);
+        foreach (var program in Listed)
         {
             stop.ThrowIfCancellationRequested();
             string[] also;
             lock (_gate) also = [.. _book.Also.Where(id => id.StartsWith(program.Id + "/", StringComparison.Ordinal)).Select(id => id[(program.Id.Length + 1)..])];
             var found = BackupScan.Look(program, _world.Places, _world.List.Never, also, stop);
-            lock (_gate) _found[program.Id] = found;
+            bool isKnown;
+            lock (_gate)
+            {
+                isKnown = _found.ContainsKey(program.Id) || _book.Kept.ContainsKey(program.Name);
+                _found[program.Id] = found;
+            }
+            // Nobody has asked him about it, so nothing huge goes along without his word.
+            if (!isKnown && found.Size > Huge && _book.Own.Exists(own => own.IsForScripts && OwnFolder + own.Name == program.Id)) Note(book => book.Without.Add(program.Id), stop);
         }
     }
 
-    /// <summary>Less than half of the files, or of the bytes, of last time: something may have been emptied.</summary>
+    private const long Huge = 300L << 20;
+
+    /// <summary>Less than half of the files, or of the bytes, of last time: something may have been emptied. Not when it was next to nothing before.</summary>
     private bool HasShrunk(BackupFound found)
     {
         const float much = 0.5f;
-        return _book.Kept.GetValueOrDefault(found.Program.Name) is { } kept && _book.Agreed.GetValueOrDefault(found.Program.Name) != found.Print && (found.Files.Count < kept.Files * much || found.Size < kept.Bytes * much);
+        const int fewFiles = 3, fewBytes = 4096;
+        return _book.Kept.GetValueOrDefault(found.Program.Name) is { } kept && ((found.Lasting < kept.Files * much && kept.Files - found.Lasting >= fewFiles) || (found.LastingSize < kept.Bytes * much && kept.Bytes - found.LastingSize >= fewBytes));
     }
 
     public void Dispose()
@@ -307,8 +490,7 @@ public sealed partial class BackupDesk : IBackupDesk, IDisposable
         _isOver = true;
         Stop();
         // A package that is on its way is given up. The next time begins with it.
-        _job.Wait(TimeSpan.FromSeconds(3));
-        _stop?.Dispose();
+        if (_job.Wait(_patience)) _stop?.Dispose();
         Forget();
     }
 }

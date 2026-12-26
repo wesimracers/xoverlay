@@ -112,7 +112,7 @@ internal static class Program
         using var trial = OnTrial();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         // What he has brought back from his backup takes its place before anything of it is open.
-        BackupDesk.Finish(folders.Own, new BackupPlaces(new UserFolders(IsTest ? OwnFolder : ""), folders, IsTest ? OwnFolder : ""), DateTime.UtcNow);
+        BackupDesk.Finish(folders.Own, new BackupPlaces(new UserFolders(IsTest ? OwnFolder : ""), folders, IsTest ? OwnFolder : ""));
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
             sound: args.Contains("--no-sound") ? new NoSound(args.SkipWhile(arg => arg != "--spoken").ElementAtOrDefault(1)) : new CoreAudio()))

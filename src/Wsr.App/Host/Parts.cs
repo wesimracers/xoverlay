@@ -161,12 +161,13 @@ internal sealed class Parts : IDisposable
         }, tools, workplace, Program.Commit, Math.Max(0, Program.Version.Revision), TimeProvider.System);
         var (test, home) = (Program.IsTest ? ownFolder : "", app.Folders);
         var backupPlaces = new BackupPlaces(places, home, test);
+        var scripts = new ScriptDesk(ownFolder, new ScriptProgram(), new FolderLinks(backupPlaces, Native.Junction.Make), TimeProvider.System, () => app.Post(static () => MainWindow.Current?.Refresh()));
         var backup = new BackupDesk(new BackupSurroundings
         {
-            Own = ownFolder, Places = backupPlaces, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
+            Own = ownFolder, Places = backupPlaces, Scripts = () => scripts.Neighbours, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
             OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)), GoogleClient = Program.GoogleClient, Clouds = backupPlaces.Clouds, Pc = $"{Environment.MachineName} ({Environment.UserName})", Version = Program.Version.ToString(3), Changed = () => app.Post(static () => MainWindow.Current?.Refresh()),
         });
-        Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name));
+        Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name), BackupPlaces.Vanishes);
         var desktop = new Desktop();
         Clip = new ClipService(new ClipSurroundings
         {
@@ -181,7 +182,6 @@ internal sealed class Parts : IDisposable
         });
         var incidents = new IncidentWatch(() => app.Settings.Clip is { On: true, Incidents: true }, () => app.Do(new AppCommand(CommandKind.SaveClip, "incident")));
         Loop.Watch(incidents.Follow);
-        var scripts = new ScriptDesk(ownFolder, new ScriptProgram(), new FolderLinks(backupPlaces, Native.Junction.Make), TimeProvider.System, () => app.Post(static () => MainWindow.Current?.Refresh()));
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.

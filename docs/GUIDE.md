@@ -257,7 +257,7 @@ Questions of Windows about security, passwords and administrator rights are neve
 - **Choose the button** right there. A key works as well, also one that another program presses for you, for example F13 from JoyToKey.
 - **What it films:** everything on that screen, with your overlays, and what the PC plays. Your microphone only when you want that. 15 seconds to two minutes, 30 or 60 pictures a second.
 - **After an incident too:** in a race a clip then saves itself some seconds after your incident points went up. It shows how it came to that, and what came of it.
-- **What it costs:** a part of the graphics card that games do not use, and memory: about 115 MB for 30 seconds on a screen of 3440 x 1440. The page says how much it is on yours.
+- **What it costs:** a part of the graphics card that games do not use, and memory: about 200 MB for 30 seconds on a screen of 3440 x 1440, half of it for the driver of the card. The page says how much it is on yours.
 - **It does not film?** The page says why. It needs a graphics card that can make films, as nearly all of NVIDIA, AMD and Intel can, with the driver of its maker. The editions N of Windows need the *Media Feature Pack* from the optional features.
 
 You had OBS only for this? Then you do not need it any more.
@@ -284,27 +284,27 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 ## Backup
 
-A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want. A folder of your own can go along.
+A new PC, a broken disk, Windows from scratch: the page *Backup* brings back what took you years. It knows the settings of 56 games and tools: iRacing, Le Mans Ultimate, Assetto Corsa and others, wheel bases, pedals, shakers, OBS, Voicemeeter, JoyToKey, and this app itself. You see what it has found on your PC and take out what you do not want: the switch leaves something here for now, the bin takes it off the list, with what was kept of it when you like. *Add a folder* and *Add a file* take along whatever else you would miss.
 
 **Where it goes**
 
 - **Into a folder.** The one of Google Drive, OneDrive or Dropbox on your PC is found by itself, and one click takes it: then your backup lies in the cloud too. Another disk or a stick works as well.
 - **Straight into Google Drive** (*Google Drive, without its program*). You sign in at Google, and the app sees only the files that it has made there. As long as this version is not registered at Google you need a project of your own; the page shows the five steps, they cost nothing.
 
-**When.** Once a day when the PC shuts down, in a few seconds: only what has changed is packed. If that was not possible, two minutes after the next start. Never beside a game. The last seven days and one for each month of a year are kept.
+**When.** Once a day when the PC shuts down, in a few seconds: only what has changed is packed. If that was not possible, two minutes after the next start. Never beside a game. The last seven days and one for each month of a year are kept. In a folder of OneDrive or Dropbox it lies at once, and their program sends it on when it can: often only after the next start of the PC.
 
-**Your code.** Keys and files with logins go along when you switch on *Keep them too, locked*. They are locked with a code of 25 letters that nobody but you has. *A page for your drawer* writes it down together with everything else that a new PC needs. Print it. Without the code nobody can open that part, we neither.
+**Your code.** Keys and files with logins go along too, locked with a code of 25 letters that nobody but you has. *Save the page with the code* writes it down together with everything else that a new PC needs. Print it, or put it on your phone, and do that before anything happens: without the code nobody can open that part, we neither. Whoever does not want his logins there switches *Keep them too, locked* off.
 
-**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, and what you want back. Nothing of what is there now is lost: *Undo* brings it back. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
+**On the new PC** click *I have a backup* at the first start. Choose the folder or sign in, type in your code, and choose what you want back. A folder that you had added yourself asks where it shall go. Nothing of what is there now is lost: *Take it back* brings it back, and keeps what you have changed until then in a folder of its own. Buttons that start a program, scripts and add-ons wait for your yes once more, because somebody could have changed the backup. The page says at the end where you still have to sign in by yourself, because some logins count on one PC only. Close the games and tools before.
 
-When something looks much smaller than the last time, the app keeps the old one and asks you: an empty folder shall not push out a good backup.
+When something looks much smaller than the last time, the app keeps the old one and asks you: an empty folder shall not push out a good backup. Until you have answered, that program is not kept any more, and *Home* says so.
 
 ## Scripts and links
 
 The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day while nobody plays. They run one after the other, in the order of the list, and the page shows what each one said.
 
-- *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment.
-- Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it.
+- *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
+- Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.
 - A script starts only after you have allowed it, and again when its file has changed. No AI can add one or start one.
 - One that ends with an error or takes too long says so on *Home*.
 
