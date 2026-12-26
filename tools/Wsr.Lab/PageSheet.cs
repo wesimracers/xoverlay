@@ -247,14 +247,11 @@ internal static class PageSheet
         ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("setup-cars", at => Open(at, "Setup").Click("Cars")),
-        // ("target", at => Open(at, "Target lap")),  // 261226-174142 CLA
-        ("ai", at => Open(at, "AI")),  // 261226-201731 CLA
+        ("ai", at => Open(at, "AI")),
         ("ai-chapter", at => Open(at, "AI").ScrollTo("4. Slicks or wets", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("4. Slicks or wets")),
         ("target", at => Inputs(at)),
-        // ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),  // 261226-174142 CLA
-        ("target-corners", at => Inputs(at, app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),  // 261226-174142 CLA
-        // ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),  // 261226-174142 CLA
-        ("target-help", at => Inputs(at, app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),  // 261226-174142 CLA
+        ("target-corners", at => Inputs(at, app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
+        ("target-help", at => Inputs(at, app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
         ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
         ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
         ("target-names", at =>
@@ -266,14 +263,12 @@ internal static class PageSheet
             watch.Call(worst[0], "Where I always go wide");
             return stage.Send(default).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3);
         }),
-        // ("target-none", at => Open(at, "Target lap", app =>  // 261226-174142 CLA
-        ("target-none", at => Inputs(at, app =>  // 261226-174142 CLA
+        ("target-none", at => Inputs(at, app =>
         {
             app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs in ROA." });
             app.Extras.Insert(0, TargetPages.Watch(laps: 0, target: false));
         })),
-        // ("target-first", at => Open(at, "Target lap", app =>  // 261226-174142 CLA
-        ("target-first", at => Inputs(at, app =>  // 261226-174142 CLA
+        ("target-first", at => Inputs(at, app =>
         {
             app.Settings.Race.Target.Sound = true;
             app.Extras.InsertRange(0, [new StandInLaps(), new TargetWatch()]);
@@ -429,8 +424,7 @@ internal static class PageSheet
         Open(at, "Overlays", prepare).ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs").Turn(at, 2).ScrollTo("The lap", (int)(600 * at.Scale), (int)(480 * at.Scale));
 
     /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
-    // private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Open(at, "Target lap", app =>  // 261226-174142 CLA
-    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Inputs(at, app =>  // 261226-174142 CLA
+    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Inputs(at, app =>
     {
         var watch = TargetPages.Watch(laps, target.Bought);
         app.Extras.InsertRange(0, [TargetPages.Found(watch, target), watch]);

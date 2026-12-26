@@ -25,8 +25,7 @@ public sealed partial class QuietRaceTests : WithFolder
         uint before = 0, during = 0, after = 0;
         FocusTimeout(ref before);
         using var guard = new QuietRace(action => action(), _folder);
-        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });
         var running = Start(game, $"game 8 \"{popup}\"");
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal("WsrFakeGame", Process.GetProcessById(Foreground()).ProcessName);
@@ -77,8 +76,7 @@ public sealed partial class QuietRaceTests : WithFolder
         const uint popup = 0x80000000, visible = 0x10000000, takesClicks = 0x100, down = 2, up = 4;
         var game = Copy("WsrFakeGame");
         using var guard = new QuietRace(action => action(), _folder);
-        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });
         var running = Start(game, "game 14");
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal(running.Id, Foreground());
@@ -107,8 +105,7 @@ public sealed partial class QuietRaceTests : WithFolder
     public void What_was_hidden_comes_back_after_the_race_also_when_the_app_fell_over_meanwhile() => OnWindowThread(() =>
     {
         var (game, popup, file) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"), Path.Combine(_folder, "quiet.json"));
-        // var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };  // 261226-174142 CLA
-        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } };  // 261226-174142 CLA
+        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } };
         uint before = 0, after = 0;
         FocusTimeout(ref before);
         Process running;
@@ -146,8 +143,7 @@ public sealed partial class QuietRaceTests : WithFolder
     {
         var (game, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeTool"));
         using var guard = new QuietRace(action => action(), _folder);
-        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });
         var running = Start(game, "game 8");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = tool, Arguments = "popup 30" }, problem => Assert.Equal("", problem));
@@ -163,8 +159,7 @@ public sealed partial class QuietRaceTests : WithFolder
         // Like Discord: its shortcut starts a small program, and that one the real one, which takes its time.
         var (game, starter, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeStarter"), Copy("WsrFakeTool"));
         using var guard = new QuietRace(action => action(), _folder) { StartingTakes = 2 };
-        // guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });  // 261226-174142 CLA
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });  // 261226-174142 CLA
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0, DoNotDisturb = false } });
         var running = Start(game, "game 12");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = starter, Arguments = $"starter \"{tool}\" popup 30 4" }, problem => Assert.Equal("", problem));

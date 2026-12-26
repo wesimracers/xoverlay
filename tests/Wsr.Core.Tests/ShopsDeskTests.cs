@@ -220,12 +220,10 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
-    // public void Short_names_are_made_in_his_own_way_and_tell_two_of_one_kind_apart()  // 261226-174142 CLA
-    public void Short_names_are_made_in_his_own_way_and_there_is_one_of_each_kind()  // 261226-174142 CLA
+    public void Short_names_are_made_in_his_own_way_and_there_is_one_of_each_kind()
     {
         _stage.Set(shortNames: true).Download("VRS_26S4AB_296GT3_Monza_R1_112L.sto", ShopStage.Sto(1)).Download("VRS_26S4AB_296GT3_Monza_R1_Full.sto", ShopStage.Sto(2)).Download("VRS_26S4AB_296GT3_Monza_Q1_Wet.sto", ShopStage.Sto(3)).Download("VRS_26S4AB_296GT3_Monza_special.sto", ShopStage.Sto(4)).Pass(300);
-        // Assert.Equal(["ferrari296gt3/MON/E_261222.sto", "ferrari296gt3/MON/E_261222_2.sto", "ferrari296gt3/MON/QW_261222.sto", "ferrari296gt3/MON/VRS_26S4AB_296GT3_Monza_special.sto"], _stage.InPlace);  // 261226-174142 CLA
-        Assert.Equal(["ferrari296gt3/MON/E_261222.sto", "ferrari296gt3/MON/QW_261222.sto", "ferrari296gt3/MON/VRS_26S4AB_296GT3_Monza_special.sto"], _stage.InPlace);  // 261226-174142 CLA
+        Assert.Equal(["ferrari296gt3/MON/E_261222.sto", "ferrari296gt3/MON/QW_261222.sto", "ferrari296gt3/MON/VRS_26S4AB_296GT3_Monza_special.sto"], _stage.InPlace);
         Assert.EndsWith("1 setup of a kind that this week has already stays in your downloads.", _stage.Told[^1], StringComparison.Ordinal);
         // Alone it is told too, and what is there stays as it is.
         var first = File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "E_261222.sto"));

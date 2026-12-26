@@ -14,8 +14,7 @@ namespace Wsr.Lab;
 internal static class ScreenPicture
 {
     /// <summary>On their first places. More of them would cover each other with letters that can be read on a web page.</summary>
-    // private static readonly string[] Shown = ["relative", "standings", "fuel", "info", "weather", "strategy", "map", "now", "rpm", "delta"];  // 261226-153942 CLA
-    private static readonly string[] Shown = ["relative", "standings", "fuel", "info", "weather", "strategy", "map", "now", "rpm", "delta", "inputs"];  // 261226-153942 CLA
+    private static readonly string[] Shown = ["relative", "standings", "fuel", "info", "weather", "strategy", "map", "now", "rpm", "delta", "inputs"];
     private static readonly string[]
         Prototypes = ["Porsche 963 GTP", "Cadillac V-Series.R GTP", "BMW M Hybrid V8", "Acura ARX-06 GTP", "Ferrari 499P"],
         Gt3 = ["Porsche 911 GT3 R", "BMW M4 GT3 EVO", "Ferrari 296 GT3", "Mercedes-AMG GT3", "Lamborghini Temerario GT3", "Ford Mustang GT3", "McLaren 720S GT3 EVO", "Chevrolet Corvette Z06 GT3.R", "Audi R8 LMS EVO II GT3"];
@@ -60,8 +59,7 @@ internal static class ScreenPicture
     }
 
     private static bool IsMoment(RaceState race) =>
-        // race.Moment.Topic is { Kind: NowKind.FasterBehind, Count: > 1, Seconds: > 5 and < 9 } && race.Strategy is { Plan.Stops.Count: > 0, Window: { First: > 0 } window } && window.Last > window.First;  // 261226-153942 CLA
-        race.Moment.Topic is { Kind: NowKind.FasterBehind, Count: > 0, Seconds: > 3 and < 12 } && race.Strategy is { Plan.Stops.Count: > 0, Window: { First: > 0 } window } && window.Last > window.First  // 261226-153942 CLA
+        race.Moment.Topic is { Kind: NowKind.FasterBehind, Count: > 0, Seconds: > 3 and < 12 } && race.Strategy is { Plan.Stops.Count: > 0, Window: { First: > 0 } window } && window.Last > window.First
         // He has just been on the brakes, so there is something to see in Inputs.
         && race.Pedals.At(PedalTrace.PerSecond / 2).Brake < 0.1f && Enumerable.Range(1, 3 * PedalTrace.PerSecond).Any(back => race.Pedals.At(back).Brake > 0.8f);
 

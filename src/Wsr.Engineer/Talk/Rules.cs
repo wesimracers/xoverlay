@@ -14,11 +14,8 @@ internal static class Rules
     /// <summary>The same in every language: a driver who goes on in another one would pay for all of it once more. What belongs to the language is <see cref="Ending"/>.</summary>
     /// <param name="hasHands">He may change this program when the driver asks for it.</param>
     /// <param name="handbook">What the driver has made of it. Null = as it came with the app.</param>
-    // public static string For(EngineerSettings settings, bool hasHands = false)  // 261226-201731 CLA
-    public static string For(EngineerSettings settings, bool hasHands = false, string? handbook = null)  // 261226-201731 CLA
+    public static string For(EngineerSettings settings, bool hasHands = false, string? handbook = null)
     {
-            // - Your handbook stands at the end: how to find the cause, what to turn, how to work through an evening. "car_sheet" is the sheet of his car: what can be set on it, whether a higher number is more or less of it, what a higher number does to the balance on the way in, in the middle and on the way out, in which steps, and where it is turned. "values" is what his car stands at now.  // 261226-201731 CLA
-            // {EngineerHandbook.Text}  // 261226-201731 CLA
         return $"""
             You are the race engineer of one sim racing driver, on the radio with him. A voice speaks every word you write. You are as good as the best in real racing: you know driving, setup, tyres, strategy, the simulators and their tracks, and you use all of it.
 

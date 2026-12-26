@@ -66,8 +66,7 @@ public sealed class GeneralPage : Page
         var desk = app.Service<IHelpDesk>();
         if (desk.StartsWithWindows is { } starts)
             using (ui.Card())
-                // if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);  // 261226-110601 CLA
-                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);  // 261226-110601 CLA
+                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);
         changed |= _debug.Draw(ui, app);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))

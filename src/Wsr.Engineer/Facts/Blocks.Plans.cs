@@ -253,8 +253,7 @@ internal sealed partial class Blocks
         var number = WeatherToCome(Math.Clamp(minutes, 0, 120), most: 8);
         if (minutes > 0 && number == 0)
             Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen."
-                // : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Le Mans Ultimate." : "There is no forecast.");  // 261226-174142 CLA
-                : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Settings, Le Mans Ultimate." : "There is no forecast.");  // 261226-174142 CLA
+                : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Settings, Le Mans Ultimate." : "There is no forecast.");
         Grip();
         Traps();
     }

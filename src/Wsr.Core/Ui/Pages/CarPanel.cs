@@ -35,8 +35,7 @@ public sealed class CarPanel
         var facts = path.Length == 0 ? null : cars.Find(path);
         if (path.Length > 0) DrawFacts(ui, facts, name);
         DrawOwn(ui, cars);
-        // DrawManuals(ui, app, sim, facts?.Name ?? name);  // 261226-201731 CLA
-        DrawManuals(ui, app, sim, path.Length > 0 ? app.Service<ManualShelf>().NameOf(path, name) : name);  // 261226-201731 CLA
+        DrawManuals(ui, app, sim, path.Length > 0 ? app.Service<ManualShelf>().NameOf(path, name) : name);
     }
 
     // ---- what is known ----
@@ -173,8 +172,7 @@ public sealed class CarPanel
             ui.WakeIn(0.2);
         }
         else if (car.Length > 0 && ui.Button("Add a PDF") && ui.Host.PickFile($"A manual or guide for the {car}", "PDF|*.pdf") is { } file) (_adding, _trouble, _) = (shelf.AddAsync(file, car), "", ui.Changed());
-        // if (ui.Toggle("Look for new manuals once a week", ref lab.CheckManuals, "On iRacing's website, only for cars you drive, and never while you drive.")) app.Save();  // 261226-201731 CLA
-        if (ui.Toggle("Look for new manuals once a week", ref lab.CheckManuals, "On iRacing's website, for every car that you have setups of, one after the other while no game runs.")) app.Save();  // 261226-201731 CLA
+        if (ui.Toggle("Look for new manuals once a week", ref lab.CheckManuals, "On iRacing's website, for every car that you have setups of, one after the other while no game runs.")) app.Save();
         var others = newest.Where(manual => manual.Car != car).ToList();
         if (others.Count == 0 || ui.Filter.Length > 0 || !ui.More($"Of other cars ({others.Count})")) return;
         foreach (var manual in others) DrawManual(ui, shelf, manual, $"{manual.Car}. ");

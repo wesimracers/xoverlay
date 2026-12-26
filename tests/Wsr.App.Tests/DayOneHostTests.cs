@@ -81,14 +81,12 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5, Said: "" }, "the replay is followed");
         Say("There you braked too late.");
         Wait(() => overlay.Last is { IsPast: true, Said: "There you braked too late." }, "his answer stands beside the replay");
-        // Wait(() => loop.Status is { Problem: "", Note: "The overlays show the moment in the replay, from your own recording." }, "Home says it");  // 261226-153942 CLA
-        Wait(() => loop.Status is { Problem: "", Note: "The overlays with \"Show in the garage\" show the moment in the replay, from your own recording." }, "Home says it");  // 261226-153942 CLA
+        Wait(() => loop.Status is { Problem: "", Note: "The overlays with \"Show in the garage\" show the moment in the replay, from your own recording." }, "Home says it");
         game.Replay = new ReplayMoment(game.Info.EventKey, 60, 1);
         Wait(() => overlay.Last is { IsPast: true, Time: > 59.8 and < 60.1, Pointed: 1 }, "it goes back");
         game.Replay = new ReplayMoment("iracing-9-0", 60, 1);
         Wait(() => !IsThere(overlay), "nothing to show of another event");
-        // game.Replay = ReplayMoment.None;  // 261226-112429 CLA
-        (game.Replay, game.PlaysFile) = (ReplayMoment.None, false);  // 261226-112429 CLA
+        (game.Replay, game.PlaysFile) = (ReplayMoment.None, false);
         Wait(() => IsThere(overlay) && overlay.Last is { IsPast: false, Time: > 300, Pointed: -1 }, "back in the car");
     }
 
@@ -149,11 +147,8 @@ public sealed class DayOneHostTests : WithFolder
         var (race, then) = (Driven(300), Driven(100, isPast: true));
         race.Frame.Player.InReplay = true;
         host.Attach(race);
-        // host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } });  // 261226-153942 CLA
-        host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } });  // 261226-153942 CLA
+        host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } });
         var clock = 100.0;
-        // Assert.Equal((0, false), Run());  // 261226-153942 CLA
-        // removed  261226-153942 CLA
         host.Follow(then, late: false, watched: -1);
         var (painted, isThere) = Run();
         Assert.True(painted > 10 && isThere);
@@ -163,10 +158,6 @@ public sealed class DayOneHostTests : WithFolder
         then.Update(then.Frame, then.Info);
         host.Follow(then, late: false, watched: -1);
         Assert.True(Run().Painted > painted + 10);
-        // host.Follow(race, late: false, watched: -1);  // 261226-153942 CLA
-        // removed  261226-153942 CLA
-        // Assert.False(Run().IsThere);  // 261226-153942 CLA
-        // removed  261226-153942 CLA
 
         (int Painted, bool IsThere) Run()
         {
@@ -253,8 +244,7 @@ public sealed class DayOneHostTests : WithFolder
         private readonly Lock _gate = new();
         private long _last = Stopwatch.GetTimestamp(), _session = 100;
         private ReplayMoment _replay = ReplayMoment.None;
-        // private volatile bool _hasGone, _isSilent;  // 261226-112429 CLA
-        private volatile bool _hasGone, _isSilent, _playsFile;  // 261226-112429 CLA
+        private volatile bool _hasGone, _isSilent, _playsFile;
 
         public bool HasGone
         {

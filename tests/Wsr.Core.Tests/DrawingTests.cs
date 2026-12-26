@@ -128,11 +128,9 @@ public sealed class DrawingTests
     {
         const int flat = 40, height = 220;
         // Along the ground, up to the top within so many columns, and on.
-        // byte[] values = [.. new byte[flat], .. Enumerable.Range(1, columns - 1).Select(i => (byte)(255 * i / columns)), .. Enumerable.Repeat((byte)255, flat)];  // 261226-134130 CLA
-        ushort[] values = [.. new ushort[flat], .. Enumerable.Range(1, columns - 1).Select(i => (ushort)(ushort.MaxValue * (long)i / columns)), .. Enumerable.Repeat(ushort.MaxValue, flat)];  // 261226-134130 CLA
+        ushort[] values = [.. new ushort[flat], .. Enumerable.Range(1, columns - 1).Select(i => (ushort)(ushort.MaxValue * (long)i / columns)), .. Enumerable.Repeat(ushort.MaxValue, flat)];
         using var surface = new Surface(values.Length, height);
-        // surface.Trace(surface.Bounds, values, thickness, Rgba.White);  // 261226-153942 CLA
-        surface.Trace(surface.Bounds, Curve(values), thickness, Rgba.White);  // 261226-153942 CLA
+        surface.Trace(surface.Bounds, Curve(values), thickness, Rgba.White);
         Assert.Equal(thickness, Column(flat / 2), 0.05f);
         Assert.Equal(thickness, Column(values.Length - (flat / 2)), 0.05f);
         // Halfway up, across the line and not along the row.
@@ -147,11 +145,9 @@ public sealed class DrawingTests
     [Fact]
     public void Everything_below_a_curve_is_filled_once_and_nothing_above_it()
     {
-        // byte[] values = [0, 0, 40, 160, 255, 255, 90, 90, 91, 0, 0];  // 261226-134130 CLA
-        ushort[] values = [0, 0, 10280, 41120, 65535, 65535, 23130, 23130, 23387, 0, 0];  // 261226-134130 CLA
+        ushort[] values = [0, 0, 10280, 41120, 65535, 65535, 23130, 23130, 23387, 0, 0];
         using var surface = new Surface(values.Length + 4, 64);
-        // surface.Trace(new Box(2, 0, values.Length, 64), values, 0, new Rgba(0x80FFFFFF));  // 261226-153942 CLA
-        surface.Trace(new Box(2, 0, values.Length, 64), Curve(values), 0, new Rgba(0x80FFFFFF));  // 261226-153942 CLA
+        surface.Trace(new Box(2, 0, values.Length, 64), Curve(values), 0, new Rgba(0x80FFFFFF));
         for (var x = 0; x < surface.Width; x++)
         {
             var share = Enumerable.Range(0, surface.Height).Select(y => surface.Row(y)[x] >> 24).ToArray();
@@ -159,10 +155,8 @@ public sealed class DrawingTests
             Assert.Equal(share.Order(), share);
             var i = x - 2;
             // At the borders of a column the curve is halfway to the next one, and in its middle where it says.
-            // float Height(int at) => values[Math.Clamp(at, 0, values.Length - 1)] * 64 / 255f;  // 261226-134130 CLA
-            float Height(int at) => values[Math.Clamp(at, 0, values.Length - 1)] * 64f / ushort.MaxValue;  // 261226-134130 CLA
-            // var filled = i < 0 || i >= values.Length ? 0 : ((Height(i - 1) + Height(i)) / 4) + ((Height(i) + Height(i + 1)) / 4);  // 261226-153942 CLA
-            var filled = i < 0 || i >= values.Length ? 0 : (Height(i - 1) + (6 * Height(i)) + Height(i + 1)) / 8;  // 261226-153942 CLA
+            float Height(int at) => values[Math.Clamp(at, 0, values.Length - 1)] * 64f / ushort.MaxValue;
+            var filled = i < 0 || i >= values.Length ? 0 : (Height(i - 1) + (6 * Height(i)) + Height(i + 1)) / 8;
             Assert.Equal(filled, share.Sum(alpha => (float)alpha) / 0x80, 0.3f);
         }
     }
@@ -176,30 +170,24 @@ public sealed class DrawingTests
         using var pieces = new Surface(180, 60);
         for (var i = 0; i < 300; i++)
         {
-            // var (values, thickness, color) = (new byte[random.Next(1, 170)], i % 4 == 0 ? 0 : 1 + (random.NextSingle() * 8), new Rgba(i % 3 == 0 ? 0x70FF8040u : 0xFF40C0FFu));  // 261226-134130 CLA
-            var (values, thickness, color) = (new ushort[random.Next(1, 170)], i % 4 == 0 ? 0 : 1 + (random.NextSingle() * 8), new Rgba(i % 3 == 0 ? 0x70FF8040u : 0xFF40C0FFu));  // 261226-134130 CLA
+            var (values, thickness, color) = (new ushort[random.Next(1, 170)], i % 4 == 0 ? 0 : 1 + (random.NextSingle() * 8), new Rgba(i % 3 == 0 ? 0x70FF8040u : 0xFF40C0FFu));
             // Flat for a while, a jump, a slope.
-            // for (var (x, now, step) = (0, random.Next(256), 0); x < values.Length; x++)  // 261226-134130 CLA
-            for (var (x, now, step) = (0, random.Next(ushort.MaxValue + 1), 0); x < values.Length; x++)  // 261226-134130 CLA
+            for (var (x, now, step) = (0, random.Next(ushort.MaxValue + 1), 0); x < values.Length; x++)
             {
-                // if (random.Next(12) == 0) (now, step) = (random.Next(3) == 0 ? random.Next(256) : now, random.Next(3) == 0 ? 0 : random.Next(-9, 10));  // 261226-134130 CLA
-                if (random.Next(12) == 0) (now, step) = (random.Next(3) == 0 ? random.Next(ushort.MaxValue + 1) : now, random.Next(3) == 0 ? 0 : random.Next(-2300, 2300));  // 261226-134130 CLA
-                // values[x] = (byte)(now = Math.Clamp(now + step, 0, 255));  // 261226-134130 CLA
-                values[x] = (ushort)(now = Math.Clamp(now + step, 0, ushort.MaxValue));  // 261226-134130 CLA
+                if (random.Next(12) == 0) (now, step) = (random.Next(3) == 0 ? random.Next(ushort.MaxValue + 1) : now, random.Next(3) == 0 ? 0 : random.Next(-2300, 2300));
+                values[x] = (ushort)(now = Math.Clamp(now + step, 0, ushort.MaxValue));
             }
             var box = new Box(5, 3, values.Length, 50);
             foreach (var surface in (Surface[])[whole, pieces]) surface.Erase(surface.Bounds, Rgba.Rgb(0x203040));
             var curve = Curve(values);
-            // whole.Trace(box, values, thickness, color);  // 261226-153942 CLA
-            whole.Trace(box, curve, thickness, color);  // 261226-153942 CLA
+            whole.Trace(box, curve, thickness, color);
             for (var x = 0; x < pieces.Width;)
             {
                 var wide = random.Next(1, 60);
                 foreach (var half in (Box[])[new(x, 0, wide, 31), new(x, 31, wide, 29)])
                 {
                     pieces.Clip = half;
-                    // pieces.Trace(box, values, thickness, color);  // 261226-153942 CLA
-                    pieces.Trace(box, curve, thickness, color);  // 261226-153942 CLA
+                    pieces.Trace(box, curve, thickness, color);
                 }
                 x += wide;
             }

@@ -116,8 +116,7 @@ internal sealed class Parts : IDisposable
         var hands = new AppHands(app, app.Post, () => workshop!, notes);
         engineer = new EngineerService(new EngineerSurroundings
         {
-            // Hands = hands, Notes = notes,  // 261226-201731 CLA
-            Hands = hands, Notes = notes, Handbook = handbook,  // 261226-201731 CLA
+            Hands = hands, Notes = notes, Handbook = handbook,
             Dictates = () => chat?.Dictates == true, Book = Debug, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
@@ -207,13 +206,11 @@ internal sealed class Parts : IDisposable
         Loop.Watch(incidents.Follow);
         var slow = new SlowWorker();
         var oldLaps = new IbtFiles(IbtFiles.UsualPlace, cars, slow);
-        // var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));  // 261226-201731 CLA
-        var oldFiles = new AllTelemetryFiles((".ibt", oldLaps), (".duckdb", lmu.RecordingsBy(slow)));  // 261226-201731 CLA
+        var oldFiles = new AllTelemetryFiles((".ibt", oldLaps), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
-            // () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);  // 261226-201731 CLA
-            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : [],  // 261226-201731 CLA
+            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : [],
             new OtherReading(() => isReal && !lab.FromTheGame.FilesAreRead, async stop =>
             {
                 // The setups that iRacing itself offers, as they were in the cars he has driven.
@@ -225,8 +222,6 @@ internal sealed class Parts : IDisposable
             if (MainWindow.IsInFront) return;
             app.Tell(title, words, page);
             engineer.Read(words);
-        // }), updates];  // 261226-110601 CLA
-        // removed  261226-110601 CLA
         }), Backup, new ScriptService(scripts, () => updates.GameRuns), Clip, new StreamService(stream), updates];
 
         // What the settings pages ask for.
@@ -242,8 +237,7 @@ internal sealed class Parts : IDisposable
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
         app.Offer<IDebugDesk>(Debug);
-        // app.Offer<IDesktop>(new Desktop());  // 261226-110601 CLA
-        app.Offer<IDesktop>(desktop);  // 261226-110601 CLA
+        app.Offer<IDesktop>(desktop);
         app.Offer<IButtonDesk>(buttons);
         app.Offer<IStreamPages>(pages);
         app.Offer<IQuietList>(quiet);
@@ -263,10 +257,8 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
-            // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-201731 CLA
-            // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
-            new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
+            new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
         ];
     }
 

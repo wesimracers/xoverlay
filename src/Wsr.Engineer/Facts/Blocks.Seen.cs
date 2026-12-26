@@ -23,8 +23,7 @@ internal sealed partial class Blocks
             Put("lap_time", lap.Time, FactKind.LapTime);
             if (lap.FuelUsed > 0) Put("fuel_used", lap.FuelUsed, FactKind.Litres, 2);
             if (lap.EnergyUsed > 0) Put("energy_used", lap.EnergyUsed, FactKind.Percent, 1);
-            // foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
-            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 2);
             Word("does_not_count", WhyNot(lap.Marks));
         }
         LastTwo();
@@ -37,21 +36,16 @@ internal sealed partial class Blocks
     /// </summary>
     public void Sectors()
     {
-        // if (race.Info.Driver(race.Me) is not { } me) return;  // 261226-201731 CLA
-        if (!HasMe || race.Info.Driver(race.Me) is not { } me) return;  // 261226-201731 CLA
+        if (!HasMe || race.Info.Driver(race.Me) is not { } me) return;
         var (ahead, behind) = (Next(-1), Next(1));
         foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
         {
             Sheet.Block($"sector_{number + 1}");
             Word("turns", TurnsIn(sector));
-            // Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
-            Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
-            // Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
-            Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
-            // Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
-            Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
-            // Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
-            Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 2);
+            Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 2);
+            Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 2);
+            Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 2);
             Standing(sector);
             var mine = SectorRanks.Usual(race, race.Me, sector);
             Against("car_ahead", ahead, mine, sector);
@@ -164,12 +158,6 @@ internal sealed partial class Blocks
     /// <summary>"T1 to T4": so that somebody who asks about a sector hears of its corners. Null where the game does not say where a sector begins.</summary>
     private string? TurnsIn(int sector)
     {
-        // var starts = race.Info.Track.SectorStarts;  // 261226-201731 CLA
-        // removed  261226-201731 CLA
-        // if (starts.Count != race.Sectors.Count || sector >= starts.Count) return null;  // 261226-201731 CLA
-        // removed  261226-201731 CLA
-        // var (from, to) = (starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);  // 261226-201731 CLA
-        // removed  261226-201731 CLA
         if (StretchOf(sector) is not var (from, to)) return null;
         var turns = race.Track.Corners.Where(corner => corner.Official > 0 && corner.Apex >= from && corner.Apex < to).Select(corner => corner.Official).Distinct().ToList();
         return turns.Count == 0 ? null : turns.Count == 1 ? $"T{turns[0]}" : $"T{turns[0]} to T{turns[^1]}";
