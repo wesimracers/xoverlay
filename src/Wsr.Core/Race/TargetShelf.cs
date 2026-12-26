@@ -33,6 +33,8 @@ internal sealed partial class ShelfJson : JsonSerializerContext;
 public sealed class TargetShelf : ITargetLaps
 {
     private const int MostFiles = 1000, InOneGo = 20, Deepest = 8, LargestFile = 4 << 20;
+    /// <summary>Laps out of files that stay in memory: that of the driver, that of the coach, and those of the car before.</summary>
+    private const int MostLoaded = 4;
     /// <summary>Seconds: a file that is just being written is looked at again after some of them, until nobody has written on for so long.</summary>
     private const double Again = 5, Writing = 120;
     private static readonly KnowledgeKey FilesKey = new("added-laps", Sim.IRacing);
@@ -69,8 +71,10 @@ public sealed class TargetShelf : ITargetLaps
     private bool _sat;
     private double _lookAt = double.PositiveInfinity;
     /// <summary>Files that look like laps and hold none.</summary>
-    private readonly HashSet<(string File, DateTime Written)> _broken = [];
-    private (Found? Found, Loaded? Loaded, string Setting, TargetLap? Own, int Epoch) _decided;
+    // private readonly HashSet<(string File, DateTime Written)> _broken = [];  // 261226-134130 CLA
+    private readonly HashSet<(string File, DateTime Written)> _broken = [], _reading = [];  // 261226-134130 CLA
+    // private (Found? Found, Loaded? Loaded, string Setting, TargetLap? Own, int Epoch) _decided;  // 261226-134130 CLA
+    private (Found? Found, Loaded[] Loaded, string Setting, TargetLap? Own, bool IsAsked, int Epoch) _decided;  // 261226-134130 CLA
 
     // ---- worker ----
     private readonly Dictionary<string, (long Length, DateTime Written, BlapFile.Head? Head)> _heads = [];
@@ -78,7 +82,9 @@ public sealed class TargetShelf : ITargetLaps
     // ---- everybody ----
     private volatile Seat? _seat;
     private volatile Found? _found;
-    private volatile Loaded? _loaded;
+    private readonly Lock _gate = new();
+    // private volatile Loaded? _loaded;  // 261226-134130 CLA
+    private volatile Loaded[] _loaded = [];  // 261226-134130 CLA
     private volatile Shown _shown = new([], null);
     private volatile string _added = "";
 
@@ -105,20 +111,25 @@ public sealed class TargetShelf : ITargetLaps
         var sits = race.Frame.Player.Driving;
         if (sits && !_sat) _lookAt = race.Now;
         _sat = sits;
-        // Whoever drives without a target is left in peace until he wants one, or looks at the page.
-        if (race.Now >= _lookAt && race.Settings.Target.Lap != TargetSettings.None)
+        // Whoever drives without a target is left in peace until he wants one, looks at the page, or has an overlay that shows a lap by its name.
+        // if (race.Now >= _lookAt && race.Settings.Target.Lap != TargetSettings.None)  // 261226-134130 CLA
+        if (race.Now >= _lookAt && (race.Settings.Target.Lap != TargetSettings.None || race.Target.IsAsked))  // 261226-134130 CLA
         {
             _lookAt = double.PositiveInfinity;
             Search(seat);
         }
-        var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Epoch);
+        // var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Epoch);  // 261226-134130 CLA
+        var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Target.IsAsked, race.Epoch);  // 261226-134130 CLA
         if (now == _decided) return;
         if (!ReferenceEquals(now._found, _decided.Found))
         {
             // What could not be read the last time gets another chance.
             if (now._found is { IsUnfinished: true }) _lookAt = race.Now + Again;
             _broken.Clear();
-            if (now._loaded is { Lap: null }) now._loaded = _loaded = null;
+            // if (now._loaded is { Lap: null }) now._loaded = _loaded = null;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            _reading.Clear();
+            now._loaded = Keep(null);
         }
         _decided = now;
         Decide(race, seat);
@@ -140,7 +151,12 @@ public sealed class TargetShelf : ITargetLaps
     private void Decide(RaceState race, Seat seat)
     {
         var fits = _found is { } found && found.Seat == seat ? found.Laps.ToList() : [];
-        if (_loaded is { Lap: null } broken) _broken.Add((broken.File, broken.Written));
+        foreach (var loaded in _loaded)
+        {
+            _reading.Remove((loaded.File, loaded.Written));
+        // if (_loaded is { Lap: null } broken) _broken.Add((broken.File, broken.Written));  // 261226-134130 CLA
+            if (loaded.Lap is null) _broken.Add((loaded.File, loaded.Written));  // 261226-134130 CLA
+        }
         fits.RemoveAll(fit => fit.File is { } file && _broken.Contains((file, fit.Written)));
         // Of his own best laps there is only one: that of the game, or that of today, which the game writes down much later.
         if (race.Target.Own is { } own) fits.Add(new Fit(new TargetChoice("", TargetSource.OwnBest, "", "", own.Time, own.Build, Bought: false), null, default, own));
@@ -152,12 +168,33 @@ public sealed class TargetShelf : ITargetLaps
         var setting = race.Settings.Target.Lap;
         var now = setting == TargetSettings.None ? null : fits.Find(fit => fit.Choice.Id == setting) ?? fits.FirstOrDefault();
         _shown = new Shown([.. fits.Select(fit => fit.Choice)], now?.Choice);
-        if (now is null || now.Lap is not null) race.Target.Choose(now?.Lap);
-        else if (_loaded is { } loaded && loaded.File == now.File && loaded.Written == now.Written) race.Target.Choose(loaded.Lap);
-        else _worker.Run(() => _loaded = new Loaded(now.File!, now.Written, Load(now.File!, seat)));
+        var target = LapOf(now, seat);
+        // While a file is being read he goes on against the lap of before.
+        // if (now is null || now.Lap is not null) race.Target.Choose(now?.Lap);  // 261226-134130 CLA
+        if (now is null || target is not null) race.Target.Choose(target);  // 261226-134130 CLA
+        // else if (_loaded is { } loaded && loaded.File == now.File && loaded.Written == now.Written) race.Target.Choose(loaded.Lap);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // else _worker.Run(() => _loaded = new Loaded(now.File!, now.Written, Load(now.File!, seat)));  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        if (race.Target.IsAsked) race.Target.Name(LapOf(best, seat), LapOf(now is { Choice.Source: not TargetSource.OwnBest } ? now : fits.Find(fit => fit.Choice.Source != TargetSource.OwnBest), seat));
 
         // In another season the car is another one. An old lap of his own may be out of reach today: it counts when there is nothing else.
         bool IsOld(Fit fit) => fit.Choice is { Source: TargetSource.OwnBest, Build: { } day } && GameUpdate.IsLater(seat.Sim, race.Info.GameBuild, $"{day:yyyy.MM.dd}");
+    }
+
+    /// <summary>The lap itself. Null while its file is still being read; when that is done everything is decided anew.</summary>
+    private TargetLap? LapOf(Fit? fit, Seat seat)
+    {
+        if (fit is not { Lap: null, File: { } file }) return fit?.Lap;
+        if (Array.Find(_loaded, one => one.File == file && one.Written == fit.Written) is { } ready) return ready.Lap;
+        if (_reading.Add((file, fit.Written))) _worker.Run(() => Keep(new Loaded(file, fit.Written, Load(file, seat))));
+        return null;
+    }
+
+    /// <summary>What was read, on the worker. Null = files that hold no lap are forgotten, so that they get another chance.</summary>
+    private Loaded[] Keep(Loaded? fresh)
+    {
+        lock (_gate) return _loaded = fresh is null ? [.. _loaded.Where(static one => one.Lap is not null)] : [.. _loaded.Where(one => one.File != fresh.File).TakeLast(MostLoaded - 1), fresh];
     }
 
     // ---- worker ----

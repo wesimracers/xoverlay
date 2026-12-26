@@ -101,12 +101,12 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         }
     }
 
-    /// <summary>His scripts that stay where they are, because they need what lies beside them.</summary>
+    /// <summary>His scripts that stay where they are, because they need what lies beside them. Only those that he has let in: whoever looks into a folder that a backup names may ask a server for it.</summary>
     public IReadOnlyList<string> Neighbours
     {
         get
         {
-            lock (_gate) return [.. _book.Entries.Where(static entry => entry is { StaysThere: true, IsProgram: false }).Select(static entry => entry.File)];
+            lock (_gate) return [.. _book.Entries.Where(entry => entry is { StaysThere: true, IsProgram: false } && StateOf(entry.Id).Allowed.Length > 0).Select(static entry => entry.File)];
         }
     }
 

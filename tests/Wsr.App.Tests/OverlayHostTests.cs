@@ -3,6 +3,7 @@ using Wsr.App.Host;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -56,6 +57,50 @@ public sealed class OverlayHostTests
             for (var clock = 1.0; clock < 2; clock += 0.05) host.Step(clock + (bought ? 1 : 0));
             Assert.Equal(bought, host.Shown().Count == 0);
         }
+        // He drives against his own best, and has the lap that he has bought beside it.
+        race.Target.Choose(own);
+        race.Target.Name(own, new TargetLap(own.Length, own.Seconds.ToArray(), own.Throttle.ToArray(), own.Brake.ToArray(), own.Gear.ToArray()) { Speed = own.Speed, Bought = true });
+        Assert.Empty(host.Shown());
+        Assert.NotEmpty(host.Shown(everything: true));
+    }
+
+    /// <summary>His lines run as smoothly as the game itself: a new picture with every one of the game, however unevenly they come. All others keep their own pace.</summary>
+    [Theory]
+    [InlineData(0, 1, 57, 62)]
+    [InlineData(15, 1, 14, 16)]
+    [InlineData(0, 2, 14, 16)]
+    public void The_curve_of_the_pedals_moves_with_every_picture_of_the_game(int rate, int slower, int fewest, int most)
+    {
+        var (race, simulator, frame, luck) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Busy), new Frame(), new Random(2));
+        Overlay[] overlays = [new InputsOverlay(), new RpmOverlay(), new WindOverlay()];
+        using var host = new OverlayHost(overlays) { Slower = slower };
+        host.Attach(race);
+        var settings = new AppSettings();
+        foreach (var overlay in overlays) settings.EditOverlay(overlay.Spec).On = true;
+        settings.EditOverlay(overlays[0].Spec).Rate = rate;
+        host.Apply(settings);
+        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
+        var costs = new List<IReadOnlyList<OverlayCost>>();
+        for (var (i, late) = (0, 0.0); i < 60 * 5; i++)
+        {
+            var next = 0.004 * luck.NextDouble();
+            simulator.Step((1 / 60.0) + next - late, frame);
+            late = next;
+            // On a straight nothing would move, and what is the same is not painted.
+            (frame.Player.Throttle, frame.Player.Steering) = (0.5f + (0.4f * MathF.Sin(i * 0.1f)), MathF.Sin(i * 0.07f));
+            race.Update(frame, simulator.Info);
+            // The loop comes round more often than the game has news: with a key, or a message of Windows.
+            host.Step(frame.Clock);
+            host.Step(frame.Clock + 0.001);
+            if (costs.Count == 0 || !ReferenceEquals(costs[^1], host.Costs)) costs.Add(host.Costs);
+        }
+        // The first second is not a whole one.
+        foreach (var second in costs.Skip(2))
+        {
+            Assert.InRange(second.Single(cost => cost.Id == "inputs").Pictures, fewest, most);
+            Assert.All(second.Where(cost => cost.Id != "inputs"), cost => Assert.InRange(cost.Pictures, 0, 30));
+        }
+        Assert.True(costs.Count >= 5);
     }
 
     /// <summary>iRacing's first picture in the car does not say yet that he drives: what is larger in the garage stayed so for the whole stint. The table of the race is the same in the car and out of it.</summary>

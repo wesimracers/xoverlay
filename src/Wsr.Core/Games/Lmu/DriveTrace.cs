@@ -67,6 +67,7 @@ internal sealed class DriveTrace(DriveFile drive, Signal? distance, Signal? spee
                 samples.Add(new TraceSample
                 {
                     Time = from + ((until - from) * share), Place = (float)(place - Math.Floor(place)), Speed = Value(speed, at, toSpeed), Throttle = Value(_throttle, at, Percent), Brake = Value(_brake, at, Percent), Gear = (sbyte)_gear[(long)at],
+                    Yaw = float.NaN, Steering = Value(_steering, at, _toSteering),
                 });
             }
         }

@@ -653,6 +653,7 @@ public sealed class BackupFaultTests : BackupRig
         scripts.LookAround();
         await scripts.Done();
         Assert.Equal((true, false), (scripts.Rows[0].IsThere, scripts.Rows[0].IsAllowed));
+        Assert.Empty(scripts.Neighbours);
     }
 
     [Fact]

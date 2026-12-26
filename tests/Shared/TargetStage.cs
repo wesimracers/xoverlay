@@ -162,15 +162,18 @@ internal sealed class TargetStage
         var (speed, throttle, brake, gear) = Simulate(turns, weight);
         var steps = TargetLap.StepsFor(Length);
         var every = speed.Length / steps;
-        var (seconds, speeds, throttles, brakes, gears) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
+        // var (seconds, speeds, throttles, brakes, gears) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);  // 261226-134130 CLA
+        var (seconds, speeds, throttles, brakes, gears, yaw) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new float[steps + 1]);  // 261226-134130 CLA
         double time = 0;
         for (var step = 0; step <= steps; step++)
         {
             var at = step * every % speed.Length;
             (seconds[step], speeds[step], throttles[step], brakes[step], gears[step]) = ((float)time, speed[at], throttle[at], brake[at], gear[at]);
             for (var i = at; step < steps && i < at + every; i++) time += Fine / speed[i];
+            yaw[step] = speed[at] * BendAt(at * Fine);
         }
-        return new TargetLap(Length, seconds, throttles, brakes, gears) { Speed = speeds, Source = TargetSource.LapFile, Driver = "Test Driver" };
+        // return new TargetLap(Length, seconds, throttles, brakes, gears) { Speed = speeds, Source = TargetSource.LapFile, Driver = "Test Driver" };  // 261226-134130 CLA
+        return new TargetLap(Length, seconds, throttles, brakes, gears) { Speed = speeds, Yaw = yaw, Source = TargetSource.LapFile, Driver = "Test Driver" };  // 261226-134130 CLA
     }
 
     // ---- what somebody does differently in one corner; numbers from 0 ----

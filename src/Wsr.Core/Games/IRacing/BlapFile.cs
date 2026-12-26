@@ -109,7 +109,8 @@ public static class BlapFile
         (time[0], time[^1]) = (0, head.Time);
         return new TargetLap(length, time, throttle, brake, gear)
         {
-            Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Speed = SpeedOf(length / steps, time, side, heading), Turns = TurnsOf(time, heading),
+            // Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Speed = SpeedOf(length / steps, time, side, heading), Turns = TurnsOf(time, heading),  // 261226-134130 CLA
+            Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Speed = SpeedOf(length / steps, time, side, heading), Yaw = YawOf(time, heading),  // 261226-134130 CLA
         };
     }
 
@@ -144,25 +145,30 @@ public static class BlapFile
     }
 
     /// <summary>How quickly the heading changes. From row to row that jumps up and down: over a fifth of a second and five steps it is the line that the car has driven.</summary>
-    private static sbyte[] TurnsOf(float[] time, float[] heading)
+    // private static sbyte[] TurnsOf(float[] time, float[] heading)  // 261226-134130 CLA
+    private static float[] YawOf(float[] time, float[] heading)  // 261226-134130 CLA
     {
         const float over = 0.2f;
         const int near = 2;
-        var (raw, turns) = (new float[time.Length], new sbyte[time.Length]);
+        // var (raw, turns) = (new float[time.Length], new sbyte[time.Length]);  // 261226-134130 CLA
+        var (raw, yaw) = (new float[time.Length], new float[time.Length]);  // 261226-134130 CLA
         for (var i = 0; i < raw.Length; i++)
         {
             var (from, to) = (i, i);
             while (time[to] - time[from] < over && to - from < raw.Length - 1) (from, to) = (Math.Max(0, from - 1), Math.Min(raw.Length - 1, to + 1));
             raw[i] = MathF.IEEERemainder(heading[to] - heading[from], MathF.Tau) / Math.Max(over / 2, time[to] - time[from]);
         }
-        for (var i = 0; i < turns.Length; i++)
+        // for (var i = 0; i < turns.Length; i++)  // 261226-134130 CLA
+        for (var i = 0; i < yaw.Length; i++)  // 261226-134130 CLA
         {
             var (from, to) = (Math.Max(0, i - near), Math.Min(raw.Length - 1, i + near));
             var sum = 0f;
             for (var at = from; at <= to; at++) sum += raw[at];
-            turns[i] = TargetLap.TurnOf(sum / (to - from + 1));
+            // turns[i] = TargetLap.TurnOf(sum / (to - from + 1));  // 261226-134130 CLA
+            yaw[i] = sum / (to - from + 1);  // 261226-134130 CLA
         }
-        return turns;
+        // return turns;  // 261226-134130 CLA
+        return yaw;  // 261226-134130 CLA
     }
 
     private static float Number(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadSingleLittleEndian(bytes[at..]);

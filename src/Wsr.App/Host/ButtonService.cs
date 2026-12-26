@@ -135,6 +135,7 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
         var problems = new List<string>();
         if (_loop is { Failed: true }) problems.Add("The buttons stopped after repeated errors. Switch them off and on again.");
         if (_said.Length > 0) problems.Add(_said);
+        if (ButtonCheck.Waiting(_settings) is > 0 and var waiting) problems.Add($"{(waiting == 1 ? "One button that starts a program" : $"{waiting} buttons that start a program")} came with your backup and {(waiting == 1 ? "waits" : "wait")} for your yes. Open {(waiting == 1 ? "it" : "them")} in the list below.");
         if (state.Barrier != KeyBarrier.None && _settings.On) problems.Add(ButtonWords.KeysDoNotArrive(state.Now.Situation.Game.Name() is { Length: > 0 } game ? game : state.Program, state.Barrier == KeyBarrier.Protected));
         if (state.HooksRefused) problems.Add("Windows does not let this app listen to keyboard and mouse. Buttons of controllers still work. Restart the PC; if it stays like this, another program forbids it.");
         foreach (var name in state.Refused) problems.Add($"Windows does not let this app listen to {name}. Another program may keep it for itself: close that program, then plug {name} in again.");

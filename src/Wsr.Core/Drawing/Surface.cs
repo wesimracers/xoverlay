@@ -218,10 +218,11 @@ public sealed unsafe class Surface : IDisposable
     }
 
     /// <summary>
-    /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
+    /// A curve with one value per pixel column, 0 at the bottom and 65535 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
     /// With a thickness of 0 everything below it is filled. No pixel is blended twice.
     /// </summary>
-    public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
+    // public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
+    public void Trace(Box box, ReadOnlySpan<ushort> values, float thickness, Rgba color)  // 261226-134130 CLA
     {
         var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);
         var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));
@@ -235,7 +236,8 @@ public sealed unsafe class Surface : IDisposable
         var needed = until - from + (2 * beside);
         if (_heights.Length < needed) _heights = new float[needed];
         var heights = _heights.AsSpan(0, needed);
-        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);
+        // for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);  // 261226-134130 CLA
+        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / ushort.MaxValue);  // 261226-134130 CLA
 
         // Between two columns the pen reaches from here to there, and within one both edges are straight lines.
         var (top, bottom) = Between(heights, beside, half, reach);

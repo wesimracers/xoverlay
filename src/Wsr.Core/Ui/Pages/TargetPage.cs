@@ -195,19 +195,27 @@ public sealed partial class TargetPage : Page
 
     private static void DrawGraphSwitch(Ui ui, IAppModel app)
     {
-        var overlay = app.Overlays.First(one => one.Spec.Id == "inputs");
-        var usual = overlay.Spec.Options.OfType<NumberOption>().First(option => option.Id == InputsOverlay.Ahead);
+        // var overlay = app.Overlays.First(one => one.Spec.Id == "inputs");  // 261226-134130 CLA
+        var overlay = app.Overlays.First(one => one.Spec.Id == InputsOverlay.Id);  // 261226-134130 CLA
+        // var usual = overlay.Spec.Options.OfType<NumberOption>().First(option => option.Id == InputsOverlay.Ahead);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         var now = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim);
-        var isAhead = !now.Options.TryGetValue(usual.Id, out var written) || !float.TryParse(written, out var seconds) || seconds > 0;
-        var on = now.On && isAhead;
-        if (!ui.Toggle("In the overlay Inputs", ref on, "Under your own pedals what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;
+        // var isAhead = !now.Options.TryGetValue(usual.Id, out var written) || !float.TryParse(written, out var seconds) || seconds > 0;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // var on = now.On && isAhead;  // 261226-134130 CLA
+        var on = now.On && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;  // 261226-134130 CLA
+        // if (!ui.Toggle("In the overlay Inputs", ref on, "Under your own pedals what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;  // 261226-134130 CLA
+        if (!ui.Toggle("In the overlay Inputs", ref on, "Beside your own lines what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;  // 261226-134130 CLA
         var options = app.Settings.EditOverlay(overlay.Spec).Options;
         if (on)
         {
-            options.Remove(usual.Id);
+            // options.Remove(usual.Id);  // 261226-134130 CLA
+            options.Remove(InputsOverlay.Compare);  // 261226-134130 CLA
             app.Settings.Switch(overlay.Spec, true);
         }
-        else options[usual.Id] = "0";
+        // else options[usual.Id] = "0";  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        else options[InputsOverlay.Compare] = InputsOverlay.Nothing;
         app.Save();
     }
 

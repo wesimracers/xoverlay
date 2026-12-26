@@ -6,6 +6,7 @@ The app shows these lines to everybody before an update. One line for each thing
 - New: a backup of your games, your wheel, your tools and this app, once a day when the PC shuts down. Into a folder, also that of Google Drive, OneDrive or Dropbox, or directly into your Google Drive. On a new PC it brings everything back. Keys and sign-ins go along too, locked with a code that only you have. You add and take off what you want.
 - New: a page for your scripts and for links between folders: on a button, when Windows or a game starts, when a game ends, or once a day.
 - New: a clip of the last seconds. Something happens, you press a button or say "save the clip", and the film is on your disk. No other program is needed. After an incident it can save itself.
+- Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. You choose the lines and how thick they are, and compare with your best lap, a lap file or both.
 - The app starts with Windows when it is installed. General switches that off.
 - In a replay during a session only those overlays stay that you want in the garage.
 - Fixed: in a lone qualifying of iRacing, Relative, map and warnings showed cars that are not on your road.
