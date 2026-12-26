@@ -28,10 +28,10 @@ es    any  Cambio de plan. Box en esta vuelta.
 [box.changed] 0
 ? stop.call=stay_out stop.pit_lane=closed
 en     any Stay out, the pits are closed.
-pt-BR  any Fica na pista, o box está fechado.
+pt-BR  any Fica na pista, os boxes estão fechados.
 pt-PT  any Fica em pista, as boxes estão fechadas.
 es-ES  any Quédate en pista, los boxes están cerrados.
-es-419 any Quédate en pista, los pits están cerrados.
+es-419 any Quédate en pista, los boxes están cerrados.
 ? stop.call=stay_out
 en    any  Change of plan. Stay out.
 pt-BR any  Mudou o plano. Fica na pista.
@@ -78,7 +78,7 @@ pt-PT calm  Novo plano. Sem mais paragens. | Novo plano. Vamos até ao fim sem p
 pt-PT warm  Novo plano. Sem mais paragens. | Novo plano, sem mais paragens. É só fazeres a tua corrida.
 pt-PT tough Novo plano. Sem mais paragens. | Novo plano. Sem mais paragens. Traz o carro para casa.
 es    calm  Plan nuevo. Sin más paradas. | Plan nuevo. Vamos hasta el final sin parar.
-es    warm  Plan nuevo. Sin más paradas. | Plan nuevo, sin más paradas. Solo haz tu carrera.
+es    warm  Plan nuevo. Sin más paradas. | Plan nuevo, sin más paradas. Tú haz tu carrera.
 es-ES tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el coche a casa.
 es-419 tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el auto a casa.
 
@@ -256,14 +256,14 @@ en    warm  That's the flag, {me.place}. Great work. | That's the flag, we finis
 en    tough That's the flag. {me.place}. Good job. | That's the flag. We finish {me.place}. Good job, now bring it back.
 pt-BR calm  Bandeirada. {me.place}. | Bandeirada. Terminamos em {me.place}.
 pt-BR warm  Bandeirada, {me.place}. Mandou bem. | Bandeirada, terminamos em {me.place}. Mandou muito bem, curte essa volta.
-pt-BR tough Bandeirada. {me.place}. Bom trabalho. | Bandeirada. Terminamos em {me.place}. Bom trabalho, agora traz o carro.
+pt-BR tough Bandeirada. {me.place}. Bom trabalho. | Bandeirada. Terminamos em {me.place}. Bom trabalho, agora traz o carro de volta.
 pt-PT calm  Bandeira de xadrez. {me.place}. | Bandeira de xadrez. Acabámos em {me.place}.
 pt-PT warm  Bandeira de xadrez, {me.place}. Muito bem. | Bandeira de xadrez, acabámos em {me.place}. Grande trabalho, aproveita esta volta.
-pt-PT tough Bandeira de xadrez. {me.place}. Bom trabalho. | Bandeira de xadrez. Acabámos em {me.place}. Bom trabalho, agora traz o carro.
+pt-PT tough Bandeira de xadrez. {me.place}. Bom trabalho. | Bandeira de xadrez. Acabámos em {me.place}. Bom trabalho, agora traz o carro de volta.
 es    calm  Bandera a cuadros. {me.place}. | Bandera a cuadros. Terminamos {me.place}.
 es    warm  Bandera a cuadros, {me.place}. Gran trabajo. | Bandera a cuadros, terminamos {me.place}. Gran trabajo, disfruta esta vuelta.
-es-ES tough Bandera a cuadros. {me.place}. Bien hecho. | Bandera a cuadros. Terminamos {me.place}. Bien hecho, ahora trae el coche.
-es-419 tough Bandera a cuadros. {me.place}. Bien hecho. | Bandera a cuadros. Terminamos {me.place}. Bien hecho, ahora trae el auto.
+es-ES tough Bandera a cuadros. {me.place}. Bien hecho. | Bandera a cuadros. Terminamos {me.place}. Bien hecho, ahora trae el coche de vuelta.
+es-419 tough Bandera a cuadros. {me.place}. Bien hecho. | Bandera a cuadros. Terminamos {me.place}. Bien hecho, ahora trae el auto de vuelta.
 
 [penalty.given] 2
 ? penalty.kind penalty.reason
@@ -327,7 +327,7 @@ pt-BR tough O da frente parou. Aproveita. | O da frente parou, depois de {ahead.
 pt-PT calm  O da frente entrou nas boxes. | O da frente entrou nas boxes, depois de {ahead.stint_laps}.
 pt-PT warm  O da frente parou. Continua assim. | O da frente parou, depois de {ahead.stint_laps}. Continua assim, boas voltas agora.
 pt-PT tough O da frente parou. Aproveita. | O da frente parou, depois de {ahead.stint_laps}. Aproveita.
-es-ES calm  El de delante ha entrado a boxes. | El de delante ha entrado a boxes, después de {ahead.stint_laps}.
+es-ES calm  El de delante ha entrado en boxes. | El de delante ha entrado en boxes, después de {ahead.stint_laps}.
 es-ES warm  El de delante ha parado. Sigue así. | El de delante ha parado, después de {ahead.stint_laps}. Sigue así, buenas vueltas ahora.
 es-ES tough El de delante ha parado. Aprovecha. | El de delante ha parado, después de {ahead.stint_laps}. Aprovecha.
 es-419 calm  El de adelante entró a boxes. | El de adelante entró a boxes, después de {ahead.stint_laps}.
@@ -343,7 +343,7 @@ pt-BR tough O de trás parou. Mantém o ritmo. | O de trás parou, depois de {be
 pt-PT calm  O de trás entrou nas boxes. | O de trás entrou nas boxes, depois de {behind.stint_laps}.
 pt-PT warm  O de trás parou. Respira um pouco. | O de trás parou, depois de {behind.stint_laps}. Respira um pouco e mantém o ritmo.
 pt-PT tough O de trás parou. Mantém o ritmo. | O de trás parou, depois de {behind.stint_laps}. Mantém o ritmo.
-es-ES calm  El de detrás ha entrado a boxes. | El de detrás ha entrado a boxes, después de {behind.stint_laps}.
+es-ES calm  El de detrás ha entrado en boxes. | El de detrás ha entrado en boxes, después de {behind.stint_laps}.
 es-ES warm  El de detrás ha parado. Respira un poco. | El de detrás ha parado, después de {behind.stint_laps}. Respira un poco y sigue a tu ritmo.
 es-ES tough El de detrás ha parado. Mantén el ritmo. | El de detrás ha parado, después de {behind.stint_laps}. Mantén el ritmo.
 es-419 calm  El de atrás entró a boxes. | El de atrás entró a boxes, después de {behind.stint_laps}.
@@ -359,7 +359,7 @@ pt-BR tough O líder parou. Aproveita.
 pt-PT calm  O líder entrou nas boxes.
 pt-PT warm  O líder parou. Continua assim.
 pt-PT tough O líder parou. Aproveita.
-es-ES calm  El líder ha entrado a boxes.
+es-ES calm  El líder ha entrado en boxes.
 es-ES warm  El líder ha parado. Sigue así.
 es-ES tough El líder ha parado. Aprovecha.
 es-419 calm  El líder entró a boxes.
@@ -388,10 +388,10 @@ en    calm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out,
 en    warm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out, {ahead.gap_s} ahead of you. Have a look.
 en    tough Car ahead is back out, {ahead.gap_s}. Go get him.
 pt-BR calm  O da frente voltou dos boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} na sua frente.
-pt-BR warm  O da frente voltou dos boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} na sua frente. Dá uma olhada.
+pt-BR warm  O da frente voltou dos boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} na sua frente. Tenta a sorte.
 pt-BR tough O da frente voltou dos boxes, {ahead.gap_s}. Vai buscar.
 pt-PT calm  O da frente voltou das boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} à tua frente.
-pt-PT warm  O da frente voltou das boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} à tua frente. Vai ver.
+pt-PT warm  O da frente voltou das boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} à tua frente. Tenta a tua sorte.
 pt-PT tough O da frente voltou das boxes, {ahead.gap_s}. Vai buscá-lo.
 es-ES calm  El de delante ha salido de boxes, {ahead.gap_s}. | El que ha parado sale {ahead.gap_s} delante de ti.
 es-ES warm  El de delante ha salido de boxes, {ahead.gap_s}. | El que ha parado sale {ahead.gap_s} delante de ti. Inténtalo.
@@ -458,7 +458,7 @@ en    tough {ahead.catch_from_laps} to {ahead.catch_to_laps}, then you catch him
 pt-BR calm  Você alcança ele em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Nesse ritmo você alcança o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}.
 pt-BR warm  Você chega nele em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Segue assim e você chega no da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}.
 pt-BR tough Em {ahead.catch_from_laps} a {ahead.catch_to_laps} você pega ele. | Em {ahead.catch_from_laps} a {ahead.catch_to_laps} você pega o da frente. Que seja antes.
-pt-PT calm  Apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Neste ritmo apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}.
+pt-PT calm  Apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | A este ritmo apanhas o da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}.
 pt-PT warm  Chegas a ele em {ahead.catch_from_laps} a {ahead.catch_to_laps}. | Continua assim e chegas ao da frente em {ahead.catch_from_laps} a {ahead.catch_to_laps}.
 pt-PT tough Em {ahead.catch_from_laps} a {ahead.catch_to_laps} apanha-lo. | Em {ahead.catch_from_laps} a {ahead.catch_to_laps} apanhas o da frente. Que seja antes.
 es-ES calm  Lo alcanzas en {ahead.catch_from_laps} a {ahead.catch_to_laps}. | A este ritmo alcanzas al de delante en {ahead.catch_from_laps} a {ahead.catch_to_laps}.
@@ -474,14 +474,14 @@ en    tough {behind.catch_from_laps} to {behind.catch_to_laps}, then he catches 
 pt-BR calm  Ele te alcança em {behind.catch_from_laps} a {behind.catch_to_laps}. | Nesse ritmo o de trás te alcança em {behind.catch_from_laps} a {behind.catch_to_laps}.
 pt-BR warm  Ele chega em {behind.catch_from_laps} a {behind.catch_to_laps}. Calma. | O de trás chega em {behind.catch_from_laps} a {behind.catch_to_laps}. Dá tempo de se preparar.
 pt-BR tough Em {behind.catch_from_laps} a {behind.catch_to_laps} ele te alcança. | Em {behind.catch_from_laps} a {behind.catch_to_laps} o de trás te alcança. Dificulta a vida dele.
-pt-PT calm  Ele apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}. | Neste ritmo o de trás apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}.
+pt-PT calm  Ele apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}. | A este ritmo o de trás apanha-te em {behind.catch_from_laps} a {behind.catch_to_laps}.
 pt-PT warm  Ele chega em {behind.catch_from_laps} a {behind.catch_to_laps}. Calma. | O de trás chega em {behind.catch_from_laps} a {behind.catch_to_laps}. Há tempo para te preparares.
 pt-PT tough Em {behind.catch_from_laps} a {behind.catch_to_laps} ele apanha-te. | Em {behind.catch_from_laps} a {behind.catch_to_laps} o de trás apanha-te. Dificulta-lhe a vida.
 es-ES calm  Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. | A este ritmo el de detrás te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}.
-es-ES warm  Te pilla en {behind.catch_from_laps} a {behind.catch_to_laps}. Con calma. | El de detrás llega en {behind.catch_from_laps} a {behind.catch_to_laps}. Hay tiempo para prepararse.
+es-ES warm  Te pilla en {behind.catch_from_laps} a {behind.catch_to_laps}. Con calma. | El de detrás llega en {behind.catch_from_laps} a {behind.catch_to_laps}. Tienes tiempo de prepararte.
 es-ES tough En {behind.catch_from_laps} a {behind.catch_to_laps} te alcanza. | En {behind.catch_from_laps} a {behind.catch_to_laps} te alcanza el de detrás. Pónselo difícil.
 es-419 calm  Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. | A este ritmo el de atrás te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}.
-es-419 warm  Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. Con calma. | El de atrás llega en {behind.catch_from_laps} a {behind.catch_to_laps}. Hay tiempo para prepararse.
+es-419 warm  Te alcanza en {behind.catch_from_laps} a {behind.catch_to_laps}. Con calma. | El de atrás llega en {behind.catch_from_laps} a {behind.catch_to_laps}. Tienes tiempo de prepararte.
 es-419 tough En {behind.catch_from_laps} a {behind.catch_to_laps} te alcanza. | En {behind.catch_from_laps} a {behind.catch_to_laps} te alcanza el de atrás. Pónsela difícil.
 
 [pace.down] 3 me.pace_trend=slower
@@ -507,10 +507,10 @@ en    warm  You've found {me.pace_change_s_per_lap}. Lovely. | You've found {me.
 en    tough Pace is up {me.pace_change_s_per_lap}. Hold it. | Pace is up {me.pace_change_s_per_lap}. Good. Now hold it.
 pt-BR calm  Seu ritmo melhorou {me.pace_change_s_per_lap}. | Seu ritmo melhorou {me.pace_change_s_per_lap}. O que você mudou, mantém.
 pt-BR warm  Você achou {me.pace_change_s_per_lap}. Boa. | Você achou {me.pace_change_s_per_lap}. Boa, continua fazendo isso.
-pt-BR tough Ritmo melhorou {me.pace_change_s_per_lap}. Mantém. | O ritmo melhorou {me.pace_change_s_per_lap}. Bom. Agora mantém.
+pt-BR tough Ritmo melhorou {me.pace_change_s_per_lap}. Mantém. | O ritmo melhorou {me.pace_change_s_per_lap}. Boa. Agora mantém.
 pt-PT calm  O teu ritmo melhorou {me.pace_change_s_per_lap}. | O teu ritmo melhorou {me.pace_change_s_per_lap}. O que mudaste, mantém.
 pt-PT warm  Encontraste {me.pace_change_s_per_lap}. Boa. | Encontraste {me.pace_change_s_per_lap}. Boa, continua a fazer isso.
-pt-PT tough Ritmo melhorou {me.pace_change_s_per_lap}. Mantém. | O ritmo melhorou {me.pace_change_s_per_lap}. Bom. Agora mantém.
+pt-PT tough Ritmo melhorou {me.pace_change_s_per_lap}. Mantém. | O ritmo melhorou {me.pace_change_s_per_lap}. Boa. Agora mantém.
 es-ES calm  Tu ritmo ha mejorado {me.pace_change_s_per_lap}. | Tu ritmo ha mejorado {me.pace_change_s_per_lap}. Lo que has cambiado, mantenlo.
 es-ES warm  Has encontrado {me.pace_change_s_per_lap}. Muy bien. | Has encontrado {me.pace_change_s_per_lap}. Muy bien, sigue haciendo eso.
 es-ES tough Ganas {me.pace_change_s_per_lap} de ritmo. Mantenlo. | El ritmo ha mejorado {me.pace_change_s_per_lap}. Bien. Ahora mantenlo.
@@ -538,7 +538,7 @@ en    warm  {fuel.short_laps} short on fuel. We'll fix it. | {fuel.short_laps} s
 en    tough {fuel.short_laps} short on fuel. Lift early. | {fuel.short_laps} short on fuel. Lift early until I tell you to stop.
 pt-BR calm  O combustível não dá, [falta/faltam] {fuel.short_laps}. | O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé antes das freadas fortes.
 pt-BR warm  O combustível não dá, [falta/faltam] {fuel.short_laps}. A gente resolve. | O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé um pouco antes e a gente resolve.
-pt-BR tough O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé antes. | O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé antes até eu falar.
+pt-BR tough O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé antes. | O combustível não dá, [falta/faltam] {fuel.short_laps}. Tira o pé antes até eu avisar.
 pt-PT calm  O combustível não chega, [falta/faltam] {fuel.short_laps}. | O combustível não chega, [falta/faltam] {fuel.short_laps}. Levanta o pé antes das travagens fortes.
 pt-PT warm  O combustível não chega, [falta/faltam] {fuel.short_laps}. Resolvemos isso. | O combustível não chega, [falta/faltam] {fuel.short_laps}. Levanta o pé um pouco antes e resolvemos isso.
 pt-PT tough O combustível não chega, [falta/faltam] {fuel.short_laps}. Levanta o pé antes. | O combustível não chega, [falta/faltam] {fuel.short_laps}. Levanta o pé antes até eu dizer.
@@ -554,9 +554,9 @@ en    tough Fuel is tight. Save a little, every lap. | Fuel is tight. At {fuel.t
 pt-BR calm  O combustível está no limite. Economiza um pouco. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada.
 pt-BR warm  O combustível está no limite. Economiza um pouco, sem estresse. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada. Você consegue.
 pt-BR tough O combustível está no limite. Economiza em toda volta. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada. Em toda volta.
-pt-PT calm  O combustível está à justa. Poupa um pouco. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada.
-pt-PT warm  O combustível está à justa. Poupa um pouco, sem stress. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada. Tu consegues.
-pt-PT tough O combustível está à justa. Poupa em todas as voltas. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada. Em todas as voltas.
+pt-PT calm  O combustível está à justa. Poupa um pouco. | O combustível está à justa. Com {fuel.target_l_per_lap} chega até ao fim.
+pt-PT warm  O combustível está à justa. Poupa um pouco, sem stress. | O combustível está à justa. Com {fuel.target_l_per_lap} chega até ao fim. Tu consegues.
+pt-PT tough O combustível está à justa. Poupa em todas as voltas. | O combustível está à justa. Com {fuel.target_l_per_lap} chega até ao fim. Em todas as voltas.
 es    calm  El combustible va justo. Ahorra un poco. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera.
 es    warm  El combustible va justo. Ahorra un poco, sin agobios. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera. Tú puedes.
 es    tough El combustible va justo. Ahorra en cada vuelta. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera. En cada vuelta.
@@ -581,7 +581,7 @@ en    warm  {fuel.left_laps} of fuel left. I've got it. | {fuel.left_laps} of fu
 en    tough {fuel.left_laps} of fuel left. Be ready. | {fuel.left_laps} of fuel left. Be ready for the stop.
 pt-BR calm  Combustível para {fuel.left_laps}. | Combustível para {fuel.left_laps}. A parada está perto.
 pt-BR warm  Combustível para {fuel.left_laps}. Estou de olho. | Combustível para {fuel.left_laps}. Estou de olho e te aviso da parada.
-pt-BR tough Combustível para {fuel.left_laps}. Se prepara. | Combustível para {fuel.left_laps}. Se prepara para a parada.
+pt-BR tough Combustível para {fuel.left_laps}. Se prepara. | Combustível para {fuel.left_laps}. Se prepara pra parada.
 pt-PT calm  Combustível para {fuel.left_laps}. | Combustível para {fuel.left_laps}. A paragem está perto.
 pt-PT warm  Combustível para {fuel.left_laps}. Estou de olho. | Combustível para {fuel.left_laps}. Estou de olho e aviso-te da paragem.
 pt-PT tough Combustível para {fuel.left_laps}. Prepara-te. | Combustível para {fuel.left_laps}. Prepara-te para a paragem.
@@ -637,7 +637,7 @@ en    warm  {energy.left_laps} of energy left. I've got it. | {energy.left_laps}
 en    tough {energy.left_laps} of energy left. Be ready. | {energy.left_laps} of energy left. Be ready for the stop.
 pt-BR calm  Energia para {energy.left_laps}. | Energia para {energy.left_laps}. A parada está perto.
 pt-BR warm  Energia para {energy.left_laps}. Estou de olho. | Energia para {energy.left_laps}. Estou de olho e te aviso da parada.
-pt-BR tough Energia para {energy.left_laps}. Se prepara. | Energia para {energy.left_laps}. Se prepara para a parada.
+pt-BR tough Energia para {energy.left_laps}. Se prepara. | Energia para {energy.left_laps}. Se prepara pra parada.
 pt-PT calm  Energia para {energy.left_laps}. | Energia para {energy.left_laps}. A paragem está perto.
 pt-PT warm  Energia para {energy.left_laps}. Estou de olho. | Energia para {energy.left_laps}. Estou de olho e aviso-te da paragem.
 pt-PT tough Energia para {energy.left_laps}. Prepara-te. | Energia para {energy.left_laps}. Prepara-te para a paragem.
@@ -654,7 +654,7 @@ en    warm  I think these tyres have {tyres.good_for_laps} left. | I think these
 en    tough Tyres have {tyres.good_for_laps} left, I think. Be gentle. | I think these tyres have {tyres.good_for_laps} left. Go easy on the {tyres.worst}.
 pt-BR calm  Acho que os pneus aguentam {tyres.good_for_laps}. | Acho que os pneus aguentam {tyres.good_for_laps}. O pior é o {tyres.worst}.
 pt-BR warm  Acho que esses pneus duram {tyres.good_for_laps}. | Acho que esses pneus duram {tyres.good_for_laps}. Cuida do {tyres.worst}.
-pt-BR tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
+pt-BR tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa eles. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
 pt-PT calm  Acho que os pneus aguentam {tyres.good_for_laps}. | Acho que os pneus aguentam {tyres.good_for_laps}. O pior é o {tyres.worst}.
 pt-PT warm  Acho que estes pneus duram {tyres.good_for_laps}. | Acho que estes pneus duram {tyres.good_for_laps}. Poupa o {tyres.worst}.
 pt-PT tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
@@ -872,13 +872,13 @@ pt-BR calm  {me.place}. Ganhou {event.gained}. | Agora você é {me.place}, ganh
 pt-BR calm  Subiu pra {me.place}. | Subiu pra {me.place}, mais {event.gained}.
 pt-BR warm  {me.place}. Estamos subindo. | Agora você é {me.place}, ganhou {event.gained}. Estamos subindo, bom trabalho.
 pt-BR warm  {me.place} agora. Mandou bem. | Ganhou {event.gained}, agora é {me.place}. Mandou muito bem.
-pt-BR tough {me.place}. Bom. O próximo. | {me.place}, ganhou {event.gained}. Bom. Agora o próximo.
+pt-BR tough {me.place}. Boa. O próximo. | {me.place}, ganhou {event.gained}. Boa. Agora o próximo.
 pt-BR tough {me.place} agora. Segue. | {me.place} agora, ganhou {event.gained}. Não para por aí.
 pt-PT calm  {me.place}. Ganhaste {event.gained}. | Agora és {me.place}, ganhaste {event.gained}.
 pt-PT calm  Subiste para {me.place}. | Subiste para {me.place}, mais {event.gained}.
 pt-PT warm  {me.place}. Estamos a subir. | Agora és {me.place}, ganhaste {event.gained}. Estamos a subir, bom trabalho.
 pt-PT warm  {me.place} agora. Muito bem. | Ganhaste {event.gained}, agora és {me.place}. Muito bem feito.
-pt-PT tough {me.place}. Bom. O próximo. | {me.place}, ganhaste {event.gained}. Bom. Agora o próximo.
+pt-PT tough {me.place}. Boa. O próximo. | {me.place}, ganhaste {event.gained}. Boa. Agora o próximo.
 pt-PT tough {me.place} agora. Continua. | {me.place} agora, ganhaste {event.gained}. Não fiques por aqui.
 es    calm  {me.place}. Ganas {event.gained}. | Ahora vas {me.place}, ganas {event.gained}.
 es    calm  Subes a {me.place}. | Subes a {me.place}, {event.gained} más.
@@ -942,15 +942,15 @@ es    any  {me.place}, {me.best_lap_time}. | {me.place}. Tu mejor vuelta es {me.
 en    calm  Track limits, {limits.track_limit_left_points} left. | Track limits at {limits.track_limit_points}. {limits.track_limit_left_points} left before the penalty.
 en    warm  {limits.track_limit_left_points} left on track limits. Easy. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Leave yourself some margin.
 en    tough {limits.track_limit_left_points} left on track limits. Clean it up. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Clean it up.
-pt-BR calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a punição.
-pt-BR warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Deixa uma margem.
-pt-BR tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Pilota limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Pilota limpo.
-pt-PT calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a penalização.
-pt-PT warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Deixa uma margem.
-pt-PT tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Conduz limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Conduz limpo.
-es    calm  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. | Límites de pista en {limits.track_limit_points}. [Queda/Quedan] {limits.track_limit_left_points} para la sanción.
-es    warm  [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Con calma. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Deja algo de margen.
-es    tough [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Corre limpio. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Corre limpio.
+pt-BR calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista: {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a punição.
+pt-BR warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Deixa uma margem.
+pt-BR tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Pilota limpo. | Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Pilota limpo.
+pt-PT calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista: {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a penalização.
+pt-PT warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Deixa uma margem.
+pt-PT tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Conduz limpo. | Limites de pista: {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Conduz limpo.
+es    calm  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. | Límites de pista: {limits.track_limit_points}. [Queda/Quedan] {limits.track_limit_left_points} para la sanción.
+es    warm  [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Con calma. | Límites de pista: {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Deja algo de margen.
+es    tough [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Corre limpio. | Límites de pista: {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Corre limpio.
 en    calm  You have {limits.track_limit_left_points} left on track limits. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty.
 en    warm  {limits.track_limit_left_points} left on track limits. No rush. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No rush.
 en    tough {limits.track_limit_left_points} left on track limits. No mistakes. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No mistakes.
@@ -968,14 +968,14 @@ en    calm  Incidents at {limits.points}, {limits.left_points} left. | Incidents
 en    warm  {limits.left_points} left before the penalty. Easy. | Incidents at {limits.points}, {limits.left_points} left before the penalty. Take it easy for a bit.
 en    tough {limits.left_points} left before the penalty. Clean it up. | Incidents at {limits.points}, {limits.left_points} left before the penalty. Clean it up.
 pt-BR calm  {limits.points} de incidente, [falta/faltam] {limits.left_points}. | [É/São] {limits.points} de incidente. [Falta/Faltam] {limits.left_points} para a punição.
-pt-BR warm  [Falta/Faltam] {limits.left_points} para a punição. Com calma. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a punição. Vai com calma um pouco.
+pt-BR warm  [Falta/Faltam] {limits.left_points} para a punição. Com calma. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a punição. Vai com calma por enquanto.
 pt-BR tough [Falta/Faltam] {limits.left_points} para a punição. Pilota limpo. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a punição. Pilota limpo.
 pt-PT calm  {limits.points} de incidente, [falta/faltam] {limits.left_points}. | [É/São] {limits.points} de incidente. [Falta/Faltam] {limits.left_points} para a penalização.
-pt-PT warm  [Falta/Faltam] {limits.left_points} para a penalização. Com calma. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a penalização. Vai com calma um pouco.
+pt-PT warm  [Falta/Faltam] {limits.left_points} para a penalização. Com calma. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a penalização. Vai com calma por enquanto.
 pt-PT tough [Falta/Faltam] {limits.left_points} para a penalização. Conduz limpo. | {limits.points} de incidente, [falta/faltam] {limits.left_points} para a penalização. Conduz limpo.
-es    calm  {limits.points} de incidentes, [queda/quedan] {limits.left_points}. | Llevas {limits.points} de incidentes. [Queda/Quedan] {limits.left_points} para la sanción.
-es    warm  [Queda/Quedan] {limits.left_points} para la sanción. Con calma. | {limits.points} de incidentes, [queda/quedan] {limits.left_points} para la sanción. Ve con calma un rato.
-es    tough [Queda/Quedan] {limits.left_points} para la sanción. Corre limpio. | {limits.points} de incidentes, [queda/quedan] {limits.left_points} para la sanción. Corre limpio.
+es    calm  {limits.points} de incidente, [queda/quedan] {limits.left_points}. | Llevas {limits.points} de incidente. [Queda/Quedan] {limits.left_points} para la sanción.
+es    warm  [Queda/Quedan] {limits.left_points} para la sanción. Con calma. | {limits.points} de incidente, [queda/quedan] {limits.left_points} para la sanción. Ve con calma un rato.
+es    tough [Queda/Quedan] {limits.left_points} para la sanción. Corre limpio. | {limits.points} de incidente, [queda/quedan] {limits.left_points} para la sanción. Corre limpio.
 en    calm  You have {limits.points}, {limits.left_points} before the penalty.
 en    warm  {limits.left_points} before the penalty. No rush. | You have {limits.points}, {limits.left_points} before the penalty. No rush.
 en    tough {limits.left_points} before the penalty. No mistakes. | You have {limits.points}, {limits.left_points} before the penalty. No mistakes.
@@ -985,7 +985,7 @@ pt-BR tough [Resta/Restam] {limits.left_points} até a punição. Sem erro.
 pt-PT calm  Tens {limits.points} de incidente, [resta/restam] {limits.left_points}.
 pt-PT warm  [Resta/Restam] {limits.left_points} até à penalização. Sem pressa.
 pt-PT tough [Resta/Restam] {limits.left_points} até à penalização. Sem erros.
-es    calm  Tienes {limits.points} de incidentes, te [queda/quedan] {limits.left_points}.
+es    calm  Tienes {limits.points} de incidente, te [queda/quedan] {limits.left_points}.
 es    warm  Te [queda/quedan] {limits.left_points} hasta la sanción. Sin prisa.
 es    tough Te [queda/quedan] {limits.left_points} hasta la sanción. Sin errores.
 ? limits.points
@@ -993,14 +993,14 @@ en    calm  Incidents at {limits.points} now.
 en    warm  Incidents at {limits.points}. Take it easy for a bit.
 en    tough Incidents at {limits.points}. Clean it up.
 pt-BR calm  {limits.points} de incidente agora.
-pt-BR warm  {limits.points} de incidente. Vai com calma um pouco.
+pt-BR warm  {limits.points} de incidente. Vai com calma por enquanto.
 pt-BR tough {limits.points} de incidente. Pilota limpo.
 pt-PT calm  {limits.points} de incidente agora.
-pt-PT warm  {limits.points} de incidente. Vai com calma um pouco.
+pt-PT warm  {limits.points} de incidente. Vai com calma por enquanto.
 pt-PT tough {limits.points} de incidente. Conduz limpo.
-es    calm  {limits.points} de incidentes ahora.
-es    warm  {limits.points} de incidentes. Ve con calma un rato.
-es    tough {limits.points} de incidentes. Corre limpio.
+es    calm  {limits.points} de incidente ahora.
+es    warm  {limits.points} de incidente. Ve con calma un rato.
+es    tough {limits.points} de incidente. Corre limpio.
 
 # ---- Driving, and what is only nice to hear
 
@@ -1243,9 +1243,9 @@ pt-BR tough Perdeu {target_corner.lost_s} {target_corner.where}, contra a sua me
 pt-PT calm  Perdes {target_corner.lost_s} para a tua melhor volta {target_corner.where}.
 pt-PT warm  Há {target_corner.lost_s} para encontrar {target_corner.where}, contra a tua melhor volta.
 pt-PT tough {target_corner.where} perdes {target_corner.lost_s} para a tua melhor volta.
-es    calm  Pierdes {target_corner.lost_s} con tu mejor vuelta {target_corner.where}.
+es    calm  Pierdes {target_corner.lost_s} frente a tu mejor vuelta {target_corner.where}.
 es    warm  Hay {target_corner.lost_s} por encontrar {target_corner.where}, contra tu mejor vuelta.
-es    tough {target_corner.where} pierdes {target_corner.lost_s} con tu mejor vuelta.
+es    tough {target_corner.where} pierdes {target_corner.lost_s} frente a tu mejor vuelta.
 ? target_corner.lost_s target_corner.where
 en    calm  You lose {target_corner.lost_s} to the target {target_corner.where}.
 en    warm  There's {target_corner.lost_s} to find {target_corner.where}, against the target.
@@ -1256,9 +1256,9 @@ pt-BR tough Perdeu {target_corner.lost_s} {target_corner.where}, contra a refer�
 pt-PT calm  Perdes {target_corner.lost_s} para a referência {target_corner.where}.
 pt-PT warm  Há {target_corner.lost_s} para encontrar {target_corner.where}, contra a referência.
 pt-PT tough {target_corner.where} perdes {target_corner.lost_s} para a referência.
-es    calm  Pierdes {target_corner.lost_s} con la referencia {target_corner.where}.
+es    calm  Pierdes {target_corner.lost_s} frente a la referencia {target_corner.where}.
 es    warm  Hay {target_corner.lost_s} por encontrar {target_corner.where}, contra la referencia.
-es    tough {target_corner.where} pierdes {target_corner.lost_s} con la referencia.
+es    tough {target_corner.where} pierdes {target_corner.lost_s} frente a la referencia.
 
 [hotspot] 4
 ? spot.where spot.times
@@ -1309,10 +1309,10 @@ en    warm  {me.clean_laps}, all clean. Beautiful. | {me.clean_laps} in a row, a
 en    tough {me.clean_laps}, all clean. Good. Again.
 pt-BR calm  {me.clean_laps} limpas seguidas. | {me.clean_laps} limpas seguidas. Continua assim.
 pt-BR warm  {me.clean_laps} limpas seguidas. Show. | {me.clean_laps} limpas seguidas. Está bonito de ver, continua assim.
-pt-BR tough {me.clean_laps} limpas. Bom. De novo.
+pt-BR tough {me.clean_laps} limpas. Boa. De novo.
 pt-PT calm  {me.clean_laps} limpas seguidas. | {me.clean_laps} limpas seguidas. Continua assim.
 pt-PT warm  {me.clean_laps} limpas seguidas. Excelente. | {me.clean_laps} limpas seguidas. É bonito de ver, continua assim.
-pt-PT tough {me.clean_laps} limpas. Bom. Outra vez.
+pt-PT tough {me.clean_laps} limpas. Boa. Outra vez.
 es    calm  {me.clean_laps} limpias seguidas. | {me.clean_laps} limpias seguidas. Sigue así.
 es    warm  {me.clean_laps} limpias seguidas. Excelente. | {me.clean_laps} limpias seguidas. Da gusto verte, sigue así.
 es    tough {me.clean_laps} limpias. Bien. Otra vez.
@@ -1985,12 +1985,12 @@ en    any  {ahead.gap_s} ahead and coming closer. | You're catching him: {ahead.
 en    any  Car ahead {ahead.gap_s}, you're closing. | {ahead.gap_s} ahead and coming down, {ahead.gap_change_s_per_lap}.
 pt-BR any  {ahead.gap_s} pro da frente, chegando. | {ahead.gap_s} pro da frente, você tira {ahead.gap_change_s_per_lap}.
 pt-BR any  Você tá chegando nele, [falta/faltam] {ahead.gap_s}. | O da frente a {ahead.gap_s}. Você tira {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} na frente e caindo. | Você tá chegando nele: {ahead.gap_s} na frente, {ahead.gap_change_s_per_lap}.
-pt-BR any  O da frente a {ahead.gap_s}, você tá chegando. | {ahead.gap_s} na frente e caindo, {ahead.gap_change_s_per_lap}.
+pt-BR any  {ahead.gap_s} até o da frente, e caindo. | Você tá chegando nele: {ahead.gap_s} na frente, {ahead.gap_change_s_per_lap}.
+pt-BR any  O da frente a {ahead.gap_s}, você tá chegando. | {ahead.gap_s} pro da frente e caindo, {ahead.gap_change_s_per_lap}.
 pt-PT any  {ahead.gap_s} para o da frente, a chegar. | {ahead.gap_s} para o da frente, tiras {ahead.gap_change_s_per_lap}.
 pt-PT any  Estás a apanhá-lo, [falta/faltam] {ahead.gap_s}. | O da frente a {ahead.gap_s}. Tiras {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} à frente e a descer. | Estás a apanhá-lo: {ahead.gap_s} à frente, {ahead.gap_change_s_per_lap}.
-pt-PT any  O da frente a {ahead.gap_s}, estás a chegar. | {ahead.gap_s} à frente e a descer, {ahead.gap_change_s_per_lap}.
+pt-PT any  {ahead.gap_s} até ao da frente, e a descer. | Estás a apanhá-lo: {ahead.gap_s} à frente, {ahead.gap_change_s_per_lap}.
+pt-PT any  O da frente a {ahead.gap_s}, estás a chegar. | {ahead.gap_s} para o da frente e a descer, {ahead.gap_change_s_per_lap}.
 es-ES any  {ahead.gap_s} con el de delante, te acercas. | {ahead.gap_s} con el de delante, le quitas {ahead.gap_change_s_per_lap}.
 es-ES any  Lo estás cazando, [falta/faltan] {ahead.gap_s}. | El de delante a {ahead.gap_s}. Le quitas {ahead.gap_change_s_per_lap}.
 es-ES any  {ahead.gap_s} con el de delante y bajando. | Lo estás cazando: {ahead.gap_s} delante, {ahead.gap_change_s_per_lap}.
@@ -2006,11 +2006,11 @@ en    any  {ahead.gap_s} ahead and growing. | {ahead.gap_s} ahead. You lose {ahe
 en    any  Car ahead {ahead.gap_s}, getting away. | Car ahead {ahead.gap_s} and going, {ahead.gap_change_s_per_lap}.
 pt-BR any  {ahead.gap_s} pro da frente, abrindo. | {ahead.gap_s} pro da frente, ele abre {ahead.gap_change_s_per_lap}.
 pt-BR any  O da frente tá indo embora, já [é/são] {ahead.gap_s}. | O da frente a {ahead.gap_s}, abrindo {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} na frente e abrindo. | {ahead.gap_s} na frente. Ele abre {ahead.gap_change_s_per_lap}.
+pt-BR any  {ahead.gap_s} até o da frente, e abrindo. | {ahead.gap_s} até o da frente. Ele abre {ahead.gap_change_s_per_lap}.
 pt-BR any  O da frente a {ahead.gap_s}, indo embora. | O da frente tá indo embora, {ahead.gap_s}. Abre {ahead.gap_change_s_per_lap}.
 pt-PT any  {ahead.gap_s} para o da frente, a abrir. | {ahead.gap_s} para o da frente, ele abre {ahead.gap_change_s_per_lap}.
 pt-PT any  O da frente está a fugir, já [é/são] {ahead.gap_s}. | O da frente a {ahead.gap_s}, a abrir {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} à frente e a abrir. | {ahead.gap_s} à frente. Ele abre {ahead.gap_change_s_per_lap}.
+pt-PT any  {ahead.gap_s} até ao da frente, e a abrir. | {ahead.gap_s} até ao da frente. Ele abre {ahead.gap_change_s_per_lap}.
 pt-PT any  O da frente a {ahead.gap_s}, a fugir. | O da frente está a fugir, {ahead.gap_s}. Abre {ahead.gap_change_s_per_lap}.
 es-ES any  {ahead.gap_s} con el de delante, se aleja. | {ahead.gap_s} con el de delante, se aleja {ahead.gap_change_s_per_lap}.
 es-ES any  El de delante se escapa, ya [es/son] {ahead.gap_s}. | El de delante a {ahead.gap_s}, abriendo {ahead.gap_change_s_per_lap}.
@@ -2032,7 +2032,7 @@ pt-BR any  O da frente a {ahead.gap_s}, sem mudança.
 pt-PT any  O da frente continua a {ahead.gap_s}.
 pt-PT any  {ahead.gap_s} para o da frente, igual.
 pt-PT any  Ainda {ahead.gap_s} para o da frente.
-pt-PT any  O da frente a {ahead.gap_s}, sem mudança.
+pt-PT any  O da frente a {ahead.gap_s}, sem alteração.
 es-ES any  El de delante sigue a {ahead.gap_s}.
 es-ES any  {ahead.gap_s} con el de delante, igual que antes.
 es-ES any  Aún {ahead.gap_s} con el de delante.
@@ -2133,12 +2133,12 @@ en    any  {behind.gap_s} behind and coming closer. | He's coming: {behind.gap_s
 en    any  Car behind is closing, {behind.gap_s} now. | {behind.gap_s} behind and coming down, {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, chegando. | {behind.gap_s} pro de trás, ele tira {behind.gap_change_s_per_lap}.
 pt-BR any  O de trás tá chegando, tá a {behind.gap_s}. | O de trás a {behind.gap_s}, chegando {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} atrás e chegando. | O de trás tá chegando, {behind.gap_s}. Tira {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás a {behind.gap_s}, chegando. | {behind.gap_s} atrás e caindo, {behind.gap_change_s_per_lap}.
+pt-BR any  {behind.gap_s} até o de trás, e ele vem chegando. | O de trás tá chegando, {behind.gap_s}. Tira {behind.gap_change_s_per_lap}.
+pt-BR any  O de trás a {behind.gap_s}, chegando. | {behind.gap_s} pro de trás, diminuindo {behind.gap_change_s_per_lap}.
 pt-PT any  {behind.gap_s} para o de trás, a chegar. | {behind.gap_s} para o de trás, ele tira {behind.gap_change_s_per_lap}.
 pt-PT any  O de trás está a chegar, está a {behind.gap_s}. | O de trás a {behind.gap_s}, a chegar {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} atrás e a chegar. | O de trás está a chegar, {behind.gap_s}. Tira {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás a {behind.gap_s}, a chegar. | {behind.gap_s} atrás e a descer, {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} até ao de trás, e ele está a chegar. | O de trás está a chegar, {behind.gap_s}. Tira {behind.gap_change_s_per_lap}.
+pt-PT any  O de trás a {behind.gap_s}, a chegar. | {behind.gap_s} para o de trás, a diminuir {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, se acerca. | {behind.gap_s} con el de detrás, te quita {behind.gap_change_s_per_lap}.
 es-ES any  Viene el de detrás, está a {behind.gap_s}. | El de detrás a {behind.gap_s}, se acerca {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás y bajando. | Viene el de detrás, {behind.gap_s}. Te quita {behind.gap_change_s_per_lap}.
@@ -2154,11 +2154,11 @@ en    any  {behind.gap_s} behind and growing. | {behind.gap_s} behind. You gain 
 en    any  Car behind {behind.gap_s}, falling away. | Car behind {behind.gap_s} and falling away, {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} pro de trás, você abre {behind.gap_change_s_per_lap}.
 pt-BR any  O de trás tá perdendo terreno, já [é/são] {behind.gap_s}. | O de trás a {behind.gap_s}, perdendo {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} atrás e abrindo. | {behind.gap_s} atrás. Você abre {behind.gap_change_s_per_lap}.
+pt-BR any  {behind.gap_s} até o de trás, você tá abrindo. | {behind.gap_s} até o de trás. Você abre {behind.gap_change_s_per_lap}.
 pt-BR any  O de trás a {behind.gap_s}, ficando pra trás. | O de trás tá perdendo terreno, {behind.gap_s}. Você abre {behind.gap_change_s_per_lap}.
 pt-PT any  {behind.gap_s} para o de trás, a abrir. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
 pt-PT any  O de trás está a perder terreno, já [é/são] {behind.gap_s}. | O de trás a {behind.gap_s}, a perder {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} atrás e a abrir. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} até ao de trás, estás a abrir. | {behind.gap_s} até ao de trás. Abres {behind.gap_change_s_per_lap}.
 pt-PT any  O de trás a {behind.gap_s}, a ficar para trás. | O de trás está a perder terreno, {behind.gap_s}. Abres {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, le abres hueco. | {behind.gap_s} con el de detrás, le sacas {behind.gap_change_s_per_lap}.
 es-ES any  El de detrás se queda, ya [es/son] {behind.gap_s}. | El de detrás a {behind.gap_s}, pierde {behind.gap_change_s_per_lap}.
@@ -2180,7 +2180,7 @@ pt-BR any  O de trás a {behind.gap_s}, sem mudança.
 pt-PT any  O de trás continua a {behind.gap_s}.
 pt-PT any  {behind.gap_s} para o de trás, igual.
 pt-PT any  Ainda {behind.gap_s} para o de trás.
-pt-PT any  O de trás a {behind.gap_s}, sem mudança.
+pt-PT any  O de trás a {behind.gap_s}, sem alteração.
 es-ES any  El de detrás sigue a {behind.gap_s}.
 es-ES any  {behind.gap_s} con el de detrás, igual que antes.
 es-ES any  Aún {behind.gap_s} con el de detrás.
