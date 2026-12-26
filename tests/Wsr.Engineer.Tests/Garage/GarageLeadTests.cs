@@ -930,6 +930,12 @@ public sealed class GarageLeadTests
         // There is no third dial, and he does not say that it is not the car.
         Say(stage, "Worse.", "lead.dials-done");
         Assert.StartsWith("Turn that back to four. That's all the cockpit can do", Text(stage, "lead.dials-done"), StringComparison.Ordinal);
+        // He may have his hands full now: both numbers stay on the card until it is turned.
+        Assert.Equal([new CardStep("Traction control", "5", "4", null)], stage.Desk.Card.Steps);
+        Assert.True(stage.Desk.Card.InCar);
+        dials[InCarControl.TractionControl] = 4;
+        stage.Live(1);
+        Assert.Empty(stage.Desk.Card.Steps);
         from = stage.Line.Heard.Count;
         stage.Live(900);
         stage.ComeIn();
@@ -975,6 +981,35 @@ public sealed class GarageLeadTests
         Assert.Empty(stage.Desk.Card.Steps);
         // When he comes back to it himself, it goes on.
         Say(stage, "The rear is loose on exit.", "lead.why");
+    }
+
+    /// <summary>Two laps later nobody turns it back any more: he drives with it.</summary>
+    [Fact]
+    public void A_dial_that_nobody_turns_back_does_not_stay_on_the_card_for_ever()
+    {
+        var (stage, dials) = AskedWithFixedSetup();
+        Say(stage, "It pushes on entry.", "lead.why");
+        dials[InCarControl.BrakeBias] = 51.5f;
+        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
+        Say(stage, "Worse.", "lead.dials-done");
+        stage.Live(100);
+        Assert.Equal([new CardStep("Brake bias", "51.5", "52.5", null)], stage.Desk.Card.Steps);
+        stage.Live(200);
+        Assert.Empty(stage.Desk.Card.Steps);
+    }
+
+    /// <summary>Not every car shows its dials to other programs. "One step more help" on the card of what has to go back would send him the wrong way.</summary>
+    [Fact]
+    public void Without_a_number_from_the_game_the_card_says_which_way_and_as_it_was()
+    {
+        var (stage, dials) = AskedWithFixedSetup();
+        dials[InCarControl.TractionControl] = float.NaN;
+        stage.Live(1);
+        Say(stage, "The rear is loose on exit.", "lead.why");
+        Assert.Equal([("Traction control", "", "1 step more help")], stage.Desk.Card.Steps.Select(step => (step.Text, step.From, step.To)));
+        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
+        Say(stage, "Worse.", "lead.dials-done");
+        Assert.Equal([new CardStep("Traction control", "", "as it was", null)], stage.Desk.Card.Steps);
     }
 
     [Fact]

@@ -33,6 +33,8 @@ internal sealed partial class SetupTalk
     }
 
     private DialTrial? _dial;
+    /// <summary>The last one was no better and nothing comes after it: until it is turned back it stays on the card, and since when, in laps.</summary>
+    private Tuple<DialTurn, double>? _goesBack;
     /// <summary>In this session, and against which complaint.</summary>
     private readonly HashSet<(Feeling Complaint, string Setting)> _dialsTried = [];
 
@@ -54,11 +56,12 @@ internal sealed partial class SetupTalk
         {
             Say(back is null ? ("feel.cockpit", Sheet().Feel(complaint, _plan.Where)) : ("lead.dials-done", TurnedBack(back)));
             LeaveDials();
+            if (back is not null) _goesBack = new(back, LapsOf(race));
             return;
         }
         var isFurther = _dial is { State: DialState.Liked, Turn.Change.SettingId: var liked } && liked == next.Change.SettingId;
         _dialsTried.Add((complaint, next.Change.SettingId));
-        _dial = new DialTrial(next, back, DialState.Told, LapsOf(race));
+        (_dial, _goesBack) = (new DialTrial(next, back, DialState.Told, LapsOf(race)), null);
         var (what, why) = (("lead.try", Sheet().Dial(next)), ("lead.why", Sheet().Add("run", ToFeel, FactKind.Laps).Block("feel").Word("helps", "against_" + GarageFacts.NameOf(complaint))));
         if (back is not null) Say(("lead.off", TurnedBack(back)), what, why);
         else if (isFurther) Say(("lead.further", Sheet("lead")), what, why);
@@ -69,18 +72,19 @@ internal sealed partial class SetupTalk
 
     private void LeaveDials()
     {
-        _dial = null;
+        (_dial, _goesBack) = (null, null);
         ForgetPlan();
     }
 
     private void FollowDial(RaceState race)
     {
+        if (_goesBack is var (last, since) && (IsBack(last, race.Frame.Player.Controls) || LapsOf(race) - since > Patience)) _goesBack = null;
         if (_dial is not { } dial || Waits is not null || _next.Count > 0) return;
         var (laps, controls) = (LapsOf(race), race.Frame.Player.Controls);
         // From the garage he starts at the beginning of the lap again. And in there nothing runs out.
         if (laps < dial.Since || (double.IsNaN(dial.Since) && !double.IsNaN(laps))) _dial = dial = dial with { Since = laps };
         var gone = laps - dial.Since;
-        if (dial is { IsBackDone: false, Back: { Dial: { } last } back } && MathF.Abs(controls[(int)last] - back.From) < 0.01f) _dial = dial = dial with { IsBackDone = true };
+        if (dial is { IsBackDone: false, Back: { } back } && IsBack(back, controls)) _dial = dial = dial with { IsBackDone = true };
         switch (dial.State)
         {
             case DialState.Told when IsTurned(dial.Turn, controls): _dial = dial with { State = DialState.Turned, Since = laps }; break;
@@ -99,6 +103,8 @@ internal sealed partial class SetupTalk
         }
         if (AsksForDial) _awaits = !race.Frame.Player.Driving || race.Now - Math.Max(_dial!.AskedAt, _saidLast) < InThisRun;
     }
+
+    private static bool IsBack(DialTurn turn, IReadOnlyList<float> controls) => turn.Dial is { } dial && MathF.Abs(controls[(int)dial] - turn.From) < 0.01f;
 
     /// <summary>What the game does not show counts as turned.</summary>
     private static bool IsTurned(DialTurn turn, IReadOnlyList<float> controls) =>
@@ -182,14 +188,20 @@ internal sealed partial class SetupTalk
     private GarageCard CardOf(DialTrial dial)
     {
         List<CardStep> steps = [StepOf(dial.Turn, dial.Turn.From, dial.Turn.To, dial.State > DialState.Told ? true : null)];
-        if (dial.Back is { } back) steps.Add(StepOf(back, back.To, back.From, dial.IsBackDone ? true : null));
+        if (dial.Back is { } back) steps.Add(BackOf(back, dial.IsBackDone ? true : null));
         return new GarageCard(steps, "", "", dial.State switch
         {
             DialState.Asked => Keys((CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse")),
             DialState.Liked => Keys((CommandKind.BetterThanBefore, "One more thing"), (CommandKind.SameAsBefore, "It is fine now"), (CommandKind.WorseThanBefore, "Take it off again")),
             _ => [],
         }) { InCar = true };
-
-        static CardStep StepOf(DialTurn turn, float from, float to, bool? isDone) => float.IsNaN(turn.To) ? new CardStep(turn.Change.Name, "", turn.Change.Words, isDone) : new CardStep(turn.Change.Name, GarageFacts.OnTheDial(from), GarageFacts.OnTheDial(to), isDone);
     }
+
+    /// <summary>The one that has to go back, when nothing comes after it.</summary>
+    private static GarageCard CardOf(Tuple<DialTurn, double> goesBack) => new([BackOf(goesBack.Item1, null)], "", "", []) { InCar = true };
+
+    private static CardStep BackOf(DialTurn back, bool? isDone) => float.IsNaN(back.From) ? new CardStep(back.Change.Name, "", "as it was", isDone) : StepOf(back, back.To, back.From, isDone);
+
+    private static CardStep StepOf(DialTurn turn, float from, float to, bool? isDone) =>
+        float.IsNaN(turn.To) ? new CardStep(turn.Change.Name, "", turn.Change.Words, isDone) : new CardStep(turn.Change.Name, GarageFacts.OnTheDial(from), GarageFacts.OnTheDial(to), isDone);
 }
