@@ -53,9 +53,12 @@ public sealed class Preview
     }
 
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
-    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels)
+    /// <param name="others">See <see cref="OverlayStyle"/>.</param>
+    // public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels)  // 261226-160929 CLA
+    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
-        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels);
+        // var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels);  // 261226-160929 CLA
+        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels, others);  // 261226-160929 CLA
         var list = new DisplayList();
         try
         {
@@ -74,10 +77,11 @@ public sealed class Preview
     /// As above, made smaller when it is wider or higher than the room: as the overlay itself in a smaller size, as long as its letters get smaller too, and what is still too large then as a smaller copy of that. So
     /// it never needs more than the room.
     /// </summary>
-    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height)
+    // public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height)  // 261226-160929 CLA
+    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
         // var picture = Compose(ui, race, overlay, settings, look, valuePixels);  // 261226-134130 CLA
-        var real = Compose(ui, race, overlay, settings, look, valuePixels);  // 261226-134130 CLA
+        var real = Compose(ui, race, overlay, settings, look, valuePixels, others);  // 261226-160929 CLA
         // var scale = 1f;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // for (var pass = 0; pass < 3 && (picture.List.Width > width || picture.List.Height > height); pass++)  // 261226-134130 CLA
@@ -91,7 +95,7 @@ public sealed class Preview
             var smaller = settings.Copy();
             (smaller.Width, smaller.Height) = ((int)(settings.Width * scale), (int)(settings.Height * scale));
             // picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale) with { Scale = scale };  // 261226-134130 CLA
-            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale);  // 261226-134130 CLA
+            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale, others);  // 261226-160929 CLA
         }
         // return picture;  // 261226-134130 CLA
         // removed  261226-134130 CLA

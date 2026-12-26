@@ -17,7 +17,8 @@ return args switch
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
     ["strategy", .. { Length: > 0 } more] => StrategyReport.Run([.. more.Where(text => !text.Contains('='))], [.. Option(more, "cars", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)], Option(more, "show", "") == "yes", Option(more, "obey", "") == "yes"),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), int.Parse(Option(more, "size", "100")), Option(more, "only", ""),
-        new Wsr.Core.Settings.LookSettings { RowSpacing = float.Parse(Option(more, "rows", "1.42")), Padding = float.Parse(Option(more, "padding", "1")) }, Option(more, "moving", "") == "yes"),
+        // new Wsr.Core.Settings.LookSettings { RowSpacing = float.Parse(Option(more, "rows", "1.42")), Padding = float.Parse(Option(more, "padding", "1")) }, Option(more, "moving", "") == "yes"),  // 261226-160929 CLA
+        new Wsr.Core.Settings.LookSettings { RowSpacing = float.Parse(Option(more, "rows", "1.42")), Padding = float.Parse(Option(more, "padding", "1")) }, Option(more, "moving", "") == "yes", With(more), Option(more, "clear", "no") == "yes", float.Parse(Option(more, "wide", "1")), float.Parse(Option(more, "high", "1"))),  // 261226-160929 CLA
     ["sizes", var folder, .. var more] => OverlaySheet.Sizes(folder, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["remember", var folder, .. { Length: > 0 } files] => OldRaces.Run(folder, files),
     ["screen", var output, .. var more] => ScreenPicture.Run(output, int.Parse(Option(more, "width", "1920")), int.Parse(Option(more, "height", "1080")), float.Parse(Option(more, "pixels", "19")), double.Parse(Option(more, "from", "1500"))),
@@ -32,7 +33,7 @@ return args switch
     ["target", var output, .. var more] when output.EndsWith(".png", StringComparison.Ordinal) => TargetSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "ground", "dark"), Option(more, "colours", "") == "blind", Option(more, "ahead", "")),
     ["target", _, ..] => TargetReport.Run(args[1..]),
     ["inputs", var output, var driven, .. var more] => InputsSheet.Run(output, driven, more.FirstOrDefault(File.Exists) ?? "", [.. Option(more, "at", "80,95,110").Split(',').Select(double.Parse)], (int.Parse(Option(more, "size", "726x118").Split('x')[0]), int.Parse(Option(more, "size", "726x118").Split('x')[1])),
-        Option(more, "with", "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(option => option.Split(':', 2)).ToDictionary(option => option[0], option => option[1]), Option(more, "clear", "no") == "yes", Option(more, "ground", "dark")),
+        With(more), Option(more, "clear", "no") == "yes", Option(more, "ground", "dark")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
     ["look", var file, .. var more] => LookReport.Run(file, double.Parse(Option(more, "every", "10")), Option(more, "list", "")),
@@ -51,6 +52,8 @@ return args switch
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
+
+static Dictionary<string, string> With(string[] more) => Option(more, "with", "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(option => option.Split(':', 2)).ToDictionary(option => option[0], option => option[1]);
 
 static string Option(string[] more, string name, string fallback) => more.FirstOrDefault(text => text.StartsWith(name + "=", StringComparison.Ordinal)) is { } found ? found[(name.Length + 1)..] : fallback;
 
@@ -76,7 +79,8 @@ static int Usage()
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab strategy dry|two|together|long|day|busy|traffic|drying|rain|lmu|<recording.wsr or old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
-    Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [size=100] [only=relative,fuel] [rows=1.4] [padding=0.5] [moving=yes]");
+    // Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [size=100] [only=relative,fuel] [rows=1.4] [padding=0.5] [moving=yes]");  // 261226-160929 CLA
+    Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [size=100] [only=relative,fuel] [rows=1.4] [padding=0.5] [moving=yes] [with=weather:above;fuel:below] [clear=yes (see-through)] [wide=2.7] [high=1.8]");  // 261226-160929 CLA
     Console.WriteLine("wsr-lab sizes <folder> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel] (each one from 50 to 300 percent, and pulled wider, narrower, higher and lower)");
     Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3]");
     Console.WriteLine("wsr-lab tables <folder> <old recording.jsonl>[+<its next part>] [at=600,3000] [scale=1]");

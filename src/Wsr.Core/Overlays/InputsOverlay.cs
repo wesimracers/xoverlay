@@ -283,6 +283,7 @@ public sealed class InputsOverlay : Overlay
         // removed  261226-134130 CLA
         // return lap;  // 261226-134130 CLA
         // removed  261226-134130 CLA
+        if (style.IsGuest) return;
         var (whole, corner) = (new Box(0, 0, list.Width, list.Height), parts.Edge * 0.8f);
         var isPill = !parts.Wheel.IsEmpty && parts.Size == list.Height;
         var middle = list.Width / 2;

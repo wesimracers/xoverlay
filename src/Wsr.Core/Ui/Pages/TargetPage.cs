@@ -203,7 +203,10 @@ public sealed partial class TargetPage : Page
         // var isAhead = !now.Options.TryGetValue(usual.Id, out var written) || !float.TryParse(written, out var seconds) || seconds > 0;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // var on = now.On && isAhead;  // 261226-134130 CLA
-        var on = now.On && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // Another one that shows Inputs in itself will do.
+        var isThere = now.On || app.Overlays.Any(one => app.Settings.Overlay(one.Spec, null, app.Status.Sim) is { On: true } its && one.Holds(its).Contains(InputsOverlay.Id));
+        var on = isThere && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;
         // if (!ui.Toggle("In the overlay Inputs", ref on, "Under your own pedals what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;  // 261226-134130 CLA
         if (!ui.Toggle("In the overlay Inputs", ref on, "Beside your own lines what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;  // 261226-134130 CLA
         var options = app.Settings.EditOverlay(overlay.Spec).Options;
@@ -211,7 +214,8 @@ public sealed partial class TargetPage : Page
         {
             // options.Remove(usual.Id);  // 261226-134130 CLA
             options.Remove(InputsOverlay.Compare);  // 261226-134130 CLA
-            app.Settings.Switch(overlay.Spec, true);
+            // app.Settings.Switch(overlay.Spec, true);  // 261226-160929 CLA
+            if (!isThere) app.Settings.Switch(overlay.Spec, true);  // 261226-160929 CLA
         }
         // else options[usual.Id] = "0";  // 261226-134130 CLA
         // removed  261226-134130 CLA

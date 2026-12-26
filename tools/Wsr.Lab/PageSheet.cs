@@ -148,6 +148,8 @@ internal static class PageSheet
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
+        ("overlays-dashboard", at => Open(at, "Overlays").ScrollTo("Dashboard", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Dashboard")),
+        ("overlays-header", at => Open(at, "Overlays", app => (app.Settings.EditOverlay(new RelativeOverlay().Spec).Options["weather"], app.Settings.EditOverlay(new RelativeOverlay().Spec).Options["fuel"]) = ("above", "below"))),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
         ("overlays-strategy", at => Open(at, "Overlays").Click("Strategy")),
         ("overlays-map", at => Open(at, "Overlays").Click("Map")),

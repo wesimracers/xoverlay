@@ -83,7 +83,8 @@ internal sealed class WebOutput
         {
             var shown = Shows(picture, context);
             if (shown && (picture.Style is null || !ReferenceEquals(picture.Info, context.Race.Info) || picture.Garage != context.Garage))
-                picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels), context);
+                // picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels), context);  // 261226-160929 CLA
+                picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels, Others), context);  // 261226-160929 CLA
             picture.Draw(shown ? context : null);
         }
         catch (Exception error)
@@ -93,6 +94,9 @@ internal sealed class WebOutput
             picture.Due = step + RetryAfter;
         }
     }
+
+    /// <summary>For an overlay that shows others in itself.</summary>
+    private OverlaySettings Others(OverlaySpec spec) => Array.Find(_pictures, picture => picture.Id == spec.Id)?.Settings ?? new OverlaySettings();
 
     private bool Shows(WebPicture picture, OverlayContext context)
     {

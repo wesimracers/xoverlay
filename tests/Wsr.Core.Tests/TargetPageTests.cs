@@ -172,6 +172,21 @@ public sealed class TargetPageTests : WithFolder
         Assert.Equal((true, "none"), (settings.On, settings.Options["compare"]));  // 261226-134130 CLA
     }
 
+    /// <summary>With the dashboard on he sees the target there, and a second Inputs beside it would only be in his way.</summary>
+    [Fact]
+    public void The_dashboard_will_do_for_the_target_too()
+    {
+        var (inputs, dashboard) = (new InputsOverlay().Spec, new DashboardOverlay().Spec);
+        var stage = Open(settings =>
+        {
+            settings.EditOverlay(inputs).Options["compare"] = "none";
+            (settings.EditOverlay(inputs).On, settings.EditOverlay(dashboard).On) = (false, true);
+        });
+        stage.Click("In the overlay Inputs");
+        var settings = stage.App.Settings.Overlay(inputs);
+        Assert.False(settings.On || settings.Options.ContainsKey("compare"));
+    }
+
     [Fact]
     public void The_sound_brings_its_settings_and_can_be_heard_before_it_is_switched_on()
     {

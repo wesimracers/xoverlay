@@ -10,6 +10,9 @@ The app shows these lines to everybody before an update. One line for each thing
 - Strategy ends where it has nothing more to say. The dark empty rows below are gone.
 - The app starts with Windows when it is installed. General switches that off.
 - In a replay only those overlays stay that you want in the garage.
+- New overlay Dashboard: RPM, Inputs and Delta in one piece.
+- Standings and Relative can have Weather, Info and Fuel above or below their rows.
+- Delta is there from your first lap on: it compares with the lap on which you came out of the pits, and with ~ it says so.
 - Setups from shops can go into the folder of iRacing without the notes of the shop.
 - Fixed: in a lone qualifying of iRacing, Relative, map and warnings showed cars that are not on your road.
 
