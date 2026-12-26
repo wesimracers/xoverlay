@@ -18,6 +18,8 @@ public sealed class SetupLab : ITestBench
     private const int MostPlaces = 40;
     /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then. The beginning of a session is known this well.</summary>
     private const double UsualLap = 100, LapIsKnownAfter = 10, SameSession = 60;
+    /// <summary>Laps after which a driver can say whether a change is better.</summary>
+    private const int LapsToFeel = 2;
     private static readonly KnowledgeKey PlacesKey = new("setup-places", Sim.None);
     private readonly IKnowledge _knowledge;
     private readonly ICarLibrary _cars;
@@ -49,6 +51,8 @@ public sealed class SetupLab : ITestBench
     private ShelfSetup? _onCar;
     private TestRun? _run;
     private TestDrive? _test;
+    /// <summary>What he did not like today, and against which complaint it was meant: nobody brings it again before the next session.</summary>
+    private readonly HashSet<(Feeling Complaint, string Setting, int Up)> _refused = [];
     private CornerTrial? _trial;
     private long _session, _chosen;
     private string _build = "";
@@ -165,6 +169,7 @@ public sealed class SetupLab : ITestBench
         {
             CloseRun();
             _clicks.Clear();
+            _refused.Clear();
             (_game, _build, _lapFromGame, _onCar, _isOut) = (place, build, lap, null, false);
             // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
             _shelf.Load(place.Sim, place.Car);
@@ -282,12 +287,16 @@ public sealed class SetupLab : ITestBench
     /// <summary>A plan for the time there is: his setups against each other, or changes to the one on the car. Null when the series has a fixed setup, when there is nothing to compare, or no time for the way there and back. Any thread.</summary>
     /// <param name="setups">True = the setups he has, false = changes.</param>
     /// <param name="most">So many of them at most, the most promising first: one alone gets all the time, and that proves the most.</param>
-    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue)
+    /// <param name="byFeel">One after the other for some laps each, with no way back in between: see <see cref="TestForAi.IsByFeel"/>.</param>
+    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue, bool byFeel = false)
     {
         var view = _view;
         if (view.IsFixed || Proposals.First(view) is not { } first) return null;
         var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where);
-        var route = Proposals.Plan(view, Proposals.Whole(first), [.. others.Take(most)], minutes, thorough);
+        // By feel one thing from every part of the car comes first: three kinds of wing are one and the same try, and after them nobody can say that it is not the car.
+        if (byFeel) others = [.. others.GroupBy(other => other.Changes[0].Area).SelectMany(part => part.Index()).Where(one => !view.Refused.Contains((complaint, one.Item.SettingId, one.Item.Up))).OrderBy(one => one.Index).Select(one => one.Item)];
+        IReadOnlyList<Contender> chosen = [.. others.Take(most)];
+        var route = byFeel ? new Route(Proposals.Whole(first), chosen, LapsToFeel, float.NaN, float.NaN, minutes) { ByFeel = true } : Proposals.Plan(view, Proposals.Whole(first), chosen, minutes, thorough);
         if (route.Turns.Count == 0) return null;
         var plan = route.Plan;
         return new PlanForAi(plan with { Steps = [.. plan.Steps.Zip(route.Runs, ForAi)] }, route, minutes, complaint, where);
@@ -312,12 +321,35 @@ public sealed class SetupLab : ITestBench
     /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
     public IReadOnlyList<SettingChange> AtTheStop(Feeling complaint, FeelingPhase where) => WithoutValues(complaint, where, static (car, setting) => car.InPits.Contains(setting));
 
+    /// <summary>What is asked for now, the main thing first, also on top of a restricted setup: only what, which way and how many clicks, never a value. On a restricted one no more than the voice of this PC may say it.</summary>
+    public IReadOnlyList<SettingChange> Asked => _view.Test is { Phase: TestPhase.Load } test ? [.. test.Now.Changes.Select(WithoutValues)] : [];
+
+    /// <summary>
+    /// With a fixed setup the dials are all there is: what to turn in the cockpit, the most promising first, and from where to where. Such a setup is no secret. Empty where the setup is
+    /// open. No dial goes past its end, and none to zero, where a driving aid is mostly switched off.
+    /// </summary>
+    public IReadOnlyList<DialTurn> AtTheDials(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
+    {
+        var view = _view;
+        if (!view.IsFixed || view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
+        var ideas = Proposals.Changes(view, onCar, complaint, where);
+        return [.. InTheCar(complaint, where, shown).Select(turn =>
+        {
+            var (idea, dial) = (ideas.First(idea => idea.SettingId == turn.SettingId).Changes[0], car.DialOf(turn.SettingId));
+            var from = dial is { } known ? shown[(int)known] : float.NaN;
+            return new DialTurn(dial, turn, from, from + SetupReader.Number(idea.To).Number - SetupReader.Number(idea.From).Number);
+        }).Where(turn => car.Settings.FirstOrDefault(setting => setting.Id == turn.Change.SettingId) is var facts && !(turn.To <= 0 || turn.To < facts?.Min || turn.To > facts?.Max || turn.To == facts?.Off))];
+    }
+
     private IReadOnlyList<SettingChange> WithoutValues(Feeling complaint, FeelingPhase where, Func<CarFacts, string, bool> isAllowed)
     {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
+        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => WithoutValues(idea.Changes[0]) with { Steps = float.NaN })];
     }
+
+    /// <summary>Which height a screw is turned for is no value, and without it nobody could say which way.</summary>
+    private static SettingChange WithoutValues(SettingChange change) => change with { Path = "", From = "", To = "", Until = change.Until with { Number = float.NaN } };
 
     /// <summary>The driver has agreed to it.</summary>
     public void Start(PlanForAi plan) => Start(plan.Route, plan.Minutes, plan.Complaint, plan.Where);
@@ -327,6 +359,9 @@ public sealed class SetupLab : ITestBench
 
     /// <summary>He does not want what the running test asks for next.</summary>
     public void LeaveOut() => Do(() => _test?.LeaveOut());
+
+    /// <summary>He is content with the car as it is now. Only for what goes by feel.</summary>
+    public void KeepAsIs() => Do(() => _test?.Finish());
 
     /// <summary>Ends the running test. What was driven counts all the same.</summary>
     public void Stop() => Do(() => (_test, _trial) = (null, null));
@@ -576,6 +611,8 @@ public sealed class SetupLab : ITestBench
 
     void ITestBench.Note(Feeling feeling, FeelingPhase phase) => Note(feeling, phase);
 
+    void ITestBench.Refuse(Contender change, Feeling complaint) => _refused.Add((complaint, change.SettingId, change.Up));
+
     private void Note(Feeling feeling, FeelingPhase phase) => Keep(new FeelingNote(_time.GetUtcNow(), 0, phase, feeling, 2, 0, ""));
 
     void ITestBench.Check(Feeling answer, FeelingPhase phase, Evidence found) => _feelings.Check(answer, phase, found);
@@ -592,7 +629,7 @@ public sealed class SetupLab : ITestBench
         var clicks = _clicks.Effects;
         _view = new LabView
         {
-            Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(),
+            Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(), Refused = [.. _refused],
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)], _titles.Shops[setup.Print]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted, _trialOver) : null,
             Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, Suits = _suits.Known, GarageNews = _news,
@@ -664,7 +701,7 @@ public sealed class SetupLab : ITestBench
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
             test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging)
         {
-            IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
+            IsByFeel = test.IsByFeel, Number = test.Number, IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
             Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Also = mayTell ? test.Also : null,
             IsOnCar = test.Loaded, IsLastKept = test.IsLastKept, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],

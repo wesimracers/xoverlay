@@ -69,8 +69,12 @@ internal static class GarageEvenings
 
     private static IEnumerable<(string Name, string About, Func<string> Play)> All(string language)
     {
+        yield return ("lead", "Ordinary practice: he drives, and the engineer begins. The car pushes on the way out, the best rear wing is 5, it stands on 7.", () => Evening(language, Wing, kind: SessionKind.Practice, driver: stage => new GarageDriver(stage) { Tests = false, Contents = new() { [2] = "It's fine now." } }));
+        yield return ("lead-buttons", "The same with buttons alone, until there is nothing left to try.", () => Evening(language, Wing, kind: SessionKind.Practice, hears: false, driver: stage => new GarageDriver(stage) { Tests = false, ByButtons = true }));
+        yield return ("lead-lmu", "The same in LMU, which shows a new setup only after he has left the garage.", () => Evening(language, Bar, Sim.LeMansUltimate, kind: SessionKind.Practice, driver: stage => new GarageDriver(stage) { Tests = false }));
+        yield return ("lead-loose", "The rear steps out. What was measured is in his question.", () => Evening(language, static _ => new CarTruth(0, 0, 0.12f, FeelingPhase.Exit), kind: SessionKind.Practice, driver: stage => new GarageDriver(stage) { Tests = false, Complaint = "The rear steps out." }));
+        yield return ("lead-ignored", "He forgets the change twice: then he does not want it.", () => Evening(language, Wing, kind: SessionKind.Practice, driver: stage => new GarageDriver(stage) { Tests = false, Trouble = new() { [2] = "forgets", [3] = "forgets" } }, minutes: 60));
         yield return ("quick", "45 minutes, the car pushes on the way out. The best rear wing is 5, it stands on 7.", () => Evening(language, Wing, driver: stage => new GarageDriver(stage)));
-        yield return ("buttons", "The same with buttons alone.", () => Evening(language, Wing, hears: false, driver: stage => new GarageDriver(stage) { ByButtons = true }));
         yield return ("sure", "Two hours for one change that shall be proven.", () => Evening(language, Wing, driver: stage => new GarageDriver(stage) { Minutes = 120, Offer = "One, properly." }, minutes: 180));
         yield return ("trouble", "He forgets a change, turns more than was asked for and loses a lap.", () => Evening(language, Bar, driver: stage => new GarageDriver(stage) { Minutes = 90, Trouble = new() { [1] = "slow lap", [2] = "forgets", [4] = "more" } }, minutes: 120));
         yield return ("lmu", "LMU shows a new setup only after he has left the garage.", () => Evening(language, Bar, Sim.LeMansUltimate, driver: stage => new GarageDriver(stage)));
@@ -79,16 +83,12 @@ internal static class GarageEvenings
         yield return ("prototype", "A GTP car, which hides the heights: the third springs and what goes with them.", () => Evening(language, static _ => new CarTruth(0.2f, 0.4f, Where: FeelingPhase.Middle), driver: stage => new GarageDriver(stage) { Minutes = 60 }, setup: GarageSetups.Prototype(), car: "acuraarx06gtp"));
         yield return ("own", "His own setups against each other.", () => Scripted(language, SessionKind.Testing, stage =>
         [
-            "wait 20", "Later.", "drive 4", "load bar 2", "drive 4", "load bar 4", "drive 2", "Compare my setups.", "I have an hour.", "It's my own.", "wait 15", "Yes.", "wait 40", "drive 5", "wait 60",
+            "wait 20", "drive 2", "Not now.", "drive 2", "load bar 2", "drive 4", "load bar 4", "drive 2", "Compare my setups.", "I have an hour.", "It's my own.", "wait 15", "Yes.", "wait 40", "drive 5", "wait 60",
         ]));
-        yield return ("corner", "A fixed setup: there is nothing to turn, but he can try two ways through a corner.", () => Scripted(language, SessionKind.Practice, stage =>
+        yield return ("fixed", "A fixed setup: he says what there is to turn in the cockpit, and two ways through a corner can be tried.", () => Scripted(language, SessionKind.Practice, stage =>
         [
             "wait 20", "What can I change on the car?", "drive 5", "It pushes in turn five.", "drive 1", "Let me try braking ten metres later in turn five.", "drive 12", "wait 60",
         ], isFixed: true));
-        yield return ("practice", "Ordinary practice: he complains on the track and comes in.", () => Scripted(language, SessionKind.Practice, stage =>
-        [
-            "wait 20", "drive 3", "It's pushing on exit.", "drive 1", "wait 40", "Yes.", "Forty-five minutes.", "wait 15", "It's my own.", "wait 20", "Not today.", "wait 60",
-        ]));
         yield return ("race", "In a race only the cockpit counts.", () => Scripted(language, SessionKind.Race, stage =>
         [
             "drive 3", "The rear is loose on entry.", "drive 1", "Did that help?", "drive 1", "Let's test the setup.", "drive 1",
@@ -110,16 +110,19 @@ internal static class GarageEvenings
         return new CarTruth(0.25f * away, 0.5f * away, Where: FeelingPhase.Exit);
     }
 
-    private static string Evening(string language, Func<IReadOnlyDictionary<string, string>, CarTruth> truth, Sim sim = Sim.IRacing, bool hears = true, Func<GarageStage, GarageDriver>? driver = null, double minutes = 90, Dictionary<string, string>? setup = null, string car = "bmwm4gt3")
+    private static string Evening(string language, Func<IReadOnlyDictionary<string, string>, CarTruth> truth, Sim sim = Sim.IRacing, bool hears = true, Func<GarageStage, GarageDriver>? driver = null, double minutes = 90, Dictionary<string, string>? setup = null, string car = "bmwm4gt3", SessionKind kind = SessionKind.Testing)
     {
-        var stage = new GarageStage(setup ?? GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: car, cars: new CarLibrary(), hears: hears) { Truth = truth };
+        var stage = new GarageStage(setup ?? GarageSetups.Gt3(), sim, kind, set: settings => settings.Engineer.Language = language, car: car, cars: new CarLibrary(), hears: hears) { Truth = truth };
         return (driver?.Invoke(stage) ?? new GarageDriver(stage)).Evening(minutes).Talk;
     }
 
     /// <summary>He does what stands here, whatever he is told: "wait 20" seconds, "drive 4" laps, "load bar 2", and everything else he says.</summary>
     private static string Scripted(string language, SessionKind kind, Func<GarageStage, string[]> script, bool isFixed = false)
     {
-        var stage = new GarageStage(GarageSetups.Gt3(), kind: kind, set: settings => (settings.Engineer.Language, settings.Engineer.TalkLevel) = (language, TalkLevel.Talkative), car: "bmwm4gt3", cars: new CarLibrary(), isFixed: isFixed) { Truth = Bar };
+        var stage = new GarageStage(GarageSetups.Gt3(), kind: kind, set: settings => (settings.Engineer.Language, settings.Engineer.TalkLevel) = (language, TalkLevel.Talkative), car: "bmwm4gt3", cars: new CarLibrary(), isFixed: isFixed)
+        {
+            Truth = Bar, Dials = static player => (player.Controls[(int)InCarControl.BrakeBias], player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.Abs]) = (52.5f, 4, 5),
+        };
         var lines = new List<(double At, string Text)>();
         foreach (var step in script(stage))
         {

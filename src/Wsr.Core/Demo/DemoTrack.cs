@@ -79,15 +79,13 @@ public sealed class DemoTrack
                 for (var i = 0; i < Points; i++)
                 {
                     var before = speed[(i + Points - 1) % Points];
-                    speed[i] = Math.Min(speed[i], MathF.Sqrt((before * before) + (2 * PullOf(car, before) * step)));
+                    var pull = Math.Max(0.4f, Math.Min(car.Grip * 0.55f, car.Power / Math.Max(10, before)) * (1 - (before * before / (car.TopSpeed * car.TopSpeed))));
+                    speed[i] = Math.Min(speed[i], MathF.Sqrt((before * before) + (2 * pull * step)));
                 }
             }
             return _speed[car] = speed;
         }
     }
-
-    /// <summary>With the foot down, m/s2.</summary>
-    internal static float PullOf(DemoClass car, float speed) => Math.Max(0.4f, Math.Min(car.Grip * 0.55f, car.Power / Math.Max(10, speed)) * (1 - (speed * speed / (car.TopSpeed * car.TopSpeed))));
 
     public float LapTimeOf(DemoClass car)
     {

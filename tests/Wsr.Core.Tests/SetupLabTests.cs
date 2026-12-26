@@ -4,6 +4,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
+using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 using static Wsr.Core.Tests.SetupStage;
 
@@ -533,6 +534,47 @@ public sealed class SetupLabTests
         Assert.Equal((TestPhase.Drive, plan.Route.Runs.Count), (evening.View.Test!.Phase, evening.View.Test.Runs.Count));
         evening.Lab.Stop();
         Assert.Null(evening.Lab.ForAi().Test);
+    }
+
+    /// <summary>Two bars are nearly the same try, and after three of a kind nobody can say that it is not the car.</summary>
+    [Fact]
+    public void By_feel_one_thing_from_every_part_of_the_car_comes_first()
+    {
+        var evening = new SetupEvening(Fixed with { Origin = SetupOrigin.Game });
+        Assert.Equal(["rear-wing", "rear-ride-height", "front-bar", "rear-bar"], Tried(byFeel: false, 4));
+        Assert.Equal(["rear-wing", "rear-ride-height", "front-bar", "front-spring"], Tried(byFeel: true, 4));
+        // Nothing gets lost by it.
+        Assert.Equal(Tried(byFeel: false, 50).Order(), Tried(byFeel: true, 50).Order());
+
+        IEnumerable<string> Tried(bool byFeel, int most) => evening.Lab.Propose(setups: false, 600, thorough: false, Feeling.Understeer, FeelingPhase.Middle, most, byFeel)!.Route.Turns.Select(one => one.SettingId).Distinct();
+    }
+
+    /// <summary>With a fixed setup the dials are all there is. The numbers are those in the cockpit, not those of the garage, and no dial goes past its end.</summary>
+    [Fact]
+    public void With_a_fixed_setup_he_gets_the_dials_with_the_numbers_from_the_cockpit()
+    {
+        var sheet = Fixed with { CarPath = "bmwm4gt3", Origin = SetupOrigin.Series };
+        var evening = new SetupEvening(sheet, car: "bmwm4gt3");
+        var lab = new SetupLab(new MemoryKnowledge(), new CarLibrary(), RunAtOnce.Instance, evening.Time);
+        var shown = new float[(int)InCarControl.Count];
+        Array.Fill(shown, float.NaN);
+        (shown[(int)InCarControl.BrakeBias], shown[(int)InCarControl.TractionControl]) = (54.5f, 9);
+        lab.Follow(evening.Stage.Race);
+        Assert.Empty(lab.AtTheDials(Feeling.Understeer, FeelingPhase.Entry, shown));                          // the setup is open
+        evening.Stage.Info = evening.Stage.Info with { Rules = evening.Stage.Info.Rules with { FixedSetup = true }, Version = evening.Stage.Info.Version + 1 };
+        evening.Stage.Run(1);
+        lab.Follow(evening.Stage.Race);
+
+        Assert.Equal([("brake-bias", InCarControl.BrakeBias, 54.5f, 53.5f)], Turns(Feeling.Understeer, FeelingPhase.Entry));
+        Assert.Equal([("traction-control", InCarControl.TractionControl, 9f, 8f)], Turns(Feeling.Understeer, FeelingPhase.Exit));
+        Assert.Equal([("traction-control", InCarControl.TractionControl, 9f, 10f)], Turns(Feeling.NoTraction, FeelingPhase.Everywhere));
+        Assert.Empty(Turns(Feeling.Bottoms, FeelingPhase.Everywhere));
+        // One less would switch it off, and that is another car.
+        shown[(int)InCarControl.TractionControl] = 1;
+        Assert.Empty(Turns(Feeling.Understeer, FeelingPhase.Exit));
+        Assert.All(lab.AtTheDials(Feeling.NoTraction, FeelingPhase.Everywhere, shown), turn => Assert.Equal(("", "", ""), (turn.Change.Path, turn.Change.From, turn.Change.To)));
+
+        IEnumerable<(string, InCarControl, float, float)> Turns(Feeling complaint, FeelingPhase where) => lab.AtTheDials(complaint, where, shown).Select(turn => (turn.Change.SettingId, turn.Dial!.Value, turn.From, turn.To));
     }
 
     // ---- the race thread ----

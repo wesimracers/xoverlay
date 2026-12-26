@@ -49,62 +49,150 @@ internal sealed class OrderNotice() : Notice("orders")
     };
 }
 
-/// <summary>
-/// A word of a person now and then, about what was measured: laps that lie close together, or a long run without a mistake. Of the laps themselves somebody else speaks, see
-/// <see cref="TipNotice"/>. In qualifying his place and his time, when the fast laps are over.
-/// </summary>
+/// <summary>What the driver has done well: his own best laps, and a long run without a mistake. In qualifying his place and his time, when the fast laps are over.</summary>
 internal sealed class PraiseNotice() : Notice("praise")
 {
-    /// <summary>Laps in a row: without a mistake, and so close together that he has found his rhythm. Between two such words there are ten.</summary>
-    private const int CleanLaps = 10, Rhythm = 3, LapsBetween = 10;
-    private const float CloseTogether = 0.15f;
-    /// <summary>Seconds: so near to his best laps they have to be, and so much no corner may cost him by habit. Three slow laps alike are no rhythm, and praise is no place to hide a tip.</summary>
-    private const float NearHisBest = 0.3f, Costs = 0.2f;
+    private const int CleanLaps = 10;
+    /// <summary>The first laps on a track are always the best so far; and in a race every lap is a little faster while the tank gets empty.</summary>
+    private const int FirstLaps = 2, LapsBetween = 5;
     /// <summary>Seconds. In qualifying he waits until the driver slows down, comes in or gets out.</summary>
-    private const double UntilHeSlows = 1500;
-    private int _clean, _even, _praised;
-    /// <summary>The slowest and the quickest of the laps that lie together.</summary>
-    private float _slowest, _quickest;
-    private bool _flying;
+    private const double Fresh = 100, UntilHeSlows = 1500;
+    private int _clean, _praised;
+    /// <summary>The best laps he has heard of, as they are spoken: a hundredth less is no news.</summary>
+    private float _best, _bestOfClass;
+    private bool _flying, _racing;
 
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
+    public override TalkLevel From(int urgency) => _racing ? TalkLevel.Talkative : TalkLevel.Normal;
     public override bool Counts => !_flying;
     public override bool InGarage => _flying;
 
-    public override void Reset() => (_clean, _even, _praised, _slowest, _quickest, _flying) = (0, 0, -LapsBetween, 0, 0, false);
+    public override void Reset() => (_clean, _praised, _best, _bestOfClass, _flying, _racing) = (0, -LapsBetween, float.MaxValue, float.MaxValue, false, false);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Car != race.Me || race.Me < 0) return;
-        _flying = race.Session.Kind == SessionKind.Qualifying;
+        (_flying, _racing) = (race.Session.Kind == SessionKind.Qualifying, race.Session.IsRace);
         switch (happened.Kind)
         {
             case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
-            case RaceEventKind.LapCompleted when !_flying && race.Laps[race.Me].All is [.., var last]: Count(race, last); break;
+            case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween) && Tenths(happened.Value) < _best: Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
+            // Alone on the track every best lap of his is the best of his class.
+            case RaceEventKind.ClassBest when race.Standings.Mine is { Count: > 1 } && Tenths(happened.Value) < _bestOfClass: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
+            case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
+                _clean = last.IsClean ? _clean + 1 : 0;
+                if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
+                if (_clean == CleanLaps) _clean = 0;
+                break;
         }
-    }
-
-    private void Count(RaceState race, in LapRecord lap)
-    {
-        _clean = lap.IsClean ? _clean + 1 : 0;
-        if (!lap.IsClean) _even = 0;
-        else if (_even > 0 && Math.Max(_slowest, lap.Time) - Math.Min(_quickest, lap.Time) <= CloseTogether) (_even, _slowest, _quickest) = (_even + 1, Math.Max(_slowest, lap.Time), Math.Min(_quickest, lap.Time));
-        else (_even, _slowest, _quickest) = (1, lap.Time, lap.Time);
-        if (LapOf(race) - _praised < LapsBetween) return;
-        if (_clean >= CleanLaps) Want(race, "praise.clean", LapTime(race), tries: true);
-        else if (_even >= Rhythm && !(_quickest - race.Laps[race.Me].Best > NearHisBest) && !race.Target.Newest.Corners.Any(static loss => !loss.IsSlip && loss.Corner.Worth >= Costs)) Want(race, "praise.rhythm", LapTime(race), new(-1, Lap: new LapTalk { Turn = _even, Off = _slowest - _quickest }), tries: true);
-    }
-
-    /// <summary>"Same again" is nothing for somebody who has seen the flag.</summary>
-    public override void Look(RaceState race)
-    {
-        if (race.Session.IsRace && race.Finish.Finished) Drop();
     }
 
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Fate == Fate.Said && remark.Call != "lap.qualifying") (_praised, _clean, _even) = (LapOf(race), 0, 0);
+        if (remark.Fate != Fate.Said) return;
+        _praised = LapOf(race);
+        if (remark.Call is "lap.best" or "lap.class-best") _best = Tenths(remark.Subject.Event.Value);
+        if (remark.Call == "lap.class-best") _bestOfClass = _best;
     }
+
+    private static float Tenths(float time) => MathF.Round(time, 1);
+}
+
+/// <summary>Where he loses time: in a race to the leaders of his class, and in one corner against himself. In a race that corner is only for those who want to hear a lot.</summary>
+internal sealed class CoachNotice() : Notice("coaching")
+{
+    private const string ToTheLeaders = "coach.leaders";
+    /// <summary>Seconds in one corner, and a lap in both places together. The other one is a share of the lap.</summary>
+    private const float WorthTelling = 0.15f, WorthTellingInAll = 0.2f, SamePlace = 0.04f;
+    private const int EnoughPasses = 5, LapsBetween = 4, SameCornerAfter = 12, Nice = 4;
+    private readonly int[] _told = new int[64];
+    private int _last, _toldLeaders;
+    /// <summary>The places where he loses most to them: those he heard of last, and those he is to hear of now.</summary>
+    private IReadOnlyList<(Place Where, float Lost)> _toldPlaces = [], _places = [];
+    private bool _race;
+
+    public override TalkLevel From(int urgency) => _race && urgency >= Nice ? TalkLevel.Talkative : TalkLevel.Normal;
+
+    public override void Reset()
+    {
+        Array.Fill(_told, -SameCornerAfter);
+        (_last, _toldLeaders) = (-LapsBetween, -SameCornerAfter);
+    }
+
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        _race = race.Session.IsRace;
+        if (happened.Kind == RaceEventKind.LapCompleted && happened.Car == race.Me && IsRacing(race)) LookAtTheLeaders(race);
+        if (happened.Kind != RaceEventKind.LapAnalysed || Waits is { Call: ToTheLeaders }) return;
+        var lap = LapOf(race);
+        // Against a target lap somebody else speaks of the corners: two teachers are one too many.
+        if (!_race && race.Target.Corners.Count > 0) return;
+        if (race.Session.Kind == SessionKind.Qualifying || race.Session.Neutralised || lap - _last < LapsBetween || lap >= race.Finish.LapsTotal - 1 && _race) return;
+        CornerSummary? worst = null;
+        foreach (var corner in race.Driving.Corners)
+            if (corner.Passes >= EnoughPasses && corner.TypicalLoss >= WorthTelling && !(corner.TypicalLoss <= worst?.TypicalLoss) && (uint)corner.Corner < (uint)_told.Length && lap - _told[corner.Corner] >= SameCornerAfter) worst = corner;
+        if (worst is { } found && race.Track.PlaceOfCorner(found.Corner) is var place && place.HasName()) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
+    }
+
+    private void LookAtTheLeaders(RaceState race)
+    {
+        var lap = LapOf(race);
+        if (race.Session.Neutralised || lap - _last < LapsBetween || lap >= race.Finish.LapsTotal - 1) return;
+        // Of two that cost him about the same now one is the worst and now the other.
+        if (Blocks.LostToTheLeaders(race) is [var worst, ..] places && places.Sum(place => place.Lost) >= WorthTellingInAll && places.All(place => place.Where.HasName())
+            && !(lap - _toldLeaders < SameCornerAfter && _toldPlaces.Any(told => IsSame(told.Where, worst.Where))))
+        {
+            _places = places;
+            Want(race, ToTheLeaders, 150, new(-1, worst.Where));
+        }
+        // It was news a lap ago, and nobody had time for it.
+        else if (Waits is { Call: ToTheLeaders }) Drop();
+    }
+
+    /// <summary>One twentieth of the lap can be the end of a straight on this lap and the corner on the next.</summary>
+    private static bool IsSame(Place one, Place other) => LapPlace.Apart(one.Fraction, other.Fraction) <= SamePlace || one with { Fraction = 0 } == other with { Fraction = 0 };
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        _last = LapOf(race);
+        if (remark.Call == ToTheLeaders) (_toldLeaders, _toldPlaces) = (_last, _places);
+        else _told[remark.Subject.Event.Number] = _last;
+    }
+}
+
+/// <summary>In practice: the corner that clearly costs him more than the others against his target lap, and what the target does otherwise there.</summary>
+internal sealed class TargetNotice() : Notice("target-lap")
+{
+    private const int LapsBetween = 2, SameCornerAfter = 8;
+    private readonly int[] _told = new int[64];
+    private int _last;
+    private IReadOnlyList<TargetCorner>? _seen;
+
+    public override TalkLevel From(int urgency) => TalkLevel.Normal;
+
+    public override void Reset()
+    {
+        Array.Fill(_told, -SameCornerAfter);
+        (_last, _seen) = (-LapsBetween, null);
+    }
+
+    /// <summary>After every lap there is a new comparison, a moment later.</summary>
+    public override void Look(RaceState race)
+    {
+        // While the road is wet nothing is compared, and once it has dried the last comparison is no news.
+        if (race.Target.IsTooWet || ReferenceEquals(race.Target.Corners, _seen)) return;
+        _seen = race.Target.Corners;
+        var lap = LapOf(race);
+        if (race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing) || lap - _last < LapsBetween) return;
+        foreach (var corner in race.Target.Worst)
+        {
+            var number = corner.Corner.Number;
+            if (!corner.Clear || (uint)number >= (uint)_told.Length || lap - _told[number] < SameCornerAfter || race.Track.PlaceOfCorner(number) is var place && !place.HasName()) continue;
+            Want(race, "target.corner", 150, new(-1, place, new RaceEvent { Number = number }));
+            return;
+        }
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
 }
 
 /// <summary>At half distance: ahead of or behind his own last race here.</summary>

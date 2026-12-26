@@ -192,22 +192,26 @@ public sealed class DirectorStopTests
         Assert.DoesNotContain("radio.copy", race.Said);
     }
 
-    /// <summary>Only his button may send something to the pits. A "no" is a no.</summary>
-    [Fact]
-    public void Confirm_said_aloud_asks_for_the_button_again_and_no_takes_the_card_away()
+    /// <summary>His yes is as good as his button, but only to this question and only within ten seconds. A "no" is a no.</summary>
+    [Theory]
+    [InlineData("Confirm", 0, true, "pit.set")]
+    [InlineData("Yes", 0, true, "pit.set")]
+    [InlineData("Yes", 12, false, "pit.ask")]
+    [InlineData("Yes", 25, false, "pit.ask")]
+    [InlineData("Confirm", 25, false, "pit.ask")]
+    [InlineData("No", 0, false, "radio.copy")]
+    public void A_yes_to_his_proposal_for_the_stop_sets_it_and_a_late_one_brings_the_question_back(string said, double seconds, bool isSent, string answer)
     {
         var race = new DirectorRace();
-        race.Desk.Supported = true;
         race.To(5, 0.05f);
-        race.Stops(5);
-        Assert.True(race.Until(() => race.Times("pit.ask") == 1), race.Story());
-        Assert.True(race.Director.Handle(Hearing.Understand("Confirm", Language.English), race.Race));
-        race.Run(4);
-        Assert.Equal((2, PitDeskState.Waiting), (race.Times("pit.ask"), race.Desk.State));
-        Assert.True(race.Director.Handle(Hearing.Understand("No", Language.English), race.Race));
-        race.Run(4);
-        Assert.NotEqual(PitDeskState.Waiting, race.Desk.State);
-        Assert.Equal("radio.copy", race.Said.Last());
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Said.LastOrDefault() == "pit.ask"), race.Story());
+        race.Run(seconds + 0.1);
+        var heard = race.Line.Heard.Count;
+        Assert.True(race.Director.Handle(Hearing.Understand(said, Language.English), race.Race));
+        Assert.Equal(isSent, race.Desk.State == PitDeskState.Set);
+        Assert.True(race.Until(() => race.Line.Heard.Count > heard && race.Line.State == LineState.Silent, 25), race.Story());
+        Assert.Equal((answer, answer == "pit.ask"), (race.Line.Heard[heard].Call.Name, race.Desk.State == PitDeskState.Waiting));
     }
 
     [Fact]
@@ -542,7 +546,7 @@ public sealed class DirectorStopTests
             given = true;
             frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.JumpStart));
         };
-        race.To(2, 0.6f);
+        race.To(2, 0.3f);
         Assert.True(race.Said.Contains("penalty.given"), race.Story());
     }
 
@@ -974,7 +978,7 @@ public sealed class DirectorStopTests
         race.To(5, 0.05f);
         race.Stops(6);
         Assert.True(race.Until(() => race.Times("pit.tell") == 1), race.Story());
-        Assert.Equal(("For the stop: forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
+        Assert.Equal(("Forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
     }
 
     // ---- does it last ----

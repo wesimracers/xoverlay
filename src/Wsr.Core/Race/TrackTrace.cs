@@ -16,8 +16,6 @@ internal enum TraceMarks : ushort
     Traffic = 1 << 4,
     /// <summary>A car ahead takes the wind away: the speed says nothing about the own car.</summary>
     Tow = 1 << 5,
-    /// <summary>A car is right in front of him or beside him, or a yellow flag is out.</summary>
-    HeldUp = 1 << 6,
 }
 
 /// <summary>The player's car at one moment. Units and signs as in <see cref="Model.PlayerSample"/>.</summary>

@@ -1,4 +1,5 @@
 using Wsr.Core.Setup;
+using Wsr.Core.Setup.Cars;
 using static Wsr.Core.Tests.SetupStage;
 
 namespace Wsr.Core.Tests;
@@ -100,6 +101,26 @@ public sealed class SetupPlannerTests
                 Assert.Equal(idea.Changes.Count, idea.Changes.Select(change => change.Path).Distinct().Count());
             }
         Assert.Contains(Recipes.Propose(Prototype(), null, Feeling.Bottoms, FeelingPhase.Everywhere), idea => idea.SettingId == "front-ride-height");
+    }
+
+    /// <summary>Below it iRacing does not let him out of the garage. The splitter counts too, and where nobody knows the rule he is not sent there.</summary>
+    [Theory]
+    [InlineData("bmwm4gt3", 51.5f, 60, false)]
+    [InlineData("bmwm4gt3", 54, 51, false)]
+    [InlineData("bmwm4gt3", 54, 56, true)]
+    [InlineData("bmwm4gt3", 54, float.NaN, true)]
+    [InlineData("cadillacvseriesrgtp", 30.2f, float.NaN, false)]
+    [InlineData("cadillacvseriesrgtp", 33, float.NaN, true)]
+    [InlineData("nobodyknows", 54, 60, false)]
+    public void The_front_is_not_proposed_lower_than_the_rules_allow(string car, float front, float splitter, bool isProposed)
+    {
+        var sheet = car.StartsWith("cadillac", StringComparison.Ordinal) ? Prototype() : Gt3();
+        var values = new Dictionary<string, string>(sheet.Values) { ["Chassis/LeftFront/RideHeight"] = FormattableString.Invariant($"{front:0.0} mm"), ["Chassis/RightFront/RideHeight"] = FormattableString.Invariant($"{front:0.0} mm") };
+        if (!float.IsNaN(splitter)) values["Chassis/FrontBrakes/CenterFrontSplitterHeight"] = FormattableString.Invariant($"{splitter:0.0} mm");
+        else values.Remove("Chassis/FrontBrakes/CenterFrontSplitterHeight");
+        var ideas = Recipes.Propose(sheet with { CarPath = car, Values = values }, new CarLibrary().Find(car), Feeling.Understeer, FeelingPhase.Middle);
+        Assert.Equal(isProposed, ideas.Any(idea => idea is { SettingId: "front-ride-height", Up: < 0 }));
+        Assert.Contains(ideas, idea => idea is { SettingId: "rear-ride-height", Up: > 0 });
     }
 
     [Fact]

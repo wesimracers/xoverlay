@@ -1,7 +1,6 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
@@ -164,8 +163,8 @@ internal sealed class RivalNotice() : Notice("rivals")
     /// <summary>Seconds: whoever stands beside the road is no neighbour any more, and it takes the game a while until it calls him out.</summary>
     private const double Remembered = 180;
     private readonly Known[] _known = new Known[Frame.MaxCars];
-    /// <summary>When each car was last one of the next ones and within reach, and on which side of him.</summary>
-    private readonly (double At, Side Side)[] _nextAt = new (double, Side)[Frame.MaxCars];
+    /// <summary>When each car was last one of the next ones.</summary>
+    private readonly double[] _nextAt = new double[Frame.MaxCars];
     private int _ahead, _behind, _told;
 
     /// <summary>What a rival will probably do next.</summary>
@@ -174,7 +173,7 @@ internal sealed class RivalNotice() : Notice("rivals")
     public override void Reset()
     {
         Array.Clear(_known);
-        Array.Fill(_nextAt, (double.NegativeInfinity, Side.Unsaid));
+        Array.Fill(_nextAt, double.NegativeInfinity);
         (_ahead, _behind, _told) = (-1, -1, 0);
     }
 
@@ -189,7 +188,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         }
         // In the pit lane places mean nothing: afterwards he hears where he is.
         if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me)) return;
-        if (happened.Kind == RaceEventKind.Retired ? race.Now - _nextAt[car].At > Remembered : !IsRival(race, car)) return;
+        if (happened.Kind == RaceEventKind.Retired ? race.Now - _nextAt[car] > Remembered : !IsRival(race, car)) return;
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
@@ -197,7 +196,7 @@ internal sealed class RivalNotice() : Notice("rivals")
             case RaceEventKind.PitExited when happened.Before >= 2 && race.Pits[race.Me].StintLaps != 0 && GapTo(race, car) is var gap and < Beside && (gap > InSight || car != _ahead):
                 Want(race, "rival.back", 25, new(car, Event: happened));
                 break;
-            case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened with { Value = (float)_nextAt[car].Side })); break;
+            case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }
     }
 
@@ -212,8 +211,8 @@ internal sealed class RivalNotice() : Notice("rivals")
             return;
         }
         (_ahead, _behind) = (Neighbour(race, -1), Neighbour(race, 1));
-        if (_ahead >= 0 && GapTo(race, _ahead) < Matters) _nextAt[_ahead] = (race.Now, Side.Ahead);
-        if (_behind >= 0 && GapTo(race, _behind) < Matters) _nextAt[_behind] = (race.Now, Side.Behind);
+        if (_ahead >= 0) _nextAt[_ahead] = race.Now;
+        if (_behind >= 0) _nextAt[_behind] = race.Now;
         // What waits must still be true when it is said.
         if (Waits is { Subject.Car: var car } waits && waits.Call switch
         {
@@ -442,166 +441,26 @@ internal sealed class PaceNotice() : Notice("pace")
     }
 }
 
-/// <summary>
-/// How far the next car is and what becomes of it: what every driver wants to know when nothing else is going on. Of the two the one that matters more, and not the same
-/// again as long as nothing has changed; only when he has heard nothing for long, whoever is there.
-/// </summary>
-internal sealed class GapNotice() : Notice("gaps")
-{
-    /// <summary>
-    /// Seconds: nearer than that he sees him himself, and what waits is dropped a little later; farther away nobody has to think of him. And what is another gap to the ear: a
-    /// quarter of what he has heard last, but not less than the one and not more than the other.
-    /// </summary>
-    private const float Beside = 1, StillBeside = 0.8f, Far = 20, OutOfReach = 60, Another = 0.25f, AtLeast = 0.5f, AtMost = 2;
-    /// <summary>Laps from the start until the field has sorted itself out; between two of these, and until the same is worth a word again. Said on one line, it is due on the line so many laps later.</summary>
-    private const int Sorted = 2;
-    private const float Between = 1.7f, SameAgain = 3.7f;
-    /// <summary>Seconds after another word in which this one is too much on the same lap, unless he comes closer or it is so many laps since the last one.</summary>
-    private const double JustSpoken = 25, OnceMore = 60;
-    private const float LongAgo = 2.7f;
-    /// <summary>Laps after which nobody knows the last number any more.</summary>
-    private const float Remembered = 6;
-    /// <summary>When he has heard last of the car ahead and of the one behind, and what he has heard last of each car: above 0 it was in front of him, below 0 behind.</summary>
-    private readonly double[] _toldAt = new double[2];
-    private readonly (double At, float Gap)[] _told = new (double, float)[Frame.MaxCars];
-    private int _side;
-    private bool _isDue, _isClosing;
-    private double _looked, _lineAt;
-
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
-    public override bool AnyWords => false;
-
-    public override void Reset()
-    {
-        Array.Fill(_toldAt, double.NegativeInfinity);
-        Array.Fill(_told, (double.NegativeInfinity, float.NaN));
-        (_side, _isDue, _isClosing, _looked, _lineAt) = (0, false, false, 0, 0);
-    }
-
-    /// <summary>One of them on every lap at most.</summary>
-    public override void Hear(RaceState race, in RaceEvent happened)
-    {
-        if (happened.Kind == RaceEventKind.LapCompleted && happened.Car == race.Me) (_isDue, _lineAt) = (race.Frame.PlayerCar.LapsCompleted >= Sorted, race.Now);
-    }
-
-    public override void Look(RaceState race)
-    {
-        // What waits must still be about the car next to him. Is it another one now, then perhaps about that.
-        if (Waits is { Fate: Fate.Waits } waits && (!MayBeTold(race) || waits.Subject.Car != Neighbour(race, StepOf(waits)) || !(OnTheRoad(race, waits.Subject.Car, StepOf(waits)) > StillBeside)))
-        {
-            Drop();
-            _isDue = true;
-        }
-        // Behind the line he has just heard something else: then this one has its turn on the next lap.
-        if (Waits is { Fate: Fate.Waits } && !_isClosing && Silence < Math.Min(race.Now - _lineAt, JustSpoken) && race.Now - Math.Max(_toldAt[0], _toldAt[1]) < LongAgo * LongAsOne(race)) Drop();
-        // On a long lap the line is far away.
-        if (!_isDue && Waits is null && IsTooQuiet(race) && race.Now - _looked > OnceMore) _isDue = race.Frame.PlayerCar.LapsCompleted >= Sorted;
-        if (!_isDue || !MayBeTold(race)) return;
-        (_isDue, _looked) = (false, race.Now);
-        var (ahead, behind) = (Weigh(race, -1, out var isAheadCloser), Weigh(race, 1, out var isBehindCloser));
-        if (!(ahead > 0 || behind > 0)) return;
-        var car = Neighbour(race, ahead > behind ? -1 : 1);
-        _isClosing = ahead > behind ? isAheadCloser : isBehindCloser;
-        Want(race, ahead > behind ? "gap.ahead" : "gap.behind", LapTime(race), new(car, Told: HeardOf(race, car, ahead > behind ? -1 : 1)), tries: true);
-    }
-
-    private static bool MayBeTold(RaceState race) => IsRacing(race) && !race.Session.Neutralised && !IsBetweenStints(race);
-
-    /// <summary>How much this one matters now, 0 = not at all: closing from behind before closing on the car ahead, and both before what stays as it is.</summary>
-    private float Weigh(RaceState race, int step, out bool isClosing)
-    {
-        isClosing = false;
-        var car = Neighbour(race, step);
-        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < (IsTooQuiet(race) ? OutOfReach : Far)) || race.Now - _toldAt[IndexOf(step)] < Between * LongAsOne(race)) return 0;
-        var told = HeardOf(race, car, step);
-        if (told is { } before && race.Now - _told[car].At < SameAgain * LongAsOne(race) && MathF.Abs(gap - before) < Math.Clamp(Another * before, AtLeast, AtMost)) return 0;
-        isClosing = (step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) < 0;
-        // The other one has its turn too.
-        return (isClosing ? 3 : 1) * (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);
-    }
-
-    /// <summary>Seconds as they are told: those of the road. The standings can still have those of the last corner.</summary>
-    private static float OnTheRoad(RaceState race, int car, int step) => (step < 0 ? new RaceOrder(race).Gap(car, race.Me) : new RaceOrder(race).Gap(race.Me, car)).Seconds;
-
-    /// <summary>
-    /// What he has heard last of this car on this side. Null when that is long ago, and when it is another gap now: one of the two has been in the pits since, or has overtaken the
-    /// other one. "Less than before" would be nonsense then.
-    /// </summary>
-    private float? HeardOf(RaceState race, int car, int step)
-    {
-        var (at, gap) = _told[car];
-        return gap * step < 0 && race.Now - at < Remembered * LongAsOne(race) && !HasStopped(car) && !HasStopped(race.Me) ? MathF.Abs(gap) : null;
-
-        bool HasStopped(int who) => race.Frame.SessionTime - race.Pits[who].EnteredAt < race.Now - at;
-    }
-
-    /// <summary>Whoever has told him a gap, he knows it now: "car behind is back out, five point two", or an answer.</summary>
-    public void Heard(RaceState race, Call call)
-    {
-        foreach (var fact in call.Line?.Facts ?? [])
-        {
-            var step = fact.Path switch { "ahead.gap_s" => -1, "behind.gap_s" => 1, _ => 0 };
-            if (step == 0 || (call.Car >= 0 ? call.Car : Neighbour(race, step)) is not (>= 0 and var car)) continue;
-            _toldAt[IndexOf(step)] = race.Now;
-            _told[car] = (race.Now, -step * fact.Value);
-        }
-    }
-
-    private static int IndexOf(int step) => step < 0 ? 0 : 1;
-
-    private static int StepOf(Remark remark) => remark.Call == "gap.ahead" ? -1 : 1;
-
-    protected override void Over(RaceState race, Remark remark)
-    {
-        if (remark.Fate == Fate.Said) _side = StepOf(remark);
-    }
-}
-
 /// <summary>A place won or lost that he has not seen himself, because the other one was far away.</summary>
 internal sealed class PlaceNotice() : Notice("places")
 {
     private const float SeesHim = 2;
-    /// <summary>Seconds that a place has to hold before he hears of it later.</summary>
-    private const double Holds = 15;
-    /// <summary>The place that he has heard last. From there he counts: "P five" and then "P ten, down one place" would be a riddle.</summary>
-    private float? _told;
-    private int _place;
-    private double _since;
 
-    public override bool IsAboutTraffic => true;
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
-
-    public override void Reset() => (_told, _place, _since) = (null, 0, 0);
+    public override TalkLevel From(int urgency) => TalkLevel.Talkative;
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Kind is not (RaceEventKind.PositionGained or RaceEventKind.PositionLost) || happened.Car != race.Me || !IsRacing(race) || race.Pits[race.Me].InLane || race.Session.Neutralised) return;
-        if (happened.Value == _told) Drop();
-        else if (!IsBeside(race.Relative.Ahead) && !IsBeside(race.Relative.Behind)) Want(race, happened.Kind == RaceEventKind.PositionGained ? "place.gained" : "place.lost", 60, new(-1, Event: happened, Told: _told));
+        if (IsBeside(race.Relative.Ahead) || IsBeside(race.Relative.Behind)) return;
+        Want(race, happened.Kind == RaceEventKind.PositionGained ? "place.gained" : "place.lost", 60, new(-1, Event: happened));
 
         static bool IsBeside(ReadOnlySpan<RelativeRow> rows) => rows is [{ Role: RelativeRole.Rival } row, ..] && MathF.Abs(row.Interval) < SeesHim;
-    }
-
-    /// <summary>Whoever fights sees the cars that he passes, but not the number. And others go to the pits. When nobody has said anything for a lap he hears where he is now.</summary>
-    public override void Look(RaceState race)
-    {
-        if (!IsRacing(race) || race.Session.Neutralised || race.Standings.PlaceOf(race.Me) is not (> 0 and var place)) return;
-        if (place != _place) (_place, _since) = (place, race.Now);
-        if (Waits is not null || _told is not { } told || place == told || race.Now - _since < Holds || IsBetweenStints(race) || !IsTooQuiet(race)) return;
-        var (kind, call) = place < told ? (RaceEventKind.PositionGained, "place.gained") : (RaceEventKind.PositionLost, "place.lost");
-        Want(race, call, 60, new(-1, Event: new RaceEvent { Kind = kind, Car = race.Me, Before = told, Value = place }, Told: told), tries: true);
-    }
-
-    /// <summary>After the start, out of the pits, as an answer: whoever has told it.</summary>
-    public void Heard(Call call)
-    {
-        foreach (var fact in call.Line?.Facts ?? []) if (fact.Path == "me.place") _told = fact.Value;
     }
 }
 
 /// <summary>
-/// His place when the start has sorted itself out: in a long race the first thing that he hears at all. And how much is left of a race that is over before strategy, fuel or tyres
-/// have a say; a longer one has enough to tell without it.
+/// What belongs to a race that is over before strategy, fuel or tyres have a say: his place when the start has sorted itself out, and how much is left. A
+/// longer race has enough to tell without it.
 /// </summary>
 internal sealed class SprintNotice() : Notice("short-races")
 {
@@ -618,20 +477,20 @@ internal sealed class SprintNotice() : Notice("short-races")
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race) || race.Session.Neutralised || race.Pits[race.Me].InLane)
+        if (!IsSprint(race) || race.Session.Neutralised || race.Pits[race.Me].InLane)
         {
             // Whoever starts from the pits, or comes in on the first lap, hears of his place when he drives out.
             _placed |= IsRacing(race) && race.Pits[race.Me].InLane;
             Drop();
             return;
         }
-        var (toGo, isSprint, laps) = (race.Finish.LapsToGo, IsSprint(race), race.Frame.PlayerCar.LapsCompleted);
-        if (isSprint && toGo is <= LastLaps and > TooLate)
+        var toGo = race.Finish.LapsToGo;
+        if (toGo is <= LastLaps and > TooLate)
         {
             if (!_counted && race.Finish.Certainty >= Sure && race.Finish.LapsTotal > race.Finish.LapsTotalOther - 1) Want(race, "laps.left", (toGo - TooLate) * LapTime(race));
         }
         else if (Waits is { Call: "laps.left" }) Drop();
-        else if (!_placed && race.Session is { SawStart: true, TimeGone: >= Sorted } && laps >= 1 && (isSprint || laps == 1)) Want(race, "start.place", Math.Max(45, LapTime(race) * (isSprint ? 0.75 : 1.25)));
+        else if (!_placed && race.Session is { SawStart: true, TimeGone: >= Sorted } && race.Frame.PlayerCar.LapsCompleted >= 1) Want(race, "start.place", Math.Max(45, LapTime(race) * 0.75));
     }
 
     protected override void Over(RaceState race, Remark remark)
