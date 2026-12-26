@@ -112,8 +112,6 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         private const int Most = Rate * 2 * 60;
         private readonly MemoryStream _sound = new();
 
-        public float Certainty { get; private set; } = float.NaN;
-
         public void Send(ReadOnlySpan<byte> pcm)
         {
             lock (_sound) if (_sound.Length + pcm.Length <= Most) _sound.Write(pcm);
@@ -126,11 +124,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             lock (_sound) sound = _sound.ToArray();
             if (!Noise.MayBeSpeech(sound)) return "";
             var (text, certainty) = await talk.AskAsync(sound, stop).WaitAsync(stop).ConfigureAwait(false);
-            if (Noise.IsInvented(text, certainty)) return "";
-            var said = repair(text);
-            // What only makes sense with other words than those that were heard is a good guess, and no more.
-            Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
-            return said;
+            return Noise.IsInvented(text, certainty) ? "" : repair(text);
         }
 
         public ValueTask DisposeAsync() => default;

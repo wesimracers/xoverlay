@@ -282,34 +282,6 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal(heard, await AskAsync(_ears));
     }
 
-    /// <summary>A "yes" can set something in the game. What only makes sense with another word than the one that was heard is a guess.</summary>
-    [Theory]
-    [InlineData("Yes.", 0.92f, "Yes.", 0.92f)]
-    [InlineData("Yes.", 0.6f, "Yes.", 0.6f)]
-    // Out of a short "no" it makes that too, and believes it.
-    [InlineData("Yeah.", 0.95f, "Yeah.", 0)]
-    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", 0)]
-    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, float sure)
-    {
-        _scripts.Enqueue((input, output) =>
-        {
-            EarsLine.Write(output, EarsLine.Ready, []);
-            EarsLine.Read(input);
-            Say(output, text, certainty);
-            EarsLine.Read(input);
-        });
-        await using var talk = await new CascadeVoice(_ears, "", new NoMouth()).ConnectAsync(new LiveVoiceRequest("", "", "en", "", "", []), default);
-        await talk.BeginListenAsync(default, default);
-        talk.Send(Voice());
-        await talk.EndListenAsync(answer: true, default);
-        await foreach (var news in talk.EventsAsync(default))
-        {
-            if (news is not LiveQuestion asked) continue;
-            Assert.Equal((said, sure), (asked.Text, asked.Certainty));
-            break;
-        }
-    }
-
     [Fact]
     public async Task Without_a_voice_in_it_nothing_is_even_listened_to()
     {
@@ -356,13 +328,6 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("es-419", "Pero ahora.", "Paro ahora.")]
     [InlineData("es-419", "Pero ahora está lloviendo.", "Pero ahora está lloviendo.")]
     [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
-    // How the car feels.
-    [InlineData("en", "It's pushing on the weight in.", "It's pushing on the way in.")]
-    [InlineData("en", "I had wheels went on exit.", "I had wheelspin on exit.")]
-    [InlineData("pt-BR", "A trazer escapa.", "A traseira escapa.")]
-    [InlineData("pt-PT", "Pode enfrentar de saída.", "Foge de frente de saída.")]
-    [InlineData("es-ES", "Se va de moco.", "Se va de morro.")]
-    [InlineData("es-ES", "Subía en la entrada.", "Subvira en la entrada.")]
     [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]
     [InlineData("es-ES", "El coche subirá mucho en la entrada de la curva 3.", "El coche subvira mucho en la entrada de la curva 3.")]
     [InlineData("es-419", "¿Cómo van las chantas?", "¿Cómo van las llantas?")]

@@ -17,12 +17,13 @@ public sealed class DirectorSprintTests
 {
     private const string Table =
         """
-        0:51 P six after the start, one place up.
+        0:51 P six now, one place up.
+        1:51 Two tenths off your best.
         3:17 GTP coming, two point seven.
-        4:47 Two laps to go, P six.
-        5:14 Last lap.
+        4:45 Two laps to go, P six.
+        5:14 Last lap. Bring it home.
         5:32 That's the flag. We finish P seven.
-        5:56 Four seconds behind the winner. Pace cost you the most, three seconds.
+        5:45 Four seconds behind the winner. Pace cost you the most, three seconds.
         """;
 
     /// <summary>When this table changes, read it like a driver: is every line worth hearing, right, short and said once?</summary>
@@ -46,10 +47,10 @@ public sealed class DirectorSprintTests
             var race = Play(level, Planted.ShortOval with { Player = player, Seed = seed });
             var own = race.Line.Heard.Where(heard => heard.Until - heard.From > 1 && !heard.Call.Name.StartsWith("flag.", StringComparison.Ordinal) && heard.From < 360).ToList();
             Assert.True(race.Times("flag.last-lap") == 1 && race.Times("flag.finish") == 1, $"{level}: the end of the race is missing\n{race.Story()}");
-            // One in two laps, and the one he may be ahead.
-            Assert.True(own.Count <= 6, $"{level}: {own.Count} calls\n{race.Story()}");
-            Assert.True(own.Count >= (level == TalkLevel.Quiet ? 0 : 2), $"{level}: {own.Count} calls\n{race.Story()}");
-            for (var i = 1; i < own.Count; i++) Assert.True(own[i].From - own[i - 1].Until > 25, $"{level}: {own[i].Text} comes too soon\n{race.Story()}");
+            // On such short laps half as much as elsewhere: one a lap at most.
+            Assert.True(own.Count <= 11, $"{level}: {own.Count} calls\n{race.Story()}");
+            Assert.True(own.Count >= (level == TalkLevel.Quiet ? 0 : 3), $"{level}: {own.Count} calls\n{race.Story()}");
+            for (var i = 1; i < own.Count; i++) Assert.True(own[i].From - own[i - 1].Until > 9.9, $"{level}: {own[i].Text} comes too soon\n{race.Story()}");
             Assert.Equal(own.Count, own.Select(heard => heard.Text).Distinct().Count());
         }
     }
@@ -95,24 +96,14 @@ public sealed class DirectorSprintTests
         Assert.InRange(race.Director.Calls.All.Count, 6, 14);
     }
 
-    /// <summary>The number is still right, but the words are not: the car behind has gone past while the sentence waited.</summary>
+    /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said but his place, on the lap after the start: nobody shall wait for minutes until he hears the first word.</summary>
     [Fact]
-    public void A_sentence_that_waits_is_made_again_when_its_words_are_not_right_any_more()
+    public void In_a_long_race_he_hears_his_place_after_the_start_and_nothing_else_of_this()
     {
-        DirectorRace race = null!;
-        race = Stage(TalkLevel.Normal, Planted.ShortOval with { Player = 24, Seed = 19 }, (call, state, rules, subject) => call != "race.close" ? RacePicture.For(call, state, rules, subject)
-            : new FactSheet(rules.Units, false).Block("fight").Word("he_is", race.Line.Prepared.Exists(early => early.Name == call) ? "ahead" : "behind").Add("place", 3, FactKind.Place));
-        race.Run(Planted.ShortOval.Formation + 130, 0.2);
-        Assert.Equal("Car behind is your rival for P three.", race.Line.Prepared.First(early => early.Name == "race.close").Line!.Text);
-        Assert.Equal("Car ahead is your rival for P three.", race.Line.Heard.First(heard => heard.Call.Name == "race.close").Text);
-    }
-
-    /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said.</summary>
-    [Fact]
-    public void A_long_race_stays_as_it_was()
-    {
-        var race = new DirectorRace(DirectorRace.Calm).Run(3000);
-        Assert.Empty(race.Said.Intersect(["start.place", "laps.left", "race.close", "traffic.first"]));
+        var race = new DirectorRace(DirectorRace.Calm, settings => settings.Engineer.SilentKinds.Remove("short-races")).Run(3000);
+        Assert.Equal(["start.place"], race.Said.Intersect(["start.place", "laps.left", "race.close", "traffic.first"]));
+        Assert.Equal(1, race.Times("start.place"));
+        Assert.InRange(race.Line.Heard.First(heard => heard.Call.Name == "start.place").From, DirectorRace.Calm.Formation + 60, DirectorRace.Calm.Formation + 300);
     }
 
     /// <summary>In an hour on the short oval he hears of the first two that come, and after that only of a whole group.</summary>
@@ -124,7 +115,7 @@ public sealed class DirectorSprintTests
         Assert.Equal("traffic.first", told[0].Call.Name);
         Assert.True(told.Count >= 2, race.Story());
         Assert.All(told.Skip(2), heard => Assert.Contains("cars", heard.Text, StringComparison.Ordinal));
-        Assert.Empty(race.Said.Intersect(["start.place", "laps.left", "race.close"]));
+        Assert.Empty(race.Said.Intersect(["laps.left", "race.close"]));
     }
 
     /// <summary>Whoever starts from the pits hears where he is when he drives out, and not "after the start".</summary>
@@ -143,9 +134,9 @@ public sealed class DirectorSprintTests
 
     private static DirectorRace Play(TalkLevel level, DemoScript? script = null, double seconds = 440) => Stage(level, script ?? Planted.ShortOval).Run(seconds, 0.2);
 
-    private static DirectorRace Stage(TalkLevel level, DemoScript script, Func<string, RaceState, PictureRules, CallSubject, FactSheet>? facts = null)
+    private static DirectorRace Stage(TalkLevel level, DemoScript script)
     {
-        var race = new DirectorRace(script, set: settings => settings.Engineer.TalkLevel = level, knowledge: new KeptKnowledge(), facts: facts) { Alone = false };
+        var race = new DirectorRace(script, set: settings => (settings.Engineer.TalkLevel, settings.Engineer.SilentKinds) = (level, []), knowledge: new KeptKnowledge()) { Alone = false };
         race.Game = frame => Planted.Apart(frame, race.Info);
         return race;
     }
