@@ -52,7 +52,7 @@ internal sealed class Evening
     private readonly Random _luck = new(1);
     private readonly bool _hasNumbers;
 
-    /// <param name="hasNumbers">False = nobody knows a number, as in a mod.</param>
+    /// <param name="hasNumbers">False = the app has not counted the corners, and no list knows them.</param>
     /// <param name="turns">So many the game counts, 0 = it does not say.</param>
     public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true, int turns = 0)
     {
@@ -89,10 +89,9 @@ internal sealed class Evening
 
     private void Look()
     {
-        // An invented circuit has no official numbers.
-        var corners = Race.Track.Corners;
-        if (_hasNumbers && corners.Count > 0 && corners[0].Official == 0) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = corner.Number })]);
         Line.Step(Race.Now);
+        var corners = Race.Track.Corners;
+        if (!_hasNumbers && corners.Any(corner => corner.Official > 0)) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = 0 })]);
         Model?.Invoke();
         Director.Watch(Race);
         Then?.Invoke();

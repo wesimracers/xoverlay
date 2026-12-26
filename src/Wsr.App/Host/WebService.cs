@@ -12,7 +12,7 @@ internal sealed class WebService : WebHost, IAppService
 {
     public WebService(RaceLoop loop, OverlayHost overlays, ISecretStore secrets)
         : base(() => new WebPages(AllOverlays.Create, overlays.Context, loop.Post, () => ((IRaceAccess)loop).Clock, () => loop.GameRuns, () => overlays.Past), HomeNetwork.Address, secrets, PortHolder.Of) =>
-        loop.Watch(_ => Step(overlays.Slower));
+        loop.DrawAlong(() => Step(overlays.Slower));
 
     public string Name => "Stream and phone";
 

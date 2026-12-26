@@ -24,7 +24,7 @@ public sealed class SettingsStore
     public SettingsStore(string folder)
     {
         _path = Path.Combine(folder, "settings.json");
-        var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings));
+        var read = SafeFile.Read(_path, From);
         if (read is null && File.Exists(_path))
         {
             var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
@@ -104,13 +104,36 @@ public sealed class SettingsStore
     {
         // The others may have let him go while his app runs: then Windows refuses to tell.
         if (_unwritten || SafeFile.WrittenAt(_path) is not { } written || written <= _written) return;
-        if (SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings)) is not { } read) return;
+        if (SafeFile.Read(_path, From) is not { } read) return;
         _written = written;
         Master = read;
         _saved = Bytes(Master);
         _undo.Clear();
         _current = Master.Copy();
         Changed?.Invoke(_current);
+    }
+
+    /// <summary>
+    /// A newer version may have written a choice that this one does not know: when he goes back, or his own workshop takes a change out again. Only that one gets its start value.
+    /// Without this he would lose all of his settings for it.
+    /// </summary>
+    internal static AppSettings? From(byte[] file)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            try
+            {
+                var settings = JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings);
+                // An earlier version leaves the shapes out when it writes the file again, because it does not know them. The number of the format it keeps.
+                settings?.TakeEarlierSizes(hasShapes: file.AsSpan().IndexOf("\"wide\""u8) >= 0);
+                return settings;
+            }
+            catch (JsonException fault) when (tries < 50 && JsonWithout.Value(file, fault.Path) is { } rest)
+            {
+                Log.Warn($"settings: this version cannot read {fault.Path}, so it has its start value");
+                file = rest;
+            }
+        }
     }
 
     private void Publish(byte[] now)
@@ -121,5 +144,5 @@ public sealed class SettingsStore
         Changed?.Invoke(_current);
     }
 
-    private static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
+    internal static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
 }

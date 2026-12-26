@@ -14,7 +14,7 @@ public sealed class DirectorEveningTests
 {
     private const string Table =
         """
-         2 after T0   P four now, three places up.
+         2 after T3   P four now, three places up.
          3 after T4   P five. One place down.
          4 after T6   That's P seven now, down two places.
          4 after T9   Many make mistakes in turn eleven today.

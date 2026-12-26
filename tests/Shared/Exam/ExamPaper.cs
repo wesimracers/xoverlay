@@ -22,6 +22,10 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
     /// <summary>The order the driver gives, as a brain has to write it down. Then there is nothing to say.</summary>
     public ToolCall? Form { get; private set; }
 
+    /// <summary>Answers as a good AI writes them, and sentences that are wrong at this moment: of the questions that need somebody who thinks.</summary>
+    public List<(Language Language, string Text)> Good { get; } = [];
+    public List<(Language Language, string Text)> Wrong { get; } = [];
+
     public string Asked(Language language) => _asked[language];
 
     /// <summary>The first good answer whose facts are in the sheet, with its {paths}. Null when there is none.</summary>
@@ -40,7 +44,8 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
             {
                 var words = match.Groups[2].Value.Split('|').Select(choice => choice.Split('=')).ToArray();
                 var at = Array.FindIndex(words, choice => choice[0] == sheet.Text(match.Groups[1].Value));
-                known &= at >= 0 && step < words.Length;
+                // As quick as each other means that nobody can tell who is quicker: then neither is wrong.
+                known &= at >= 0 && step < words.Length && !(step > 0 && words[at][0] == "equal");
                 return known ? words[(at + step) % words.Length][1] : "";
             });
             if (known && SampleFacts.Paths(chosen).All(sheet.Has)) yield return chosen;
@@ -57,6 +62,12 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
             case "most": MostWords = int.Parse(rest, CultureInfo.InvariantCulture); break;
             case "look": LookUp = new ToolCall("look", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
             case "form": Form = new ToolCall("form", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
+            // Somebody who explains something may take his time.
+            case "+":
+                MostWords = 90;
+                Good.Add(ExamPaper.Each(rest).First());
+                break;
+            case "-": Wrong.Add(ExamPaper.Each(rest).First()); break;
             case "q": foreach (var (language, text) in ExamPaper.Each(rest)) _asked[language] = text; break;
             case "a": foreach (var (language, text) in ExamPaper.Each(rest)) (_answers.TryGetValue(language, out var known) ? known : _answers[language] = []).Add(text); break;
             default: throw new FormatException($"[{Name}]: {line}");
@@ -75,22 +86,7 @@ internal static class ExamPaper
 
     static ExamPaper()
     {
-        var questions = new List<ExamQuestion>();
-        foreach (var line in Lines("exam.questions.txt"))
-        {
-            if (line.StartsWith("words ", StringComparison.Ordinal))
-            {
-                var name = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
-                foreach (var (language, text) in Each(line[(line.IndexOf(name, StringComparison.Ordinal) + name.Length)..].Trim())) Lists[(name, language)] = text.Split(" | ");
-            }
-            else if (line[0] == '[')
-            {
-                var parts = line[(line.IndexOf(']', StringComparison.Ordinal) + 1)..].Split('|', 2);
-                questions.Add(new ExamQuestion(line[1..line.IndexOf(']', StringComparison.Ordinal)], parts[0].Trim(),
-                    [.. parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(must => must.Split('|'))]));
-            }
-            else questions[^1].Read(line);
-        }
+        var (questions, thinking, driver) = (Read("exam.questions.txt"), Read("exam.thinking.txt"), Read("exam.driver.txt"));
         var mistakes = new List<ExamMistake>();
         foreach (var line in Lines("exam.mistakes.txt"))
         {
@@ -102,13 +98,37 @@ internal static class ExamPaper
             }
             else foreach (var (language, text) in Each(line)) mistakes[^1].Texts[language] = text;
         }
-        (Questions, Mistakes) = (questions, mistakes);
+        (Questions, Thinking, Driver, Mistakes) = (questions, thinking, driver, mistakes);
+
+        static List<ExamQuestion> Read(string name)
+        {
+            var questions = new List<ExamQuestion>();
+            foreach (var line in Lines(name))
+                if (line.StartsWith("words ", StringComparison.Ordinal))
+                {
+                    var list = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
+                    foreach (var (language, text) in Each(line[(line.IndexOf(list, StringComparison.Ordinal) + list.Length)..].Trim())) Lists[(list, language)] = text.Split(" | ");
+                }
+                else if (line[0] == '[')
+                {
+                    var parts = line[(line.IndexOf(']', StringComparison.Ordinal) + 1)..].Split('|', 2);
+                    questions.Add(new ExamQuestion(line[1..line.IndexOf(']', StringComparison.Ordinal)], parts[0].Trim(),
+                        [.. parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(must => must.Split('|'))]));
+                }
+                else questions[^1].Read(line);
+            return questions;
+        }
     }
 
+    /// <summary>Those with one right answer.</summary>
     public static IReadOnlyList<ExamQuestion> Questions { get; }
+    /// <summary>Those that need somebody who thinks: a person has to judge the answers of a real AI.</summary>
+    public static IReadOnlyList<ExamQuestion> Thinking { get; }
+    /// <summary>More of these, in two languages, by somebody who has not built the check. No service is asked them.</summary>
+    public static IReadOnlyList<ExamQuestion> Driver { get; }
     public static IReadOnlyList<ExamMistake> Mistakes { get; }
 
-    public static ExamQuestion Find(string name) => Questions.First(question => question.Name == name);
+    public static ExamQuestion Find(string name) => Questions.Concat(Thinking).Concat(Driver).First(question => question.Name == name);
 
     /// <summary>The text contains words of this list.</summary>
     public static bool Says(string list, Language language, string text) => Lists[(list, language)].Any(words => text.Contains(words, StringComparison.OrdinalIgnoreCase));

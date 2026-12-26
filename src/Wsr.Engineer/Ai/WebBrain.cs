@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Ai;
@@ -19,6 +20,10 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     private readonly AiAccount _account = new(provider, web, credentials, spending);
     /// <summary>Answers whose hidden thinking their own service refused. From then on they go back in our words only.</summary>
     private readonly ConditionalWeakTable<BrainTurn, BrainTurn> _refused = [];
+    /// <summary>The model that wants to be asked without a word about how it shall think.</summary>
+    private string _plain = "";
+    /// <summary>The faster machines are full: until then it goes on with the others.</summary>
+    private long _noRoomUntil;
     /// <summary>The last question and its size in bytes. The next one of the same conversation begins with it, and finds that much in the cache.</summary>
     private (string Conversation, int Size) _last = ("", 0);
 
@@ -30,7 +35,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     {
         var key = await _account.KeyAsync(stop, free: true);
         var found = ModelsIn(await _account.ReadAsync(WebCall.Get(ModelsAddress, Headers(key)), stop)).ToList();
-        string[] first = [.. Recommended(quick: true), .. Recommended(quick: false)];
+        string[] first = [.. Recommended(quick: false).Union(Recommended(quick: true))];
         return [.. first.Where(found.Contains), .. found.Except(first)];
     }
 
@@ -43,7 +48,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         try
         {
             var key = await _account.KeyAsync(stop);
-            if (WarmUpCost(await _account.ReadAsync(WarmUp(stablePart, key), stop)) is { } usage) _account.Bill(usage with { Provider = provider, Model = stablePart.Model });
+            if (WarmUpCost(await _account.ReadAsync(WarmUp(stablePart, key), stop)) is { } usage) _account.Bill(usage with { Provider = provider, Model = stablePart.Model, Fast = HowFor(stablePart) is { Fast: true } });
         }
         catch (AiException error)
         {
@@ -96,7 +101,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         }
         finally
         {
-            if (answer.Cost is { } usage) _account.Bill(usage with { Provider = provider, Model = request.Model });
+            if (answer.Cost is { } usage) _account.Bill(usage with { Provider = provider, Model = request.Model, Fast = answer.Fast });
         }
         if (answer.Reason is not { } reason) throw AiFaults.New(AiErrorKind.Network, provider, "cut_off");
         yield return new BrainDone(reason, answer.ToTurn(request, reason));
@@ -116,7 +121,12 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     protected abstract void WriteRequest(Utf8JsonWriter json, BrainRequest request, Action history);
 
     /// <summary>An answer in our words: from another model, or said without a brain.</summary>
-    protected abstract void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls);
+    /// <param name="lasts">Everything up to here comes again with the next question.</param>
+    protected abstract void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls, bool lasts);
+
+    /// <summary>What this model can be told about how it shall think, null when it does not want to hear of it.</summary>
+    protected Manner? HowFor(BrainRequest request) => _plain == request.Model ? null
+        : ModelTraits.Of(provider, request.Model).Fitting(request.Manner) is { Fast: true } fast && Environment.TickCount64 < _noRoomUntil ? fast with { Fast = false } : ModelTraits.Of(provider, request.Model).Fitting(request.Manner);
 
     /// <summary>An answer exactly as the service made it.</summary>
     protected virtual void WriteWhole(Utf8JsonWriter json, JsonElement raw)
@@ -136,15 +146,33 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         var whole = request.History.OfType<BrainTurn>()
             .Where(turn => turn.Raw.ValueKind == JsonValueKind.Array && turn.CacheKey == request.CacheKey && turn.Model == request.Model && !_refused.TryGetValue(turn, out _))
             .ToHashSet<BrainTurn>(ReferenceEqualityComparer.Instance);
-        try
+        for (var isTrial = false; ;)
         {
-            return await SendAsync(request, whole, key, answer, stop);
-        }
-        catch (AiException error) when (error.Error.Kind == AiErrorKind.BadRequest && whole.Count > 0)
-        {
-            var reply = await SendAsync(request, [], key, answer, stop);
-            foreach (var turn in whole) _refused.TryAdd(turn, turn);
-            return reply;
+            try
+            {
+                return await SendAsync(request, whole, key, answer, stop);
+            }
+            // It was not our wishes that were refused, so they hold again.
+            catch (AiException error) when (isTrial && error.Error.Kind == AiErrorKind.BadRequest)
+            {
+                _plain = "";
+                throw;
+            }
+            // The faster machines have a limit of their own.
+            catch (AiException error) when (error.Error.Kind is AiErrorKind.RateLimited or AiErrorKind.Overloaded && HowFor(request) is { Fast: true })
+            {
+                _noRoomUntil = Environment.TickCount64 + 300_000;
+            }
+            catch (AiException error) when (error.Error.Kind == AiErrorKind.BadRequest && whole.Count > 0)
+            {
+                foreach (var turn in whole) _refused.TryAdd(turn, turn);
+                whole = [];
+            }
+            // A model that is newer than this app, or one that has changed: better asked without our wishes than not at all.
+            catch (AiException error) when (error.Error is { Kind: AiErrorKind.BadRequest, NoModel: false } && _plain != request.Model)
+            {
+                (_plain, isTrial) = (request.Model, true);
+            }
         }
     }
 
@@ -153,14 +181,16 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         var body = AiJson.Write(json =>
         {
             json.WriteStartObject();
-            WriteRequest(json, request, () => WriteHistory(json, request.History, whole));
+            WriteRequest(json, request, () => WriteHistory(json, request, whole));
             json.WriteEndObject();
         });
         answer.Asked = body.Length;
         answer.Known = _last.Conversation == request.CacheKey ? Math.Min(_last.Size, body.Length) : 0;
         try
         {
-            var patience = TimeSpan.FromSeconds(request.Depth >= ThinkDepth.Medium ? 120 : 30);
+            answer.Fast = HowFor(request) is { Fast: true };
+            // The harder it thinks, the longer nothing can be seen of it. Whoever asked gives up sooner when he does not want to wait.
+            var patience = TimeSpan.FromSeconds(request.Manner.Effort switch { Effort.Low => 30, Effort.Medium => 60, Effort.High => 120, _ => 300 });
             var reply = await _account.SendAsync(new WebCall("POST", AnswersAddress) { Headers = Headers(key), Body = body, Patience = patience }, stop);
             _last = (request.CacheKey, body.Length);
             return reply;
@@ -176,11 +206,17 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     /// The same history always begins in the same way, however much is added later: the caches need it, and Claude refuses
     /// its own thinking when something before it has changed.
     /// </summary>
-    private void WriteHistory(Utf8JsonWriter json, IReadOnlyList<BrainItem> history, HashSet<BrainTurn> whole)
+    protected void WriteHistory(Utf8JsonWriter json, BrainRequest request, HashSet<BrainTurn> whole)
     {
         var between = new Between();
-        foreach (var item in history)
+        if (request.Background.Length > 0)
         {
+            WriteBetween(json, new Between { Facts = { request.Background }, Lasts = true });
+            between = new Between { FactsBefore = 1 };
+        }
+        foreach (var (number, item) in request.History.Index())
+        {
+            var lasts = number == request.Lasting - 1;
             switch (item)
             {
                 case RaceFacts facts: between.Facts.Add(facts.Json); break;
@@ -189,7 +225,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
                 case ToolAnswered answer: between.Answers.Add(answer); break;
                 case EngineerSaid said when HasText(said.Text):
                     WriteBetween(json, between);
-                    WriteTold(json, said.Text, []);
+                    WriteTold(json, said.Text, [], lasts);
                     between = new Between { FactsBefore = between.FactsBefore + between.Facts.Count };
                     break;
                 // An answer without text and look-ups never came further than thinking. The services would refuse it.
@@ -197,7 +233,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
                     WriteBetween(json, between);
                     var known = whole.Contains(turn);
                     if (known) WriteWhole(json, turn.Raw);
-                    else WriteTold(json, turn.Text, turn.Calls);
+                    else WriteTold(json, turn.Text, turn.Calls, lasts);
                     between = new Between { FactsBefore = between.FactsBefore + between.Facts.Count, Asked = turn.Calls, Told = !known };
                     break;
             }
@@ -208,7 +244,7 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     protected static bool HasText(string text) => !string.IsNullOrWhiteSpace(text);
 
     /// <summary>Hidden thinking counts as part of the answer. Only what is used is paid.</summary>
-    protected static int RoomToThink(ThinkDepth depth) => depth switch { ThinkDepth.High => 32_000, ThinkDepth.Medium => 16_000, _ => 4_000 };
+    protected static int RoomToThink(Effort effort) => effort switch { Effort.Low => 4_000, Effort.Medium => 16_000, Effort.High => 32_000, _ => 60_000 };
 }
 
 /// <summary>What happened between two answers. Every service wants it in its own order and form.</summary>
@@ -218,10 +254,12 @@ internal sealed class Between
     public IReadOnlyList<ToolCall> Asked { get; init; } = [];
     /// <summary>The answer before went back in our words, so the service knows nothing of its look-ups.</summary>
     public bool Told { get; init; }
+    /// <summary>All of it comes again with the next question.</summary>
+    public bool Lasts { get; init; }
     /// <summary>How many race pictures came earlier in the conversation.</summary>
     public int FactsBefore { get; init; }
     public List<ToolAnswered> Answers { get; } = [];
-    public List<string> Facts { get; } = [];
+    public List<string> Facts { get; init; } = [];
     public List<string> Notes { get; } = [];
     public List<string> Words { get; } = [];
 
@@ -286,6 +324,8 @@ internal abstract class StreamedAnswer
     public bool Over { get; protected set; }
     /// <summary>Size of the question in bytes, 0 when the service did not take it.</summary>
     public int Asked { get; set; }
+    /// <summary>It was asked of the faster machines.</summary>
+    public bool Fast { get; set; }
     /// <summary>How much of it the service has most probably in its cache.</summary>
     public int Known { get; set; }
     /// <summary>As the service counts, null when it did not come that far.</summary>

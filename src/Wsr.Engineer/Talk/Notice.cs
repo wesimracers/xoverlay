@@ -28,6 +28,8 @@ internal abstract class Notice(string kind)
     public virtual bool GameSaysIt(Remark remark) => false;
     /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
     public virtual bool IsAboutTraffic => false;
+    /// <summary>He has just said or pressed something, and this is the answer to it: he does not wait for it until the next straight.</summary>
+    public virtual bool IsAnswer(Remark remark) => false;
     /// <summary>The AI may find its own words for it.</summary>
     public virtual bool AnyWords => true;
     /// <summary>A new kind of forecast that must earn its first word.</summary>
@@ -122,14 +124,17 @@ internal abstract class Notice(string kind)
         if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
+        else if (_isNoted) Log.Keep(gone, Clock);
     }
 
     /// <summary>The director has done with it.</summary>
     public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
-        if (!_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0))) Log.Add(this, remark);
+        var isFirst = !_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0));
         _silentWhy = why;
+        if (isFirst) Log.Add(this, remark);
+        if (_isNoted || isFirst || fate == Fate.CutOff) Log.Keep(remark, race.Now);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         try
         {

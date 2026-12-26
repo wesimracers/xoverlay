@@ -136,7 +136,7 @@ public abstract class Speaker
     internal string CountOf(long value, string noun)
     {
         var lexicon = Lexicon.For(Language);
-        return Number(value, lexicon["feminine-noun"].Contains(noun) ? Form.Feminine : lexicon.Numbers.Units.ContainsKey(noun) ? Form.Masculine : Form.Alone);
+        return Number(value, lexicon["feminine-noun"].Contains(noun) ? Form.Feminine : lexicon.Numbers.Units.ContainsKey(noun) || lexicon["masculine-noun"].Contains(noun) ? Form.Masculine : Form.Alone);
     }
 
     /// <summary>A fact with its unit. Null when it cannot be said: not reported, or a word of ours that is not meant for the driver.</summary>
@@ -245,6 +245,14 @@ public abstract class Speaker
         var start = minutes == 0 || (brief && seconds >= 10) ? "" : Number(minutes) + " ";
         var middle = seconds < 10 && minutes > 0 ? $"{Zero} {Number(seconds)}" : Number(seconds);
         return start + middle + " " + (tenth == 0 ? Flat(false, false) : seconds >= 20 && seconds % 10 == 0 ? $"{Comma} {Number(tenth)}" : Number(tenth));
+    }
+
+    /// <summary>A time without tenths: of a lap "one forty-two", and what is longer than any lap in minutes and seconds.</summary>
+    public string Clock(double value)
+    {
+        const int longestLap = 600;
+        var (minutes, seconds) = ((long)value / 60, (long)value % 60);
+        return value >= longestLap || minutes == 0 || seconds == 0 ? Seconds(value) : $"{Number(minutes)} {(seconds < 10 ? Zero + " " : "")}{Number(seconds)}";
     }
 
     private protected string Laps(double value, Rounding rounding)

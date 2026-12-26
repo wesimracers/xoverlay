@@ -1,6 +1,7 @@
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Pulse;
 using Wsr.Core.Race;
@@ -49,6 +50,37 @@ public sealed class ChatScreenTests
         }
     }
 
+    /// <summary>A panel without a chat behind it stood in the picture all evening. Only while he arranges his screen it says what is missing.</summary>
+    [Fact]
+    public void Without_a_chat_there_is_nothing_to_show_and_one_that_is_still_silent_says_so()
+    {
+        var overlay = new ChatOverlay();
+        Assert.False(overlay.HasData(_context));
+        Assert.Equal(["No chat yet, see the page Chat"], ViewsStage.Texts(Draw(overlay, _context)));
+        _context.Chat = new ChatPanel([], "", false, "", "");
+        Assert.True(overlay.HasData(_context));
+        Assert.Equal(["No messages yet"], ViewsStage.Texts(Draw(overlay, _context)));
+    }
+
+    /// <summary>In a window half as wide two rows held half of the question that he was just answering, and "see the page Chat" ended in dots. A very long message still leaves room for those before it.</summary>
+    [Fact]
+    public void However_narrow_he_pulls_the_window_a_question_can_be_read_to_its_end()
+    {
+        const string question = "how much fuel do you need to the end, and will you change the tyres when you stop?";
+        var overlay = new ChatOverlay();
+        foreach (var width in new[] { 230, 260, 300, 360, 700 })
+        {
+            _context.Chat = ChatPanel.Empty;
+            Assert.Equal([], CockpitStage.CutOff(Draw(overlay, _context, width, 210)));
+            _context.Chat = new ChatPanel([new("Twitch", "", "Jo", "good luck", false, false), new("Twitch", "", "Anna", question, false, false, Target: true)], "", false, "Anna on Twitch", "");
+            var list = Draw(overlay, _context, width, 210);
+            Assert.Equal([], CockpitStage.CutOff(list));
+            Assert.Contains(question, string.Join(' ', ViewsStage.Texts(list).Select(text => text.Trim())));
+            _context.Chat = _context.Chat with { Lines = [_context.Chat.Lines[0], new("Twitch", "", "Anna", string.Join(' ', Enumerable.Repeat(question, 6)), false, false)] };
+            Assert.Contains("good luck", ViewsStage.Texts(Draw(overlay, _context, width, 210)));
+        }
+    }
+
     [Fact]
     public void A_pulse_is_shown_only_while_it_is_fresh()
     {
@@ -93,6 +125,31 @@ public sealed class ChatScreenTests
         app.Settings.Chat.Twitch = true;
         app.Extras.Insert(0, chat);
         return new Stage(app, [new ChatPage()], width, 3000);
+    }
+
+    /// <summary>He had switched it on in one game and in a layout of his own. The switch on the page changed only the normal one, and the chat stayed.</summary>
+    [Fact]
+    public void The_switch_of_the_page_takes_the_chat_from_every_screen()
+    {
+        var page = Open(new StandInChat(new ChatView()));
+        var (app, settings, chat) = (page.App, page.App.Settings, new ChatOverlay().Spec);
+        settings.Meet(Sim.IRacing);
+        settings.Meet(Sim.LeMansUltimate);
+        settings.Layouts.Add(new LayoutSettings { Name = "Night" });
+        settings.Change(chat, Sim.LeMansUltimate, own => own.On = true, settings.Layouts[0]);
+        app.Status = AppStatus.Empty with { Sim = Sim.LeMansUltimate, Layout = "Night" };
+        Assert.Equal([false, false, false, true], Shown());
+        // It says what he sees, so one click is enough.
+        page.Click("Show the chat on the screen");
+        Assert.Equal([false, false, false, false], Shown());
+        page.Click("Show the chat on the screen");
+        Assert.Equal([true, true, true, true], Shown());
+
+        bool[] Shown() =>
+        [
+            settings.Overlay(chat, null, Sim.IRacing).On, settings.Overlay(chat, null, Sim.LeMansUltimate).On,
+            settings.Overlay(chat, settings.Layouts[0], Sim.IRacing).On, settings.Overlay(chat, settings.Layouts[0], Sim.LeMansUltimate).On,
+        ];
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Tests;
@@ -18,8 +19,8 @@ public sealed class OpenAiBrainTests
 
     private static readonly ToolSpec GetCar = new("get_car", "One car now.", JsonElement.Parse("""{"type":"object","properties":{"car":{"type":"string","description":"me or a car number"}},"required":["car"],"additionalProperties":false}"""));
 
-    private static BrainRequest Ask(string question, string model = "gpt-6-luna", ThinkDepth depth = ThinkDepth.Off, bool mayLookUp = true, params BrainItem[] before) =>
-        new(model, depth, "You are the engineer.", [GetCar], [.. before, new RaceFacts("""{"fuel":{"laps_left":11.5}}"""), new DriverSaid(question)], 300, "talk-1", MayLookUp: mayLookUp);
+    private static BrainRequest Ask(string question, string model = "gpt-6-luna", Manner? manner = null, bool mayLookUp = true, params BrainItem[] before) =>
+        new(model, manner ?? new Manner(Effort.Low, Still: true), "You are the engineer.", [GetCar], [.. before, new RaceFacts("""{"fuel":{"laps_left":11.5}}"""), new DriverSaid(question)], 300, "talk-1", MayLookUp: mayLookUp);
 
     private static string Entries(params string[] entries) => string.Concat(entries.Select(entry => $"data: {entry}\n\n"));
 
@@ -39,6 +40,24 @@ public sealed class OpenAiBrainTests
     private JsonElement Sent(int call) => JsonElement.Parse(_web.Calls.ElementAt(call).Body.Span);
 
     private static async Task<AiError> Fails(IAsyncEnumerable<BrainEvent> events) => (await Assert.ThrowsAsync<AiException>(() => All(events))).Error;
+
+    /// <summary>A model of next year may not know one of our words. He gets his answer, and it goes on without them; when it was something else, they hold again.</summary>
+    [Fact]
+    public async Task What_a_new_model_refuses_is_asked_once_more_without_our_wishes()
+    {
+        const string no = """{"error":{"message":"Unsupported parameter","type":"invalid_request_error","code":"unsupported_parameter","param":"text.verbosity"}}""";
+        _web.On(Answers, 400, no);
+        for (var i = 0; i < 2; i++) _web.On(Answers, 200, Entries(Words("Fuel is fine."), Message, Done));
+        var brain = Brain();
+        for (var i = 0; i < 2; i++) await All(brain.RunAsync(Ask("How is my fuel?", "gpt-7", Manner.Usual), default));
+        Assert.Equal([(true, true), (false, false), (false, false)], Enumerable.Range(0, 3).Select(call => (Sent(call).TryGetProperty("reasoning", out _), Sent(call).TryGetProperty("text", out _))));
+
+        for (var i = 0; i < 2; i++) _web.On(Answers, 400, no);
+        _web.On(Answers, 200, Entries(Words("Fuel is fine."), Message, Done));
+        Assert.Equal(AiErrorKind.BadRequest, (await Fails(brain.RunAsync(Ask("How is my fuel?", "gpt-6.2-sol", Manner.Usual), default))).Kind);
+        await All(brain.RunAsync(Ask("How is my fuel?", "gpt-6.2-sol", Manner.Usual), default));
+        Assert.True(Sent(5).TryGetProperty("reasoning", out _));
+    }
 
     [Fact]
     public async Task A_question_is_answered_word_by_word_and_counted_once()
@@ -70,7 +89,7 @@ public sealed class OpenAiBrainTests
             $$"""{"type":"response.output_item.done","output_index":2,"item":{{second}}}""", Done));
         _web.On(Answers, 200, Entries(Words("Two seconds."), Message, Done));
         var brain = Brain();
-        var asked = Ask("Who is around me?", "gpt-6.2-sol", ThinkDepth.Low);
+        var asked = Ask("Who is around me?", "gpt-6.2-sol", new Manner(Effort.Low));
         var done = (await All(brain.RunAsync(asked, default))).OfType<BrainDone>().Single();
 
         Assert.Equal(StopReason.NeedsTools, done.Reason);
@@ -152,7 +171,8 @@ public sealed class OpenAiBrainTests
     [InlineData("""{"error":{"code":"you asked: how is my fuel","type":"x y","message":"sk-proj-abcdef"}}""")]
     public async Task A_sentence_of_the_service_never_becomes_a_code(string answer)
     {
-        _web.On(Answers, 400, answer);
+        // It is asked once more, without our wishes.
+        _web.On(Answers, 400, answer).On(Answers, 400, answer);
         Assert.Equal((AiErrorKind.BadRequest, "http_400"), await Fails(Brain().RunAsync(Ask("Fuel?"), default)) is var error ? (error.Kind, error.Code) : default);
     }
 
@@ -264,10 +284,11 @@ public sealed class OpenAiBrainTests
         const string refused = """{"error":{"message":"Unsupported value: 'none'","type":"invalid_request_error","param":"reasoning.effort","code":"unsupported_value"}}""";
         _web.On(Answers, 400, refused).On(Answers, 200, Entries(Message, Done)).On(Answers, 200, Entries(Message, Done)).On(Answers, 200, Entries(Message, Done));
         var brain = Brain();
-        await All(brain.RunAsync(Ask("Fuel?", "gpt-7-typed-by-hand"), default));
-        await All(brain.RunAsync(Ask("Gap?", "gpt-7-typed-by-hand"), default));
+        await All(brain.RunAsync(Ask("Fuel?", "gpt-6-luna"), default));
+        await All(brain.RunAsync(Ask("Gap?", "gpt-6-luna"), default));
         await All(brain.RunAsync(Ask("Gap?", "gpt-6.2-sol"), default));
-        Assert.Equal(["none", "low", "low", "low"], Enumerable.Range(0, 4).Select(call => Sent(call).GetProperty("reasoning").GetProperty("effort").GetString()));
+        // It goes on without a word about it, and one that always thinks is never asked for less.
+        Assert.Equal(["none", "", "", "low"], Enumerable.Range(0, 4).Select(call => Sent(call).TryGetProperty("reasoning", out var reasoning) ? reasoning.GetProperty("effort").GetString() : ""));
         // Thinking needs room of its own.
         Assert.Equal((300, 2300), (Sent(0).GetProperty("max_output_tokens").GetInt32(), Sent(1).GetProperty("max_output_tokens").GetInt32()));
     }
@@ -276,7 +297,7 @@ public sealed class OpenAiBrainTests
     public async Task A_form_for_the_answer_is_strict()
     {
         _web.On(Answers, 200, Entries(Message, Done));
-        await All(Brain().RunAsync(Ask("Sum up.", depth: ThinkDepth.Medium) with { AnswerSchema = GetCar.Schema }, default));
+        await All(Brain().RunAsync(Ask("Sum up.", manner: Manner.Usual) with { AnswerSchema = GetCar.Schema }, default));
         var format = Sent(0).GetProperty("text").GetProperty("format");
         Assert.Equal(("json_schema", true), (format.GetProperty("type").GetString(), format.GetProperty("strict").GetBoolean()));
         Assert.True(JsonElement.DeepEquals(GetCar.Schema, format.GetProperty("schema")));
@@ -365,7 +386,7 @@ public sealed class OpenAiBrainTests
     public async Task The_list_of_models_shows_only_what_can_think()
     {
         _web.On("https://api.openai.com/v1/models", 200, """{"object":"list","data":[{"id":"gpt-5.5"},{"id":"gpt-live-1.2"},{"id":"gpt-6.2-sol"},{"id":"gpt-4o-mini-tts"},{"id":"text-embedding-3-small"},{"id":"gpt-6-luna"},{"id":"gpt-6-luna-2026-08-01"},{"id":"gpt-image-2.6-flare"},{"id":"gpt-6.1-sol"}]}""");
-        Assert.Equal(["gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-5.5"], await Brain().ListModelsAsync(default));
+        Assert.Equal(["gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-5.5"], await Brain().ListModelsAsync(default));
         _web.On("https://api.openai.com/v1/models", 200, """{"models":[{"slug":"gpt-6.2-sol","display_name":"Sol","visibility":"list"},{"slug":"internal","visibility":"hide"},{"slug":"gpt-6-luna","visibility":"list"}]}""");
         Assert.Equal(["gpt-6.2-sol", "gpt-6-luna"], await Brain(plan: true).ListModelsAsync(default));
         _web.On("https://api.openai.com/v1/models", 200, "<html>");
