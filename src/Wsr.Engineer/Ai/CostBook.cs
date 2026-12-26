@@ -48,15 +48,6 @@ public sealed class CostBook : ISpending, IDisposable
         }
     }
 
-    /// <summary>All that is known here. It never gets less while the app runs, whatever race or month begins: for whoever wants to know what something has cost.</summary>
-    public Money All
-    {
-        get
-        {
-            lock (_gate) return Sum(static _ => true);
-        }
-    }
-
     public Money Month
     {
         get
@@ -266,8 +257,6 @@ internal static class PriceList
     {
         if (usage.CostUsd is { } told) return new Money(told, usage.Guessed);
         var prices = Prices.Where(price => price.Provider == usage.Provider && price.From <= day).ToList();
-        // On the faster machines everything costs so many times more.
-        if (usage.Fast) return CostOf(usage with { Fast = false }, day) is var usual ? usual with { Usd = usual.Usd * (decimal)Math.Max(1, ModelTraits.Of(usage.Provider, usage.Model).FastTimes) } : default;
         return prices.FindLast(price => price.IsFor(usage.Model)) is { } known ? known.Of(usage) : prices.Select(price => price.Of(usage)).DefaultIfEmpty().MaxBy(cost => cost.Usd) with { About = true };
     }
 

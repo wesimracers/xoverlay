@@ -20,14 +20,6 @@ internal static unsafe class Screens
         return found;
     }
 
-    /// <summary>The whole desktop, the size of the first monitor and how many there are. So quick that it can be asked at every step while a window is dragged, and enough to see that they are others now.</summary>
-    public static (Box Desktop, int Width, int Height, int Count) InShort()
-    {
-        const int width = 0, height = 1, left = 76, top = 77, allWidth = 78, allHeight = 79, monitors = 80;
-        return (new Box(User32.GetSystemMetrics(left), User32.GetSystemMetrics(top), User32.GetSystemMetrics(allWidth), User32.GetSystemMetrics(allHeight)),
-            User32.GetSystemMetrics(width), User32.GetSystemMetrics(height), User32.GetSystemMetrics(monitors));
-    }
-
     public static Screen Primary(List<Screen> all) => all.Find(screen => screen.Primary) ?? (all.Count > 0 ? all[0] : new Screen(0, "", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, float.NaN));
 
     [UnmanagedCallersOnly]

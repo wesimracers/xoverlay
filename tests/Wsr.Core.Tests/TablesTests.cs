@@ -158,7 +158,6 @@ public sealed class TablesTests
     {
         var context = TablesStage.Alone(sim, show: frame => (frame.TimeRemaining, frame.Cars[0].Lap, frame.Cars[0].LapsCompleted) = ((23 * 3600) + 3599, 512, 511));
         var race = context.Race;
-        race.Update(race.Frame, race.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "", 24 * 3600, -1)] });
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotal), 815);
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalOther), 816);
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalSafe), 827);
@@ -171,7 +170,7 @@ public sealed class TablesTests
         NothingCovers(info);
         Assert.Equal((info.Style.ValueBold, info.Style.Value), (info.Find("512").Font, info.Find("/815-816").Font));
         Assert.Equal(info.Style.ValueBold, info.Find("23:59:59").Font);
-        var fuel = TablesStage.Draw(new FuelOverlay(), context, new OverlaySettings { Options = { ["outlook"] = "on" } }, pixels: pixels);
+        var fuel = TablesStage.Draw(new FuelOverlay(), context, pixels: pixels);
         Assert.Equal((fuel.Style.Hero, fuel.Style.Key, fuel.Style.Key), (fuel.Texts.First(text => text.Text == "38.8").Font, fuel.Texts.First(text => text.Text == "303.4").Font, fuel.Texts.First(text => text.Text == "118").Font));
         Assert.Equal("STOP BY L550", fuel.Lines[^1]);
         Assert.True(fuel.Find("TO GO +12") is var heading && heading.Font.Measure(heading.Text) <= heading.Box.Width);

@@ -44,18 +44,6 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     public IReadOnlyList<Fact> Facts => _facts;
 
-    /// <summary>Names and numbers of everybody in this session, for the check alone: a car that is not among them does not exist.</summary>
-    public IReadOnlyCollection<string> Field { get; private set; } = [];
-
-    /// <summary>What the corners of this track are called, with their numbers. For the check alone: he shall hear the number.</summary>
-    public IReadOnlyList<(string Name, int Turn)> Corners { get; private set; } = [];
-
-    public FactSheet Among(IReadOnlyCollection<string> field, IReadOnlyList<(string Name, int Turn)> corners)
-    {
-        (Field, Corners) = (field, corners);
-        return this;
-    }
-
     /// <summary>Something in it may not leave this PC. Only our own sentences are made from it, only Windows reads them out, and no brain gets to know them.</summary>
     public bool StaysHere { get; private set; }
 
@@ -97,7 +85,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     public FactSheet Where(string key, Place place)
     {
         var own = Clean(place.Name ?? "", 24);
-        var name = own.Length > 0 ? own : place.Turn > 0 ? $"turn {place.Turn}" : "";
+        var name = place.Kind switch { PlaceKind.FirstCorner => "first corner", PlaceKind.LastCorner => "last corner", _ => own.Length > 0 ? own : place.Turn > 0 ? $"turn {place.Turn}" : "" };
         var text = (place.Kind, name.Length) switch
         {
             (PlaceKind.Unknown, _) => "",
@@ -161,25 +149,18 @@ public sealed class FactSheet(Units units, bool sendNames)
             _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
         }
         _facts.InsertRange(0, newer._facts);
-        if (Field.Count == 0) (Field, Corners) = (newer.Field, newer.Corners);
         StaysHere |= newer.StaysHere;
         return this;
     }
 
-    /// <summary>For a brain that names the values in its answer. Not on the race thread.</summary>
-    public string ToJson() => Write(isShort: false);
-
-    /// <summary>For a brain that talks: lists as tables, where every name stands only once, and corners by their number, never by a name.</summary>
-    public string ForTalk() => Write(isShort: true);
-
-    private string Write(bool isShort)
+    /// <summary>For a brain. Not on the race thread.</summary>
+    public string ToJson()
     {
         // Nobody should ask for it then. Whoever does learns nothing.
         if (StaysHere) return "{}";
         var bytes = new ArrayBufferWriter<byte>(4096);
         using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
         json.WriteStartObject();
-        var tables = isShort ? Tables() : [];
         var open = "";
         foreach (var fact in _facts)
         {
@@ -188,19 +169,18 @@ public sealed class FactSheet(Units units, bool sendNames)
             var block = dot < 0 ? "" : fact.Path[..dot];
             if (block != open)
             {
-                if (open.Length > 0 && !tables.ContainsKey(open)) json.WriteEndObject();
-                if (tables.TryGetValue(block, out var table)) WriteTable(json, NameOf(block).List, table);
-                else if (block.Length > 0) json.WriteStartObject(block);
+                if (open.Length > 0) json.WriteEndObject();
+                if (block.Length > 0) json.WriteStartObject(block);
                 open = block;
             }
-            if (tables.ContainsKey(block)) continue;
             var key = fact.Path.AsSpan(dot + 1);
-            json.WritePropertyName(key);
-            WriteValue(json, fact, isShort);
+            if (fact.Kind == FactKind.LapTime) json.WriteString(key, LapTime(fact.Value));
+            else if (float.IsNaN(fact.Value)) json.WriteString(key, fact.Text);
+            else json.WriteNumber(key, fact.Value);
         }
-        if (open.Length > 0 && !tables.ContainsKey(open)) json.WriteEndObject();
-        List(json, "estimated", Trust.Estimated, tables);
-        List(json, "old", Trust.Old, tables);
+        if (open.Length > 0) json.WriteEndObject();
+        List(json, "estimated", Trust.Estimated);
+        List(json, "old", Trust.Old);
         json.WriteStartArray("not_reported");
         foreach (var fact in _facts) if (fact.Kind == FactKind.NotReported) json.WriteStringValue(fact.Path);
         json.WriteEndArray();
@@ -208,53 +188,6 @@ public sealed class FactSheet(Units units, bool sendNames)
         json.Flush();
         return Encoding.UTF8.GetString(bytes.WrittenSpan);
     }
-
-    private static void WriteValue(Utf8JsonWriter json, in Fact fact, bool isShort)
-    {
-        if (fact.Kind == FactKind.LapTime) json.WriteStringValue(LapTime(fact.Value));
-        else if (isShort && fact is { Kind: FactKind.Where, Where: { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } }) json.WriteStringValue($"{(fact.Where.Kind == PlaceKind.Turn ? "" : "after ")}T{fact.Where.Turn}");
-        else if (float.IsNaN(fact.Value)) json.WriteStringValue(fact.Text);
-        else json.WriteNumberValue(fact.Value);
-    }
-
-    /// <summary>"field_1", "field_2" and "field_3" become one table "field".</summary>
-    /// <returns>By its first block the whole table, and nothing by the others.</returns>
-    private Dictionary<string, List<IGrouping<string, Fact>>> Tables()
-    {
-        const int least = 3;
-        var tables = new Dictionary<string, List<IGrouping<string, Fact>>>();
-        var blocks = _facts.Where(fact => fact.Kind != FactKind.NotReported).GroupBy(fact => fact.Path[..Math.Max(0, fact.Path.IndexOf('.', StringComparison.Ordinal))]);
-        foreach (var rows in blocks.Where(block => NameOf(block.Key).Number > 0).GroupBy(block => NameOf(block.Key).List).Select(rows => rows.ToList()).Where(rows => rows.Count >= least))
-            foreach (var (number, row) in rows.Index()) tables[row.Key] = number == 0 ? rows : [];
-        return tables;
-    }
-
-    private static void WriteTable(Utf8JsonWriter json, string name, List<IGrouping<string, Fact>> rows)
-    {
-        if (rows.Count == 0) return;
-        var columns = rows.SelectMany(row => row.Select(fact => fact.Path[(row.Key.Length + 1)..])).Distinct().ToList();
-        json.WriteStartObject(name);
-        json.WriteStartArray("columns");
-        json.WriteStringValue("n");
-        foreach (var column in columns) json.WriteStringValue(column);
-        json.WriteEndArray();
-        json.WriteStartArray("rows");
-        foreach (var row in rows)
-        {
-            json.WriteStartArray();
-            json.WriteNumberValue(NameOf(row.Key).Number);
-            foreach (var column in columns)
-                if (row.FirstOrDefault(fact => fact.Path.AsSpan(row.Key.Length + 1).SequenceEqual(column)) is { Path: not null } fact) WriteValue(json, fact, isShort: true);
-                else json.WriteNullValue();
-            json.WriteEndArray();
-        }
-        json.WriteEndArray();
-        json.WriteEndObject();
-    }
-
-    /// <summary>"field" and 3 of "field_3", and 0 when it is none of a list.</summary>
-    private static (string List, int Number) NameOf(string block) =>
-        block.LastIndexOf('_') is > 0 and var cut && int.TryParse(block.AsSpan(cut + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? (block[..cut], number) : (block, 0);
 
     private string UnitOf(FactKind kind) => kind switch
     {
@@ -288,15 +221,11 @@ public sealed class FactSheet(Units units, bool sendNames)
     }
 
     /// <summary>The numbers that are not measured now, "stop.*" when it is all of a block.</summary>
-    /// <param name="tables">Of these it says it once for the whole column.</param>
-    private void List(Utf8JsonWriter json, string name, Trust trust, Dictionary<string, List<IGrouping<string, Fact>>> tables)
+    private void List(Utf8JsonWriter json, string name, Trust trust)
     {
         json.WriteStartArray(name);
-        foreach (var column in _facts.Where(fact => fact.Trust == trust && !float.IsNaN(fact.Value)).Select(fact => (Cut: fact.Path.IndexOf('.', StringComparison.Ordinal), fact.Path)).Where(fact => fact.Cut > 0 && tables.ContainsKey(fact.Path[..fact.Cut]))
-            .Select(fact => NameOf(fact.Path[..fact.Cut]).List + fact.Path[fact.Cut..]).Distinct()) json.WriteStringValue(column);
         foreach (var block in _facts.Where(fact => !float.IsNaN(fact.Value)).GroupBy(fact => fact.Path[..(fact.Path.IndexOf('.', StringComparison.Ordinal) + 1)]))
         {
-            if (tables.ContainsKey(block.Key.TrimEnd('.'))) continue;
             var such = block.Where(fact => fact.Trust == trust).ToList();
             if (such.Count > 1 && such.Count == block.Count()) json.WriteStringValue(block.Key + "*");
             else foreach (var fact in such) json.WriteStringValue(fact.Path);
@@ -311,7 +240,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     }
 
     /// <summary>Rounds first and splits then, or 59.96 becomes "0:60.0".</summary>
-    internal static string LapTime(float seconds)
+    private static string LapTime(float seconds)
     {
         var tenths = (int)MathF.Round(seconds * 10);
         return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}";

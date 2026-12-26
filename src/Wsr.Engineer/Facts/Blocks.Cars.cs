@@ -80,19 +80,18 @@ internal sealed partial class Blocks
     /// <returns>Whether it is told to get smaller.</returns>
     private bool Gap(int front, int back, bool withTrend, string of = "")
     {
-        const float another = 0.4f;
+        const float another = 0.4f, share = 0.1f, same = 0.15f;
         var (seconds, laps, trust) = _order.Gap(front, back);
         if (laps > 0) Sheet.Add(of + "apart", laps, FactKind.Laps);
         else Put(of + "gap", seconds, FactKind.Seconds, 1, trust);
         // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
         if (!withTrend || !(seconds >= 0) || race.Laps[front].Finished || race.Laps[back].Finished) return false;
         var change = GapHistory.Trend(race, front, back, seconds, _told);
-        // What it does from lap to lap nobody can say, or it does nothing: then the measure is the number that he remembers.
-        if (_told is { } before && !(MathF.Abs(change) > 0))
+        // What it does from lap to lap nobody can say, or it does nothing: then the measure is the number that he remembers. "Still" is not said of another number.
+        if (_told is { } before && !(MathF.Abs(change) > 0) && MathF.Abs(seconds - before) is var moved && (moved < same || moved >= Math.Max(another, share * before)))
         {
-            var isAnother = MathF.Abs(seconds - before) >= another;
-            Sheet.Word(of + "gap_since", !isAnother ? "same" : seconds < before ? "less" : "more");
-            if (isAnother) Sheet.Add(of + "gap_before", before, FactKind.Seconds, 1);
+            Sheet.Word(of + "gap_since", moved < same ? "same" : seconds < before ? "less" : "more");
+            if (moved >= same) Sheet.Add(of + "gap_before", before, FactKind.Seconds, 1);
             return false;
         }
         if (float.IsNaN(change)) return false;

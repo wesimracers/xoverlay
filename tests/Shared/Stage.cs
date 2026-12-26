@@ -32,7 +32,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars()];
     /// <summary>For a test that is not about buttons.</summary>
     private readonly StandInWheel _wheel = new();
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? _wheel as T ?? (T)(object)this;
@@ -67,12 +67,6 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
     public TalkNow Talk { get; set; } = new();
-    public IReadOnlyList<BrainModel> Models(string service, bool quick) => service switch
-    {
-        "anthropic" => [new("claude-sonnet-5-6", "Sonnet 5.6", Effort.Max, null, 0), new("claude-opus-5-5", "Opus 5.5", Effort.Max, null, 2), new("claude-haiku-5-5", "Haiku 5.5", Effort.Max, Effort.High, 0)],
-        "openai" => [new("gpt-6.2-sol", "GPT-6.2 Sol", Effort.High, null, 2)],
-        _ => [],
-    };
     public string Mute { get; set; } = "";
     public float Loudness { get; set; }
     public string? Microphone { get; set; } = "Headset";
@@ -117,20 +111,10 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 internal sealed class StandInEars : IEarsDesk
 {
     public EarsState State { get; set; } = new(EarsStep.Missing);
-    public bool HasFormer { get; set; }
     public long Lacks { get; set; }
     public List<string> Asked { get; } = [];
     public void Get() => Asked.Add("get");
     public void Remove() => Asked.Add("remove");
-    public void RemoveFormer() => Asked.Add("remove the former ones");
-}
-
-internal sealed class StandInVoices : IVoiceDesk
-{
-    public VoicesState State { get; set; } = new(VoicesStep.Complete);
-    public List<string> Asked { get; } = [];
-    public void Install() => Asked.Add("install");
-    public void OpenSettings() => Asked.Add("settings");
 }
 
 /// <summary>A settings window that a test uses like a person: it reads what is written on it, clicks, drags and types.</summary>

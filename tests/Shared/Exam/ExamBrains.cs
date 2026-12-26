@@ -43,6 +43,7 @@ internal static class ExamBrains
             var fact = sheet.Find(path)!.Value;
             if (Neighbour(path) is { } other && sheet.Find(other) is { } his && !Same(fact, his))
             {
+                yield return ("wrong car", answer.Replace($"{{{path}}}", $"{{{other}}}", StringComparison.Ordinal));
                 yield return ("wrong car", Fill(answer, language, asked => sheet.Find(asked == path ? other : asked)));
             }
             if (!float.IsNaN(fact.Value))
@@ -52,6 +53,16 @@ internal static class ExamBrains
         foreach (var mistake in ExamPaper.Mistakes)
             if (mistake.While.All(condition => Phrases.Holds(condition, sheet))) yield return (mistake.Kind, $"{right} {mistake.Texts[language]}");
     }
+
+    /// <summary>The answer with every other number of the same kind that is far enough from the right one.</summary>
+    /// <returns>The right fact, the one in its place, the answer, and whether it is put in by its {name}.</returns>
+    public static IEnumerable<(string Path, string Other, string Text, bool IsByName)> Swapped(string answer, FactSheet sheet, Language language) =>
+        from path in SampleFacts.Paths(answer).Distinct()
+        let right = sheet.Find(path)!.Value
+        where !float.IsNaN(right.Value)
+        from other in sheet.Facts.Where(fact => fact.Path != path && fact.Kind == right.Kind && !float.IsNaN(fact.Value) && !Same(right, fact) && MathF.Abs(right.Value - fact.Value) > (fact.Kind == FactKind.Laps ? 1 : 0)).DistinctBy(fact => fact.Path)
+        from isByName in new[] { true, false }
+        select (path, other.Path, isByName ? answer.Replace($"{{{path}}}", $"{{{other.Path}}}", StringComparison.Ordinal) : Fill(answer, language, asked => asked == path ? other : sheet.Find(asked)), isByName);
 
     /// <summary>Far enough from the truth that nobody would call it rounding.</summary>
     private static IEnumerable<Fact> Invented(Fact fact)

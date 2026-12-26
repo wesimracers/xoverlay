@@ -180,7 +180,7 @@ es-ES any  Neumático {damage.flat_tyre} pinchado. Box en esta vuelta.
 es-419 any  Llanta {damage.flat_tyre} ponchada. Box en esta vuelta.
 
 [flag.disqualified] 0 me.flag=disqualified
-en    any  We are disqualified. Bring it in.
+en    any  We're disqualified. Bring it in.
 pt-BR any  Fomos desclassificados. Pode entrar.
 pt-PT any  Fomos desclassificados. Podes entrar.
 es    any  Estamos descalificados. Puedes entrar.
@@ -443,6 +443,12 @@ pt-BR any  O de trás tá fora da corrida.
 pt-PT any  O de trás está fora da corrida.
 es-ES any  El de detrás está fuera de la carrera.
 es-419 any  El de atrás quedó fuera de la carrera.
+? event.what=retired event.car
+en    any  {event.car} is out of the race.
+pt-BR any  O {event.car} tá fora da corrida.
+pt-PT any  O {event.car} está fora da corrida.
+es-ES any  El {event.car} está fuera de la carrera.
+es-419 any  El {event.car} quedó fuera de la carrera.
 
 [catch] 3
 ? ahead.catch_from_laps ahead.catch_to_laps
@@ -712,7 +718,7 @@ es-ES tough Los neumáticos de lluvia ya son más rápidos. Prepárate. | Los ne
 es-419 tough Las llantas de lluvia ya son más rápidas. Prepárate. | Las llantas de lluvia ya son más rápidas, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
 
 [track.drying] 3 weather.trend=drying
-en    calm  The track is drying. | The track is drying. It is {weather.track} now.
+en    calm  The track is drying. | The track is drying. It's {weather.track} now.
 en    warm  The track is drying. Coming your way. | The track is drying, {weather.track} now. Feel for the grip.
 en    tough The track is drying. Find the dry line. | The track is drying, {weather.track} now. Find the dry line.
 pt-BR calm  A pista está secando. | A pista está secando. Agora está {weather.track}.
@@ -726,7 +732,7 @@ es    warm  La pista se está secando. Siente el agarre. | La pista se está sec
 es    tough La pista se está secando. Busca la trazada seca. | La pista se está secando, ahora está {weather.track}. Busca la trazada seca.
 
 [track.wetter] 2 weather.trend=wetter
-en    calm  The track is getting wetter. | The track is getting wetter. It is {weather.track} now.
+en    calm  The track is getting wetter. | The track is getting wetter. It's {weather.track} now.
 en    warm  It's getting wetter. Smooth hands. | The track is getting wetter, {weather.track} now. Smooth hands, early brakes.
 en    tough It's getting wetter. Brake earlier. | The track is getting wetter, {weather.track} now. Brake earlier.
 pt-BR calm  A pista está mais molhada. | A pista está mais molhada. Agora está {weather.track}.
@@ -854,7 +860,8 @@ es-419 calm  {me.place} después del arranque.
 es-419 warm  {me.place} después del arranque. Con calma.
 es-419 tough {me.place} después del arranque. A buscar al siguiente.
 
-[place.gained] 3 event.gained
+[place.gained] 3
+? event.gained
 en    calm  {me.place}. {event.gained} up. | You're {me.place} now, {event.gained} up.
 en    calm  That's {me.place}. | That's {me.place}, up {event.gained}.
 en    warm  {me.place}. We're moving up. | You're {me.place} now, {event.gained} up. We're moving up, good work.
@@ -879,8 +886,17 @@ es    warm  {me.place}. Vamos subiendo. | Ahora vas {me.place}, ganas {event.gai
 es    warm  {me.place} ahora. Muy bien. | Ganas {event.gained}, ahora vas {me.place}. Muy bien.
 es    tough {me.place}. Bien. El siguiente. | {me.place}, ganas {event.gained}. Bien. Ahora el siguiente.
 es    tough {me.place} ahora. Sigue. | {me.place} ahora, ganas {event.gained}. No pares ahí.
+? me.place
+en    any  You're {me.place} now.
+en    any  {me.place} now.
+pt-BR any  Agora você é {me.place}.
+pt-PT any  Agora és {me.place}.
+pt    any  {me.place} agora.
+es    any  Ahora vas {me.place}.
+es    any  {me.place} ahora.
 
-[place.lost] 3 event.lost
+[place.lost] 3
+? event.lost
 en    calm  {me.place}. {event.lost} down. | You're {me.place} now, {event.lost} down.
 en    calm  That's {me.place} now. | That's {me.place} now, down {event.lost}.
 en    warm  {me.place} now. Still plenty of race. | You're {me.place} now, {event.lost} down. Shake it off, we go again.
@@ -905,6 +921,14 @@ es    warm  {me.place} ahora. Queda mucha carrera. | Ahora vas {me.place}, pierd
 es    warm  {me.place}. Respira y vamos otra vez. | {me.place}, pierdes {event.lost}. Respira y vamos otra vez.
 es    tough {me.place}. A recuperar. | {me.place}, pierdes {event.lost}. A recuperar.
 es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. A pelear.
+? me.place
+en    any  You're {me.place} now.
+en    any  {me.place} now.
+pt-BR any  Agora você é {me.place}.
+pt-PT any  Agora és {me.place}.
+pt    any  {me.place} agora.
+es    any  Ahora vas {me.place}.
+es    any  {me.place} ahora.
 
 # After the fast laps of a qualifying: what everybody wants to know then.
 [lap.qualifying] 3 me.place me.best_lap_time
@@ -1558,6 +1582,23 @@ es    any  Todavía {tip.where}, {tip.lost_s}.
 es-ES any  Mismo sitio, {tip.corner}. {tip.lost_s}.
 es-419 any  Mismo lugar, {tip.corner}. {tip.lost_s}.
 es    any  Otra vez {tip.lost_s} {tip.where}.
+? tip.again=yes tip.corner
+en    any  Still {tip.corner}.
+en    any  {tip.corner} again.
+en    any  Same place, {tip.corner}.
+en    any  {tip.corner}, once more.
+pt    any  Ainda {tip.where}.
+pt-BR any  {tip.corner} de novo.
+pt-BR any  Mesmo lugar, {tip.corner}.
+pt-BR any  {tip.corner}, outra vez.
+pt-PT any  {tip.corner} outra vez.
+pt-PT any  Mesmo sítio, {tip.corner}.
+pt-PT any  {tip.corner}, de novo.
+es    any  Todavía {tip.where}.
+es    any  {tip.corner} otra vez.
+es-ES any  Mismo sitio, {tip.corner}.
+es-419 any  Mismo lugar, {tip.corner}.
+es    any  {tip.corner}, de nuevo.
 ? tip.brake_later_m tip.is tip.corner tip.lost_s
 en    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, {tip.lost_s} in it.
 en    any  {tip.corner}: {tip.do}. | {tip.corner}: brake {tip.brake_later_m} later.
@@ -1677,8 +1718,42 @@ es    any  {tip.corner}: mejor así.
 [lap.leaders] 3
 + lap.time coach.leaders
 
-# Two seconds before he brakes there.
+# Two seconds before he brakes there. Where there is no calm in front of the corner he hears it one corner earlier: then every line says so, or he would do it in the wrong one.
 [tip.now] 3
+? tip.after_this=yes tip.do tip.corner
+en    any  After this one, {tip.corner}: {tip.briefly}.
+en    any  {tip.corner} after this one, {tip.briefly}.
+en    any  One more, then {tip.corner}: {tip.briefly}. | One more, then {tip.corner}: {tip.do}.
+en    any  Next but one, {tip.corner}: {tip.briefly}. | After this one comes {tip.corner}: {tip.do}.
+pt-BR any  Depois dessa, {tip.corner}: {tip.briefly}.
+pt-BR any  {tip.corner} depois dessa, {tip.briefly}.
+pt-BR any  Mais uma, aí {tip.corner}: {tip.briefly}. | Mais uma, aí {tip.corner}: {tip.do}.
+pt-BR any  Essa não, a próxima, {tip.corner}: {tip.briefly}. | Depois dessa, {tip.where}: {tip.do}.
+pt-PT any  A seguir a esta, {tip.corner}: {tip.briefly}.
+pt-PT any  {tip.corner} a seguir a esta, {tip.briefly}.
+pt-PT any  Mais uma e depois {tip.corner}: {tip.briefly}. | Mais uma e depois {tip.corner}: {tip.do}.
+pt-PT any  Esta não, a próxima, {tip.corner}: {tip.briefly}. | A seguir a esta, {tip.where}: {tip.do}.
+es    any  Después de esta, {tip.corner}: {tip.briefly}.
+es    any  {tip.corner} después de esta, {tip.briefly}.
+es    any  Una más y luego {tip.corner}: {tip.briefly}. | Una más y luego {tip.corner}: {tip.do}.
+es    any  Esta no, la siguiente, {tip.corner}: {tip.briefly}. | Después de esta, {tip.where}: {tip.do}.
+? tip.after_this=yes tip.do
+en    any  The one after this, {tip.briefly}.
+en    any  Not this one, the next: {tip.briefly}.
+en    any  One more, then {tip.briefly}. | One more corner, then {tip.do}.
+en    any  Next but one, {tip.briefly}. | The corner after this one: {tip.do}.
+pt-BR any  A curva depois dessa, {tip.briefly}.
+pt-BR any  Essa não, a próxima: {tip.briefly}.
+pt-BR any  Mais uma, aí {tip.briefly}. | Mais uma curva, aí {tip.do}.
+pt-BR any  Na outra, {tip.briefly}. | Na curva depois dessa, {tip.do}.
+pt-PT any  A curva a seguir a esta, {tip.briefly}.
+pt-PT any  Esta não, a próxima: {tip.briefly}.
+pt-PT any  Mais uma e depois {tip.briefly}. | Mais uma curva e depois {tip.do}.
+pt-PT any  Na outra, {tip.briefly}. | Na curva a seguir a esta, {tip.do}.
+es    any  La curva después de esta, {tip.briefly}.
+es    any  Esta no, la siguiente: {tip.briefly}.
+es    any  Una más y luego {tip.briefly}. | Una curva más y luego {tip.do}.
+es    any  En la otra, {tip.briefly}. | En la curva después de esta, {tip.do}.
 ? tip.brake_later_m tip.do tip.corner
 en    any  {tip.corner}, {tip.briefly}. | {tip.corner} now, {tip.brake_later_m} later.
 en    any  Now {tip.corner}, {tip.briefly}. | {tip.corner}, {tip.do}.
@@ -1720,10 +1795,25 @@ es    any  {tip.corner}, {tip.briefly}. | {tip.corner} ahora, {tip.do}.
 es    any  Ahora {tip.corner}, {tip.briefly}. | {tip.corner}, {tip.do}.
 es    any  {tip.corner}, {tip.briefly}. | Próxima, {tip.corner}: {tip.do}.
 es    any  Ahora {tip.corner}, {tip.briefly}. | {tip.corner}. {tip.do} esta vez.
+? tip.do tip.lost_s
+en    any  Next corner, {tip.briefly}. | Next corner: {tip.do}, {tip.lost_s} in it.
+en    any  This next one, {tip.briefly}. | This next one: {tip.do}.
+en    any  Next corner, {tip.briefly}. | Next corner, {tip.do} this time.
+en    any  This next one, {tip.briefly}. | There's {tip.lost_s} in this next one: {tip.do}.
+pt    any  Próxima curva, {tip.briefly}. | Próxima curva: {tip.do}, vale {tip.lost_s}.
+pt    any  Na próxima curva, {tip.briefly}. | Na próxima curva: {tip.do}.
+pt-BR any  Próxima curva, {tip.briefly}. | Próxima curva, {tip.do} dessa vez.
+pt-PT any  Próxima curva, {tip.briefly}. | Próxima curva, {tip.do} desta vez.
+pt-BR any  Na próxima curva, {tip.briefly}. | Na próxima curva tem {tip.lost_s}: {tip.do}.
+pt-PT any  Na próxima curva, {tip.briefly}. | Na próxima curva há {tip.lost_s}: {tip.do}.
+es    any  Próxima curva, {tip.briefly}. | Próxima curva: {tip.do}, vale {tip.lost_s}.
+es    any  En la próxima curva, {tip.briefly}. | En la próxima curva: {tip.do}.
+es    any  Próxima curva, {tip.briefly}. | Próxima curva, {tip.do} esta vez.
+es    any  En la próxima curva, {tip.briefly}. | En la próxima curva hay {tip.lost_s}: {tip.do}.
 
-# Right behind the corner. A bare "that's half a second" could be won or lost.
+# Right behind the corner. A bare "that's half a second" could be won or lost. When he is through another corner already, he hears which one is meant.
 [tip.better] 3
-? tip.gained_s tip.left_s
+? tip.passed=no tip.gained_s tip.left_s
 en    any  Better. | Better, {tip.gained_s}. A bit more next time.
 en    any  {tip.gained_s} better. | {tip.gained_s} better. {tip.left_s} left in it.
 en    any  Good, there's more. | {tip.gained_s} better. More of that.
@@ -1740,7 +1830,7 @@ es    any  Mejor. | Mejor, {tip.gained_s}. Un poco más en la próxima.
 es    any  Ganas {tip.gained_s}. | Ganas {tip.gained_s}. Aún hay {tip.left_s}.
 es    any  Bien, hay más. | {tip.gained_s} mejor. Vas por buen camino.
 es    any  Bien. | Bien, {tip.gained_s}. Sigue así.
-? tip.gained_s
+? tip.passed=no tip.gained_s
 en    any  Better. | Better. That's {tip.gained_s}.
 en    any  That's it. | That's it, {tip.gained_s}.
 en    any  There it is. | There it is, {tip.gained_s}.
@@ -1762,24 +1852,39 @@ es    any  Eso es. | Eso es, {tip.gained_s}.
 es    any  Ahí está. | Ahí está, {tip.gained_s}.
 es    any  Quédate con esa. | {tip.gained_s} mejor. Quédate con esa.
 es    warm Qué bien. Ganas {tip.gained_s}.
-? tip.corner
+? tip.gained_s tip.corner tip.where
+en    any  Better. | {tip.corner} was better, {tip.gained_s}.
+en    any  That was better. | You found {tip.gained_s} {tip.where}.
+en    any  {tip.gained_s} better. | {tip.gained_s} better {tip.where}.
+en    any  Good. | {tip.corner}: {tip.gained_s} better. Keep it.
+pt-BR any  Melhor. | Melhorou {tip.where}, {tip.gained_s}.
+pt-BR any  Melhorou. | Você achou {tip.gained_s} {tip.where}.
+pt    any  {tip.gained_s} melhor. | {tip.gained_s} melhor {tip.where}.
+pt    any  Boa. | {tip.corner}: {tip.gained_s} melhor. Guarda essa.
+pt-PT any  Melhor. | Melhoraste {tip.where}, {tip.gained_s}.
+pt-PT any  Melhoraste. | Ganhaste {tip.gained_s} {tip.where}.
+es-ES any  Mejor. | Has mejorado {tip.where}, {tip.gained_s}.
+es-ES any  Has mejorado. | Has ganado {tip.gained_s} {tip.where}.
+es-419 any  Mejor. | Mejoraste {tip.where}, {tip.gained_s}.
+es-419 any  Mejoraste. | Ganaste {tip.gained_s} {tip.where}.
+es    any  {tip.gained_s} mejor. | {tip.gained_s} mejor {tip.where}.
+es    any  Bien. | {tip.corner}: {tip.gained_s} mejor. Sigue así.
+? tip.gained_s
 en    any  Better.
-en    any  That's better.
-en    any  Good one.
-en    any  Better there.
+en    any  That was better.
+en    any  {tip.gained_s} better.
+en    any  Good.
 pt    any  Melhor.
-pt-BR any  Assim tá melhor.
-pt-PT any  Assim está melhor.
+pt    any  Melhorou.
+pt    any  {tip.gained_s} melhor.
 pt    any  Boa.
-pt-BR any  Melhorou ali.
-pt-PT any  Melhor ali.
 es    any  Mejor.
-es    any  Así sí.
-es    any  Buena.
-es    any  Mejor ahí.
+es    any  Mejor así.
+es    any  {tip.gained_s} mejor.
+es    any  Bien.
 
 [tip.same] 3
-? tip.do
+? tip.passed=no tip.do
 en    any  Same again. {tip.briefly}. | Same again. {tip.do}.
 en    any  Nothing yet. {tip.briefly}. | Nothing yet. {tip.do}.
 en    any  Not yet. {tip.briefly}. | Not yet. {tip.do}.
@@ -1796,7 +1901,7 @@ es    any  Igual. {tip.briefly}. | Igual. {tip.do}.
 es    any  Aún no. {tip.briefly}. | Aún no. {tip.do}.
 es    any  Nada todavía. {tip.briefly}. | Nada todavía. {tip.do}.
 es    any  Lo mismo. {tip.briefly}. | Lo mismo. {tip.do}.
-? tip.gear
+? tip.passed=no tip.gear
 en    any  Same again. Try {tip.gear}.
 en    any  Not yet. Take {tip.gear}.
 en    any  Nothing yet. {tip.gear} there.
@@ -1809,8 +1914,26 @@ es    any  Igual. Prueba la {tip.gear}.
 es    any  Aún no. Usa la {tip.gear}.
 es    any  Nada todavía. Prueba la {tip.gear}.
 es    any  Sigue igual. Usa la {tip.gear}.
+? tip.do tip.corner
+en    any  Same again. {tip.briefly}. | {tip.corner}, same again. {tip.do}.
+en    any  Not yet. {tip.briefly}. | Not yet, {tip.corner}. {tip.do}.
+en    any  Still the same. {tip.briefly}. | Still {tip.corner}. {tip.do}.
+en    any  Nothing yet. {tip.briefly}. | {tip.corner} again: {tip.do}.
+pt-BR any  Igual. {tip.briefly}. | {tip.corner}, igual. {tip.do}.
+pt-BR any  Ainda não. {tip.briefly}. | Ainda não, {tip.corner}. {tip.do}.
+pt-BR any  Mesma coisa. {tip.briefly}. | Mesma coisa {tip.where}. {tip.do}.
+pt-BR any  Nada ainda. {tip.briefly}. | {tip.corner} de novo: {tip.do}.
+pt-PT any  Igual. {tip.briefly}. | {tip.corner}, igual. {tip.do}.
+pt-PT any  Ainda não. {tip.briefly}. | Ainda não, {tip.corner}. {tip.do}.
+pt-PT any  Outra vez igual. {tip.briefly}. | Outra vez igual {tip.where}. {tip.do}.
+pt-PT any  Nada ainda. {tip.briefly}. | {tip.corner} outra vez: {tip.do}.
+es    any  Igual. {tip.briefly}. | {tip.corner}, igual. {tip.do}.
+es    any  Aún no. {tip.briefly}. | Aún no, {tip.corner}. {tip.do}.
+es    any  Lo mismo. {tip.briefly}. | Lo mismo {tip.where}. {tip.do}.
+es    any  Nada todavía. {tip.briefly}. | {tip.corner} otra vez: {tip.do}.
 
-[tip.deep] 3 tip.corner
+[tip.deep] 3
+? tip.passed=no
 en    any  Too deep. Halfway back.
 en    any  Too late that time. A touch earlier.
 en    any  That was too much. Give some back.
@@ -1828,6 +1951,25 @@ es-419 any  Te pasaste. Devuelve la mitad.
 es    any  Demasiado tarde esta vez. Un poco antes.
 es    any  Eso es demasiado. Devuelve un poco.
 es    any  Demasiado al fondo. Un poco antes.
+? tip.where
+en    any  Too deep {tip.where}. Halfway back.
+en    any  Too late on the brake {tip.where}. A touch earlier.
+en    any  Too much {tip.where}. Give some back.
+en    any  You went too deep {tip.where}. Back a touch.
+pt-BR any  Passou do ponto {tip.where}. Volta metade.
+pt-BR any  Freou tarde demais {tip.where}. Um tiquinho antes.
+pt-BR any  Exagerou {tip.where}. Devolve um pouco.
+pt-BR any  Fundo demais {tip.where}. Um pouco antes.
+pt-PT any  Passaste do ponto {tip.where}. Volta metade.
+pt-PT any  Travaste tarde demais {tip.where}. Um nadinha antes.
+pt-PT any  Exageraste {tip.where}. Devolve um pouco.
+pt-PT any  Fundo demais {tip.where}. Um pouco antes.
+es-ES any  Te has pasado {tip.where}. Devuelve la mitad.
+es-ES any  Has frenado demasiado tarde {tip.where}. Un poco antes.
+es-419 any  Te pasaste {tip.where}. Devuelve la mitad.
+es-419 any  Frenaste demasiado tarde {tip.where}. Un poco antes.
+es    any  Demasiado {tip.where}. Devuelve un poco.
+es    any  Muy al fondo {tip.where}. Un poco antes.
 
 # The number stands where nobody can take it for the change: "he pulls away: four tenths" could be both.
 [gap.ahead] 3

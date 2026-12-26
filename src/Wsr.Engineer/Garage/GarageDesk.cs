@@ -21,24 +21,22 @@ public sealed class GarageDesk
     private readonly RaceTalk _race;
     private readonly ManualTalk _manual;
     private readonly GarageLookups _lookups;
-    private readonly Func<AppSettings> _settings;
 
     /// <param name="manual">The text of a car's manual, empty when there is none. On the worker.</param>
     /// <param name="archive">The sessions that are over. Null: he does not talk about races.</param>
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
         var textOf = manual ?? (static _ => "");
-        _setup = new SetupTalk(lab, settings, () => _manual!.Card is not null);
+        _setup = new SetupTalk(lab, settings);
         // One question at a time.
         _race = new RaceTalk(archive, settings, () => _setup.AsksForWord);
         _manual = new ManualTalk(textOf, settings, () => _setup.Card);
         // One thing at a time: while they test a setup he does not teach how to drive.
         Notices = [_race, _setup, _manual, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];
         _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, textOf, _manual.Show, archive);
-        _settings = settings;
         Knows = Knowledge.Everything with
         {
-            Picture = Picture, Background = Background, LookUps = [.. Lookups.All, .. GarageLookups.All],
+            Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],
             LookUpAsync = LookUpAsync, HasGarage = true, Words = () => lab.Words,
         };
     }
@@ -48,16 +46,6 @@ public sealed class GarageDesk
         var picture = _lookups.Beside(Knowledge.Everything.Picture(race, rules), _setup);
         _race.Tell(picture, race);
         return picture;
-    }
-
-    /// <summary>What hardly changes: beside the track and the car also the setup on it, his last sessions here, and what his overlays show him.</summary>
-    private FactSheet Background(RaceState race, PictureRules rules)
-    {
-        var known = _lookups.OnTheCar(RacePicture.Seldom(race.OnScreen, rules), race.Info);
-        _race.TellEarlier(known, race);
-        if (_setup.KeepsTimesBack) known.Drop("earlier.own_best_lap_time");
-        var shown = string.Join(", ", _settings().Overlays.Where(static overlay => overlay.Value.On).Select(static overlay => overlay.Key).Order(StringComparer.Ordinal));
-        return shown.Length > 0 ? known.Block("program").Word("overlays_on_his_screen", shown) : known;
     }
 
     private async Task<FactSheet> LookUpAsync(ToolCall call, RaceState race, PictureRules rules, CancellationToken stop)
