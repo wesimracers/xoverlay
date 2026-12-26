@@ -1,6 +1,6 @@
 # How wesimracers is built
 
-One small Windows program, about 27 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
+One small Windows program, about 33 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
 This page is the contract between all parts. Read it before writing code.
 
 ## What matters, in this order
