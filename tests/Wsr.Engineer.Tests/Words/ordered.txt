@@ -469,3 +469,28 @@ es-419 | Perdón, quise decir treinta litros. | 30 L
 es-419 | Dale, cambia las cuatro llantas. | tyres, yes
 es-419 | Me quedé sin llantas. | nothing
 es-419 | Dale, espera | nothing
+# Small sounds around it, and a shout behind it.
+en | Hmm, twenty litres | 20 L
+en | Ah, no tyres | no tyres
+en | Uhm, twenty litres and, er, no tyres | 20 L, no tyres
+en | Four fresh tyres and forty litres, go | 40 L, tyres
+en | Forty litres, go go go | 40 L
+en | Ten laps to go | nothing
+en | Just the rears and, uh, twenty litres | 20 L, tyres lr rr
+en | Scrap the stop, change nothing | all off
+en | Send me out with a full tank | full tank
+pt-BR | Éh, enche o tanque e troca os quatro | full tank, tyres
+pt-BR | Hum, vinte litros, vai | 20 L
+pt-BR | Quatro pneus novos e quarenta litros, vai | 40 L, tyres
+pt-BR | Sem pneu, sem pneu, só dez litrinhos | 10 L, no tyres
+pt-BR | Só os traseiros e, éh, vinte litros | 20 L, tyres lr rr
+pt-BR | Precisamos de pneu de chuva, bota chuva | tyres W
+pt-BR | Quero sair com o tanque cheio, sem pneu | full tank, no tyres
+pt-BR | Vai ter chuva? | nothing
+pt-BR | Vai chover | nothing
+pt-PT | Vá, vinte litros, força | 20 L
+pt-PT | Quero sair com o depósito cheio, sem pneus | full tank, no tyres
+es-ES | Mmm, veinte litros | 20 L
+es-ES | Necesitamos lluvia, pon los de lluvia | tyres W
+es-ES | ¿Va a haber lluvia? | nothing
+es-419 | Quiero salir con el tanque lleno, sin llantas | full tank, no tyres

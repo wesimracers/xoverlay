@@ -30,7 +30,7 @@ unit.tenths = decima | decimas | decima de segundo | decimas de segundo
 unit.hundredths = centesima | centesimas | centesimas de segundo
 unit.thousandths = milesima | milesimas | milesimas de segundo
 unit.laps = vuelta | vueltas
-unit.litres = litro | litros | l
+unit.litres = litro | litros | l | litrito | litritos
 unit.gallons = galon | galones | gal
 unit.percent = por ciento | % | pct | por cien
 unit.degrees = grado | grados | °
@@ -683,7 +683,8 @@ pit.end = hasta el final | hasta el fin | hasta la meta | hasta la bandera | has
   | lo que necesitamos | lo que necesito | lo que falta | lo que falte | lo suficiente | lo justo | al final | al fin | a la meta | splash | un splash | splash and dash | un splash and dash | lo suficiente para llegar | lo suficiente para acabar | lo suficiente para terminar | la gasolina necesaria | la gasolina justa
   | el combustible necesario | solo lo justo | solo lo suficiente
 pit.full = tanque lleno | deposito lleno | tanque completo | todo el tanque | todo el deposito | el tanque entero | lleno | llenalo | llena lo | llena | llene | llenar | llenar lo | llena el tanque | llene el tanque | llenar el tanque | llena el deposito | llene el deposito | llenar el deposito | completa el tanque | full
-  | a tope | hasta arriba | hasta el tope | el maximo | al maximo | el maximo de combustible | maximo de combustible | todo lo que entre | todo lo que quepa | llenes | hasta arriba del todo | hasta el borde | a full
+  | a tope | hasta arriba | hasta el tope | el maximo | al maximo | el maximo de combustible | maximo de combustible | todo lo que entre | todo lo que quepa | llenes | hasta arriba del todo | hasta el borde | a full | con el tanque lleno | con tanque lleno | salir con el tanque lleno | con el deposito lleno | con deposito lleno
+  | salir con el deposito lleno
 pit.tyres = neumaticos | neumatico | ruedas | rueda | caucho | delanteros | delanteras | traseros | traseras | lado izquierdo | lado derecho | neumaticos de lluvia | neumatico de lluvia | neumaticos de seco | neumaticos lisos | neumaticos blandos | neumaticos blandas | neumaticos medios | neumaticos medias | neumaticos duros
   | neumaticos duras | doble stint | double stint | doblar stint | los-cuatro | las-cuatro | juego nuevo | un juego nuevo | juego completo | otro juego
 pit.new = nuevo | nuevos | nueva | nuevas | los-cuatro | las-cuatro | juego nuevo | juego nuevo de | un juego nuevo | un juego nuevo de | juego de | un juego de | juego completo | juego completo de | juego | frescos | frescas | servicio completo | el servicio completo | otro juego | otro juego de
@@ -692,7 +693,7 @@ pit.left = izquierda | izquierdo | izquierdos | izquierdas | lado izquierdo
 pit.right = derecha | derecho | derechos | derechas | lado derecho
 pit.front = delantero | delanteros | delantera | delanteras | de delante | delante | de adelante | adelante | del frente | frente
 pit.rear = trasero | traseros | trasera | traseras | de atras | atras | de detras | detras
-pit.wet = neumaticos de lluvia | neumatico de lluvia | de lluvia | de agua | de mojado | para lluvia | para la lluvia | wets
+pit.wet = neumaticos de lluvia | neumatico de lluvia | de lluvia | de agua | de mojado | para lluvia | para la lluvia | wets | pon lluvia | ponme lluvia | necesitamos lluvia | monta lluvia
 pit.dry = slicks | slick | neumaticos de seco | de seco | para seco | lisos | lisas | neumaticos lisos
 pit.soft = blandos | blandas | blando | blanda | neumaticos blandos | neumaticos blandas | suaves
 pit.medium = medios | medias | neumaticos medios | neumaticos medias | intermedios
@@ -733,7 +734,7 @@ pit.filler = por favor | tambien | unos | unas | me | mi | te | le | les | nos |
   | entro esta vuelta | estoy entrando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a parar | voy a parar en esta vuelta | paro en esta vuelta | paro esta vuelta | paro ahora | en esta vuelta | esta vuelta | en la proxima vuelta | pues | oye | mira | escucha | ingeniero | recibido | copiado | entendido
   | gracias | tio | che | el coche | el auto | coche | auto | hasta | chicos | equipo | vez | esta vez | por esta vez | por ahora | senor | jefe | amigo | hermano | compa | capo | viejo | guey | wey | parada | la parada | detencion | la detencion | carrera | la carrera | cambio de planes | cambio de plan | nuevo plan | dije
   | he dicho | te dije | te he dicho | mas o menos | cerca de | alrededor de | al menos | por lo menos | como unos | como unas | un poco | un poquito | como estan | como esta | asi como estan | tal como estan | y nos vamos | nos vamos | y vamonos | vamonos | y listo | y vamos | limpio | rapido | rapidito | si puedes
-  | si se puede | eh
+  | si se puede | eh | ehm | em | mmm | hmm | hm | ah | uh
 
 # Racing words a recogniser should expect. Spain / Latin America.
 racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción

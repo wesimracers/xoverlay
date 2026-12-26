@@ -31,7 +31,7 @@ unit.tenths = decimo | decimos | decimo de segundo | decimos de segundo
 unit.hundredths = centesimo | centesimos | centesimos de segundo
 unit.thousandths = milesimo | milesimos | milesimos de segundo
 unit.laps = volta | voltas
-unit.litres = litro | litros | l
+unit.litres = litro | litros | l | litrinho | litrinhos
 unit.gallons = galao | galoes | gal
 unit.percent = por cento | % | pct
 unit.degrees = grau | graus | °
@@ -702,6 +702,7 @@ pit.end = ate o fim | ate o final | ate ao fim | ate ao final | ate no fim | ate
   | um splash | splash and dash | um splash and dash | o combustivel necessario | o que for necessario | o suficiente para chegar | o suficiente para acabar | o suficiente para terminar
 pit.full = tanque cheio | tanque completo | deposito cheio | o tanque todo | tanque todo | o tanque inteiro | enche | encher | encha | enche tudo | enche o tanque | encher o tanque | encha o tanque | enche o deposito | encher o deposito | completa | completar | complete | completa o tanque | completar o tanque | cheio | atesta
   | atestar | ateste | atesta o deposito | atestar o deposito | o maximo | o maximo de combustivel | maximo de combustivel | ate a boca | ate em cima | ate encher | ate acima | ate cima | ate la acima | ate la em cima | ate o topo | ate ao topo | atestes | enchas o deposito | enche ele | enche ele todo | tanque no maximo | cheia
+  | com o tanque cheio | com tanque cheio | de tanque cheio | sair com o tanque cheio | sair com tanque cheio | sair de tanque cheio | sai com o tanque cheio | com o deposito cheio | com deposito cheio | sair com o deposito cheio
 pit.tyres = pneus | pneu | borracha | rodas | roda | dianteiros | dianteiras | traseiros | traseiras | lado esquerdo | lado direito | pneus de chuva | pneu de chuva | pneus de seco | pneu de seco | pneus secos | pneus macios | pneus medios | pneus duros | pneu macio | pneu medio | pneu duro | duplo stint | double stint
   | stint duplo | dois stints | os-quatro | nos-quatro | dos-quatro | as quatro | jogo novo | um jogo novo | jogo completo | outro jogo
 pit.new = novo | novos | nova | novas | os-quatro | nos-quatro | dos-quatro | as quatro | jogo novo | um jogo novo | jogo novo de | um jogo novo de | jogo de | jogo completo | jogo completo de | jogo | servico completo | o servico completo | outro jogo | outro jogo de | mais um jogo de
@@ -710,7 +711,7 @@ pit.left = esquerda | esquerdo | esquerdos | esquerdas | lado esquerdo
 pit.right = direita | direito | direitos | direitas | lado direito
 pit.front = dianteiro | dianteiros | dianteira | dianteiras | da frente | frente | na frente | de frente
 pit.rear = traseiro | traseiros | traseira | traseiras | de tras | tras | atras | da traseira
-pit.wet = pneus de chuva | pneu de chuva | de chuva | de molhado | wets | wet
+pit.wet = pneus de chuva | pneu de chuva | de chuva | de molhado | wets | wet | bota chuva | poe chuva | coloca chuva | mete chuva | monta chuva
 pit.dry = slicks | slick | pneus de seco | pneu de seco | pneus secos | de seco | de pista seca | lisos | pneus lisos
 pit.soft = macios | macio | pneus macios | pneu macio | softs | soft
 pit.medium = medios | medio | pneus medios | pneu medio | mediums | medium
@@ -756,7 +757,8 @@ pit.filler = por favor | tambem | uns | umas | isso | isto | esse | esses | essa
   | vou entrar agora | vou entrar nessa volta | vou entrar nesta volta | estou entrando | vou parar | vou parar agora | vou parar nessa volta | vou parar nesta volta | entro nesta volta | entro nessa volta | paro nesta volta | paro nessa volta | nessa volta | nesta volta | na proxima volta | cara | mano | pa | engenheiro | ei
   | oi | olha | escuta | copiado | entendido | obrigado | obrigada | valeu | total | no total | o carro | carro | la | ate | ja | favor | pessoal | equipe | vez | dessa vez | desta vez | essa vez | esta vez | por agora | por enquanto | se faz favor | faz favor | se fazes favor | faxavor | por gentileza | chefe | amigo | parceiro
   | meu amigo | irmao | patrao | mestre | parada | a parada | paragem | a paragem | corrida | a corrida | mudanca de plano | mudanca de planos | novo plano | eu disse | disse | eu falei | falei | mais ou menos | cerca de | por volta de | pelo menos | um pouco | um pouquinho | um bocadinho | um bocado | pouquinho | bocadinho
-  | como estao | como esta | como estavam | assim como estao | quietos | quieto | e vamos embora | vamos embora | e vamos | e siga | e vai | e bora | limpo | limpinho | limpos | rapido | rapidinho | rapidamente | logo | se der | se puder | se possivel
+  | como estao | como esta | como estavam | assim como estao | quietos | quieto | e vamos embora | vamos embora | e vamos | e siga | e vai | e bora | limpo | limpinho | limpos | rapido | rapidinho | rapidamente | logo | se der | se puder | se possivel | eh | éh | hum | hmm | hm | ah | aah | ahn | uh | vai $ | vai vai $
+  | vai vai vai $ | vai la $ | bora $ | bora la $ | forca $ | va $ | anda $ | ^ va
 
 # Racing words a recogniser should expect. Brazil / Portugal.
 racing-words = box | nos boxes/nas boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | pneu de chuva | intermediário/intermédio | volta de saída | delta | gap | degradação | desgaste | subesterço/subviragem | sobresterço/sobreviragem | sai de frente/foge de frente
