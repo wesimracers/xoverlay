@@ -20,7 +20,7 @@ public sealed class DebugTalkTests : WithFolder
 
     private DebugBook On(TimeProvider clock)
     {
-        var book = new DebugBook(Root, RunAtOnce.Instance, clock);
+        var book = new DebugBook(Root, new OneAtATime(), clock);
         book.Set(true, 5000);
         return book;
     }
@@ -149,7 +149,7 @@ public sealed class DebugTalkTests : WithFolder
     [Fact]
     public void While_it_is_off_the_radio_keeps_no_sound_and_writes_nothing()
     {
-        var stage = new TalkStage(prepare: stage => stage.Book = new DebugBook(Root, RunAtOnce.Instance, stage.Clock));
+        var stage = new TalkStage(prepare: stage => stage.Book = new DebugBook(Root, new OneAtATime(), stage.Clock));
         stage.Ask(Hard).UntilSilent();
         Assert.False(Directory.Exists(Root));
     }

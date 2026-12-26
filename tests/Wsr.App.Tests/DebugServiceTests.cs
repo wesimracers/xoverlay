@@ -121,7 +121,7 @@ public sealed class DebugServiceTests : WithFolder
     [Fact]
     public void A_file_that_he_has_open_just_now_does_not_keep_the_others_from_being_written()
     {
-        var book = new DebugBook(Root, RunAtOnce.Instance);
+        var book = new DebugBook(Root, new OneAtATime());
         book.Set(true, 5000);
         book.Say("HE", "One.");
         using (new FileStream(Path.Combine(Place, "talk.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -153,7 +153,7 @@ public sealed class DebugServiceTests : WithFolder
     public void A_question_an_answer_and_what_the_AI_was_asked_are_in_the_folder()
     {
         const string said = "Is it worth it to push harder than now?", key = "xai-secret";
-        using var room = new EngineerRoom(isLive: true) { Book = new DebugBook(Root, RunAtOnce.Instance) };
+        using var room = new EngineerRoom(isLive: true) { Book = new DebugBook(Root, new OneAtATime()) };
         room.Book.Set(true, 5000);
         room.Secrets.Write("xai", key);
         room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
@@ -319,7 +319,7 @@ public sealed class DebugServiceTests : WithFolder
     [InlineData(true, "YOU        (pressed a button for him)  [Please read the note on the Engineer page of the settings first.]")]
     public void A_press_that_nobody_hears_is_there_too(bool isOn, string line)
     {
-        using var room = new EngineerRoom { Book = new DebugBook(Root, RunAtOnce.Instance) };
+        using var room = new EngineerRoom { Book = new DebugBook(Root, new OneAtATime()) };
         room.Book.Set(true, 5000);
         room.Apply(settings => (settings.Engineer.On, settings.Engineer.WarningAccepted) = (isOn, 0));
         room.Press();
@@ -330,7 +330,7 @@ public sealed class DebugServiceTests : WithFolder
     public async Task His_free_ears_write_down_what_they_heard()
     {
         var clock = new FakeTime();
-        var book = new DebugBook(Root, RunAtOnce.Instance, clock);
+        var book = new DebugBook(Root, new OneAtATime(), clock);
         book.Set(true, 5000);
         using var service = new EarsService(new EarsSurroundings { GameRuns = () => true, HasSession = () => true, InUse = () => true, FreeMemory = () => 8UL << 30, Book = book }, new EarsStore(new FakeWeb(), _folder, [], clock), _ => throw new NotSupportedException("nobody has to listen to silence"), clock);
         service.Apply(new AppSettings());

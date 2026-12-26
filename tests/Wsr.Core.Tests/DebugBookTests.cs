@@ -26,7 +26,7 @@ public sealed class DebugBookTests : WithFolder
 
     private string Root => Path.Combine(_folder, "debug");
 
-    private DebugBook Book(IWorker? worker = null) => new(Root, worker ?? RunAtOnce.Instance, _clock) { Free = _ => _free };
+    private DebugBook Book(IWorker? worker = null) => new(Root, worker ?? new OneAtATime(), _clock) { Free = _ => _free };
 
     private string[] Folders => Directory.Exists(Root) ? [.. Directory.GetDirectories(Root).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal)] : [];
 
@@ -331,7 +331,7 @@ public sealed class DebugBookTests : WithFolder
     public void Every_session_has_a_folder_that_says_what_it_is()
     {
         var (evening, screen) = (new IRacingEvening(), "qualifying");
-        var book = new DebugBook(Root, RunAtOnce.Instance, _clock) { Free = _ => _free, Version = "1.3.4.2+3f2a1bc", Engineer = () => $"Engineer: Normal, and it is {screen}." };
+        var book = new DebugBook(Root, new OneAtATime(), _clock) { Free = _ => _free, Version = "1.3.4.2+3f2a1bc", Engineer = () => $"Engineer: Normal, and it is {screen}." };
         // The overlays are painted after the book has seen a picture: what stands on the screen is that of the one before.
         void Paint() => screen = evening.Frame.SessionIndex == 1 ? "the race" : "qualifying";
         book.Set(true, 5000);
@@ -461,7 +461,7 @@ public sealed class DebugBookTests : WithFolder
     {
         var (recording, linked) = ("", new List<(string, string)>());
         var evening = new IRacingEvening();
-        var book = new DebugBook(Root, RunAtOnce.Instance, _clock)
+        var book = new DebugBook(Root, new OneAtATime(), _clock)
         {
             Free = _ => _free, Recording = () => recording, Link = (from, to) =>
             {
@@ -507,7 +507,7 @@ public sealed class DebugBookTests : WithFolder
     public void When_the_clock_of_the_PC_goes_back_what_was_written_before_stays()
     {
         var (time, evening) = (new SetBack(_clock), new IRacingEvening());
-        var book = new DebugBook(Root, RunAtOnce.Instance, time) { Free = _ => _free };
+        var book = new DebugBook(Root, new OneAtATime(), time) { Free = _ => _free };
         book.Set(true, 5000);
         Drive(book, evening, 5);
         for (var half = 1; half < 4; half++)
@@ -592,7 +592,7 @@ public sealed class DebugBookTests : WithFolder
     public void A_disk_that_refuses_costs_neither_the_race_nor_the_app()
     {
         var place = Path.Combine(RefusingDisk(), "debug");
-        var (book, evening, told) = (new DebugBook(place, RunAtOnce.Instance, _clock) { Free = _ => _free }, new IRacingEvening(), 0);
+        var (book, evening, told) = (new DebugBook(place, new OneAtATime(), _clock) { Free = _ => _free }, new IRacingEvening(), 0);
         book.Set(true, 5000);
         Log.Written += Count;
         Drive(book, evening, 60);
