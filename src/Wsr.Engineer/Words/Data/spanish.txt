@@ -827,7 +827,7 @@ garage.next = una mas | una cosa mas | otra cosa | ^ otra $ | probamos otra | pr
   | cual era el cambio | la lista otra vez | donde estamos en la prueba | cual es el plan | otra mas | dame otra | ^ la siguiente $
   | ^ mas $ | ^ uno mas $ | ^ un poco mas $ | ^ un poquito mas $ | un paso mas | mas de eso | mas de lo mismo
 # To "one step more?": he goes on, but not with the same.
-garage.else = otra cosa | algo diferente | algo distinto | cosa diferente | cosa distinta | una distinta | otra idea | otro cambio | otro ajuste | lo mismo no | no lo mismo
+garage.else = otra cosa | algo diferente | algo distinto | cosa diferente | cosa distinta | una distinta | otra idea | otro cambio | otro ajuste | lo mismo no | no lo mismo | mas de eso no | no mas de eso | nada mas de eso | mas de lo mismo no | eso otra vez no
 garage.helped = ayudo | eso ayudo | sirvio | eso sirvio | sirvio de algo | hizo diferencia | ha servido | ha ayudado | ha servido de algo | valio la pena | mejoro algo | esta mejor ahora | ha mejorado algo
 garage.own = mio | mia | propio | propia | lo hice yo | la hice yo | yo lo hice | yo la hice | mi reglaje | mi puesta a punto
 garage.bought = comprado | comprada | compre | tienda | suscripcion | entrenador | pague
