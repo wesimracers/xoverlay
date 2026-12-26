@@ -24,7 +24,7 @@ public sealed class TargetPageTests : WithFolder
         app.Save();
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [_laps, _cues, watch ?? _alone]);
-        return new Stage(app, WholeApp.Pages(), 1180, 2400).Open("Overlays").Send(default).Click("Inputs").Wait();
+        return new Stage(app, WholeApp.Pages(), 1600, 2400).Open("Overlays").Send(default).Click("Inputs").Wait();
     }
 
     /// <summary>He is faster than the lap he has chosen, so nothing is missing anywhere.</summary>
@@ -285,7 +285,7 @@ public sealed class TargetPageTests : WithFolder
         stage.Move(curve.X + (curve.Width / 8), curve.Y + 20);
         Assert.Matches(@"\nYou\n\d+ km/h, gear \d\nTarget\n\d+ km/h, gear \d\n\d+ m before\n", stage.Read());
 
-        List<Box> Curves() => [.. stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).Select(command => command.Box)];
+        List<Box> Curves() => [.. stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Box.Y > stage.Find("The lap")!.Value.Y).Select(command => command.Box)];
     }
 
     [Fact]

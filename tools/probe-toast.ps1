@@ -43,22 +43,25 @@ function Show-Toast([string]$text) {
   $n.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Keys2 { [DllImport("user32")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e); }'
-$A = [Windows.Automation.AutomationElement]
 New-Item -ItemType Directory -Force out | Out-Null
-# On this machine Windows is set to "do not disturb": switch it off as a person would, in the notification centre.
-function Open-Centre { [Keys2]::keybd_event(0x5B,0,0,0); [Keys2]::keybd_event(0x4E,0,0,0); [Keys2]::keybd_event(0x4E,0,2,0); [Keys2]::keybd_event(0x5B,0,2,0) }
-Open-Centre; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/0-centre.png"); [Probe]::All('centre')
-$all = $A::RootElement.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)
-$found = @($all | Where-Object { $_.Current.Name -match 'disturb' })
-$found | ForEach-Object { "$($_.Current.Name) / $($_.Current.ControlType.ProgrammaticName) / $($_.Current.AutomationId)" }
-foreach ($one in $found) { try { $t = $one.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern); "was $($t.Current.ToggleState)"; if ($t.Current.ToggleState -eq 'On') { $t.Toggle(); 'switched' }; break } catch { try { $one.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; break } catch { "$_" } } }
-[Probe]::Run(800); [Probe]::Shot("$PWD/out/0-after.png"); Open-Centre; [Probe]::Run(1500)
-[Probe]::Said.Clear(); [Probe]::All('before')
+function Press([byte[]]$keys) { foreach ($k in $keys) { [Keys2]::keybd_event($k,0,0,0) }; [array]::Reverse($keys); foreach ($k in $keys) { [Keys2]::keybd_event($k,0,2,0) } }
+function Snap([string]$name) { reg export HKCU "$env:TEMP\$name.reg" /y | Out-Null }
+function Difference([string]$a, [string]$b) {
+  $read = { param($f) $m = @{}; $k = ''; $v = ''; foreach ($l in [IO.File]::ReadAllLines("$env:TEMP\$f.reg")) { if ($l -match '^\[') { $k = $l } elseif ($l -match '^("[^"]*"|@)=') { $v = "$k $($Matches[1])"; $m[$v] = $l } elseif ($l.Trim()) { $m[$v] += $l.Trim() } }; $m }
+  $x = & $read $a; $y = & $read $b
+  foreach ($k in $y.Keys) { if ($x[$k] -ne $y[$k] -and $k -match 'notif|quiet|disturb|CloudStore|focus') { "CHANGED $k"; "   was $($x[$k])"; "   now $($y[$k])" } }
+  foreach ($k in $x.Keys) { if (-not $y.ContainsKey($k) -and $k -match 'notif|quiet|disturb|CloudStore|focus') { "GONE $k"; "   was $($x[$k])" } }
+}
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+"at the start: $(Get-ItemProperty $key -ErrorAction SilentlyContinue | Out-String)"
+Snap 'one'
+Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1500); [Probe]::Shot("$PWD/out/0-off.png"); Press 0x1B; [Probe]::Run(1500)
+Snap 'two'; '=== do not disturb switched OFF by hand'; Difference 'one' 'two'
+[Probe]::Said.Clear()
 Show-Toast 'First'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/1-first.png"); [Probe]::All('first'); [Probe]::Run(6000)
 [Probe]::Said.Add('--- now moving away'); [Probe]::MoveAway = $true
-Show-Toast 'Second'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/2-second.png"); [Probe]::All('second'); [Probe]::Run(6000)
-[Probe]::Said.Add('--- not any more'); [Probe]::MoveAway = $false
-Show-Toast 'Third'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/3-third.png"); [Probe]::All('third'); [Probe]::Run(2000)
+Show-Toast 'Second'; [Probe]::Run(3000); [Probe]::Shot("$PWD/out/2-second.png"); [Probe]::All('second'); [Probe]::Run(6000); [Probe]::MoveAway = $false
+Snap 'three'; Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1500); [Probe]::Shot("$PWD/out/3-on.png"); Press 0x1B; [Probe]::Run(1500)
+Snap 'four'; '=== switched ON by hand'; Difference 'three' 'four'
 [Probe]::Said

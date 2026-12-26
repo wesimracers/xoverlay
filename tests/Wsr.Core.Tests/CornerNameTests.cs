@@ -244,7 +244,7 @@ public sealed class CornerNameTests : IDisposable
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [TargetPages.Found(watch, TargetPages.Coach), new StandInCues(), watch]);
         prepare?.Invoke(app);
-        var stage = new Stage(app, WholeApp.Pages(), 1180, height).Open(page == "Inputs" ? "Overlays" : page).Send(default);
+        var stage = new Stage(app, WholeApp.Pages(), 1600, height).Open(page == "Inputs" ? "Overlays" : page).Send(default);
         return (page == "Inputs" ? stage.Click("Inputs") : stage).Wait();
     }
 
@@ -264,7 +264,7 @@ public sealed class CornerNameTests : IDisposable
         stage.Click("Karussell");
         Assert.Equal("Karussell", watch.Now.Rows.Single(row => row.From == rows[0].From).Own);
         var box = stage.Find("Your own name for it")!.Value;
-        stage.Click(1000, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);
+        stage.Click(1500, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);
         Assert.Equal((rows[0].Name, ""), watch.Now.Rows.Single(row => row.From == rows[0].From) is var plain ? (plain.Name, plain.Own) : default);
     }
 
