@@ -51,7 +51,12 @@ public static class SpeechText
             var next = at + 1 < tokens.Count ? tokens[at + 1] : Token.None;
             string? words = null;
             var last = at;
-            if (token.Kind == TokenKind.Clock) words = text.AsSpan(token.Start, token.End - token.Start).ContainsAny('.', ',') ? speaker.LapTime(token.Value) : speaker.Clock(token.Value);
+            if (token.Kind == TokenKind.Clock)
+            {
+                words = text.AsSpan(token.Start, token.End - token.Start).ContainsAny('.', ',') ? speaker.LapTime(token.Value) : speaker.Clock(token.Value);
+                // "Um 1:49,6" is no "um um quarenta e nove seis".
+                if (at > 0 && tokens[at - 1] is { Kind: TokenKind.Word } article && words.StartsWith(article.Text + " ", StringComparison.Ordinal) && copied <= article.Start) words = words[(article.Text.Length + 1)..];
+            }
             // "0.3 s" is three tenths, and "0.3 s/lap" three tenths a lap.
             else if (token is { Kind: TokenKind.Decimal, Value: > 0 and < 1 } && lexicon.Numbers.Units.TryGetValue(next.Text, out var unit) && unit is { Kind: FactKind.Seconds, Scale: 1 })
             {

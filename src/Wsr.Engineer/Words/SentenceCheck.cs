@@ -93,6 +93,8 @@ public sealed partial class SentenceCheck
     private readonly bool _askedWhoIsFaster;
     /// <summary>"What is the gap?": then "it is two seconds" is one.</summary>
     private readonly bool _asksGap;
+    /// <summary>"Is he getting away?": then "eight seconds" are the gap too, and "in three" are laps.</summary>
+    private readonly bool _asksTrend;
     /// <summary>"Explain the undercut to me": the answer is about nobody in this race.</summary>
     private readonly bool _isLesson;
     /// <summary>"If I stop now, where do I come out?", "what's my real place?": then "P14" is the place of then, and not wrong because he is P11 now.</summary>
@@ -125,10 +127,11 @@ public sealed partial class SentenceCheck
             _askedWhoIsFaster |= Find(clause.Items, "hear.who") is not null && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.FasterNow);
             _isLesson |= !isOurs && Find(clause.Items, "explains") is not null && Find(clause.Items, "the-target") is null && Find(clause.Items, "penalty") is null;
             _asksGap |= clause.Items.Exists(item => _lexicon["gaps"].Contains(item.Word));
+            _asksTrend |= ClaimsOf(clause.Items).Exists(claim => claim.Meaning is Claim.Closing or Claim.Growing);
             _question |= SubjectsOf(clause.Items);
             // "Am I going to run out?" asks about the fuel without a word for it.
             if (!isOurs && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.ShortNow) && (_question & (Subject.Fuel | Subject.Energy)) == 0) (_question, _before) = (_question | Subject.Fuel, _before | Subject.Fuel);
-            _asksWhatIf |= IsCondition(clause.Items) || _question.HasFlag(Subject.AfterStop);
+            _asksWhatIf |= (IsCondition(clause.Items) && Find(clause.Items, "asks.when") is null) || _question.HasFlag(Subject.AfterStop);
             _asksPitSpeed |= Find(clause.Items, "asks.pit-speed") is not null;
             _asksLaps |= Find(clause.Items, "asks.laps") is not null;
             _asksAboutNow |= _asksWhatIf && Find(clause.Items, "asks.now") is not null;
