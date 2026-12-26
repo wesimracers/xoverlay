@@ -22,15 +22,6 @@ public static class SampleRace
         return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now), Chat = Chat };
     }
 
-    /// <summary>The same race in its first moment. Who is there and which columns this game has is known at once, and more is not needed to measure an overlay.</summary>
-    public static OverlayContext Begin(DemoScript script)
-    {
-        var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script), new Frame());
-        simulator.Step(0.05, frame);
-        race.Update(frame, simulator.Info);
-        return new OverlayContext(race) { Example = true };
-    }
-
     /// <summary>A few invented messages and an answer that waits for the second press.</summary>
     public static readonly ChatPanel Chat = new(
     [

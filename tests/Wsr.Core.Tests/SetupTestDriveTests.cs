@@ -20,7 +20,6 @@ public sealed class SetupTestDriveTests
         public readonly Dictionary<long, float> Complaints = [];
         public readonly List<(Feeling Feeling, FeelingPhase Phase)> Notes = [];
         public readonly List<(string First, string Second)> Compared = [];
-        public readonly List<string> Refused = [];
         public double Clock { get; set; }
         public double LapSeconds => 100;
         public bool ShowsSetups { get; set; } = true;
@@ -35,7 +34,6 @@ public sealed class SetupTestDriveTests
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
         public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, Facts);
         public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));
-        public void Refuse(Contender change, Feeling complaint) => Refused.Add(change.SettingId);
         public void Check(Feeling answer, FeelingPhase phase, Evidence found) { }
 
         public static ShelfSetup Known(SetupSheet sheet) => new(SetupReader.PrintOf(sheet), sheet.Name, SetupOrigin.Own, 0, true, "", default, default, 0, sheet);
@@ -631,121 +629,5 @@ public sealed class SetupTestDriveTests
         Assert.False(Press(test, Better));                 // nothing to compare with yet
         Assert.False(Press(test, CommandKind.Talk));
         Assert.True(Press(test, Next) || test.View().At == 0);
-    }
-
-    // ---- by feel: one thing after the other, and nothing is driven twice ----
-
-    private TestDrive BeginByFeel(params Contender[] others)
-    {
-        _bench.Car = Bench.Known(_first.Sheet);
-        return new TestDrive(_bench, new Route(_first, others, 2, float.NaN, float.NaN, 600) { ByFeel = true }, 600, Feeling.Understeer, FeelingPhase.Exit);
-    }
-
-    [Fact]
-    public void By_feel_the_first_change_comes_at_once_and_the_first_setup_is_never_driven_again()
-    {
-        var test = BeginByFeel(Wing, Bar, Diff);
-        var view = test.View();
-        Assert.Equal((TestPhase.Load, "fixed", true, 2), (view.Phase, view.First.Name, view.IsByFeel, view.Wanted));
-        Assert.Equal(["fixed", Wing.Name, Bar.Name, Diff.Name], view.Runs.Select(who => who.Name));
-        _bench.Load(test, Wing.Sheet);
-        // For what he feels the first lap on cold tyres is good enough, and so is a slow one. He sees all his times.
-        test.Lap("out lap", isOut: true);
-        test.Lap("first lap on fresh tyres", isOut: false, 109);
-        Assert.Equal((TestPhase.Drive, 1, false), (test.View().Phase, test.View().Laps, test.View().FeelsFirst));
-        // And one behind another car.
-        test.Lap("another car was just ahead", isOut: false, 100);
-        Assert.Equal((TestPhase.Ask, 0), (test.View().Phase, test.View().Lost));
-    }
-
-    [Fact]
-    public void By_feel_what_is_better_stays_and_the_next_one_comes_on_top_of_it()
-    {
-        var test = BeginByFeel(Wing, Bar);
-        _bench.Load(test, Wing.Sheet);
-        Run(test, 1);
-        Press(test, Better);
-        Assert.Equal((TestPhase.Choose, "One more", "Good now", "Take it off"), test.View() is { Answers: [var one, var two, var three] } asks ? (asks.Phase, one.Text, two.Text, three.Text) : default);
-        Press(test, Better);
-        Assert.Equal((TestPhase.Load, Bar.Name, "8 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
-        Assert.Equal(["rear-bar"], test.View().ToDo.Select(item => item.Change.SettingId));
-        Assert.Empty(_bench.Refused);
-    }
-
-    /// <summary>One list: what goes again, and what comes.</summary>
-    [Theory]
-    [InlineData(Same)]
-    [InlineData(Worse)]
-    [InlineData(Next)]
-    public void By_feel_what_is_not_better_goes_again_with_the_next_change(CommandKind answer)
-    {
-        var test = BeginByFeel(Wing, Bar);
-        _bench.Load(test, Wing.Sheet);
-        Run(test, 1);
-        Press(test, answer);
-        Assert.Equal((TestPhase.Load, Bar.Name, "7 degrees"), (test.View().Phase, test.View().Now.Name, test.View().Now.Sheet.Values["Chassis/Rear/RearWingAngle"]));
-        Assert.Equal(["rear-bar", "rear-ride-height", "rear-wing"], test.View().ToDo.Select(item => item.Change.SettingId).Order(StringComparer.Ordinal));
-        Assert.Equal(["rear-wing"], _bench.Refused);
-    }
-
-    /// <summary>He says it before the laps are driven: nobody has to drive on with something that he has judged.</summary>
-    [Fact]
-    public void By_feel_he_may_judge_after_half_a_lap()
-    {
-        var test = BeginByFeel(Wing, Bar);
-        _bench.Load(test, Wing.Sheet);
-        test.Say(Feeling.Worse, FeelingPhase.Everywhere);
-        Assert.Equal((TestPhase.Load, Bar.Name), (test.View().Phase, test.View().Now.Name));
-        _bench.Load(test, Bar.Sheet);
-        test.Say(Feeling.Better, FeelingPhase.Everywhere);
-        Assert.Equal(TestPhase.Choose, test.View().Phase);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void By_feel_he_can_end_it_at_any_time_and_what_he_has_driven_stays(bool isDriven)
-    {
-        var test = BeginByFeel(Wing, Bar);
-        if (isDriven)
-        {
-            _bench.Load(test, Wing.Sheet);
-            Run(test, 1);
-        }
-        test.Finish();
-        Assert.Equal((TestPhase.Done, true, isDriven ? "8 degrees" : "7 degrees"), (test.View().Phase, test.View().Loaded, test.View().First.Sheet.Values["Chassis/Rear/RearWingAngle"]));
-        Assert.Empty(test.View().ToDo);
-        // It is over: nothing that comes later changes it.
-        test.Finish();
-        test.Lap("", isOut: false);
-        Assert.Equal(TestPhase.Done, test.View().Phase);
-    }
-
-    [Fact]
-    public void By_feel_three_things_that_were_no_better_are_enough()
-    {
-        var test = BeginByFeel(Wing, Bar, Diff);
-        foreach (var next in new[] { Wing, Bar, Diff })
-        {
-            Assert.Equal(next.Name, test.View().Now.Name);
-            _bench.Load(test, next.Sheet);
-            Run(test, 1);
-            Press(test, Same);
-        }
-        Assert.Equal((TestPhase.Done, true, "fixed", false), (test.View().Phase, test.View().StopChanging, test.View().First.Name, test.View().Loaded));
-        // The last one has to come off again.
-        Assert.Equal(["diff-preload"], test.View().ToDo.Select(item => item.Change.SettingId));
-    }
-
-    [Fact]
-    public void By_feel_he_can_refuse_one_thing_and_gets_the_next()
-    {
-        var test = BeginByFeel(Wing, Bar);
-        test.LeaveOut();
-        Assert.Equal((TestPhase.Load, Bar.Name), (test.View().Phase, test.View().Now.Name));
-        Assert.Equal(["rear-bar"], test.View().ToDo.Select(item => item.Change.SettingId));
-        test.LeaveOut();
-        Assert.Equal((TestPhase.Done, true), (test.View().Phase, test.View().Loaded));
-        Assert.Equal(["rear-wing", "rear-bar"], _bench.Refused);
     }
 }

@@ -21,38 +21,17 @@ internal sealed record CornerTalk(double From, double Until, string Text, Call C
     private Fact Fact(string path) => Call.Facts.Facts.FirstOrDefault(fact => fact.Path == path);
 }
 
-/// <summary>The same road, but its line lies so many metres further on: then the first corner comes right behind it.</summary>
-internal sealed class OtherLine(float metres)
-{
-    private double _crossed = double.NaN;
-    private float _before = float.NaN, _time = float.NaN, _best = float.NaN;
-    private int _laps;
-
-    /// <summary>What the game shows there.</summary>
-    public void Move(Frame frame)
-    {
-        const double timeComes = 1.6;
-        ref var car = ref frame.Cars[0];
-        var place = Math.Min(LapPlace.Within(car.LapFraction - (metres / TargetStage.Length)), 0.9999999f);
-        if (place < _before - 0.5f)
-        {
-            if (!double.IsNaN(_crossed)) _time = (float)(frame.SessionTime - _crossed);
-            (_laps, _crossed, _best) = (_laps + 1, frame.SessionTime, float.MinNumber(_best, _time));
-        }
-        _before = place;
-        (car.LapFraction, car.LapsCompleted, car.Lap) = (place, _laps, _laps + 1);
-        (car.LastLap, car.BestLap) = frame.SessionTime - _crossed > timeComes ? (_time, _best) : (float.NaN, float.NaN);
-    }
-}
-
 /// <summary>A practice on the invented circuit, with its corners numbered as we count them, and the engineer beside it.</summary>
 internal sealed class Evening
 {
     private readonly TargetStage _stage;
     private readonly Random _luck = new(1);
+    private readonly bool _hasNumbers;
 
-    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice)
+    /// <param name="hasNumbers">False = nobody knows a number, as in a mod.</param>
+    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true)
     {
+        _hasNumbers = hasNumbers;
         _stage = new TargetStage(perSecond: 20, change: info => info with { Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
         Settings.Engineer.TalkLevel = TalkLevel.Talkative;
         set?.Invoke(Settings);
@@ -69,8 +48,6 @@ internal sealed class Evening
     public Action? Then { get; set; }
     /// <summary>What the game shows otherwise.</summary>
     public Action<Frame> Game { set => _stage.Edit = value; }
-    /// <summary>What the race model says otherwise.</summary>
-    public Action? Model { get; set; }
     /// <summary>What he has said on his own about one corner.</summary>
     public IEnumerable<CornerTalk> Coached => Line.Heard.Where(heard => heard.Call.Facts.Facts.Any(fact => fact.Path == "tip.corner")).Select(heard => new CornerTalk(heard.From, heard.Until, heard.Text, heard.Call));
 
@@ -85,8 +62,10 @@ internal sealed class Evening
 
     private void Look()
     {
+        // An invented circuit has no official numbers.
+        var corners = Race.Track.Corners;
+        if (_hasNumbers && corners.Count > 0 && corners[0].Official == 0) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = corner.Number })]);
         Line.Step(Race.Now);
-        Model?.Invoke();
         Director.Watch(Race);
         Then?.Invoke();
     }

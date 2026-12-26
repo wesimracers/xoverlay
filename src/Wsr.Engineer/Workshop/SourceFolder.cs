@@ -1,7 +1,5 @@
 using System.IO.Compression;
-using System.IO.Enumeration;
 using System.Text;
-using System.Text.RegularExpressions;
 using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Workshop;
@@ -16,10 +14,8 @@ public readonly record struct ChangedFile(string File, int Added, int Removed);
 /// The source of the app on this PC, as an AI sees it and changes it for the driver. It cannot leave this folder. What says how the program is built
 /// can only be read, because that would run as a command on this PC before anybody has looked at it, and so can what protects him from a bad change.
 /// </summary>
-public sealed partial class SourceFolder(string folder)
+public sealed class SourceFolder(string folder)
 {
-    /// <summary>In the folder of a change.</summary>
-    public const string Files = "files", Patch = "change.patch";
     /// <summary>Lines of one look, hits of one search, letters of one line in it, and files of one list.</summary>
     private const int MostLines = 400, MostHits = 80, LongestLine = 240, MostFiles = 200;
     private static readonly string[] Readable = [".cs", ".md", ".txt", ".json", ".csproj", ".props", ".slnx"], Changeable = [".cs", ".md", ".txt", ".json"], Ours = ["src/", "tests/", "docs/"];
@@ -35,25 +31,15 @@ public sealed partial class SourceFolder(string folder)
     ];
 
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-    /// <summary>The files of this change as they were before it, null = there was none.</summary>
-    private readonly SortedDictionary<string, byte[]?> _before = new(StringComparer.Ordinal);
-    /// <summary>What <see cref="Lay"/> has laid out: the pack of GitHub and the folders of changes over it.</summary>
-    private string _pack = "";
-    private readonly List<string> _changes = [];
+    /// <summary>The files of this order as they were before it, null = there was none.</summary>
+    private readonly SortedDictionary<string, string?> _before = new(StringComparer.Ordinal);
+    /// <summary>What <see cref="Lay"/> has laid out.</summary>
+    private Func<Dictionary<string, byte[]>> _laid = static () => [];
 
     public string Folder => _root;
 
-    /// <summary>In the paths of this PC stands the name of his Windows account, and folders are often called like people. The tools and Windows write such paths into everything.</summary>
-    internal string Nameless(string text) => Home().Replace(text.Replace(_root + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase), "~");
-
-    [GeneratedRegex(@"[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Home();
-
-    /// <summary>What has changed so far.</summary>
-    public IReadOnlyList<ChangedFile> Changed => [.. _before.Select(entry => Count(entry.Key, Text(entry.Value), TextOf(entry.Key) ?? "")).Where(static file => file.Added + file.Removed > 0)];
-
-    /// <summary>Those among them that an AI may only read.</summary>
-    public IReadOnlyList<string> Refused => [.. _before.Keys.Where(static file => Refuses(file).Length > 0)];
+    /// <summary>What this order has changed so far.</summary>
+    public IReadOnlyList<ChangedFile> Changed => [.. _before.Select(entry => Count(entry.Key, entry.Value ?? "", TextOf(entry.Key) ?? "")).Where(static file => file.Added + file.Removed > 0)];
 
     // ---- what an AI can do ----
 
@@ -117,7 +103,9 @@ public sealed partial class SourceFolder(string folder)
             if (text.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new WorkshopException("The old text stands there more than once. Take some lines around it too.");
             next = string.Concat(text.AsSpan(0, at), fresh, text.AsSpan(at + old.Length));
         }
-        Write(file, next);
+        // On a full drive the file stays as it was.
+        SafeFile.Write(PlaceOf(file), Encoding.UTF8.GetBytes(next), keepOld: false);
+        _before.TryAdd(file, text);
         return "Changed.";
 
         static string Windows(string text) => text.ReplaceLineEndings("\r\n");
@@ -128,34 +116,18 @@ public sealed partial class SourceFolder(string folder)
         !Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)) ? $"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}."
         : Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)) ? $"{file} can only be read: updates, the way back, the check of a new program, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that." : "";
 
-    /// <summary>On a full drive the file stays as it was.</summary>
-    private void Write(string file, string text)
+    /// <summary>Another AI has worked in the folder with tools of its own. After this it is known here what it has changed.</summary>
+    /// <returns>What is wrong with that. Empty = nothing.</returns>
+    public string Look()
     {
-        var before = BytesOf(file);
-        SafeFile.Write(PlaceOf(file), Encoding.UTF8.GetBytes(text), keepOld: false);
-        _before.TryAdd(file, before);
-    }
-
-    // ---- what others do in it ----
-
-    /// <summary>Somebody has worked in the folder with tools of his own. After this it is known here what he has changed, also a file of a kind that is not read here: the tools may take it for an order.</summary>
-    public void Look()
-    {
-        var laid = Wanted();
-        foreach (var file in Everything().Union(laid.Keys).ToList())
-            if (laid.GetValueOrDefault(file) is var before && (before is null || BytesOf(file) is not { } now || !now.AsSpan().SequenceEqual(before))) _before.TryAdd(file, before);
-    }
-
-    /// <summary>Files are again as they were before this change.</summary>
-    /// <param name="which">Null = all of them.</param>
-    public void TakeBack(IEnumerable<string>? which = null)
-    {
-        foreach (var file in which ?? [.. _before.Keys])
+        var laid = _laid();
+        _before.Clear();
+        foreach (var file in All().Union(laid.Keys.Where(static file => Readable.Contains(Path.GetExtension(file)))))
         {
-            if (_before[file] is { } before) SafeFile.Write(PlaceOf(file), before, keepOld: false);
-            else File.Delete(PlaceOf(file));
-            _before.Remove(file);
+            var (before, now) = (laid.GetValueOrDefault(file), TextOf(file));
+            if (before is null || now is null || !File.ReadAllBytes(PlaceOf(file)).AsSpan().SequenceEqual(before)) _before[file] = before is null ? null : new StreamReader(new MemoryStream(before)).ReadToEnd();
         }
+        return _before.Count == 0 ? "Nothing is changed in the source yet." : _before.Keys.Select(Refuses).FirstOrDefault(static refusal => refusal.Length > 0) ?? "";
     }
 
     // ---- what becomes of it ----
@@ -166,7 +138,7 @@ public sealed partial class SourceFolder(string folder)
         var text = new StringBuilder();
         foreach (var (file, before) in _before)
         {
-            var (old, now) = (LinesOf(Text(before)), LinesOf(TextOf(file) ?? ""));
+            var (old, now) = (LinesOf(before ?? ""), LinesOf(TextOf(file) ?? ""));
             var (head, tail) = Same(old, now);
             if (head + tail == old.Length && old.Length == now.Length) continue;
             const int around = 3;
@@ -185,45 +157,12 @@ public sealed partial class SourceFolder(string folder)
     /// <summary>What the new code could do that the app did not do in this place before, in words for the driver. Empty = nothing of the kind.</summary>
     /// <param name="withTests">Also in the tests: they run as soon as an AI wants it, before he has seen anything.</param>
     public IReadOnlyList<string> NewPowers(bool withTests = false) =>
-    [
-        .. CodePowers.Of(_before.Where(entry => entry.Key.StartsWith("src/", StringComparison.Ordinal) || withTests).Where(static entry => entry.Key.EndsWith(".cs", StringComparison.Ordinal)).Select(entry => (Text(entry.Value), TextOf(entry.Key) ?? ""))),
-        // No AI gets this far with one of them. Whoever writes himself may, and knows it.
-        .. Refused is { Count: > 0 } refused ? [$"changes what protects you or builds the program: {string.Join(", ", refused.Select(Path.GetFileName))}"] : Array.Empty<string>(),
-    ];
+        CodePowers.Of(_before.Where(entry => entry.Key.StartsWith("src/", StringComparison.Ordinal) || withTests).Where(static entry => entry.Key.EndsWith(".cs", StringComparison.Ordinal)).Select(entry => (entry.Value ?? "", TextOf(entry.Key) ?? "")));
 
-    /// <summary>
-    /// The change is done and goes into a folder: every file as it is now, for <see cref="Lay"/>, as it was before, for <see cref="Merge"/>, and the difference for people. A file that is
-    /// gone is an empty one there: for the compiler that is the same. What comes after this is another change.
-    /// </summary>
+    /// <summary>The order is done: every file that it has changed or made goes into a folder as it is now, for <see cref="Lay"/>. One that is gone is an empty one there: for the compiler that is the same.</summary>
     public void Keep(string change)
     {
-        foreach (var (file, _, _) in Changed)
-        {
-            SafeFile.Write(Path.Combine(change, Files, file), BytesOf(file) ?? [], keepOld: false);
-            if (_before[file] is { } before) SafeFile.Write(Path.Combine(change, "before", file), before, keepOld: false);
-        }
-        SafeFile.Write(Path.Combine(change, Patch), Encoding.UTF8.GetBytes(Difference()), keepOld: false);
-        _before.Clear();
-        _changes.Add(change);
-    }
-
-    /// <summary>Lays a change that was made in another version over the source as it is here.</summary>
-    /// <param name="change">A folder that <see cref="Keep"/> has made.</param>
-    /// <returns>False when it does not fit: then nothing is changed.</returns>
-    public bool Merge(string change)
-    {
-        var merged = new List<(string File, string Text)>();
-        foreach (var place in Directory.EnumerateFiles(Path.Combine(change, Files), "*", SearchOption.AllDirectories))
-        {
-            var file = Path.GetRelativePath(Path.Combine(change, Files), place).Replace('\\', '/');
-            var (before, mine, here) = (Path.Combine(change, "before", file), File.ReadAllText(place), TextOf(file));
-            // One that he had made is new here as well, or somebody has had the same idea.
-            var fits = File.Exists(before) ? here is null ? null : LineMerge.Of(File.ReadAllText(before), mine, here) : here is null || here == mine ? mine : null;
-            if (fits is null) return false;
-            if (fits != here) merged.Add((file, fits));
-        }
-        foreach (var (file, text) in merged) Write(file, text);
-        return true;
+        foreach (var file in Changed) SafeFile.Write(Path.Combine(change, file.File), Encoding.UTF8.GetBytes(TextOf(file.File) ?? ""), keepOld: false);
     }
 
     /// <summary>
@@ -233,27 +172,24 @@ public sealed partial class SourceFolder(string folder)
     /// </summary>
     /// <param name="zip">All of it lies in one folder in there.</param>
     /// <param name="changes">Folders that <see cref="Keep"/> has made.</param>
-    /// <param name="asItIs">Somebody is at work in it: nothing is written, and only <see cref="Look"/> learns what there should be.</param>
-    public static SourceFolder Lay(string folder, string zip, IReadOnlyList<string> changes, bool asItIs = false)
+    public static SourceFolder Lay(string folder, string zip, IReadOnlyList<string> changes)
     {
-        var source = new SourceFolder(folder) { _pack = zip };
-        source._changes.AddRange(changes);
-        if (asItIs) return source;
-        var wanted = source.Wanted();
+        var source = new SourceFolder(folder) { _laid = () => Wanted(zip, changes) };
+        var wanted = source._laid();
         foreach (var (file, bytes) in wanted)
         {
             var place = Path.GetFullPath(source.PlaceOf(file));
             if (!place.StartsWith(source._root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new WorkshopException($"\"{file}\" does not belong into the source.");
             if (!File.Exists(place) || !File.ReadAllBytes(place).AsSpan().SequenceEqual(bytes)) SafeFile.Write(place, bytes, keepOld: false);
         }
-        foreach (var left in source.Everything().Where(file => !wanted.ContainsKey(file)).ToList()) File.Delete(source.PlaceOf(left));
+        foreach (var left in source.All().Where(file => !wanted.ContainsKey(file)).ToList()) File.Delete(source.PlaceOf(left));
         return source;
     }
 
-    private Dictionary<string, byte[]> Wanted()
+    private static Dictionary<string, byte[]> Wanted(string zip, IReadOnlyList<string> changes)
     {
         var wanted = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        using (var pack = ZipFile.OpenRead(_pack))
+        using (var pack = ZipFile.OpenRead(zip))
             foreach (var entry in pack.Entries.Where(static entry => entry.Name.Length > 0))
             {
                 var bytes = new byte[entry.Length];
@@ -261,24 +197,24 @@ public sealed partial class SourceFolder(string folder)
                 stream.ReadExactly(bytes);
                 wanted[entry.FullName[(entry.FullName.IndexOf('/') + 1)..]] = bytes;
             }
-        foreach (var files in _changes.Select(static change => Path.Combine(change, Files)))
-            foreach (var place in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories)) wanted[Path.GetRelativePath(files, place).Replace('\\', '/')] = File.ReadAllBytes(place);
+        foreach (var change in changes)
+            foreach (var place in Directory.EnumerateFiles(change, "*", SearchOption.AllDirectories)) wanted[Path.GetRelativePath(change, place).Replace('\\', '/')] = File.ReadAllBytes(place);
         return wanted;
     }
 
     // ---- places ----
 
-    /// <summary>But for what the tools have built. A link would lead out of the folder, so nobody follows one.</summary>
-    private IEnumerable<string> Everything() =>
-        new FileSystemEnumerable<string>(_root, (ref FileSystemEntry entry) => Path.GetRelativePath(_root, entry.ToFullPath()).Replace('\\', '/'), new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-        {
-            ShouldIncludePredicate = static (ref FileSystemEntry entry) => !entry.IsDirectory, ShouldRecursePredicate = static (ref FileSystemEntry entry) => !IsBuilt(entry.FileName.ToString()),
-        };
+    /// <summary>A link would lead out of the folder, so nobody follows one.</summary>
+    private static readonly EnumerationOptions NoLinks = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
 
-    private IEnumerable<string> All() => Everything().Where(static file => Readable.Contains(Path.GetExtension(file)) && !file.StartsWith('.')).Order(StringComparer.Ordinal);
+    private IEnumerable<string> All() => Directory.EnumerateFiles(_root, "*", NoLinks)
+        .Where(static place => Readable.Contains(Path.GetExtension(place)))
+        .Select(place => Path.GetRelativePath(_root, place).Replace('\\', '/'))
+        .Where(static file => !IsBuilt(file) && !file.StartsWith('.'))
+        .Order(StringComparer.Ordinal);
 
     /// <summary>The tools write there, and they read some of it before they build.</summary>
-    public static bool IsBuilt(string file) => file.Split('/').Any(static part => part.Equals("obj", StringComparison.OrdinalIgnoreCase) || part.Equals("bin", StringComparison.OrdinalIgnoreCase));
+    private static bool IsBuilt(string file) => file.Split('/').Any(static part => part.Equals("obj", StringComparison.OrdinalIgnoreCase) || part.Equals("bin", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The path as we write it. An AI may write it in many ways, but none leads out of the folder.</summary>
     private string Name(string file)
@@ -301,11 +237,6 @@ public sealed partial class SourceFolder(string folder)
     private string PlaceOf(string file) => Path.Combine(_root, file);
 
     private string? TextOf(string file) => File.Exists(PlaceOf(file)) ? File.ReadAllText(PlaceOf(file)) : null;
-
-    private byte[]? BytesOf(string file) => File.Exists(PlaceOf(file)) ? File.ReadAllBytes(PlaceOf(file)) : null;
-
-    /// <summary>Without the mark that some editors put in front.</summary>
-    private static string Text(byte[]? file) => file is null ? "" : new StreamReader(new MemoryStream(file)).ReadToEnd();
 
     private static string[] PartsOf(string text) => text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

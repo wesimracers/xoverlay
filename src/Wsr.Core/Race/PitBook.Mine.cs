@@ -54,8 +54,6 @@ public sealed partial class PitBook
     private const float Past = 12, PointEvery = 10;
     /// <summary>Seconds that slowing for the box and pulling away cost at best, measured in recorded races; the first half of it is the braking.</summary>
     private const float StopCosts = 2, BrakingCosts = 1;
-    /// <summary>Seconds that he still stands after the crew was done: then he has parked. And litres that have to run in before there is work again.</summary>
-    private const float HasParked = 20, WorkAgain = 1;
     /// <summary>Seconds that a crew may need for the wheels beyond the usual time, as long as the game says that it works.</summary>
     private const float SlowerCrew = 5;
     /// <summary>
@@ -65,8 +63,8 @@ public sealed partial class PitBook
     private readonly (float Share, float Metres)[] _way = new (float, float)[128];
     private readonly (float Place, float Metres)[] _drive = new (float, float)[128];
     private int _wayPoints, _drivePoints;
-    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore, _fuelBegan, _litres, _litresDone;
-    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom, _fuelFrom, _fuelAt, _doneAt;
+    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore, _fuelBegan, _litres;
+    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom, _fuelFrom, _fuelAt;
     /// <summary>Litres per second, seen at his own stops today. NaN before.</summary>
     private float _fillRate;
     private bool _drove, _worked, _spoiled;
@@ -112,7 +110,7 @@ public sealed partial class PitBook
         if (CrewAtWork && !_worked) Arrive(player, sample);
         FindBox(sample, moved);
         WatchWork(me, player, sample);
-        var step = StepNow(player) is var now && HasStopped(now, player) ? StopStep.None : now;
+        var step = StepNow(player);
         Mine = OwnStop.None with
         {
             Step = step, Enough = step == StopStep.Go && CrewAtWork,
@@ -128,7 +126,7 @@ public sealed partial class PitBook
         (_laneFrom, _drove, _driver) = (Frame.SessionTime, speed > 3, Info.Driver(me));
         (_metres, _cruise, _brakedAt, _drivePoints) = (0, 0, 0, 0);
         _toBox = _metresIn = _tankBefore = _litres = float.NaN;
-        _fuelFrom = _fuelAt = _doneAt = double.NaN;
+        _fuelFrom = _fuelAt = double.NaN;
         _worked = _spoiled = false;
     }
 
@@ -178,17 +176,6 @@ public sealed partial class PitBook
         (_litres, _fuelAt) = (player.FuelLitres, Frame.SessionTime);
         if (double.IsNaN(_fuelFrom)) (_fuelFrom, _fuelBegan) = (_fuelAt, _litres);
         else if (_fuelAt - _fuelFrom is > 1 and var seconds) _fillRate = (_litres - _fuelBegan) / (float)seconds;
-    }
-
-    /// <summary>
-    /// He stays in his box although there is nothing to wait for any more. Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands there: "GO" was on the
-    /// screen for an hour, and the engineer sent a driver away eleven times in a minute who had parked.
-    /// </summary>
-    private bool HasStopped(StopStep step, PlayerSample player)
-    {
-        if (player.FuelLitres > _litresDone + WorkAgain) _doneAt = double.NaN;
-        if (step == StopStep.Go && double.IsNaN(_doneAt)) (_doneAt, _litresDone) = (Frame.SessionTime, player.FuelLitres);
-        return step is StopStep.Go or StopStep.Work && player.Speed < Stands && Frame.SessionTime - _doneAt > HasParked;
     }
 
     private StopStep StepNow(PlayerSample player)

@@ -144,23 +144,6 @@ public sealed class WebPagesTests
         Assert.Equal(Picture(overlay, Showing(overlay).Overlays[overlay.Spec.Id], driver), PictureIn(await stage.LetterFor(stage.Open("/wall/k7qm2"))));
     }
 
-    /// <summary>On his screen the chat goes with the game. Whoever has it on a second screen or in OBS talks with his viewers before and after the race too.</summary>
-    [Fact]
-    public async Task The_page_keeps_the_chat_without_a_game_as_long_as_there_is_one()
-    {
-        var (driver, chat) = (new OverlayContext(new RaceState(Knowledge.NoKnowledge.Instance)) { Chat = SampleRace.Chat }, new ChatOverlay());
-        Assert.False(driver.Race.Live);
-        var page = Showing(chat);
-        using var stage = new WebStage(new StreamSettings { Phone = page }, driver) { Still = true };
-        var visitor = stage.Open("/wall/k7qm2");
-        Assert.Contains("mark_racing", PictureIn(await stage.LetterFor(visitor)), StringComparison.Ordinal);
-        driver.Chat = ChatPanel.Empty;
-        string? picture = null;
-        for (var letters = 0; letters < 20 && picture is null; letters++) picture = PictureIn(await stage.LetterFor(visitor));
-        var empty = JsonDocument.Parse(picture!).RootElement;
-        Assert.Equal((0, 0), (empty.GetProperty("n").GetInt32(), empty.GetProperty("w").GetInt32()));
-    }
-
     [Fact]
     public async Task Viewers_see_overlays_while_he_drives_and_in_the_garage_only_when_he_wants()
     {
