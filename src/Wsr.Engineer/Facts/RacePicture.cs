@@ -23,9 +23,7 @@ public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, IS
 /// <param name="Order">The driver's order that is due.</param>
 /// <param name="Rule">The driver's own rule that is about to be broken.</param>
 /// <param name="Facts">What the race does not know: a setup test, a race that is over. Then the call rests on these alone.</param>
-/// <param name="Lap">The lap that has just ended, and the corner they work on.</param>
-/// <param name="Told">What he has heard last of it: seconds between him and this car, or his place.</param>
-public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null, float? Told = null);
+public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null);
 
 /// <summary>Everything the engineer knows, as sheets of facts. Runs on the race thread, well under a millisecond, and only when somebody asks.</summary>
 public static class RacePicture
@@ -33,23 +31,20 @@ public static class RacePicture
     /// <summary>How to read the sheets, for the rules of the AI.</summary>
     public const string Legend =
         """
-        The data come as JSON in blocks, all of them of this moment. A list is a table: "columns" once, then "rows"; "n" counts the rows, and for laps, turns and cars it is their number. null means not known.
-        "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class. "field" is his class in its order, with the gap of everybody to him.
+        Race data come as JSON in blocks. "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class.
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
-        Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does, and "gap_lately" what has become of it in all where it goes up and down. "short" and "spare" count to the end of the race without another stop.
-        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap; "planned_stop" are all stops of that plan, "option" the other plans he has worked out, and "costs" what each of them loses against the best one. "net" places and gaps count all stops that everybody still has to make.
+        Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
+        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net" places and gaps count all stops that everybody still has to make.
         "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
-        "lap" are his last laps, "sector" his sectors beside the best ones. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
-        "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does.
-        "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here. "last_race_here" is what you have written for today after the last race on this track: use it, and say what has become of it.
+        "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does: "brake_later" is how much later it brakes, "gear" its gear. Say "the target" or "your best lap", never "he".
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
-        "T5" is turn 5. "estimated" and "old" name the numbers that are not measured now. A block or name that is missing is not known. Never guess it.
+        A block or name that is missing is not known. Never guess it.
         """;
 
     private const int NewsInPicture = 5;
     private const double NewsSeconds = 600;
 
-    /// <summary>The whole situation: goes to the AI with every question.</summary>
+    /// <summary>The whole situation in about a page: goes to the AI with every question.</summary>
     public static FactSheet Whole(RaceState race, PictureRules rules)
     {
         var blocks = new Blocks(race, rules);
@@ -62,44 +57,28 @@ public static class RacePicture
         blocks.Fuel();
         blocks.Energy();
         blocks.Hybrid();
-        blocks.Tyres(everything: true);
-        blocks.InTheCar();
+        blocks.Tyres();
         blocks.Damage();
         blocks.Health(alsoUnknown: false);
         blocks.Penalty();
         blocks.Limits();
-        blocks.MyIncidents();
         blocks.Stop();
         blocks.Letter();
         blocks.Goal();
         blocks.Saving();
         blocks.Doors();
-        blocks.AllPlans();
         blocks.Weather();
-        blocks.WeatherToCome();
         blocks.Grip();
         blocks.PlacesToKnow();
         blocks.Corner();
+        blocks.CornerNames();
         blocks.Target();
-        blocks.Corners();
-        blocks.MyLaps();
-        blocks.TheClass();
         blocks.Orders();
         var (me, ahead, behind, leader) = (race.Me, blocks.Next(-1), blocks.Next(1), blocks.Leader);
         blocks.News(NewsInPicture, NewsSeconds, car => car < 0 || car == me || car == ahead || car == behind || car == leader);
         if (race.Session is { IsRace: false } && !race.Frame.Player.Driving) blocks.StillToLearn();
         blocks.NotYet();
         blocks.NotReported();
-        return blocks.Sheet.Among([.. race.Info.Drivers.OfType<DriverEntry>().SelectMany(driver => rules.Names ? new[] { driver.CarNumber, driver.Name } : [driver.CarNumber])],
-            [.. race.Track.Corners.Where(corner => corner.Official > 0).SelectMany(corner => new[] { (corner.Name, corner.Official), (Name: corner.Own, corner.Official) }).Where(corner => corner.Name.Length > 0).DistinctBy(corner => corner.Name)]);
-    }
-
-    /// <summary>What hardly changes while he is here: the track, his car, earlier days. It goes before the conversation, and the services keep it.</summary>
-    public static FactSheet Seldom(RaceState race, PictureRules rules)
-    {
-        var blocks = new Blocks(race, rules);
-        blocks.Here();
-        blocks.KnownFromBefore();
         return blocks.Sheet;
     }
 

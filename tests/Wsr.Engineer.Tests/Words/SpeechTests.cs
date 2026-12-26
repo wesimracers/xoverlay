@@ -6,7 +6,7 @@ public sealed class SpeechTests
 {
     [Theory]
     [InlineData(Language.English, "**Box** this lap! Gap 3.8s, 0.2 s/lap.\n- Fuel: 11.5 laps\n- Tyres: 71%",
-        "Box this lap! Gap three point eight seconds, two tenths a lap. Fuel: eleven point five laps. Tyres: seventy-one percent.")]
+        "Box this lap! Gap three point eight seconds, zero point two seconds a lap. Fuel: eleven point five laps. Tyres: seventy-one percent.")]
     [InlineData(Language.English, "1. P4, car #63 at 1:43.2", "P four, car sixty-three at one forty-three two.")]
     [InlineData(Language.English, "BOX BOX vs. Moreau, 4th now 👍", "Box Box against Moreau, fourth now.")]
     [InlineData(Language.English, "See [the plan](http://x.y/z) & drive ~3 laps", "See the plan and drive about three laps.")]
@@ -15,40 +15,9 @@ public sealed class SpeechTests
     [InlineData(Language.Portugal, "16 voltas a 240 km/h", "Dezasseis voltas a duzentos e quarenta quilómetros por hora.")]
     [InlineData(Language.Spain, "Quedan 21 vueltas y 21 segundos. ¿Paramos ahora?", "Quedan veintiuna vueltas y veintiún segundos. ¿Paramos ahora?")]
     [InlineData(Language.LatinAmerica, "3.8s con el auto #63", "Tres punto ocho segundos con el auto sesenta y tres.")]
-    // As an AI writes them.
-    [InlineData(Language.English, "Your last lap was a 1:42.3, that's 0.3 s off, half of it in T5.", "Your last lap was a one forty-two three, that's three tenths off, half of it in turn five.")]
-    [InlineData(Language.English, "T1-T3 is his, +0.5 s, and you're 0.05 s up in S2.", "Turn one to turn three is his, plus half a second, and you're five hundredths up in sector two.")]
-    [InlineData(Language.English, "He did a 1:42, and there are 20:15 left.", "He did a one forty-two, and there are twenty minutes and fifteen seconds left.")]
-    [InlineData(Language.English, "3.15 l/lap, fronts at 57.5 %, 3 km/h less in 3rd.", "Three point one five litres a lap, fronts at fifty-seven point five percent, three kilometres an hour less in third.")]
-    [InlineData(Language.Brazil, "Você perde 0,2 s na T5, freia 5 m cedo, 1:42,3 contra 1:41,9.", "Você perde dois décimos na curva cinco, freia cinco metros cedo, um quarenta e dois três contra um quarenta e um nove.")]
-    [InlineData(Language.Portugal, "P4, a 1,2 s do #63, e gastas 3,15 l/volta.", "P quatro, a um vírgula dois segundos do carro sessenta e três, e gastas três vírgula quinze litros por volta.")]
-    [InlineData(Language.Spain, "Pierdes 0,3 s/vuelta, sobre todo en la T5. Sube 1 clic el TC.", "Pierdes tres décimas por vuelta, sobre todo en la curva cinco. Sube un clic el TC.")]
-    [InlineData(Language.LatinAmerica, "Quedan 11,5 vueltas de nafta, 80 % de lluvia en 10-15 min.", "Quedan once punto cinco vueltas de nafta, ochenta por ciento de lluvia en diez a quince minutos.")]
-    // "Hold it at seven rpm" is what an engine does when it stands.
-    [InlineData(Language.English, "Hold it at 7,000 rpm, the car's 1,250 kilos.", "Hold it at seven thousand rpm, the car's one thousand two hundred and fifty kilos.")]
-    [InlineData(Language.Brazil, "Segura em 7.000 giros, com 3.200 de iRating.", "Segura em sete mil giros, com três mil e duzentos de iRating.")]
-    [InlineData(Language.LatinAmerica, "Mantenlo a 7,000 vueltas por minuto.", "Mantenlo a siete mil vueltas por minuto.")]
-    [InlineData(Language.English, "It's 0.3-0.4s a lap, or 0.4 to 0.5 seconds.", "It's three to four tenths a lap, or four tenths to half a second.")]
-    [InlineData(Language.Spain, "Son 0,1 a 0,3 segundos por vuelta.", "Son una décima a tres décimas por vuelta.")]
-    [InlineData(Language.English, "Low 51s, he's in the 1:50s, you're 23rd and he's 30th.", "Low fifty-ones, he's in the one fifties, you're twenty-third and he's thirtieth.")]
-    [InlineData(Language.English, "P10 -> P8 by the stop, at 2x the wear and on 22x.", "P ten to P eight by the stop, at two times the wear and on twenty-two points.")]
-    [InlineData(Language.Brazil, "Você está em 11º, na 21ª volta, e Um 1:49,6 basta.", "Você está em décimo primeiro, na vinte e um volta, e Um quarenta e nove seis basta.")]
-    [InlineData(Language.Brazil, "Para 1 ou 2 voltas antes, em 1ª.", "Para uma ou duas voltas antes, em primeira.")]
     [InlineData(Language.English, "", "")]
     [InlineData(Language.English, "** - **", "")]
     public void Any_text_becomes_something_a_voice_can_say(Language language, string written, string spoken) => Assert.Equal(spoken, SpeechText.Clean(written, language));
-
-    /// <summary>He wants to hear numbers. An AI that knows the real track writes names all the same.</summary>
-    [Theory]
-    [InlineData(Language.English, "Brake later in Eau Rouge, and at the Bus Stop you lose most.", "Brake later in T2, and at T18 you lose most.")]
-    [InlineData(Language.English, "T2, Eau Rouge, is flat.", "T2, is flat.")]
-    [InlineData(Language.English, "Eau Rouge (T2) is flat, the hairpin is not.", "T2 is flat, the hairpin is not.")]
-    [InlineData(Language.Brazil, "Você perde no Bus Stop e em Eau Rouge.", "Você perde na curva 18 e na curva 2.")]
-    [InlineData(Language.Portugal, "Na primeira volta, Eau Rouge a fundo.", "Na primeira volta, a curva 2 a fundo.")]
-    [InlineData(Language.Spain, "Pierdes en el Bus Stop y sales mal de Eau Rouge.", "Pierdes en la curva 18 y sales mal de la curva 2.")]
-    [InlineData(Language.LatinAmerica, "El Bus Stop es tu problema.", "La curva 18 es tu problema.")]
-    public void Corners_are_called_by_their_number(Language language, string written, string expected) =>
-        Assert.Equal(expected, CornerNumbers.Put(written, [("Eau Rouge", 2), ("Bus Stop", 18), ("Primeira", 1), ("Hairpin", 7)], language));
 
     [Fact]
     public void Sentences_come_out_as_soon_as_they_are_complete()
@@ -57,7 +26,7 @@ public sealed class SpeechTests
         var stream = new SentenceStream();
         var sentences = new List<string>();
         foreach (var piece in Text.Chunk(7)) sentences.AddRange(stream.Add(new string(piece)));
-        Assert.Equal(["Copy.", "The gap ahead is {ahead.gap_s} now.", "J. Ruiz is 6.1 behind and he is safe!", "Fuel for {fuel.left_laps}, box on lap 71."], sentences);
+        Assert.Equal(["Copy. The gap ahead is {ahead.gap_s} now.", "J. Ruiz is 6.1 behind and he is safe!", "Fuel for {fuel.left_laps}, box on lap 71."], sentences);
         Assert.Equal("That is all for now", stream.End());
         Assert.Equal("", stream.End());
     }

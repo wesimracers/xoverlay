@@ -400,43 +400,26 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
 internal sealed class PitWorkNotice() : Notice("pit-work")
 {
     private const double Again = 4, Settled = 0.4;
-    /// <summary>Litres that have run in since he was sent away: then the crew has really worked once more.</summary>
-    private const float MoreFuel = 1;
     private StopStep _step;
     private double _since, _toldAt;
     private int _counted;
     private bool _worked;
-    /// <summary>He was sent away at this visit: the litres in the tank then, and how many tyres were on. NaN = not yet.</summary>
-    private (float Litres, int Tyres) _sentAway;
 
     public override double Every => 0;
     public override bool Counts => false;
 
-    public override void Reset() => (_step, _since, _toldAt, _counted, _worked, _sentAway) = (StopStep.None, 0, double.NegativeInfinity, 3, false, (float.NaN, 0));
-
-    /// <summary>
-    /// Once at every visit, and again only when more fuel or other tyres have gone in since. Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands in
-    /// its box: a driver who had parked there heard "go, go, go" eleven times in a minute.
-    /// </summary>
-    private bool IsSentAway(RaceState race)
-    {
-        var now = (Litres: race.Frame.Player.FuelLitres, Tyres: System.Numerics.BitOperations.PopCount((uint)race.Pits.TyresChanged));
-        if (!float.IsNaN(_sentAway.Litres) && !(now.Litres > _sentAway.Litres + MoreFuel) && now.Tyres <= _sentAway.Tyres) return false;
-        _sentAway = (float.IsNaN(now.Litres) ? 0 : now.Litres, now.Tyres);
-        return true;
-    }
+    public override void Reset() => (_step, _since, _toldAt, _counted, _worked) = (StopStep.None, 0, double.NegativeInfinity, 3, false);
 
     public override void Look(RaceState race)
     {
         var stop = race.Pits.Mine;
-        if (race.Me < 0 || !race.Pits[race.Me].InLane) _sentAway.Litres = float.NaN;
         if (stop.Step != _step)
         {
             Drop();
             if (stop.Step == StopStep.In) (_counted, _worked) = (3, false);
             _worked |= stop.Step is StopStep.Work or StopStep.Optional;
             // A penalty is served without a crew: nobody waves him off. In practice he may stand as long as he likes.
-            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace && IsSentAway(race)) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
+            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
             if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
             (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
         }

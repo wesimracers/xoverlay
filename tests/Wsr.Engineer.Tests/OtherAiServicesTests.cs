@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ears;
@@ -16,23 +15,21 @@ public sealed class OtherAiServicesTests
 
     [Theory]
     [InlineData("", "en", "none", "none", "windows")]
-    [InlineData("anthropic", "en", "anthropic claude-sonnet-5-6", "none", "windows")]
-    [InlineData("google", "en", "google gemini-4-neon", "google", "google")]
-    [InlineData("google", "pt-PT", "google gemini-4-neon", "google", "windows")]
-    [InlineData("xai anthropic", "pt-PT", "anthropic claude-sonnet-5-6", "xai", "xai")]
-    [InlineData("openai", "es-419", "openai gpt-6.2-sol", "openai", "openai")]
-    [InlineData("openai-plan openai google xai", "en", "openai-plan gpt-6.2-sol", "xai", "xai")]
+    [InlineData("anthropic", "en", "anthropic claude-haiku-5-5", "none", "windows")]
+    [InlineData("google", "en", "google gemini-helium", "google", "google")]
+    [InlineData("google", "pt-PT", "google gemini-helium", "google", "windows")]
+    [InlineData("xai anthropic", "pt-PT", "anthropic claude-haiku-5-5", "xai", "xai")]
+    [InlineData("openai", "es-419", "openai gpt-6-luna", "openai", "openai")]
+    [InlineData("openai-plan openai google xai", "en", "openai-plan gpt-6-luna", "xai", "xai")]
     public void Automatic_takes_the_best_service_with_a_key(string keys, string language, string brain, string ears, string voice)
     {
         (_settings.Voice.Provider, _settings.Language) = ("", language);
         // A model without a service has no meaning.
-        _settings.DeepBrain.Model = _settings.Ears.Model = _settings.Voice.Model = "left over";
+        _settings.QuickBrain.Model = _settings.Ears.Model = _settings.Voice.Model = "left over";
 
         var parts = Make(keys);
 
-        Assert.Equal((brain, Manner.Usual), (parts.Deep.Part is { } deep ? $"{deep.Provider} {parts.Deep.Model}" : "none", parts.Deep.Manner));
-        // Another one while he drives is his own wish.
-        Assert.Null(parts.Quick.Part);
+        Assert.Equal(brain, parts.Quick.Part is { } quick ? $"{quick.Provider} {parts.Quick.Model}" : "none");
         Assert.Equal((ears, ""), (parts.Ears.Part?.Provider ?? "none", parts.Ears.Model));
         Assert.Equal((voice, voice), (parts.Voice.Part!.Provider, parts.Mouth.Part!.Provider));
         Assert.DoesNotContain("left over", parts.Voice.Model + parts.Mouth.Model, StringComparison.Ordinal);
@@ -66,32 +63,13 @@ public sealed class OtherAiServicesTests
     public void A_brain_the_driver_has_chosen_is_not_replaced_behind_his_back()
     {
         _settings.QuickBrain.Provider = "openai-plan";
-        _settings.DeepBrain = new BrainChoice { Provider = "anthropic", Model = "claude-fable-5-2" };
+        _settings.DeepBrain = new ProviderChoice { Provider = "anthropic", Model = "claude-fable-5-2" };
 
         var parts = Make("anthropic google");
 
         Assert.Equal((null, "ChatGPT can only think after you have signed in."), (parts.Quick.Part, parts.Quick.Missing));
         Assert.Equal(("anthropic", "claude-fable-5-2", ""), (parts.Deep.Part!.Provider, parts.Deep.Model, parts.Deep.Missing));
         Assert.Equal(parts.Quick.Missing, parts.Missing);
-    }
-
-    /// <summary>The versions before knew two jobs, and for each a company and perhaps a model. What he chose himself stays, and the rest becomes the new start.</summary>
-    [Theory]
-    [InlineData("", "", "", "", "claude-sonnet-5-6, Medium", "nobody")]
-    // Claude for both jobs, the models left as they were: that was no wish for the weakest one in the car.
-    [InlineData("anthropic", "", "anthropic", "", "claude-sonnet-5-6, Medium", "nobody")]
-    [InlineData("anthropic", "", "", "", "claude-sonnet-5-6, Medium", "nobody")]
-    [InlineData("", "", "anthropic", "claude-opus-5-6", "claude-opus-5-6, Medium", "nobody")]
-    [InlineData("anthropic", "claude-haiku-5-5", "", "", "claude-sonnet-5-6, Medium", "claude-haiku-5-5, Medium")]
-    [InlineData("google", "", "", "", "claude-sonnet-5-6, Medium", "gemini-helium, Low, without thinking")]
-    [InlineData("none", "", "none", "", "nobody", "nobody")]
-    public void Old_settings_mean_what_they_meant(string quick, string quickModel, string deep, string deepModel, string brain, string inTheCar)
-    {
-        var file = $$$"""{"engineer":{"quickBrain":{"provider":"{{{quick}}}","model":"{{{quickModel}}}"},"deepBrain":{"provider":"{{{deep}}}","model":"{{{deepModel}}}"} } }""";
-        var parts = Services("anthropic google").Make(JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings)!.Engineer);
-        Assert.Equal((brain, inTheCar), (Who(parts.Deep), Who(parts.Quick)));
-
-        static string Who(Chosen<IBrain> one) => one.Part is null ? "nobody" : $"{one.Model}, {one.Manner.Effort}{(one.Manner.Still ? ", without thinking" : "")}";
     }
 
     [Fact]
@@ -185,7 +163,7 @@ public sealed class OtherAiServicesTests
         _settings.Language = "pt-PT";
         var windows = Make("google");
         // The Brazilian voice, not the first one of the list.
-        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. Install one below, under How he talks."), (windows.VoiceName, windows.Voice.Missing));
+        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. You can add one in the Windows settings under Speech."), (windows.VoiceName, windows.Voice.Missing));
         _settings.Voice.Provider = "google";
         var google = Make("google");
         Assert.Equal(("google", "Charon", "Google has no voice made for European Portuguese, so it may sound foreign."), (google.Voice.Part!.Provider, google.VoiceName, google.Voice.Missing));

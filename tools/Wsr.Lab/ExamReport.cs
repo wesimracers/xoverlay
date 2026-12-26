@@ -29,8 +29,7 @@ internal static class ExamReport
     {
         Console.OutputEncoding = Encoding.UTF8;
         Language[] spoken = languages.Length == 0 ? Enum.GetValues<Language>() : [.. languages.Split(',').Select(Languages.Parse)];
-        // Those that need somebody who thinks have no single right answer: read what comes back.
-        var questions = ExamPaper.Questions.Concat(service.Length > 0 ? ExamPaper.Thinking : []).Where(question => only.Length == 0 || only.Split(',').Any(name => question.Name.StartsWith(name, StringComparison.Ordinal))).ToList();
+        var questions = ExamPaper.Questions.Where(question => only.Length == 0 || only.Split(',').Any(name => question.Name.StartsWith(name, StringComparison.Ordinal))).ToList();
         if (service.Length == 0) return await WithoutServiceAsync(questions, spoken, show);
         if (key.Length == 0) return Say($"For {service} there has to be a key: key=<your key>. It is used for this run and kept nowhere.");
 
@@ -41,7 +40,7 @@ internal static class ExamReport
             "openai" => new OpenAiBrain(web, secret, purse), "anthropic" => new AnthropicBrain(web, secret, purse), "google" => new GeminiBrain(web, secret, purse), "xai" => new GrokBrain(web, secret, purse), _ => null,
         };
         if (brain is null) return Say("There is openai, anthropic, google and xai.");
-        if (model.Length == 0) model = brain.Recommended(quick: false)[0];
+        if (model.Length == 0) model = brain.Recommended(quick: true)[0];
         if (deep == "yes") deep = brain.Recommended(quick: false)[0];
         var exam = new Exam((_, _) => brain, model, deep.Length > 0 ? brain : null, deep);
         var results = new List<ExamResult>();

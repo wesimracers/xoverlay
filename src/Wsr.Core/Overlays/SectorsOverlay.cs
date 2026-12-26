@@ -22,13 +22,13 @@ public sealed class SectorsOverlay : Overlay
         Columns =
         [
             CarColumns.Position with { Title = "Place by the last lap" }, CarColumns.Number, CarColumns.Name, CarColumns.Car with { OnByDefault = false },
-            new("s1", "S1", "First sector shown", 7.2f), new("s2", "S2", "Second sector shown", 7.2f), new("s3", "S3", "Third sector shown", 7.2f) { Sector = 3 },
+            new("s1", "S1", "First sector shown", 7.2f), new("s2", "S2", "Second sector shown", 7.2f), new("s3", "S3", "Third sector shown", 7.2f),
             new("lap", "LAP", "Lap time", 8.4f), CarColumns.Tyre,
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.HeightOf(2 + Rows, style.Switch("headers") ? 1 : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, ((2 + Rows) * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

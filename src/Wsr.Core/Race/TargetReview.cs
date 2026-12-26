@@ -40,7 +40,7 @@ internal sealed record TargetComparison(IReadOnlyList<TargetCorner> Corners, IRe
 /// just before the next braking: so what is lost on a straight counts for the corner that led onto it, and all corners
 /// together are exactly the difference of the lap times.
 /// </summary>
-internal static partial class TargetReview
+internal static class TargetReview
 {
     public const int FewestPasses = 3;
     /// <summary>
@@ -56,15 +56,14 @@ internal static partial class TargetReview
     internal const float Before = 15;
     /// <summary>Seconds beside another car or in a slide after which a pass does not count, as in <see cref="DrivingReview"/>.</summary>
     private const float Spoils = 0.3f;
-    private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.HeldUp | TraceMarks.OffTrack | TraceMarks.Pits;
+    private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.OffTrack | TraceMarks.Pits;
     private const byte On = TargetBraking.On, Down = TargetBraking.FootDown;
     /// <summary>Seconds. Less is not worth a word.</summary>
     public const float Least = 0.05f;
 
     /// <summary>One corner between two cuts, as numbers of steps counted on over the line.</summary>
     /// <param name="Index">In the list of all corners.</param>
-    /// <param name="Behind">The middle of the corner before: whoever has not had his foot down since then comes out of that one.</param>
-    private sealed record Section(int Index, Corner Corner, float Behind, int From, int Until, CornerPass His);
+    private sealed record Section(int Index, Corner Corner, int From, int Until, CornerPass His);
 
     /// <param name="drives">Oldest first. The newest one says what is like now; laps with another tank or on another road are left out.</param>
     public static TargetComparison Compare(TargetLap target, IReadOnlyList<TargetDrive> drives, IReadOnlyList<Corner> corners, IReadOnlyList<float> cuts)
@@ -84,25 +83,17 @@ internal static partial class TargetReview
         foreach (var (number, braking) in TargetBraking.In(target).Index())
             if (points.TrueForAll(at => LapPlace.Apart(at.His.From, braking.From) * target.Length > Before)) points.Add(PointsOf(target, -number, braking, alike));
         if (found.Count == 0) return TargetComparison.None with { Points = points };
-        var all = Judged(found, out var everywhere);
-        return new TargetComparison(all, [.. all.Where(corner => corner.Worth > Least).OrderByDescending(corner => corner.Worth).Take(MostWorst)], points, everywhere, alike[alike.Length / 2].Record);
-    }
-
-    /// <summary>What each corner costs on top of what is lost everywhere, and why.</summary>
-    /// <param name="everywhere">Share of the time by which he is slower in all of them alike.</param>
-    private static TargetCorner[] Judged(List<Found> found, out float everywhere)
-    {
         HandBack(found);
-        var (shared, usual) = (Math.Max(0, Shared(found, 0.25f)), Math.Max(0, Shared(found, 0.5f)));
+        var (everywhere, usual) = (Math.Max(0, Shared(found, 0.25f)), Math.Max(0, Shared(found, 0.5f)));
         // With few passes his own scatter in a corner may look small by chance. Seconds times speed is much the same in all of them: metres.
         var scatter = MiddleOf(found.Select(one => one.Scatter * one.Speed));
         var common = Shares.Middle([.. found.Select(one => one.Parts.Times(1 / one.Seconds))]);
-        everywhere = shared;
-        return [.. found.Select(Judge)];
+        TargetCorner[] all = [.. found.Select(Judge)];
+        return new TargetComparison(all, [.. all.Where(corner => corner.Worth > Least).OrderByDescending(corner => corner.Worth).Take(MostWorst)], points, everywhere, alike[alike.Length / 2].Record);
 
         TargetCorner Judge(Found one)
         {
-            var worth = one.Corner.Lost - (shared * one.Seconds);
+            var worth = one.Corner.Lost - (everywhere * one.Seconds);
             // It stands out when it costs clearly more than the middle one of all corners, and when chance does not explain it.
             var more = one.Corner.Lost - (1.5f * usual * one.Seconds);
             // Where there is more to it than elsewhere, the reason is asked for that.
@@ -175,9 +166,8 @@ internal static partial class TargetReview
         for (var i = 0; i < corners.Count; i++)
         {
             if (his[i] is not { } pass) continue;
-            var (corner, cut, behind) = (corners[i], cuts[i], Behind(corners, i));
-            var first = SlowsAt(target, pass, corner, cut, behind);
-            var own = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? BackTo(SlowsAt(drive.Lap, known, corner, cut, behind)) : float.NaN));
+            var (corner, cut, first) = (corners[i], cuts[i], SlowsAt(target, pass, corners[i], cuts[i]));
+            var own = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? BackTo(SlowsAt(drive.Lap, known, corner, cut)) : float.NaN));
             if (float.IsNaN(first) && !(corner.Slows && !float.IsNaN(own))) continue;
             // As a way back from the slowest point, because the line may lie in between.
             var late = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? LapPlace.Way(pass.SlowestAt, known.SlowestAt) : float.NaN));
@@ -196,21 +186,15 @@ internal static partial class TargetReview
         for (var i = 0; i < from.Length; i++)
         {
             var until = i + 1 < from.Length ? from[i + 1] : from[0] + steps;
-            if (until > from[i]) sections.Add(new Section(chosen[i].Index, corners[chosen[i].Index], Behind(corners, chosen[i].Index), from[i], until, his[chosen[i].Index]!));
+            if (until > from[i]) sections.Add(new Section(chosen[i].Index, corners[chosen[i].Index], from[i], until, his[chosen[i].Index]!));
         }
         return sections;
     }
 
-    private static float Behind(IReadOnlyList<Corner> corners, int index) => corners[(index + corners.Count - 1) % corners.Count].Apex;
-
-    /// <summary>Lap fraction where he brakes for the first time behind the cut, or lifts: before that, or when he does not brake. NaN = flat out.</summary>
-    private static float SlowsAt(TargetLap lap, CornerPass pass, Corner corner, float cut, float behind)
+    /// <summary>Lap fraction where he brakes for the first time behind the cut, or lifts when he does not brake. NaN = flat out.</summary>
+    private static float SlowsAt(TargetLap lap, CornerPass pass, Corner corner, float cut)
     {
-        if (!float.IsNaN(pass.BrakePoint))
-        {
-            var brakes = FirstBrake(lap, cut, BrakesAt(lap, pass, corner));
-            return LapPlace.Within(brakes - (RollsBefore(lap, behind, brakes) / lap.Length));
-        }
+        if (!float.IsNaN(pass.BrakePoint)) return FirstBrake(lap, cut, BrakesAt(lap, pass, corner));
         if (float.IsNaN(pass.ThrottlePoint)) return float.NaN;
         var step = (int)MathF.Round(pass.SlowestAt * lap.Steps);
         for (var back = 0; back < lap.Steps / 4; back++)
@@ -224,18 +208,6 @@ internal static partial class TargetReview
         for (var step = (int)(cut * lap.Steps) + 1; LapPlace.Way(step / (float)lap.Steps, measured) > 0; step++)
             if (lap.Brake[Step(lap, step)] >= TargetBraking.Real) return LapPlace.Within(step / (float)lap.Steps);
         return measured;
-    }
-
-    /// <summary>
-    /// Metres from where his foot has left the throttle to where he brakes, and on a short straight that can be before the middle of it. 0 when it was not down since the corner
-    /// before: then he comes out of that one.
-    /// </summary>
-    private static float RollsBefore(TargetLap lap, float behind, float brakes)
-    {
-        var (step, most) = ((int)(brakes * lap.Steps), (int)(LapPlace.Ahead(behind, brakes) * lap.Steps));
-        for (var back = 0; back < most; back++)
-            if (lap.Throttle[Step(lap, step - back)] > Down) return MathF.Max(0, LapPlace.Way((step - back) / (float)lap.Steps, brakes) * lap.Length);
-        return 0;
     }
 
     private static float BrakesAt(TargetLap lap, CornerPass pass, Corner corner) => LapPlace.Within(corner.Entry - (pass.BrakePoint / lap.Length));
@@ -268,12 +240,9 @@ internal static partial class TargetReview
             passes.GroupBy(pass => pass.Gear).MaxBy(gear => gear.Count())!.Key, his.Gear, TargetCause.None, passes.Length)
         {
             // Of two in the middle the quicker one.
-            Mine = laps[Array.IndexOf(times, times.Order().ElementAt((times.Length - 1) / 2))], LiftsLater = MiddleOf(clean.Zip(passes, (drive, pass) => Rolls(drive.Lap, pass))) - Rolls(target, his),
-            RollsLess = MiddleOf(passes.Select(pass => pass.CoastSeconds)) - his.CoastSeconds, From = LapPlace.Within(from / (float)target.Steps), Until = LapPlace.Within(until / (float)target.Steps),
+            Mine = laps[Array.IndexOf(times, times.Order().ElementAt((times.Length - 1) / 2))], From = LapPlace.Within(from / (float)target.Steps), Until = LapPlace.Within(until / (float)target.Steps),
         };
         return new Found(found, takes, spread, Math.Max(slowest, 5), parts, exit);
-
-        float Rolls(TargetLap lap, CornerPass pass) => float.IsNaN(pass.BrakePoint) ? float.NaN : RollsBefore(lap, section.Behind, BrakesAt(lap, pass, corner));
     }
 
     /// <summary>
@@ -282,13 +251,13 @@ internal static partial class TargetReview
     /// </summary>
     private static TargetCause CauseOf(TargetCorner corner, in Shares parts)
     {
-        const float metres = 4, speed = 0.4f, felt = 0.03f, rolls = 15;
+        const float metres = 4, speed = 0.4f, felt = 0.03f;
         if (corner.Lost < felt) return TargetCause.None;
         var all = Math.Max(0, parts.Brakes) + Math.Max(0, parts.Inside) + Math.Max(0, parts.Throttle) + Math.Max(0, parts.Straight);
         var most = Math.Max(Math.Max(parts.Brakes, parts.Inside), Math.Max(parts.Throttle, parts.Straight));
         if (most <= 0 || most < all * 0.5f) return TargetCause.None;
         if (most == parts.Inside) return corner.SlowestFaster > speed ? TargetCause.CarriesSpeed : TargetCause.None;
-        if (most == parts.Brakes) return corner.LiftsLater > Math.Max(rolls, corner.BrakesLater) ? TargetCause.LiftsLater : corner.BrakesLater > metres ? TargetCause.BrakesLater : TargetCause.BrakesLess;
+        if (most == parts.Brakes) return corner.BrakesLater > metres ? TargetCause.BrakesLater : TargetCause.BrakesLess;
         if (most == parts.Throttle && corner.ThrottleEarlier > metres) return TargetCause.ThrottleEarlier;
         return corner.Gear != corner.HisGear ? TargetCause.OtherGear : most == parts.Straight ? TargetCause.SpeedOnTheStraight : TargetCause.None;
     }

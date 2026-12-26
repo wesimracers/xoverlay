@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Wsr.Core.Net;
-using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Ai.OpenAi;
 
@@ -15,13 +14,9 @@ namespace Wsr.Engineer.Ai.OpenAi;
 public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending, bool plan = false, TimeProvider? clock = null) : IBrain
 {
     private const string Home = "https://api.openai.com/v1";
-    /// <summary>An answer of at most so many tokens shall be a short one.</summary>
-    private const int Short = 1000;
     private readonly OpenAiCalls _calls = new(web, keys, plan, clock ?? TimeProvider.System);
-    /// <summary>Models that want to be asked without a word about how they shall think, and conversations whose hidden thoughts were refused.</summary>
-    private readonly ConcurrentDictionary<string, bool> _plain = new(), _onlyWords = new();
-    /// <summary>The faster machines are full: until then it goes on with the others.</summary>
-    private long _noRoomUntil;
+    /// <summary>Models that turned out to refuse an answer without thinking, and conversations whose hidden thoughts were refused.</summary>
+    private readonly ConcurrentDictionary<string, bool> _thinkers = new(), _onlyWords = new();
 
     public string Provider => _calls.Provider;
 
@@ -39,7 +34,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             // A plan has its own list, already chosen and sorted by OpenAI.
             if (list.RootElement.At("models") is { ValueKind: JsonValueKind.Array } offered)
                 return [.. offered.EnumerateArray().Where(model => model.Text("visibility") == "list").Select(model => model.Text("slug"))];
-            string[] known = [.. OpenAiModels.Deep.Union(OpenAiModels.Quick)];
+            string[] known = [.. OpenAiModels.Quick.Union(OpenAiModels.Deep)];
             return [.. list.RootElement.GetProperty("data").EnumerateArray().Select(model => model.Text("id")).Where(CanThink)
                 .OrderBy(name => Array.IndexOf(known, name) is >= 0 and var place ? place : known.Length).ThenByDescending(name => name, StringComparer.Ordinal)];
         }
@@ -76,7 +71,6 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
         if (!CostsNothing && !spending.MaySpend) throw OpenAiCalls.Failed(OpenAiErrors.OwnLimit);
-        var isTrial = false;
         for (var tries = 1; ; tries++)
         {
             AiError fault;
@@ -97,21 +91,9 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
                 begun = true;
                 yield return events.Current;
             }
-            if (fault.Kind == AiErrorKind.BadRequest && (fault.Code.EndsWith("reasoning.effort", StringComparison.Ordinal) || fault.Code.EndsWith("service_tier", StringComparison.Ordinal)) && _plain.TryAdd(request.Model, true)) continue;
-            if (fault.Kind is AiErrorKind.RateLimited or AiErrorKind.Overloaded && HowFor(request) is { Fast: true })
-            {
-                _noRoomUntil = Environment.TickCount64 + 300_000;
-                continue;
-            }
+            if (fault.Code.EndsWith("reasoning.effort", StringComparison.Ordinal) && _thinkers.TryAdd(request.Model, true)) continue;
             // Hidden thoughts are locked for the account that made them: after a new key or a change to the plan they are refused, with every later question.
             if (fault.Kind == AiErrorKind.BadRequest && request.History.Any(item => IsOwn(item, request)) && _onlyWords.TryAdd(request.CacheKey, true)) continue;
-            // A model that is newer than this app: better asked without our wishes than not at all. When that does not help, it was not our wishes, and they hold again.
-            if (isTrial && fault.Kind == AiErrorKind.BadRequest) _plain.TryRemove(request.Model, out _);
-            else if (fault is { Kind: AiErrorKind.BadRequest, NoModel: false } && _plain.TryAdd(request.Model, true))
-            {
-                isTrial = true;
-                continue;
-            }
             if (!await _calls.WaitAsync(fault, tries, stop)) throw new AiException(fault);
         }
     }
@@ -120,8 +102,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
     {
         stop.ThrowIfCancellationRequested();
         var body = Body(request, warmUp);
-        var isFast = HowFor(request) is { Fast: true };
-        var patience = TimeSpan.FromSeconds(request.Manner.Effort switch { Effort.Low => 20, Effort.Medium => 60, Effort.High => 120, _ => 300 });
+        var patience = TimeSpan.FromSeconds(request.Depth switch { ThinkDepth.High => 300, ThinkDepth.Medium => 120, _ => 20 });
         var reply = new OpenAiReply();
         WebAnswer? answer = null;
         try
@@ -142,16 +123,8 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             answer?.Dispose();
             // An answer that nobody waited for is paid for as well. OpenAI then sends no numbers: about four characters are one token.
             if (answer is not null || stop.IsCancellationRequested)
-                spending.Add((reply.Used ?? new AiUsage("", "", FreshTokens: body.Length / 4, OutputTokens: reply.Length / 4, Guessed: true)) with { Provider = Provider, Model = request.Model, Fast = isFast });
+                spending.Add((reply.Used ?? new AiUsage("", "", FreshTokens: body.Length / 4, OutputTokens: reply.Length / 4, Guessed: true)) with { Provider = Provider, Model = request.Model });
         }
-    }
-
-    /// <summary>What this model can be told about how it shall think, null when it does not want to hear of it.</summary>
-    private Manner? HowFor(BrainRequest request)
-    {
-        if (_plain.ContainsKey(request.Model)) return null;
-        var how = ModelTraits.Of(Provider, request.Model).Fitting(request.Manner);
-        return how with { Fast = how.Fast && Environment.TickCount64 >= _noRoomUntil };
     }
 
     private async ValueTask<bool> NextAsync(IAsyncEnumerator<string> entries)
@@ -169,7 +142,8 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
     /// <summary>The order never changes (look-ups, rules, history), because OpenAI reuses only a beginning that stays the same.</summary>
     private ReadOnlyMemory<byte> Body(BrainRequest request, bool warmUp)
     {
-        var how = HowFor(request);
+        var thinksAnyway = request.Depth == ThinkDepth.Off && (OpenAiModels.Thinkers.Contains(request.Model) || _thinkers.ContainsKey(request.Model));
+        var depth = thinksAnyway ? ThinkDepth.Low : request.Depth;
         var bytes = new ArrayBufferWriter<byte>(16384);
         using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
         json.WriteStartObject();
@@ -184,28 +158,20 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         }
         json.WriteStartArray("input");
         WriteMessage(json, "developer", request.Rules);
-        if (request.Background.Length > 0) WriteItem(json, new RaceFacts(request.Background), request);
         foreach (var item in request.History) WriteItem(json, item, request);
         json.WriteEndArray();
-        if (how is { } thinks)
-        {
-            json.WriteStartObject("reasoning");
-            json.WriteString("effort", thinks.Still ? "none" : thinks.Effort switch { Effort.Low => "low", Effort.Medium => "medium", _ => "high" });
-            json.WriteEndObject();
-            if (thinks.Fast) json.WriteString("service_tier", "fast");
-        }
-        if (how is not null || request.AnswerSchema is not null)
-        {
-            json.WriteStartObject("text");
-            if (how is not null) json.WriteString("verbosity", request.MaxOutputTokens <= Short ? "low" : "medium");
-            if (request.AnswerSchema is { } schema) json.WriteFormat(schema);
-            json.WriteEndObject();
-        }
+        json.WriteStartObject("reasoning");
+        json.WriteString("effort", depth switch { ThinkDepth.Off => "none", ThinkDepth.Low => "low", ThinkDepth.Medium => "medium", _ => "high" });
+        json.WriteEndObject();
+        json.WriteStartObject("text");
+        json.WriteString("verbosity", depth <= ThinkDepth.Low ? "low" : "medium");
+        if (request.AnswerSchema is { } schema) json.WriteFormat(schema);
+        json.WriteEndObject();
         if (!plan)
         {
             json.WriteString("prompt_cache_key", request.CacheKey);
             // Hidden thinking counts as output, so it needs room of its own or the answer ends in the middle.
-            json.WriteNumber("max_output_tokens", Math.Max(16, request.MaxOutputTokens) + (how is { Still: true } ? 0 : request.Manner.Effort switch { Effort.Low => 2000, Effort.Medium => 10_000, _ => 25_000 }));
+            json.WriteNumber("max_output_tokens", Math.Max(16, request.MaxOutputTokens) + depth switch { ThinkDepth.Off => 0, ThinkDepth.Low => 2000, ThinkDepth.Medium => 10_000, _ => 25_000 });
             if (warmUp)
             {
                 json.WriteStartObject("prompt_cache_options");

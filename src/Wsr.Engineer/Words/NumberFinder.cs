@@ -82,12 +82,6 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         }
         if (_words.Minus.Contains(T(at).Text) && Row(at + 1, ref next) is { } below && below.Can(FactKind.Celsius))
             return below with { From = at, Meanings = [.. below.Meanings.Select(meaning => meaning with { Value = -meaning.Value })] };
-        // Whatever it belongs to, it is no amount: "usa 2ª na curva 1".
-        if (IsWrittenOrdinal(at))
-        {
-            next = at + 2;
-            return Ordinal(at);
-        }
         return WholePhrase(at) ?? HalfOf(at) ?? PlaceNumber(at) ?? Ordinal(at) ?? UnitAndHalf(at) ?? Share(at) ?? Row(at, ref next);
     }
 
@@ -113,27 +107,16 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     /// <summary>"P4".</summary>
     private FoundNumber? PlaceNumber(int at) => T(at).Text == "p" && WholeAt(at + 1) is { } place ? One(at, place.Next, place.Value, FactKind.Place, place.Digits) : null;
 
-    /// <summary>"3rd", "3ª".</summary>
-    private bool IsWrittenOrdinal(int at) => T(at).Kind == TokenKind.Whole && T(at + 1).Start == T(at).End && _words.OrdinalEndings.Contains(T(at + 1).Text);
-
-    /// <summary>"Third gear", "in second", "décimo primeiro" and "3rd", but not "one second".</summary>
+    /// <summary>"Third gear", "in second", but not "one second".</summary>
     private FoundNumber? Ordinal(int at)
     {
-        var (value, to) = ((int)T(at).Value, at + 2);
-        if (!IsWrittenOrdinal(at))
-        {
-            if (!_words.Ordinals.TryGetValue(T(at).Text, out value)) return null;
-            to = at + 1;
-            if (value is 10 or 20 && _words.Ordinals.TryGetValue(T(to).Text, out var ones) && ones < 10) (value, to) = (value + ones, to + 1);
-        }
+        if (!_words.Ordinals.TryGetValue(T(at).Text, out var value)) return null;
         var before = T(at - 1).Text;
-        if (_words.OrdinalNouns.TryGetValue(T(to).Text, out var noun)) return noun is { } kind ? One(at, to + 1, value, kind, "") : null;
-        var isAll = T(at - 1).Kind is TokenKind.None or TokenKind.Mark && T(to) is { Kind: TokenKind.None } or { Text: "." }; // "Primeiro."
-        // "In second through turn one" is a gear.
-        var isGear = value <= 8 && _words.Labels.Any(label => label.Value == FactKind.Corner && tokens.Exists(token => token.Text == label.Key));
-        var isPlace = isAll || (_words.InPlace.Contains(before) && !isGear) || _words.PlaceAfter.Any(phrase => Match(to, phrase))
-            || (!_words.MayBeOrdinary.Contains(T(at).Text) && !_words.Units.ContainsKey(T(at).Text) && _words.BeforePlace.Contains(before) && !isGear);
-        return isPlace ? One(at, to, value, FactKind.Place, "") : null;
+        if (_words.OrdinalNouns.TryGetValue(T(at + 1).Text, out var noun)) return noun is { } kind ? One(at, at + 2, value, kind, "") : null;
+        var isAll = T(at - 1).Kind is TokenKind.None or TokenKind.Mark && T(at + 1) is { Kind: TokenKind.None } or { Text: "." }; // "Primeiro."
+        var isPlace = isAll || _words.InPlace.Contains(before) || _words.PlaceAfter.Any(phrase => Match(at + 1, phrase))
+            || (!_words.MayBeOrdinary.Contains(T(at).Text) && !_words.Units.ContainsKey(T(at).Text) && _words.BeforePlace.Contains(before));
+        return isPlace ? One(at, at + 1, value, FactKind.Place, "") : null;
     }
 
     /// <summary>"Segundo e meio" is 1.5: the one is not said.</summary>

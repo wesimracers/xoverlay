@@ -144,8 +144,8 @@ es    tough Ahorra combustible, o paramos otra vez. | Ahorra combustible, en cad
 
 [race.not-yours] 2
 ? fight.laps=down fight.place
-en    calm  {fight.place}, a lap down. Not your race. | {fight.place} is a lap down. He's not your race, there is nothing to win.
-en    warm  {fight.place}, a lap down. Not your race. | {fight.place} is a lap down. He's not your race, stay relaxed.
+en    calm  {fight.place}, a lap down. Not your race. | {fight.place} is a lap down. He is not your race, there is nothing to win.
+en    warm  {fight.place}, a lap down. Not your race. | {fight.place} is a lap down. He is not your race, stay relaxed.
 en    tough {fight.place}, a lap down. Leave him. | {fight.place} is a lap down. Not your race. Leave him and get on.
 pt-BR calm  {fight.place}, uma volta atrás. Não é a sua corrida. | {fight.place} está uma volta atrás. Não é a sua corrida, não vale a briga.
 pt-BR warm  {fight.place}, uma volta atrás. Não é a sua corrida. | {fight.place} está uma volta atrás. Não é a sua corrida, com calma.
@@ -161,26 +161,26 @@ pt-BR any  Não briga com {fight.place}, está uma volta atrás.
 pt-PT any  Não lutes com {fight.place}, está uma volta atrás.
 es    any  No pelees con {fight.place}, va con vuelta perdida.
 ? fight.laps=up
-en    calm  He's lapping you. Let him go. | He's lapping you. Not your race, let him go on the straight.
-en    warm  He's lapping you. Give him room. | He's lapping you, not your race. Give him room on the straight.
-en    tough He's lapping you. Let him by. | He's lapping you. Not your race. Let him by on the straight.
-pt-BR calm  Ele está te dando uma volta. Deixa passar. | Ele está te dando uma volta. Não é a sua corrida, deixa ele ir na reta.
+en    calm  He is lapping you. Let him go. | He is lapping you. Not your race, let him go on the straight.
+en    warm  He is lapping you. Give him room. | He is lapping you, not your race. Give him room on the straight.
+en    tough He is lapping you. Let him by. | He is lapping you. Not your race. Let him by on the straight.
+pt-BR calm  Ele está te dando uma volta. Deixa ir. | Ele está te dando uma volta. Não é a sua corrida, deixa ele ir na reta.
 pt-BR warm  Ele está te dando uma volta. Dá espaço. | Ele está te dando uma volta, não é a sua corrida. Dá espaço na reta.
 pt-BR tough Ele está te dando uma volta. Libera. | Ele está te dando uma volta. Não é a sua corrida. Libera na reta.
-pt-PT calm  Está a dar-te uma volta. Deixa-o passar. | Está a dar-te uma volta. Não é a tua corrida, deixa-o ir na reta.
+pt-PT calm  Está a dar-te uma volta. Deixa-o ir. | Está a dar-te uma volta. Não é a tua corrida, deixa-o ir na reta.
 pt-PT warm  Está a dar-te uma volta. Dá-lhe espaço. | Está a dar-te uma volta, não é a tua corrida. Dá-lhe espaço na reta.
 pt-PT tough Está a dar-te uma volta. Que passe. | Está a dar-te uma volta. Não é a tua corrida. Que passe na reta.
 es    calm  Te está doblando. Deja que pase. | Te está doblando. No es tu carrera, deja que pase en la recta.
 es    warm  Te está doblando. Dale espacio. | Te está doblando, no es tu carrera. Dale espacio en la recta.
 es    tough Te está doblando. Que pase. | Te está doblando. No es tu carrera. Que pase en la recta.
-en    any  He's a lap up on you. Not your fight.
+en    any  He is a lap up on you. Not your fight.
 pt-BR any  Ele está uma volta na sua frente. Não é briga sua.
 pt-PT any  Ele vai uma volta à tua frente. Não é luta tua.
 es-ES any  Te lleva una vuelta. No es tu pelea.
 es-419 any  Te lleva una vuelta. No es tu pelea.
 
 [race.yours] 3 fight.place fight.where
-en    calm  You're strongest {fight.where}. | This one is for {fight.place}. You're strongest {fight.where}.
+en    calm  You are strongest {fight.where}. | This one is for {fight.place}. You are strongest {fight.where}.
 en    warm  You're strongest {fight.where}. Use it. | This one counts, it's for {fight.place}. You're strongest {fight.where}, use it.
 en    tough You're strongest {fight.where}. Go for it there. | This is for {fight.place}. You're strongest {fight.where}. Go for it there.
 pt-BR calm  O seu ponto forte é {fight.where}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
@@ -237,8 +237,8 @@ es    tough Él todavía tiene que parar. No pierdas tiempo. | Él todavía tien
 
 [rival.must-stop] 3 rival.place rival.left_laps
 en    any  {rival.place} must stop within {rival.left_laps}. | {rival.place} must stop within {rival.left_laps}. You can go {fuel.left_laps}.
-pt-BR any  {rival.place} tem que parar em no máximo {rival.left_laps}. | {rival.place} tem que parar em no máximo {rival.left_laps}. Você tem combustível pra {fuel.left_laps}.
-pt-PT any  {rival.place} tem de parar dentro de {rival.left_laps}. | {rival.place} tem de parar dentro de {rival.left_laps}. Tu tens combustível para {fuel.left_laps}.
+pt-BR any  {rival.place} tem que parar em até {rival.left_laps}. | {rival.place} tem que parar em até {rival.left_laps}. Você tem combustível pra {fuel.left_laps}.
+pt-PT any  {rival.place} tem de parar em {rival.left_laps} ou antes. | {rival.place} tem de parar em {rival.left_laps} ou antes. Tu tens combustível para {fuel.left_laps}.
 es    any  {rival.place} tiene que parar en {rival.left_laps} o antes. | {rival.place} tiene que parar en {rival.left_laps} o antes. Tú tienes para {fuel.left_laps}.
 
 [rival.saving] 4 rival.place
@@ -270,7 +270,7 @@ es    warm  Ahorrar cuesta más que una parada. Ve con soltura. | Ahorrar nos es
 es    tough Ahorrar cuesta más que una parada. Aprieta. | Ahorrar nos está costando más que una parada. Basta ya. Aprieta.
 
 [saving.unknown] 4 saving.is=unknown
-en    any  You're saving. Give me a few normal laps. | You're saving. Give me a few normal laps, so I can see what it costs.
+en    any  You are saving. Give me a few normal laps. | You are saving. Give me a few normal laps, so I can see what it costs.
 pt-BR any  Você está economizando. Me dá algumas voltas normais. | Você está economizando. Me dá algumas voltas normais, pra eu ver quanto custa.
 pt-PT any  Estás a poupar. Dá-me algumas voltas normais. | Estás a poupar. Dá-me algumas voltas normais, para eu ver quanto custa.
 es    any  Estás ahorrando. Dame algunas vueltas normales. | Estás ahorrando. Dame algunas vueltas normales, para ver cuánto cuesta.
@@ -710,12 +710,12 @@ es    any  A {bill.behind_s} del ganador. La salida fue lo que más costó. | A 
 
 [last-race] 4
 ? last_race.ahead_s
-en    any  You're {last_race.ahead_s} ahead of your last race here.
+en    any  You are {last_race.ahead_s} ahead of your last race here.
 pt-BR any  Você está {last_race.ahead_s} na frente da sua última corrida aqui.
 pt-PT any  Estás {last_race.ahead_s} à frente da tua última corrida aqui.
 es    any  Vas {last_race.ahead_s} por delante de tu última carrera aquí.
 ? last_race.behind_s
-en    any  You're {last_race.behind_s} behind your last race here.
+en    any  You are {last_race.behind_s} behind your last race here.
 pt-BR any  Você está {last_race.behind_s} atrás da sua última corrida aqui.
 pt-PT any  Estás {last_race.behind_s} atrás da tua última corrida aqui.
 es    any  Vas {last_race.behind_s} por detrás de tu última carrera aquí.

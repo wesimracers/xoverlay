@@ -46,7 +46,6 @@ internal static class AiFaults
         WebFault { Kind: WebFaultKind.Refused } refused when AiJson.TryParse(Encoding.UTF8.GetBytes(refused.Answer), out var said) => From(said, provider, refused.Status),
         // Without a text nothing says why. For xAI a wrong key is a 400 like any other fault, and the rest of what we send there is always the same.
         WebFault { Kind: WebFaultKind.Refused, Status: 400 } when provider == "xai" => New(AiErrorKind.BadKey, provider, "HTTP 400"),
-        WebFault { Kind: WebFaultKind.Refused, Status: 404 } => NoModel(provider, "HTTP 404"),
         WebFault { Kind: WebFaultKind.Refused } refused => New(KindOf(refused.Status, "", "", null), provider, $"HTTP {refused.Status}"),
         WebFault { Kind: WebFaultKind.Timeout } => New(AiErrorKind.Timeout, provider, "timeout"),
         WebFault { Kind: WebFaultKind.Certificate } => new(new AiError(AiErrorKind.Network, "certificate", $"The connection to {NameOf(provider)} is not safe. Check the date and time of this PC.", null, Retryable: false)),
@@ -80,12 +79,8 @@ internal static class AiFaults
         var text = error.ValueKind switch { JsonValueKind.String => root.Text("error"), JsonValueKind.Object => error.Text("message"), _ => root.Text("message") };
         string[] names = [error.At("details").Text("error_code"), error.Text("code"), error.Text("status"), error.Text("type"), root.Text("code"), status > 0 ? $"HTTP {status}" : "error"];
         var code = names.First(name => name.Length > 0);
-        var fault = Logged(KindOf(status, code, text, wait), provider, code, text, wait);
-        return fault.Error.Kind == AiErrorKind.BadRequest && (status == 404 || code is "model_not_found" or "not_found_error" or "not_found") ? NoModel(provider, code, wait) : fault;
+        return Logged(KindOf(status, code, text, wait), provider, code, text, wait);
     }
-
-    private static AiException NoModel(string provider, string code, TimeSpan? wait = null) =>
-        new(new AiError(AiErrorKind.BadRequest, code, $"{NameOf(provider)} does not have this model, or not any more. Choose another one on the engineer page.", wait, false) { NoModel = true });
 
     /// <summary>
     /// The words of a service can repeat the name of a driver or tell something about the account. Only those that are the
