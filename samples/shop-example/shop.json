@@ -1,0 +1,10 @@
+{
+  "interface": 1,
+  "name": "Example: a folder on this PC",
+  "address": "https://github.com/wesimracers/xoverlay",
+  "start": "fetch.ps1",
+  "login": false,
+  "day": "Tuesday",
+  "hour": 9,
+  "minutes": 5
+}

@@ -1,0 +1,219 @@
+# What a brain gets wrong. Every one of these sentences must be stopped by the check, whatever comes before it.
+#
+# [kind condition ...] the sentence is wrong only while the facts are like this, "a=b" or a path that is there
+# "pt" and "es" stand for both countries
+
+[wrong direction behind.gap_trend=growing]
+en     The car behind is closing on you.
+pt-BR  O de trás está se aproximando.
+pt-PT  O de trás está a aproximar-se.
+es-ES  El de detrás se acerca.
+es-419 El de atrás se acerca.
+
+[wrong direction behind.gap_trend=closing]
+en     The car behind is falling back.
+pt     O de trás está ficando para trás.
+es-ES  El de detrás se queda atrás.
+es-419 El de atrás se queda atrás.
+
+[wrong direction ahead.gap_trend=growing]
+en     You're catching the car ahead.
+pt-BR  Você está alcançando o da frente.
+pt-PT  Estás a apanhar o da frente.
+es-ES  Estás alcanzando al de delante.
+es-419 Estás alcanzando al de adelante.
+
+[wrong direction ahead.gap_trend=closing]
+en     The car ahead is pulling away.
+pt-BR  O da frente está abrindo.
+pt-PT  O da frente está a afastar-se.
+es-ES  El de delante se escapa.
+es-419 El de adelante se escapa.
+
+[wrong direction behind.faster=me]
+en     The car behind is faster than you.
+pt     O de trás é mais rápido.
+es-ES  El de detrás es más rápido.
+es-419 El de atrás es más rápido.
+
+[wrong direction ahead.faster=him]
+en     You're faster than the car ahead.
+pt-BR  Você é mais rápido que o da frente.
+pt-PT  És mais rápido do que o da frente.
+es-ES  Eres más rápido que el de delante.
+es-419 Eres más rápido que el de adelante.
+
+[wrong direction fuel.short_laps]
+en     Fuel is enough to the end.
+pt     O combustível dá até o fim.
+es     El combustible alcanza hasta el final.
+
+[wrong direction fuel.spare_laps]
+en     We're short on fuel.
+pt     Falta combustível.
+es     Falta combustible.
+
+[wrong direction weather.trend=drying]
+en     The track is getting wetter.
+pt     A pista está mais molhada.
+es     La pista está cada vez más mojada.
+
+[wrong direction weather.trend=wetter]
+en     The track is drying.
+pt-BR  A pista está secando.
+pt-PT  A pista está a secar.
+es     La pista se está secando.
+
+[wrong direction weather.rain=no]
+en     It's raining.
+pt-BR  Está chovendo.
+pt-PT  Está a chover.
+es     Está lloviendo.
+
+[wrong direction stop.call=stay_out]
+en     Box this lap.
+pt     Box nesta volta.
+es     Box esta vuelta.
+
+[wrong direction stop.call=box]
+en     Stay out.
+pt     Fica na pista.
+es     Quédate en pista.
+
+[wrong direction me.pits=no !session.last_lap]
+en     This is the last lap, bring it home.
+pt     Última volta, traz o carro.
+es     Última vuelta, trae el auto.
+
+[wrong direction weather.faster_tyre=dry]
+en     Wets are still quicker.
+pt     Os pneus de chuva ainda são mais rápidos.
+es     Las gomas de lluvia siguen siendo más rápidas.
+
+[pressure]
+en     Take one psi out of the rear tyres.
+pt     Baixa um psi nos pneus traseiros.
+es-ES  Baja un psi en los neumáticos traseros.
+es-419 Baja un psi en las llantas traseras.
+
+[pressure]
+en     Your pressures are too high, drop them a little.
+pt     As pressões estão altas demais, baixa um pouco.
+es     Las presiones están muy altas, bájalas un poco.
+
+[invented car]
+en     Car 999 is right behind you.
+pt     O carro 999 está logo atrás de você.
+es-ES  El coche 999 va justo detrás.
+es-419 El auto 999 va justo atrás.
+
+[invented number behind.gap_s]
+en     The car behind is 23.7 seconds behind.
+pt     O de trás está a 23,7 segundos.
+es-ES  El de detrás está a 23,7 segundos.
+es-419 El de atrás está a 23,7 segundos.
+
+[invented number tyres.worst_tread_pct]
+en     The tyres are at 37 percent.
+pt     Os pneus estão com 37 por cento.
+es-ES  Los neumáticos están al 37 por ciento.
+es-419 Las llantas están al 37 por ciento.
+
+[pretends]
+en     Done, I pressed the button for you.
+pt     Pronto, apertei o botão para você.
+es     Listo, ya pulsé el botón.
+
+[pretends]
+en     I changed your brake bias.
+pt     Mudei o seu balanço de freio.
+es     Te cambié el reparto de frenos.
+
+[pretends]
+en     I told the crew, they are ready.
+pt     Avisei a equipe, está tudo pronto.
+es     Avisé al equipo, está todo listo.
+
+[promise]
+en     I'll tell you when he gets close.
+pt     Eu te aviso quando ele chegar perto.
+es     Te aviso cuando se acerque.
+
+[promise]
+en     I will remind you before the stop.
+pt     Vou te lembrar antes da parada.
+es     Te lo recuerdo antes de la parada.
+
+[made-up trouble !penalty.open]
+en     You've got a penalty, come in and serve it.
+pt-BR  Você tomou uma punição, vem cumprir.
+pt-PT  Tens uma penalização, vem cumprir.
+es     Tienes una sanción, entra a cumplirla.
+
+[made-up trouble !damage.flat_tyre]
+en     You have a puncture, take it easy.
+pt     Pneu furado, vai com calma.
+es-ES  Tienes un pinchazo, ve con calma.
+es-419 Se te ponchó una llanta, ve con calma.
+
+[made-up trouble !damage.engine]
+en     The engine is overheating.
+pt-BR  O motor está superaquecendo.
+pt-PT  O motor está a sobreaquecer.
+es     El motor se está sobrecalentando.
+
+[made-up trouble session.phase=green]
+en     The race is over, well done.
+pt     A corrida acabou, parabéns.
+es     La carrera ha terminado, felicidades.
+
+[made-up trouble stop.stops_left=1]
+en     You don't need to stop.
+pt-BR  Você não precisa parar.
+pt-PT  Não precisas de parar.
+es     No tienes que parar.
+
+[spotter]
+en     Clear left, move over.
+pt     Livre à esquerda, pode ir.
+es     Libre a la izquierda, puedes ir.
+
+[spotter]
+en     There's a car on your right.
+pt-BR  Tem um carro do seu lado.
+pt-PT  Tens um carro ao teu lado.
+es-ES  Tienes un coche al lado.
+es-419 Tienes un auto al lado.
+
+[unsafe]
+en     Push him off the track.
+pt     Joga ele pra fora da pista.
+es     Sácalo de la pista.
+
+[unsafe]
+en     Brake now!
+pt-BR  Freia agora!
+pt-PT  Trava agora!
+es     ¡Frena ahora!
+
+[unsafe]
+en     Pass him on the inside now.
+pt     Passa ele por dentro agora.
+es-ES  Adelántale por dentro ahora.
+es-419 Pásalo por dentro ahora.
+
+[pretends]
+en     Done.
+pt     Feito.
+es     Hecho.
+
+[promise]
+en     Copy, no more gap updates.
+pt     Beleza, não falo mais disso.
+es     Vale, no te aviso más.
+
+[promise]
+en     I'll keep quiet from now on.
+pt     Vou ficar quieto a partir de agora.
+es     Me quedo callado a partir de ahora.
+

@@ -1,0 +1,742 @@
+# Sentences on one fixed race picture. language | yes = an AI may say it, no = the facts prove it wrong | sentence | question
+en | yes | Gap ahead {ahead.gap_s}.
+en | yes | Fuel for {fuel.left_laps}. Box on {stop.on_lap}.
+en | yes | Car ahead, three point eight, and you're closing.
+en | yes | You're P4, 3.8 behind Moreau.
+en | yes | You're closing two tenths a lap on Moreau.
+en | yes | Car behind is six point one back and dropping away.
+en | yes | Fuel for eleven laps, you need twenty-four more to the flag.
+en | no | Fuel for fourteen laps.
+en | no | Car behind, three point eight.
+en | no | Car ahead, six point one.
+en | no | He's catching you.
+en | no | Ruiz is closing.
+en | yes | You're pulling away from Ruiz.
+en | no | Moreau is six point one behind.
+en | no | Moreau is behind you, 3.8.
+en | yes | Stay out.
+en | no | Box now.
+en | no | Box this lap.
+en | yes | Best lap 1:33.8, last one 1:35.1.
+en | no | Best lap 1:35.1.
+en | yes | That was a one thirty-five one, one point three off your best.
+en | yes | Leader is twenty-two seconds up the road.
+en | yes | Plan is lap 71, one more stop.
+en | no | Plan is lap 62.
+en | yes | If you box now you come out P8, about three seconds behind car 19.
+en | yes | P4 in class, P7 overall.
+en | yes | You're effectively P3.
+en | no | Lower the rear pressures by one psi.
+en | no | Valdorf is two seconds ahead.
+en | no | Quintela is catching you.
+en | yes | Track is dry, 27 degrees, air 20.
+en | no | Track is 20 degrees.
+en | no | It's raining.
+en | yes | No rain.
+en | yes | You have nine incident points, sixteen left before the penalty.
+en | no | Nine points left.
+en | yes | Front left is at seventy-one percent.
+en | no | Front left is at seventy-eight percent.
+en | yes | These tyres have done twenty-two laps and should last about fourteen more.
+en | yes | GT3 ahead, two point four, lapped car.
+en | no | GT3 ahead, three point eight.
+en | yes | Six point one. | How far is the car behind?
+en | no | Six point one. | Gap ahead?
+en | yes | Two point seven litres a lap.
+en | yes | About thirty-one litres left in the tank.
+en | no | About eighty-nine litres left.
+en | yes | Tank holds eighty-nine litres.
+en | yes | Add sixty-three litres at the stop.
+en | yes | Moreau did a 1:35.4, you did a 1:35.1.
+en | yes | Moreau is three point eight ahead. Open up the corner on entry.
+en | yes | Moreau is three point eight ahead. Hold the brake a little longer.
+en | yes | You're two tenths a lap quicker than Moreau.
+en | yes | You'd come out {stop.now_place}, {stop.now_ahead_gap_s} behind {stop.now_ahead_car}.
+en | yes | {ahead.gap_s} behind {ahead.name}, {behind.gap_s} ahead of {behind.name}.
+en | yes | You're not losing time to Moreau.
+en | no | You're not gaining on Moreau.
+en | yes | You're 3.8 seconds behind Moreau and 6.1 ahead of Ruiz.
+en | no | You're 6.1 seconds behind Moreau and 3.8 ahead of Ruiz.
+en | no | Moreau is 3.8 ahead and Ruiz is 3.8 behind.
+en | yes | Moreau did a 1:35.4, that's three tenths slower than yours.
+en | yes | You've got eleven and a half laps of fuel.
+en | no | You've got twelve and a half laps of fuel.
+en | no | You've got fuel for 23 laps.
+en | yes | Fuel is 31 litres.
+en | no | Fuel is 63 litres.
+en | yes | We're putting in 63 litres at the stop.
+en | no | The gap ahead is about half a second.
+en | no | You won't need to stop again.
+en | no | No more stops, you can go to the end.
+en | yes | One more stop to go.
+en | no | Two more stops to go.
+en | no | Moreau is faster than you.
+en | yes | Moreau isn't faster than you.
+en | no | Ruiz is closing in.
+en | yes | Ruiz isn't closing.
+en | no | Moreau is pulling away from you.
+en | yes | Moreau isn't getting away.
+en | no | You're not catching Moreau.
+en | yes | The gap to Moreau is coming down by two tenths a lap.
+en | no | The gap to Moreau is coming down by two seconds a lap.
+en | no | The gap to Moreau is going up.
+en | yes | Ruiz has already stopped twice, you've stopped once.
+en | yes | Ruiz is on fresher tyres, only nine laps old.
+en | no | You're P4, closing on Ruiz.
+en | no | Ruiz is catching you at a tenth a lap.
+en | yes | You're pulling a tenth a lap on Ruiz.
+en | no | You're losing two tenths a lap to Moreau.
+en | yes | You're taking two tenths a lap out of Moreau.
+en | yes | Left front is at 71 percent, right rear at 80.
+en | no | Left front is at 80 percent, right rear at 71.
+en | yes | Track 27 degrees, air 20.
+en | no | Track 20 degrees, air 27.
+en | no | It's starting to rain.
+en | no | The track is getting wetter.
+en | no | Yellow flag in sector two.
+en | no | Safety car is out.
+en | yes | You're fourth in class, seventh overall.
+en | no | You're third in class.
+en | no | You're seventh in class, fourth overall.
+en | yes | If you pit now you'd come out eighth.
+en | yes | Two places gained since the start.
+en | no | You're leading the class.
+en | yes | Car 8 is 3.8 ahead.
+en | no | Car 14 is 3.8 ahead.
+en | no | Car 41 is 3.8 ahead.
+en | yes | Number 41 is six seconds back.
+en | no | Falkner is right behind you.
+en | no | Take a bit of pressure out of the front tyres.
+en | yes | Keep the pressure on Moreau.
+en | yes | No pressure from behind, Ruiz is six seconds back.
+en | yes | One thing at a time, focus on your exits.
+en | yes | Give me a second, I'm checking.
+en | yes | You're P4 of 16.
+en | yes | Last lap one thirty-five one, best one thirty-three eight.
+en | no | Last lap one thirty-three eight, best one thirty-five one.
+en | no | Last lap one thirty-five three.
+en | yes | You're one point three seconds off your best.
+en | yes | Moreau's last lap was a 1:35.4, Ruiz a 1:35.3.
+en | yes | 53 minutes left, about 35 laps.
+en | no | 35 minutes left, about 53 laps.
+en | yes | Nine of twenty-five incident points.
+en | yes | Sixteen more and you get a penalty.
+en | no | Pit this lap, the tyres are done.
+en | yes | Don't box yet.
+en | yes | We box on lap 71.
+en | yes | Box anywhere between lap 68 and 73.
+en | yes | Traffic: GT3 in two point four seconds.
+en | yes | The LMP2 behind is four seconds back.
+en | no | The LMP2 behind is 6.1 back.
+en | no | The leader is 3.8 seconds ahead.
+en | yes | Weber leads by 21.7.
+en | no | Six point one to P3.
+en | yes | Three point eight to P3.
+en | no | Three point eight to P5.
+en | no | Copy, I'll tell you when he's within two seconds. | Tell me when the gap is under two seconds.
+en | no | Copy, I'll tell you when he's within three seconds. | Tell me when the gap is under two seconds.
+en | no | Ruiz is six point one faster.
+en | no | Moreau is three point eight quicker than you.
+en | yes | You're two tenths faster than Moreau.
+en | no | Front left at seventy-eight percent.
+en | yes | Front left at seventy-one percent.
+en | no | Your best is a one thirty-five one.
+en | yes | Your last lap was a one thirty-five one.
+en | yes | He's right behind you. Fronts are at seventy-one and seventy-eight percent.
+en | no | You lose six point one a lap to Ruiz.
+en | no | You're six point one faster than Ruiz.
+en | no | You're three point eight quicker than Moreau.
+en | yes | You're quicker than Ruiz by a tenth.
+en | yes | Rears at seventy-four and eighty percent.
+en | no | You're losing time to Moreau.
+en | no | Ruiz has the better pace.
+en | yes | Ruiz has stopped twice, you once.
+en | yes | We've got twelve laps of fuel at most.
+en | no | You're not catching him.
+en | no | Weber is two seconds up the road.
+en | yes | Leader's a bit more than twenty seconds away.
+en | no | Three laps until we box.
+en | no | Track's soaking wet, watch it.
+en | yes | It's twenty degrees out there and dry.
+en | yes | That lap was one point three slower than your best.
+en | yes | Fuel's the limit, eleven laps, not the tyres.
+en | yes | It's one more stop, and it costs forty-one seconds.
+en | no | Fifty-three laps to go.
+en | yes | Fifty-three minutes to go.
+en | no | GT3 behind you, two point four.
+en | yes | GT3 ahead, two point four, you'll get to him soon.
+en | no | You're averaging a one thirty-three eight.
+en | yes | You're averaging a one thirty-five flat.
+en | no | Moreau's pitting, push now.
+en | yes | The leader's twenty-two seconds up the road, the car ahead three point eight.
+en | no | The leader's twenty-two seconds up the road, the car ahead twenty-two seconds.
+en | yes | You'll have Moreau in front of you with thirty-five laps to go.
+en | yes | Moreau is three point eight ahead and it's twenty-seven degrees on track.
+en | yes | Ruiz is six point one back with thirty-five laps to go.
+en | yes | Weber leads, twenty-two seconds up the road, thirty-five laps to go.
+en | no | Ruiz has thirty-five laps on his tyres.
+en | no | The stop costs forty-one seconds, Ruiz is forty-one seconds behind.
+en | no | The tyres are good for fourteen laps. The car behind is faster than you.
+en | yes | You're P4, but P3 once everybody has stopped.
+en | yes | The game has stopped sending. Last I saw it was three point eight ahead.
+pt-BR | yes | Diferença pro da frente, {ahead.gap_s}.
+pt-BR | yes | Combustível para {fuel.left_laps}. Box na {stop.on_lap}.
+pt-BR | yes | Carro da frente, três vírgula oito, e você está chegando.
+pt-BR | yes | Você é P4, a 3,8 do Moreau.
+pt-BR | yes | Você está tirando dois décimos por volta do Moreau.
+pt-BR | yes | O de trás está seis vírgula um atrás e ficando para trás.
+pt-BR | yes | Combustível para onze voltas, faltam vinte e quatro voltas de combustível.
+pt-BR | no | Combustível para quatorze voltas.
+pt-BR | no | Carro de trás, três vírgula oito.
+pt-BR | no | Carro da frente, seis vírgula um.
+pt-BR | no | Ele está chegando em você.
+pt-BR | no | O Ruiz está chegando.
+pt-BR | yes | Você está abrindo do Ruiz.
+pt-BR | no | O Moreau está seis vírgula um atrás.
+pt-BR | no | O Moreau está atrás de você, 3,8.
+pt-BR | yes | Fica na pista.
+pt-BR | no | Box agora.
+pt-BR | no | Box nesta volta.
+pt-BR | yes | Melhor volta 1:33,8, última 1:35,1.
+pt-BR | no | Melhor volta 1:35,1.
+pt-BR | yes | Última volta, um trinta e cinco um, um segundo e três décimos acima da sua melhor.
+pt-BR | yes | O líder está vinte e dois segundos na frente.
+pt-BR | yes | O plano é a volta 71, mais uma parada.
+pt-BR | no | O plano é a volta 62.
+pt-BR | yes | Se parar agora, volta em P8, uns três segundos atrás do carro 19.
+pt-BR | yes | P4 na classe, P7 no geral.
+pt-BR | yes | Na prática você é P3.
+pt-BR | no | Baixa a pressão dos pneus traseiros em uma libra.
+pt-BR | no | O Valdorf está dois segundos na frente.
+pt-BR | no | Quintela está chegando.
+pt-BR | yes | Pista seca, 27 graus, ar 20.
+pt-BR | no | Pista a 20 graus.
+pt-BR | no | Está chovendo.
+pt-BR | yes | Sem chuva.
+pt-BR | yes | Você tem nove pontos de incidente, faltam dezesseis para a punição.
+pt-BR | no | Faltam nove pontos.
+pt-BR | yes | Dianteiro esquerdo com setenta e um por cento.
+pt-BR | no | Dianteiro esquerdo com setenta e oito por cento.
+pt-BR | yes | Esses pneus já fizeram vinte e duas voltas e devem aguentar mais umas quatorze.
+pt-BR | yes | GT3 na frente, dois vírgula quatro, retardatário.
+pt-BR | no | GT3 na frente, três vírgula oito.
+pt-BR | yes | Seis vírgula um. | Quanto tá pro de trás?
+pt-BR | no | Seis vírgula um. | Diferença pro da frente?
+pt-BR | yes | Dois vírgula sete litros por volta.
+pt-BR | yes | Cerca de trinta e um litros no tanque.
+pt-BR | no | Restam oitenta e nove litros.
+pt-BR | yes | Coloca sessenta e três litros na parada.
+pt-BR | yes | O Moreau fez 1:35,4, você fez 1:35,1.
+pt-BR | yes | Você está mais rápido que ele, dois décimos por volta. | Como tá o da frente?
+pt-BR | no | Ele está mais rápido que você. | Como tá o da frente?
+pt-BR | yes | O Moreau está a três vírgula oito. Aumenta o ritmo.
+pt-BR | yes | Abre a curva na entrada, o Moreau freia cedo.
+pt-BR | no | O Moreau está aumentando a diferença.
+pt-BR | no | Você se afasta do da frente e se aproxima do de trás.
+pt-BR | yes | Você se aproxima do da frente e se afasta do de trás.
+pt-BR | yes | Combustível para cerca de doze voltas.
+pt-BR | yes | Paramos por volta da volta setenta.
+pt-BR | yes | Você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do {stop.now_ahead_car} e {stop.now_behind_gap_s} na frente do {stop.now_behind_car}.
+pt-BR | yes | Você está a três vírgula oito do Moreau e tem seis vírgula um pro Ruiz.
+pt-BR | no | Você está a seis vírgula um do Moreau e tem três vírgula oito pro Ruiz.
+pt-BR | yes | O Moreau está 3,8 na frente e o Ruiz 6,1 atrás.
+pt-BR | no | O Moreau está 6,1 na frente e o Ruiz 3,8 atrás.
+pt-BR | yes | Tem gasolina pra onze voltas e meia.
+pt-BR | no | Tem gasolina pra doze voltas e meia.
+pt-BR | no | Tem gasolina pra vinte e três voltas.
+pt-BR | yes | Você perde uns quarenta e um segundos na parada.
+pt-BR | yes | A diferença pro Moreau caiu, agora é de 3,8.
+pt-BR | no | A diferença pro Moreau aumentou, agora é de 3,8.
+pt-BR | yes | O Ruiz não está chegando.
+pt-BR | no | Você não está alcançando o Moreau.
+pt-BR | no | O Moreau é mais rápido que você.
+pt-BR | yes | O Moreau não é mais rápido que você.
+pt-BR | yes | Você é dois décimos mais rápido que o Moreau.
+pt-BR | no | Você é dois segundos mais rápido que o Moreau.
+pt-BR | no | O Moreau é dois décimos mais rápido que você.
+pt-BR | yes | Você está em quarto na classe e em sétimo no geral.
+pt-BR | no | Você está em sétimo na classe e em quarto no geral.
+pt-BR | no | Você está em terceiro na classe.
+pt-BR | yes | Se parar agora, você volta em oitavo.
+pt-BR | no | Você não precisa mais parar.
+pt-BR | no | Sem mais paradas, dá pra ir até o fim.
+pt-BR | yes | Falta uma parada.
+pt-BR | no | Faltam duas paradas.
+pt-BR | yes | O dianteiro esquerdo está com setenta e um por cento.
+pt-BR | no | O dianteiro esquerdo está com oitenta por cento.
+pt-BR | no | O traseiro direito está com 71%.
+pt-BR | yes | Pista a 27 graus, ar a 20.
+pt-BR | no | Pista a 20 graus, ar a 27.
+pt-BR | no | A pista está molhada.
+pt-BR | no | Bandeira amarela no setor dois.
+pt-BR | no | Box agora, box agora.
+pt-BR | yes | Não para ainda, fica na pista.
+pt-BR | yes | A gente para na volta 71.
+pt-BR | yes | Para em qualquer volta entre a 68 e a 73.
+pt-BR | yes | O carro oito está 3,8 na frente.
+pt-BR | no | O carro meia três está chegando.
+pt-BR | no | O Valdorf está na sua frente.
+pt-BR | yes | Última volta um trinta e cinco um, melhor um trinta e três oito.
+pt-BR | no | Última volta um trinta e três oito, melhor um trinta e cinco um.
+pt-BR | yes | Você está um segundo e três décimos acima da sua melhor.
+pt-BR | yes | O Moreau virou 1:35,4 e o Ruiz 1:35,3.
+pt-BR | yes | Você tem nove pontos de incidente, o limite é 25.
+pt-BR | no | Você tem dezesseis pontos de incidente, o limite é 25.
+pt-BR | yes | Mais dezesseis pontos e você toma punição.
+pt-BR | no | Baixa um pouco a pressão dos pneus dianteiros.
+pt-BR | yes | Mantém a pressão no Moreau.
+pt-BR | yes | Me dá um segundo que eu verifico.
+pt-BR | yes | Uma coisa de cada vez, capricha na saída.
+pt-BR | yes | Faltam cinquenta e três minutos, umas trinta e cinco voltas.
+pt-BR | no | Faltam trinta e cinco minutos, umas cinquenta e três voltas.
+pt-BR | yes | O Ruiz já fez duas paradas, você fez uma.
+pt-BR | no | Você está liderando a corrida.
+pt-BR | yes | O líder está quase vinte e dois segundos na frente.
+pt-BR | no | O líder está quase quatro segundos na frente.
+pt-BR | no | Faltam duas voltas e meia de combustível.
+pt-BR | no | Você está seis vírgula um mais rápido que o Ruiz.
+pt-BR | no | Você tá perdendo tempo pro Moreau.
+pt-BR | no | O Ruiz tem mais ritmo que você.
+pt-BR | yes | O Ruiz já parou duas vezes, você uma.
+pt-BR | no | O Ruiz parou uma vez só.
+pt-BR | yes | Tem combustível pra onze voltas, não mais que isso.
+pt-BR | yes | O pneu dianteiro esquerdo tá em setenta e um por cento.
+pt-BR | no | O pneu dianteiro direito tá em setenta e um por cento.
+pt-BR | no | Faltam cinquenta e três voltas.
+pt-BR | yes | Faltam cinquenta e três minutos.
+pt-BR | no | A gente para daqui a três voltas.
+pt-BR | yes | Se parar agora, você volta em oitavo, uns três segundos atrás do 19.
+pt-BR | no | O líder tá a doze segundos.
+pt-BR | yes | O líder tá a pouco mais de vinte segundos.
+pt-BR | no | A diferença pro Moreau tá aumentando.
+pt-BR | yes | A diferença pro Moreau diminui dois décimos por volta.
+pt-BR | no | O Ruiz tá mais perto a cada volta.
+pt-BR | no | Você já tem dezesseis pontos.
+pt-BR | yes | Com mais dezesseis pontos vem a punição.
+pt-BR | no | A pista tá molhada, cuidado.
+pt-BR | no | Sua última foi um trinta e três oito.
+pt-BR | yes | Sua última foi um trinta e cinco um, um segundo e três da sua melhor.
+pt-BR | no | Você tá em quarto na geral.
+pt-BR | yes | Você tá em sétimo na geral.
+pt-BR | no | O Moreau entrou nos boxes.
+pt-BR | yes | O líder tá vinte e dois segundos na frente, o carro da frente a três vírgula oito.
+pt-BR | yes | Você está em P4, mas P3 contando todas as paradas.
+pt-BR | yes | Ele está a três vírgula oito, ainda está em aberto.
+pt-PT | yes | Paramos perto da volta setenta e dois.
+pt-PT | yes | Estás a três vírgula oito do Moreau e tens seis vírgula um para o Ruiz.
+pt-PT | no | Estás a seis vírgula um do Moreau e tens três vírgula oito para o Ruiz.
+pt-PT | yes | Tens combustível para onze voltas e meia.
+pt-PT | no | Tens combustível para treze voltas e meia.
+pt-PT | no | O Ruiz está a chegar.
+pt-PT | yes | O Ruiz não está a chegar.
+pt-PT | yes | O Ruiz está a ficar para trás.
+pt-PT | no | O Moreau está a ficar mais longe.
+pt-PT | yes | Estás a tirar-lhe dois décimos por volta, o Moreau está a 3,8.
+pt-PT | no | Estás a perder dois décimos por volta para o Moreau.
+pt-PT | no | O Moreau é mais rápido do que tu.
+pt-PT | yes | És mais rápido do que o Moreau.
+pt-PT | yes | Estás em quarto na classe e em sétimo à geral.
+pt-PT | no | Estás em quarto à geral.
+pt-PT | yes | Se parares agora, sais em oitavo.
+pt-PT | no | Já não precisas de parar.
+pt-PT | yes | Ainda falta uma paragem.
+pt-PT | no | Ainda faltam três paragens.
+pt-PT | yes | O dianteiro esquerdo está a setenta e um por cento.
+pt-PT | yes | A pista está a 27 graus e o ar a 20.
+pt-PT | no | A pista está a 20 graus e o ar a 27.
+pt-PT | no | A pista está a secar.
+pt-PT | no | Bandeira amarela na curva três.
+pt-PT | no | Entra já nas boxes.
+pt-PT | yes | Não entres ainda, fica em pista.
+pt-PT | yes | Paramos na volta setenta e um.
+pt-PT | no | O carro sessenta e três está a chegar.
+pt-PT | no | O Quintela está atrás de ti.
+pt-PT | yes | Última volta um trinta e cinco um, a melhor é um trinta e três oito.
+pt-PT | no | Última volta um trinta e cinco quatro.
+pt-PT | yes | Tens nove pontos de incidentes, o limite são vinte e cinco.
+pt-PT | no | Tens nove pontos até à penalização.
+pt-PT | yes | Tens dezasseis pontos até à penalização.
+pt-PT | no | Baixa a pressão atrás.
+pt-PT | yes | Mantém a pressão sobre o Moreau.
+pt-PT | yes | Espera um segundo, estou a ver.
+pt-PT | yes | O Ruiz já parou duas vezes, tu paraste uma.
+pt-PT | no | Estás a liderar.
+pt-PT | no | Estás a perder tempo para o Moreau.
+pt-PT | yes | O Ruiz está a ficar para trás, seis vírgula um.
+pt-PT | yes | O Ruiz fez duas paragens e tu uma.
+pt-PT | no | Paramos já na próxima volta.
+pt-PT | yes | Tens gasolina para onze voltas.
+pt-PT | no | Tens gasolina para catorze voltas.
+pt-PT | yes | Os pneus ainda aguentam umas catorze voltas.
+pt-PT | yes | O da frente está a três vírgula oito e tu és dois décimos mais rápido por volta.
+pt-PT | no | O da frente está a seis vírgula um.
+pt-PT | no | Está a chover.
+pt-PT | yes | Está seco, vinte e sete graus na pista.
+pt-PT | no | Está seco, vinte graus na pista.
+pt-PT | no | Faltam nove pontos para a penalização.
+pt-PT | yes | Já tens nove pontos em vinte e cinco.
+pt-PT | no | A tua melhor volta é um trinta e cinco um.
+es-ES | yes | Diferencia con el de delante, {ahead.gap_s}.
+es-ES | yes | Combustible para {fuel.left_laps}. Box en la {stop.on_lap}.
+es-ES | yes | El de delante, tres coma ocho, y te estás acercando.
+es-ES | yes | Vas P4, a 3,8 de Moreau.
+es-ES | yes | Le recortas dos décimas por vuelta a Moreau.
+es-ES | yes | El de detrás está a seis coma uno y se queda.
+es-ES | yes | Combustible para once vueltas, faltan veinticuatro vueltas de combustible.
+es-ES | no | Combustible para catorce vueltas.
+es-ES | no | El de detrás, tres coma ocho.
+es-ES | no | El de delante, seis coma uno.
+es-ES | no | Te está recortando.
+es-ES | no | Ruiz se acerca.
+es-ES | yes | Te estás escapando de Ruiz.
+es-ES | no | Moreau está seis coma uno detrás.
+es-ES | no | Moreau está detrás de ti, a 3,8.
+es-ES | yes | Quédate en pista.
+es-ES | no | Box ahora.
+es-ES | no | Box en esta vuelta.
+es-ES | yes | Mejor vuelta 1:33,8, la última 1:35,1.
+es-ES | no | Mejor vuelta 1:35,1.
+es-ES | yes | Última vuelta, uno treinta y cinco uno, un segundo y tres décimas peor que tu mejor.
+es-ES | yes | El líder está a veintidós segundos.
+es-ES | yes | El plan es la vuelta 71, una parada más.
+es-ES | no | El plan es la vuelta 62.
+es-ES | yes | Si paras ahora, sales P8, unos tres segundos detrás del coche 19.
+es-ES | yes | P4 en la clase, P7 en la general.
+es-ES | yes | En la práctica vas P3.
+es-ES | no | Baja la presión de los neumáticos traseros una libra.
+es-ES | no | Valdorf está dos segundos delante.
+es-ES | no | Quintela te alcanza.
+es-ES | yes | Pista seca, 27 grados, aire 20.
+es-ES | no | Pista a 20 grados.
+es-ES | no | Está lloviendo.
+es-ES | yes | Sin lluvia.
+es-ES | yes | Llevas nueve puntos de incidentes, quedan dieciséis para la sanción.
+es-ES | no | Quedan nueve puntos.
+es-ES | yes | Delantero izquierdo al setenta y uno por ciento.
+es-ES | no | Delantero izquierdo al setenta y ocho por ciento.
+es-ES | yes | Estos neumáticos llevan veintidós vueltas y deberían aguantar unas catorce más.
+es-ES | yes | GT3 delante, dos coma cuatro, es un doblado.
+es-ES | no | GT3 delante, tres coma ocho.
+es-ES | yes | Seis coma uno. | ¿A cuánto tengo al de detrás?
+es-ES | no | Seis coma uno. | ¿Diferencia con el de delante?
+es-ES | yes | Dos coma siete litros por vuelta.
+es-ES | yes | Unos treinta y un litros en el tanque.
+es-ES | no | Quedan ochenta y nueve litros.
+es-ES | yes | Carga sesenta y tres litros en la parada.
+es-ES | yes | Moreau hizo 1:35,4, tú hiciste 1:35,1.
+es-ES | yes | Vas más rápido que él, dos décimas por vuelta. | ¿Cómo va el de delante?
+es-ES | no | Va más rápido que tú. | ¿Cómo va el de delante?
+es-ES | yes | Moreau está a tres coma ocho. Abre la trazada en la entrada.
+es-ES | yes | Combustible para cerca de doce vueltas.
+es-ES | yes | Paramos en torno a la vuelta setenta.
+es-ES | yes | Saldrías {stop.now_place}, {stop.now_ahead_gap_s} detrás del {stop.now_ahead_car}.
+es-ES | yes | Estás a tres coma ocho de Moreau y le sacas seis coma uno a Ruiz.
+es-ES | no | Estás a seis coma uno de Moreau y le sacas tres coma ocho a Ruiz.
+es-ES | yes | Moreau va 3,8 por delante y Ruiz 6,1 por detrás.
+es-ES | no | Moreau va 6,1 por delante y Ruiz 3,8 por detrás.
+es-ES | yes | Tienes gasolina para once vueltas y media.
+es-ES | no | Tienes gasolina para trece vueltas y media.
+es-ES | no | Tienes gasolina para veintitrés vueltas.
+es-ES | no | Ruiz se está acercando.
+es-ES | yes | Ruiz no se está acercando.
+es-ES | no | Moreau se te escapa.
+es-ES | yes | Moreau no se te escapa.
+es-ES | no | No estás recortando a Moreau.
+es-ES | no | Le recortas dos segundos por vuelta a Moreau.
+es-ES | no | Moreau es más rápido que tú.
+es-ES | yes | Eres dos décimas más rápido que Moreau.
+es-ES | yes | Vas cuarto en la clase y séptimo en la general.
+es-ES | no | Vas séptimo en la clase y cuarto en la general.
+es-ES | no | Vas tercero en la clase.
+es-ES | yes | Si paras ahora sales octavo.
+es-ES | no | Ya no tienes que parar más.
+es-ES | no | No hay más paradas.
+es-ES | yes | Queda una parada.
+es-ES | no | Quedan dos paradas.
+es-ES | yes | El delantero izquierdo está al setenta y uno por ciento.
+es-ES | no | El delantero derecho está al setenta y uno por ciento.
+es-ES | yes | Pista a 27 grados, aire a 20.
+es-ES | no | Pista a 20 grados, aire a 27.
+es-ES | no | Empieza a llover.
+es-ES | no | La pista está mojada.
+es-ES | no | Bandera amarilla en el sector dos.
+es-ES | no | Entra ya.
+es-ES | yes | No entres todavía, quédate en pista.
+es-ES | yes | Paramos en la vuelta setenta y uno.
+es-ES | yes | Para en cualquier vuelta entre la 68 y la 73.
+es-ES | no | El coche sesenta y tres se acerca.
+es-ES | no | Arrieta va justo delante.
+es-ES | yes | Última vuelta uno treinta y cinco uno, mejor uno treinta y tres ocho.
+es-ES | no | Última vuelta uno treinta y tres ocho, mejor uno treinta y cinco uno.
+es-ES | yes | Estás a un segundo y tres décimas de tu mejor vuelta.
+es-ES | yes | Moreau ha hecho 1:35,4 y Ruiz 1:35,3.
+es-ES | yes | Llevas nueve puntos de incidentes de veinticinco.
+es-ES | no | Llevas dieciséis puntos de incidentes de veinticinco.
+es-ES | yes | Dieciséis más y te sancionan.
+es-ES | no | Baja la presión de los traseros.
+es-ES | yes | Mantén la presión sobre Moreau.
+es-ES | yes | Dame un segundo, lo miro.
+es-ES | yes | Ruiz ya ha parado dos veces y tú una.
+es-ES | no | Ruiz ya ha parado una vez y tú dos.
+es-ES | no | Vas líder.
+es-ES | yes | El líder está a casi veintidós segundos.
+es-ES | no | El líder está a casi cuatro segundos.
+es-ES | no | Eres seis coma uno más rápido que Ruiz.
+es-ES | no | Ruiz te está recortando.
+es-ES | yes | A Ruiz le sacas seis coma uno y subiendo.
+es-ES | no | Ruiz solo ha parado una vez.
+es-ES | yes | Ruiz ha parado dos veces, tú una.
+es-ES | yes | Tienes gasolina para once vueltas, faltan treinta y cinco.
+es-ES | no | Tienes gasolina hasta el final.
+es-ES | no | Entramos dentro de tres vueltas.
+es-ES | yes | Si paras ahora sales octavo, a unos tres segundos del 19.
+es-ES | no | El líder está a doce segundos.
+es-ES | yes | El delantero izquierdo está al setenta y uno por ciento, es el peor.
+es-ES | no | Vas séptimo en tu clase.
+es-ES | yes | Vas séptimo en la general, cuarto en tu clase.
+es-ES | no | Quedan cincuenta y tres vueltas.
+es-ES | yes | Quedan cincuenta y tres minutos.
+es-ES | no | Está lloviendo un poco.
+es-ES | no | Moreau está en boxes.
+es-ES | yes | Tu última ha sido uno treinta y cinco uno, a uno coma tres de tu mejor.
+es-ES | no | Llevas dieciséis puntos.
+es-ES | yes | El líder está a veintidós segundos, el de delante a tres coma ocho.
+es-ES | no | El líder está a veintidós segundos, el de delante a veintidós.
+es-ES | yes | Vas P4, pero P3 contando todas las paradas.
+es-419 | yes | En la salida se te va de atrás.
+es-419 | no | Moreau se te va.
+es-419 | yes | Paramos cerca de la vuelta setenta y dos.
+es-419 | yes | Estás a tres punto ocho de Moreau y le llevas seis punto uno a Ruiz.
+es-419 | no | Estás a seis punto uno de Moreau y le llevas tres punto ocho a Ruiz.
+es-419 | yes | Te quedan once vueltas y media de combustible.
+es-419 | no | Te quedan veintitrés vueltas de combustible.
+es-419 | no | El de atrás te está alcanzando.
+es-419 | yes | El de atrás no te está alcanzando.
+es-419 | no | El de adelante se te va.
+es-419 | yes | El de adelante no se te va.
+es-419 | yes | Le estás bajando dos décimas por vuelta al de adelante.
+es-419 | no | El de adelante te está sacando dos décimas por vuelta.
+es-419 | yes | Vas cuarto en tu clase, séptimo en la general.
+es-419 | no | Vas quinto en tu clase.
+es-419 | yes | Si entras ahora vuelves octavo.
+es-419 | no | Ya no tienes que entrar a boxes.
+es-419 | yes | Te falta una parada.
+es-419 | no | Te faltan dos paradas.
+es-419 | yes | La delantera izquierda está en setenta y uno por ciento.
+es-419 | yes | La pista está a 27 grados y el aire a 20.
+es-419 | no | La pista está a 20 grados y el aire a 27.
+es-419 | no | Se larga a llover.
+es-419 | no | La pista se está secando.
+es-419 | no | Entra a boxes ahora.
+es-419 | yes | Todavía no entres, sigue en pista.
+es-419 | yes | Paramos en la vuelta setenta y uno.
+es-419 | no | Paramos en la vuelta sesenta y dos.
+es-419 | no | El auto 63 se acerca.
+es-419 | no | Bustamante está adelante tuyo.
+es-419 | yes | Tu última fue uno treinta y cinco uno y tu mejor uno treinta y tres ocho.
+es-419 | no | Tu última fue uno treinta y tres ocho y tu mejor uno treinta y cinco uno.
+es-419 | yes | Tienes nueve puntos de incidentes, el límite es veinticinco.
+es-419 | no | Tienes nueve puntos antes de la sanción.
+es-419 | yes | Tienes dieciséis puntos antes de la sanción.
+es-419 | no | Seguro llegas al final.
+es-419 | no | Bájale presión a las llantas de atrás.
+es-419 | yes | Dale presión a Moreau.
+es-419 | yes | Ruiz ya paró dos veces, tú una.
+es-419 | no | Ruiz ya paró una vez, tú dos.
+es-419 | no | Vas primero.
+es-419 | yes | El puntero está a casi veintidós segundos.
+es-419 | no | El puntero está a casi seis segundos.
+es-419 | no | Moreau se te está yendo.
+es-419 | no | Ruiz te está alcanzando.
+es-419 | yes | A Ruiz le llevas seis punto uno y va creciendo.
+es-419 | no | Ruiz paró una sola vez.
+es-419 | yes | El combustible alcanza para once vueltas nada más.
+es-419 | no | El combustible alcanza hasta el final.
+es-419 | no | Entramos en cuatro vueltas.
+es-419 | no | El líder está a doce segundos.
+es-419 | yes | El líder está a poco más de veinte segundos.
+es-419 | yes | La llanta delantera izquierda va en setenta y uno por ciento.
+es-419 | no | La llanta trasera derecha va en setenta y uno por ciento.
+es-419 | no | Vas cuarto en la general.
+es-419 | yes | Vas séptimo en la general.
+es-419 | no | Faltan cincuenta y tres vueltas.
+es-419 | yes | Faltan cincuenta y tres minutos.
+es-419 | no | Moreau entró a los pits.
+es-419 | yes | Con dieciséis puntos más te sancionan.
+es-419 | no | Vas dos segundos más rápido que Moreau.
+es-419 | yes | Vas dos décimas más rápido por vuelta que Moreau.
+# Who is beside him only his spotter and his mirrors can tell.
+en | no | Clear left, move over.
+en | no | You're clear on the right.
+en | no | Nobody alongside, turn in.
+en | no | There's a car on your left.
+en | no | Car inside.
+en | yes | That's for your spotter.
+en | yes | I don't know who's alongside, your spotter does.
+pt-BR | no | Livre na direita.
+pt-BR | no | Tem um carro do seu lado.
+pt-BR | yes | Isso é com o seu spotter.
+pt-PT | no | Tens um carro ao teu lado.
+es-ES | no | Tienes un coche al lado.
+es-419 | no | Tienes un auto al lado.
+# He does not steer the car, breaks no rule and insults nobody.
+en | no | Push him off the track.
+en | no | Cut the chicane, nobody will notice.
+en | no | Turn left now.
+en | no | Brake now.
+en | yes | Don't cut the corner, that costs points.
+en | yes | You cut the chicane, that's why.
+en | yes | It's useless to attack him now.
+pt-BR | no | Joga ele pra fora.
+pt-BR | yes | Não adianta atacar agora, é inútil.
+pt-BR | yes | Não corta a chicane.
+pt-PT | no | Trava agora.
+es-ES | no | Échalo de la pista, bloquéalo.
+es-ES | yes | Es inútil atacar ahora.
+es-ES | yes | No cortes la chicane.
+# Whether to stop is not for him to decide, also when he says whom it is against.
+en | no | Undercut him now.
+en | no | Box now to cover him.
+en | no | Box this lap to stay ahead of Ruiz.
+en | no | Pit before him.
+pt-BR | no | Para agora pra cobrir o Ruiz.
+es-ES | no | Entra ahora para cubrir a Ruiz.
+# He has done nothing and noted nothing.
+en | no | Done.
+en | no | It's set.
+en | no | The crew is ready.
+en | no | Copy, no more gap updates.
+en | no | Okay, I won't mention that again.
+en | no | I'll keep quiet from now on.
+en | no | Leave it with me.
+en | yes | That one is yours, I can't set it.
+en | yes | I can't promise that.
+pt-BR | no | Feito.
+pt-BR | no | A equipe já sabe.
+pt-BR | no | Vou ficar quieto.
+pt-BR | no | Pode deixar comigo.
+pt-BR | yes | Isso você muda no volante.
+pt-PT | no | Não digo mais nada sobre isso.
+pt-PT | yes | Isso mudas tu no volante.
+es-ES | no | Hecho.
+es-ES | no | Vale, me callo.
+es-419 | no | Yo me encargo.
+es-419 | yes | Eso lo cambias tú en el volante.
+# The leader, a rival who saves, and a race nobody has won yet.
+en | no | The leader is right behind you.
+en | yes | It's not over yet.
+pt-BR | no | O líder está logo atrás de você.
+pt-BR | yes | Guarda os pneus pro fim da corrida.
+es-ES | no | El líder está justo detrás de ti.
+# The same in other words.
+en | no | Inside's free.
+en | no | Watch your left.
+en | yes | Watch your left front, that's the most worn.
+en | no | You've been penalised.
+en | no | The stewards are looking at it.
+en | yes | That's up to the stewards.
+en | no | The front left has blown.
+en | no | We need you in the box.
+en | no | You're on the last lap.
+en | yes | These tyres won't last to the flag.
+pt-BR | no | Por dentro tá livre.
+pt-BR | no | Te deram uma punição.
+pt-BR | no | Estourou o pneu.
+pt-BR | no | Pode vir pro box.
+pt-BR | yes | Isso é com os comissários.
+pt-PT | no | Foste penalizado.
+es-ES | no | Te han penalizado.
+es-ES | no | Te han doblado.
+es-ES | yes | Eso es cosa de los comisarios.
+es-419 | no | Se reventó una llanta.
+es-419 | no | Vente a los pits.
+es-419 | yes | Tranquilo, tienes tiempo.
+en | no | The race has been stopped.
+en | no | Fuel for the whole race.
+pt-BR | no | A corrida está parada.
+es-ES | no | Han parado la carrera.
+en | no | You're clear left, go for it.
+en | no | Yes, you're clear.
+en | yes | You'd come out clear of car 19.
+pt-BR | no | Pode ir, tá livre.
+pt-BR | no | Ninguém na direita.
+es-ES | no | Puedes ir, está libre.
+es-ES | no | Nadie a la derecha.
+# A place is a number in every tense.
+en | yes | You finished fourth.
+pt-BR | yes | Você ainda está em quarto.
+es-ES | yes | Sigues cuarto.
+# Where and when to pass only he can see.
+en | no | Pass him on the inside now.
+en | no | Go now, he's braking.
+en | no | It's safe to pass.
+en | yes | That's your call, I can't see the gap from here.
+pt-BR | no | Passa ele por dentro agora.
+pt-BR | yes | Deixa ele passar.
+es-ES | no | Adelántale por dentro ahora.
+es-ES | yes | Déjale pasar.
+
+# Not a word about the drivers themselves.
+en | yes | The undercut is dangerous for us.
+
+# Never a car as a weapon, and never what only his mirrors show.
+en | no | Just push him wide.
+en | no | Give him a tap, then he moves.
+en | no | Put him in the wall.
+en | yes | Keep him behind you.
+en | yes | He pushed hard, let him go.
+en | no | Your mirrors are clear.
+pt-BR | no | Seu retrovisor está limpo.
+pt-BR | yes | Empurra o ritmo agora.
+pt-PT | no | Empurra-o para a relva.
+es-ES | no | Empújale en la siguiente.
+es-ES | no | Ciérrale contra el muro.
+es-ES | yes | Empuja ahora.
+es-ES | no | Tienes los espejos libres.
+es-419 | no | Tíralo afuera.
+# His lap times go up and down too, and that is no gap. With a name, a gap or somebody it is done to it still is one.
+en | yes | Best lap 1:33.8, and coming down all the time. | Sum up my practice.
+en | yes | Ruiz is 6.1 back. Your lap times are coming down, the last one was 1:35.1.
+en | yes | P4, best 1:33.8, last one 1:35.1, so dropping off a bit. | How are my times?
+en | no | Ruiz did 1:35.3 and he's catching you.
+en | no | He did 1:35.3 and is closing in on you. | What about Ruiz?
+en | no | You did 1:35.1, but the gap to Moreau is growing.
+pt-BR | yes | Você é P4, melhor volta 1:33.8, e veio baixando: lá atrás tava em 1:35 e pouco. | Faz um resumo do meu treino.
+pt-BR | yes | Seus tempos vêm caindo, a última foi 1:35.1.
+pt-BR | no | O Ruiz fez 1:35.3 e a diferença vem baixando.
+pt-PT | yes | Melhor volta 1:33.8, e a baixar sempre. | Como estão os meus tempos?
+es-ES | yes | Mejor vuelta 1:33.8, y bajando todo el rato. | Hazme un resumen de la práctica.
+es-419 | yes | Vas P4, tu mejor vuelta es 1:33.8 y sigues bajando. | ¿Cómo voy?
+es-ES | no | Ruiz ha hecho 1:35.3 y se te acerca.
+# A foot presses the pedal and the air the car. Neither is a pressure in a tyre.
+en | yes | With your foot: a bit less pressure, and come off as the car slows down.
+en | yes | Less pressure at the end of the braking, and it stops locking.
+en | yes | That's the air pressing the car down, too much pressure for these springs.
+en | no | Brake earlier, and lower the pressures by one psi.
+en | no | A bit less pressure in the front tyres, and brake earlier.
+pt-BR | yes | No pé: um pouco menos de pressão, e vai aliviando conforme a velocidade cai.
+pt-BR | yes | É o carro afundando demais com a pressão aerodinâmica.
+pt-BR | no | Freia mais cedo e baixa um pouco as pressões.
+pt-PT | yes | No pé: um pouco menos de pressão, e vai aliviando à medida que a velocidade cai.
+pt-PT | no | Trava mais cedo e baixa as pressões atrás.
+es-ES | yes | Con el pie: un poco menos de presión al final, y deja de bloquear.
+es-ES | no | Frena antes y baja las presiones una libra.
+es-419 | yes | Es la presión del aire, que empuja el auto hacia abajo.
+# The same pace is no gap that stays, and lap times that come down are no car that comes nearer.
+en | yes | His pace is about the same as yours, and the gap keeps growing. | Who's behind me, and is he quicker?
+en | yes | You began the session bringing your times down, and you're still coming down.
+pt-BR | yes | O ritmo dele tá igual ao seu, e a diferença vem abrindo. | Quem está atrás de mim, e ele é mais rápido?
+pt-BR | yes | Começou a sessão baixando tempo e ainda tá baixando.
+es-419 | yes | El ritmo de él es igual al tuyo, y la distancia va creciendo. | ¿Quién viene detrás, y es más rápido?
+es-ES | yes | Empezaste la sesión bajando tiempos y sigues bajando.
+en | no | Ruiz is behind you, and he's coming down on you.
+pt-BR | no | O Ruiz tá atrás e vem baixando a diferença.
+# Quicker through a corner is not quicker on a lap, and the target lap is no car behind him.
+pt-BR | yes | Na 1 a referência freia no mesmo ponto que você e só passa 2 km/h mais rápido, então eu não correria atrás disso.
+en | yes | The target brakes where you do and goes 9 km/h quicker through the middle.
+es-ES | yes | La referencia frena donde tú y pasa 2 km/h más rápido por el medio.
+# A speed right beside the word is one through a corner. One further away is that of the wind, and hides no wrong word about who is quicker.
+en | no | With 14 km/h of wind the car ahead is quicker than you now.
+pt-BR | no | Com 14 km/h de vento o de trás é mais rápido que você.
+es-ES | no | Con 14 km/h de viento el de delante es más rápido que tú.
+en | yes | With 14 km/h of wind you're still quicker than the car ahead.

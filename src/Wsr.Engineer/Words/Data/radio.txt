@@ -1,0 +1,809 @@
+# Everything about the radio itself: short replies, reminders, trouble, the pit stop on the card. How to read this file: see calls.txt.
+
+[radio.copy] 1
+en    calm  Copy.
+en    warm  Copy that.
+en    tough Copy.
+en    calm  Understood.
+en    warm  Got it.
+pt-BR calm  Copiado.
+pt-BR warm  Copiado, beleza.
+pt-BR tough Copiado.
+pt-BR calm  Entendido.
+pt-BR warm  Fechado.
+pt-PT calm  Entendido.
+pt-PT warm  Entendido, certo.
+pt-PT tough Entendido.
+pt-PT warm  Combinado.
+es    calm  Recibido.
+es    warm  Recibido, perfecto.
+es    tough Recibido.
+es-419 calm  Copiado.
+es    warm  Entendido.
+
+[radio.checking] 1
+en    any  One moment.
+en    any  Let me look.
+en    any  Good question, let me see.
+en    any  Hang on, checking.
+en    any  Bear with me.
+pt-BR any  Um momento.
+pt-BR any  Deixa eu ver.
+pt-BR any  Boa pergunta, deixa eu ver.
+pt-BR any  Peraí, estou vendo.
+pt-BR any  Só um instante.
+pt-PT any  Um momento.
+pt-PT any  Deixa-me ver.
+pt-PT any  Boa pergunta, deixa-me ver.
+pt-PT any  Espera, estou a ver.
+pt-PT any  Só um instante.
+es    any  Un momento.
+es    any  Déjame ver.
+es    any  Buena pregunta, déjame ver.
+es    any  Espera, lo miro.
+es    any  Un instante.
+
+[radio.check] 1
+en    calm  Loud and clear.
+en    warm  Loud and clear. Good to hear you.
+en    tough Loud and clear. Let's go.
+pt-BR calm  Te ouço bem.
+pt-BR warm  Te ouço bem. Bom te ouvir.
+pt-BR tough Te ouço bem. Vamos nessa.
+pt-PT calm  Ouço-te bem.
+pt-PT warm  Ouço-te bem. É bom ouvir-te.
+pt-PT tough Ouço-te bem. Vamos a isto.
+es-ES calm  Te oigo bien.
+es-419 calm  Te escucho bien.
+es-ES warm  Te oigo bien. Qué gusto oírte.
+es-419 warm  Te escucho bien. Qué bueno oírte.
+es-ES tough Te oigo bien. Vamos.
+es-419 tough Te escucho bien. Vamos.
+
+[radio.hello] 4
+en    calm  Radio check. If I'm quiet, all is fine.
+en    warm  Good to be with you. If I'm quiet, all is fine.
+en    tough I'm on the radio. If I'm quiet, all is fine.
+pt-BR calm  Teste de rádio. Se eu não falar nada, está tudo certo.
+pt-BR warm  Bom estar com você. Se eu não falar nada, está tudo certo.
+pt-BR tough Estou no rádio. Se eu não falar nada, está tudo certo.
+pt-PT calm  Teste de rádio. Se eu não disser nada, está tudo bem.
+pt-PT warm  É bom estar contigo. Se eu não disser nada, está tudo bem.
+pt-PT tough Estou no rádio. Se eu não disser nada, está tudo bem.
+es    calm  Prueba de radio. Si no digo nada, todo va bien.
+es-ES warm  Me alegro de estar contigo. Si no digo nada, todo va bien.
+es-419 warm  Qué bueno estar contigo. Si no digo nada, todo va bien.
+es    tough Estoy en la radio. Si no digo nada, todo va bien.
+
+[radio.say-again] 1
+en    any  Say again?
+en    any  I didn't get that. Say again?
+pt-BR any  Repete?
+pt-BR any  Não entendi. Repete?
+pt-PT any  Podes repetir?
+pt-PT any  Não percebi. Podes repetir?
+es-ES any  Repite, por favor.
+es-ES any  No te he entendido. Repite, por favor.
+es-419 any  Repite, por favor.
+es-419 any  No te entendí. Repite, por favor.
+
+[radio.nothing-said] 1
+en    any  I haven't said anything yet.
+pt    any  Ainda não disse nada.
+es-ES any  Aún no he dicho nada.
+es-419 any  Aún no dije nada.
+
+[radio.quiet] 1
+en    any  Copy, I'll be quiet. Only what can't wait.
+pt-BR any  Copiado, fico em silêncio. Só falo o que não pode esperar.
+pt-PT any  Entendido, fico em silêncio. Só falo do que não pode esperar.
+es    any  Recibido, me callo. Solo hablo si no puede esperar.
+
+[radio.talk] 1
+en    any  Copy, I'm back with you.
+pt-BR any  Copiado, volto a falar.
+pt-PT any  Entendido, volto a falar.
+es    any  Recibido, vuelvo a hablar.
+
+[radio.not-again] 1
+en    any  Copy. Not that one again.
+pt-BR any  Copiado. Esse eu não repito.
+pt-PT any  Entendido. Esse não repito.
+es    any  Recibido. Eso no lo repito.
+
+[radio.marked] 1
+en    any  Marked.
+pt-BR any  Marcado.
+pt-PT any  Marcado.
+es    any  Marcado.
+
+[radio.unknown] 1
+en    any  I don't know that.
+en    any  I can't tell you that.
+pt-BR any  Isso eu não sei.
+pt-BR any  Não sei dizer.
+pt-PT any  Isso não sei.
+pt-PT any  Não sei dizer.
+es    any  Eso no lo sé.
+es    any  No te sé decir.
+
+# The AI has answered twice, and both times the data proves it wrong.
+[radio.mixed-up] 1
+en    any  I got my numbers mixed up there. Ask me again.
+pt-BR any  Embolei os números aqui. Pergunta de novo.
+pt-PT any  Baralhei os números. Pergunta outra vez.
+es-ES any  Me he liado con los números. Pregúntame otra vez.
+es-419 any  Me confundí con los números. Pregúntame de nuevo.
+
+# Without a brain he knows many questions by heart. The others he does not understand, and "I don't know that" would be no answer to "I'm staying out".
+[radio.not-understood] 1
+en    any  I didn't get that.
+en    any  That one I didn't get.
+pt-BR any  Não entendi essa.
+pt-BR any  Essa eu não entendi.
+pt-PT any  Essa não percebi.
+pt-PT any  Não percebi essa.
+es-ES any  Eso no lo he entendido.
+es-ES any  No te he entendido.
+es-419 any  Eso no lo entendí.
+es-419 any  No te entendí.
+
+# He tries whether he is heard, with no game running.
+[radio.only-usual] 1
+en    any  I hear you, but I don't know that. Ask me about your fuel.
+pt-BR any  Estou te ouvindo, mas isso eu não sei. Me pergunta do combustível.
+pt-PT any  Ouço-te, mas isso não sei. Pergunta-me pelo combustível.
+es-ES any  Te oigo, pero eso no lo sé. Pregúntame por el combustible.
+es-419 any  Te escucho, pero eso no lo sé. Pregúntame por el combustible.
+
+[radio.no-game] 1
+en    any  I hear you. No game is running: ask me again on the track.
+pt-BR any  Estou te ouvindo. Não tem jogo aberto: me pergunta de novo na pista.
+pt-PT any  Ouço-te. Não há nenhum jogo aberto: pergunta-me outra vez em pista.
+es-ES any  Te oigo. No hay ningún juego abierto: pregúntame otra vez en la pista.
+es-419 any  Te escucho. No hay ningún juego abierto: pregúntame otra vez en la pista.
+
+[radio.correction] 0
+en    any  Correction. I got that wrong.
+pt-BR any  Correção. Eu errei essa.
+pt-PT any  Correção. Enganei-me nessa.
+es-ES any  Corrección. Me he equivocado en eso.
+es-419 any  Corrección. Me equivoqué en eso.
+
+[radio.old-data] 2
+en    any  The game stopped sending. My numbers are old.
+pt-BR any  O jogo parou de enviar dados. Meus números estão desatualizados.
+pt-PT any  O jogo parou de enviar dados. Os meus números estão desatualizados.
+es-ES any  El juego ha dejado de enviar datos. Mis números están desactualizados.
+es-419 any  El juego dejó de enviar datos. Mis números están desactualizados.
+
+[radio.offline] 2
+en    any  The AI isn't answering. I keep going with the basics.
+pt-BR any  A IA não está respondendo. Sigo com o básico.
+pt-PT any  A IA não está a responder. Continuo com o básico.
+es    any  La IA no responde. Sigo con lo básico.
+
+[radio.limit] 2
+en    any  Your spending limit is reached. I keep going with the basics.
+pt-BR any  O limite de gastos foi atingido. Sigo com o básico.
+pt-PT any  O limite de despesa foi atingido. Continuo com o básico.
+es-ES any  Se ha llegado al límite de gasto. Sigo con lo básico.
+es-419 any  Se llegó al límite de gasto. Sigo con lo básico.
+
+[radio.backup-voice] 2
+en    any  Radio change. This is the backup voice.
+pt-BR any  Troca de rádio. Esta é a voz reserva.
+pt-PT any  Troca de rádio. Esta é a voz de reserva.
+es    any  Cambio de radio. Esta es la voz de reserva.
+
+[radio.no-sound] 1
+en    any  I can't hear you. Check your microphone.
+pt-BR any  Não estou te ouvindo. Verifica o microfone.
+pt-PT any  Não te ouço. Verifica o microfone.
+es-ES any  No te oigo. Revisa el micrófono.
+es-419 any  No te escucho. Revisa el micrófono.
+
+[radio.no-hearing] 1
+en    any  I can't hear you yet. My page shows the next step.
+pt-BR any  Ainda não consigo te ouvir. Minha página mostra o próximo passo.
+pt-PT any  Ainda não te consigo ouvir. A minha página mostra o próximo passo.
+es-ES any  Aún no puedo oírte. Mi página muestra el siguiente paso.
+es-419 any  Aún no puedo oírte. Mi página muestra el siguiente paso.
+
+# The recogniser on this PC has fallen over. It starts again by itself.
+[radio.ears-lost] 1
+en    any  I lost you there. Ask me again in a moment.
+pt-BR any  Perdi o que você disse. Me pergunta de novo daqui a pouco.
+pt-PT any  Perdi o que disseste. Pergunta-me outra vez daqui a pouco.
+es-ES any  He perdido lo que has dicho. Pregúntame otra vez en un momento.
+es-419 any  Perdí lo que dijiste. Pregúntame otra vez en un momento.
+
+# ---- What the driver asked to be told
+
+[order.set] 1
+? order.under_s order.side=ahead
+en    any  Copy. I'll tell you when he is within {order.under_s} ahead.
+pt-BR any  Copiado. Aviso quando o da frente estiver a menos de {order.under_s}.
+pt-PT any  Entendido. Aviso quando o da frente estiver a menos de {order.under_s}.
+es-ES any  Recibido. Te aviso cuando el de delante esté a menos de {order.under_s}.
+es-419 any  Recibido. Te aviso cuando el de adelante esté a menos de {order.under_s}.
+? order.under_s order.side=behind
+en    any  Copy. I'll tell you when he is within {order.under_s} behind.
+pt-BR any  Copiado. Aviso quando o de trás estiver a menos de {order.under_s}.
+pt-PT any  Entendido. Aviso quando o de trás estiver a menos de {order.under_s}.
+es-ES any  Recibido. Te aviso cuando el de detrás esté a menos de {order.under_s}.
+es-419 any  Recibido. Te aviso cuando el de atrás esté a menos de {order.under_s}.
+? order.over_s order.side=ahead
+en    any  Copy. I'll tell you when the gap ahead is over {order.over_s}.
+pt-BR any  Copiado. Aviso quando a diferença pro da frente passar de {order.over_s}.
+pt-PT any  Entendido. Aviso quando a diferença para o da frente passar de {order.over_s}.
+es-ES any  Recibido. Te aviso cuando la diferencia con el de delante pase de {order.over_s}.
+es-419 any  Recibido. Te aviso cuando la diferencia con el de adelante pase de {order.over_s}.
+? order.over_s order.side=behind
+en    any  Copy. I'll tell you when the gap behind is over {order.over_s}.
+pt-BR any  Copiado. Aviso quando a diferença pro de trás passar de {order.over_s}.
+pt-PT any  Entendido. Aviso quando a diferença para o de trás passar de {order.over_s}.
+es-ES any  Recibido. Te aviso cuando la diferencia con el de detrás pase de {order.over_s}.
+es-419 any  Recibido. Te aviso cuando la diferencia con el de atrás pase de {order.over_s}.
+? order.fuel_laps
+en    any  Copy. I'll tell you when there's fuel for {order.fuel_laps}.
+pt-BR any  Copiado. Aviso quando tiver combustível para {order.fuel_laps}.
+pt-PT any  Entendido. Aviso quando houver combustível para {order.fuel_laps}.
+es    any  Recibido. Te aviso cuando quede combustible para {order.fuel_laps}.
+? order.every_laps=1 order.for_laps
+en    any  Copy. Every lap, for {order.for_laps}.
+pt-BR any  Combinado. Toda volta, por {order.for_laps}.
+pt-PT any  Combinado. Todas as voltas, durante {order.for_laps}.
+es    any  Recibido. Cada vuelta, durante {order.for_laps}.
+? order.every_laps order.for_laps
+en    any  Copy. Every {order.every_laps}, for {order.for_laps}.
+pt-BR any  Combinado. A cada {order.every_laps}, por {order.for_laps}.
+pt-PT any  Combinado. A cada {order.every_laps}, durante {order.for_laps}.
+es    any  Recibido. Cada {order.every_laps}, durante {order.for_laps}.
+? order.every_laps=1
+en    any  Copy. Every lap.
+pt-BR any  Combinado. Toda volta.
+pt-PT any  Combinado. Todas as voltas.
+es    any  Recibido. Cada vuelta.
+? order.every_laps
+en    any  Copy. Every {order.every_laps}.
+pt    any  Combinado. A cada {order.every_laps}.
+es    any  Recibido. Cada {order.every_laps}.
+? order.on_lap
+en    any  Copy. I'll remind you on {order.on_lap}.
+pt-BR any  Copiado. Te lembro na {order.on_lap}.
+pt-PT any  Entendido. Lembro-te na {order.on_lap}.
+es    any  Recibido. Te lo recuerdo en la {order.on_lap}.
+? order.left_laps
+en    any  Copy. I'll tell you with {order.left_laps} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_laps}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_laps}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_laps}.
+? order.left_min
+en    any  Copy. I'll tell you with {order.left_min} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_min}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_min}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_min}.
+? order.where
+en    any  Copy. I'll remind you {order.where}.
+pt-BR any  Copiado. Te lembro {order.where}.
+pt-PT any  Entendido. Lembro-te {order.where}.
+es    any  Recibido. Te lo recuerdo {order.where}.
+? order.in_laps
+en    any  Copy. I'll remind you in {order.in_laps}.
+pt-BR any  Copiado. Te lembro daqui a {order.in_laps}.
+pt-PT any  Entendido. Lembro-te daqui a {order.in_laps}.
+es    any  Recibido. Te lo recuerdo en {order.in_laps}.
+? order.in_min
+en    any  Copy. I'll remind you in {order.in_min}.
+pt-BR any  Copiado. Te lembro daqui a {order.in_min}.
+pt-PT any  Entendido. Lembro-te daqui a {order.in_min}.
+es    any  Recibido. Te lo recuerdo en {order.in_min}.
+?
+en    any  Copy. I'll tell you.
+pt-BR any  Copiado. Eu te aviso.
+pt-PT any  Entendido. Eu aviso-te.
+es    any  Recibido. Yo te aviso.
+
+[order.due] 1
+? order.on_lap
+en    any  {order.on_lap}. You asked me to remind you.
+pt-BR any  {order.on_lap}. Você me pediu pra lembrar.
+pt-PT any  {order.on_lap}. Pediste-me para te lembrar.
+es    any  {order.on_lap}. Me pediste que te lo recordara.
+?
+en    any  You asked me to remind you now.
+pt-BR any  Você me pediu pra lembrar agora.
+pt-PT any  Pediste-me para te lembrar agora.
+es    any  Me pediste que te lo recordara ahora.
+
+[order.full] 1
+en    any  I can't remember more than that. Tell me which one to drop.
+pt-BR any  Não consigo guardar mais que isso. Me diz qual eu tiro.
+pt-PT any  Não consigo guardar mais do que isso. Diz-me qual tiro.
+es    any  No puedo recordar más que eso. Dime cuál quito.
+
+[order.which-side] 1
+en    any  Ahead or behind?
+pt-BR any  Pro da frente ou pro de trás?
+pt-PT any  Para o da frente ou para o de trás?
+es-ES any  ¿Con el de delante o con el de detrás?
+es-419 any  ¿Con el de adelante o con el de atrás?
+
+[order.stopped] 1
+en    any  Copy. I'll stop that.
+pt-BR any  Copiado. Paro com isso.
+pt-PT any  Entendido. Paro com isso.
+es    any  Recibido. Dejo de decírtelo.
+
+[order.none] 1
+en    any  There's nothing I should stop.
+pt-BR any  Não tem nenhum aviso ligado.
+pt-PT any  Não há nenhum aviso ligado.
+es    any  No hay ningún aviso activo.
+
+# ---- He has given a corner a name of his own. A number is one where the circuit has none.
+[corner.named] 1
+? word.said corner.turn
+en    any  Copy. {corner.turn} is {word.said} now.
+pt-BR any  Copiado. A {corner.turn} agora é {word.said}.
+pt-PT any  Entendido. A {corner.turn} agora é {word.said}.
+es    any  Recibido. La {corner.turn} ahora es {word.said}.
+? word.said
+en    any  Copy. That corner is {word.said} now.
+pt-BR any  Copiado. Essa curva agora é {word.said}.
+pt-PT any  Entendido. Essa curva agora é {word.said}.
+es    any  Recibido. Esa curva ahora es {word.said}.
+? corner.turn
+en    any  Copy. That's {corner.turn}.
+pt-BR any  Copiado. É a {corner.turn}.
+pt-PT any  Entendido. É a {corner.turn}.
+es    any  Recibido. Es la {corner.turn}.
+
+[corner.which] 1
+? corner.known=no
+en    any  I don't know this track yet. Tell me again after a few laps.
+pt-BR any  Ainda não conheço essa pista. Me fala de novo depois de algumas voltas.
+pt-PT any  Ainda não conheço esta pista. Diz-me outra vez depois de algumas voltas.
+es    any  Todavía no conozco esta pista. Dímelo otra vez después de unas vueltas.
+?
+en    any  Which corner? Say it right after that corner, or with its number.
+pt-BR any  Qual curva? Fala logo depois dela, ou com o número.
+pt-PT any  Que curva? Diz logo depois dela, ou com o número.
+es    any  ¿Qué curva? Dilo justo después de pasarla, o con su número.
+
+# ---- The forecast he has read aloud: what was noted, so that he can say no
+
+[forecast.noted] 1
+? weather.rain_in_min weather.rain_chance_pct=100
+en    any  Noted. Rain in {weather.rain_in_min}. | Noted. Rain in {weather.rain_in_min}. I plan with it.
+pt-BR any  Anotado. Chuva em {weather.rain_in_min}. | Anotado. Chuva em {weather.rain_in_min}. Conto com isso no plano.
+pt-PT any  Anotado. Chuva dentro de {weather.rain_in_min}. | Anotado. Chuva dentro de {weather.rain_in_min}. Conto com isso no plano.
+es    any  Anotado. Lluvia en {weather.rain_in_min}. | Anotado. Lluvia en {weather.rain_in_min}. Lo tengo en cuenta en el plan.
+? weather.rain_in_min
+en    any  Noted. Rain in {weather.rain_in_min}, {weather.rain_chance_pct}. | Noted. Rain in {weather.rain_in_min}. Chance is {weather.rain_chance_pct}.
+pt-BR any  Anotado. Chuva em {weather.rain_in_min}. A chance é de {weather.rain_chance_pct}.
+pt-PT any  Anotado. Chuva dentro de {weather.rain_in_min}. A probabilidade é de {weather.rain_chance_pct}.
+es    any  Anotado. Lluvia en {weather.rain_in_min}. La probabilidad es del {weather.rain_chance_pct}.
+? weather.forecast=dry
+en    any  Noted. No rain in the forecast.
+pt-BR any  Anotado. Sem chuva na previsão.
+pt-PT any  Anotado. Sem chuva na previsão.
+es-ES any  Anotado. Sin lluvia en la previsión.
+es-419 any  Anotado. Sin lluvia en el pronóstico.
+?
+en    any  Noted.
+pt    any  Anotado.
+es    any  Anotado.
+
+# ---- The pit stop on the card: only the driver's button sends it
+
+[pit.ask] 2
+# Somebody understands him: then his yes is enough. {pit.row} is "sixty-two litres, no tyres", see pit.order.
+? pit.voice=yes pit.row
+en    any  For the stop: {pit.row}. Yes?
+en    any  At the stop {pit.row}. Shall I do it?
+en    any  I'd take {pit.row}. Go ahead?
+en    any  Your stop: {pit.row}. Correct?
+pt-BR any  Na parada: {pit.row}. Confirma?
+pt-BR any  Na parada eu faria {pit.row}. Pode ser?
+pt-BR any  Nessa parada, {pit.row}. Tá bom assim?
+pt-BR any  Sua parada: {pit.row}. É isso?
+pt-PT any  Na paragem: {pit.row}. Confirmas?
+pt-PT any  Na paragem eu fazia {pit.row}. Pode ser?
+pt-PT any  Nesta paragem, {pit.row}. É isso?
+pt-PT any  A tua paragem: {pit.row}. Está certo?
+es    any  En la parada: {pit.row}. ¿Confirmas?
+es    any  En la parada yo haría {pit.row}. ¿Correcto?
+es    any  En esta parada, {pit.row}. ¿De acuerdo?
+es    any  Tu parada: {pit.row}. ¿Está bien?
+? pit.add_l pit.tyres=keep
+en    any  {pit.add_l}, no tyres. Press confirm. | For the stop: {pit.add_l}, no tyres. Press confirm and I'll set it.
+pt-BR any  {pit.add_l}, sem trocar pneus. Aperta confirmar. | Na parada: {pit.add_l}, sem trocar pneus. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l}, sem trocar pneus. Carrega em confirmar. | Na paragem: {pit.add_l}, sem trocar pneus. Carrega em confirmar e eu trato disso.
+es-ES any  {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar. | En la parada: {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar y lo preparo.
+es-419 any  {pit.add_l}, sin cambiar llantas. Pulsa confirmar. | En la parada: {pit.add_l}, sin cambiar llantas. Pulsa confirmar y lo preparo.
+? pit.add_l pit.tyres
+en    any  {pit.add_l} and {pit.tyres}. Press confirm. | For the stop: {pit.add_l} and {pit.tyres}. Press confirm and I'll set it.
+pt-BR any  {pit.add_l} e {pit.tyres}. Aperta confirmar. | Na parada: {pit.add_l} e {pit.tyres}. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l} e {pit.tyres}. Carrega em confirmar. | Na paragem: {pit.add_l} e {pit.tyres}. Carrega em confirmar e eu trato disso.
+es    any  {pit.add_l} y {pit.tyres}. Pulsa confirmar. | En la parada: {pit.add_l} y {pit.tyres}. Pulsa confirmar y lo preparo.
+? pit.add_l
+en    any  {pit.add_l}. Press confirm. | For the stop: {pit.add_l}. Press confirm and I'll set it.
+pt-BR any  {pit.add_l}. Aperta confirmar. | Na parada: {pit.add_l}. Aperta confirmar que eu ajusto.
+pt-PT any  {pit.add_l}. Carrega em confirmar. | Na paragem: {pit.add_l}. Carrega em confirmar e eu trato disso.
+es    any  {pit.add_l}. Pulsa confirmar. | En la parada: {pit.add_l}. Pulsa confirmar y lo preparo.
+? pit.tyres !pit.tyres=keep
+en    any  Only {pit.tyres}, no fuel. Press confirm. | For the stop: only {pit.tyres}, no fuel. Press confirm and I'll set it.
+pt-BR any  Só {pit.tyres}, sem abastecer. Aperta confirmar. | Na parada: só {pit.tyres}, sem abastecer. Aperta confirmar que eu ajusto.
+pt-PT any  Só {pit.tyres}, sem abastecer. Carrega em confirmar. | Na paragem: só {pit.tyres}, sem abastecer. Carrega em confirmar e eu trato disso.
+es-ES any  Solo {pit.tyres}, sin repostar. Pulsa confirmar. | En la parada: solo {pit.tyres}, sin repostar. Pulsa confirmar y lo preparo.
+es-419 any  Solo {pit.tyres}, sin cargar combustible. Pulsa confirmar. | En la parada: solo {pit.tyres}, sin cargar combustible. Pulsa confirmar y lo preparo.
+
+# The same for games in which the driver sets it himself. LMU asks what shall be in the car after the stop, rFactor 2 what to add.
+[pit.tell] 2
+? pit.fill_to_pct pit.fuel_ratio pit.tyres=keep
+en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Na parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Na paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, sin neumáticos. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismos neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, mismas llantas. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismas llantas.
+? pit.fill_to_pct pit.fuel_ratio pit.tyres
+en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Na parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Na paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, y {pit.tyres}. | En la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, y {pit.tyres}.
+? pit.fill_to_pct pit.tyres=keep
+en    any  Energy to {pit.fill_to_pct}, no tyres. | For the stop: energy to {pit.fill_to_pct}, no tyres.
+pt-BR any  Energia em {pit.fill_to_pct}, sem trocar pneus. | Na parada: energia em {pit.fill_to_pct}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, sem trocar pneus. | Na paragem: energia a {pit.fill_to_pct}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, sin cambiar neumáticos. | En la parada: energía al {pit.fill_to_pct}, sin cambiar neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, sin cambiar llantas. | En la parada: energía al {pit.fill_to_pct}, sin cambiar llantas.
+? pit.fill_to_pct pit.tyres
+en    any  Energy to {pit.fill_to_pct} and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct} and {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct} e {pit.tyres}. | Na parada: energia em {pit.fill_to_pct} e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct} e {pit.tyres}. | Na paragem: energia a {pit.fill_to_pct} e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct} y {pit.tyres}. | En la parada: energía al {pit.fill_to_pct} y {pit.tyres}.
+? pit.fill_to_l pit.tyres=keep
+en    any  Fuel to {pit.fill_to_l}, no tyres. | For the stop: fuel to {pit.fill_to_l}, no tyres.
+pt-BR any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Na parada: combustível até {pit.fill_to_l}, sem trocar pneus.
+pt-PT any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Na paragem: combustível até {pit.fill_to_l}, sem trocar pneus.
+es-ES any  Combustible hasta {pit.fill_to_l}, sin cambiar neumáticos. | En la parada: combustible hasta {pit.fill_to_l}, sin cambiar neumáticos.
+es-419 any  Combustible hasta {pit.fill_to_l}, sin cambiar llantas. | En la parada: combustible hasta {pit.fill_to_l}, sin cambiar llantas.
+? pit.fill_to_l pit.tyres
+en    any  Fuel to {pit.fill_to_l} and {pit.tyres}. | For the stop: fuel to {pit.fill_to_l} and {pit.tyres}.
+pt-BR any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Na parada: combustível até {pit.fill_to_l} e {pit.tyres}.
+pt-PT any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Na paragem: combustível até {pit.fill_to_l} e {pit.tyres}.
+es    any  Combustible hasta {pit.fill_to_l} y {pit.tyres}. | En la parada: combustible hasta {pit.fill_to_l} y {pit.tyres}.
+? pit.add_l pit.tyres=keep
+en    any  {pit.add_l}, no tyres. | For the stop: {pit.add_l}, no tyres.
+pt-BR any  {pit.add_l}, sem trocar pneus. | Na parada: {pit.add_l}, sem trocar pneus.
+pt-PT any  {pit.add_l}, sem trocar pneus. | Na paragem: {pit.add_l}, sem trocar pneus.
+es-ES any  {pit.add_l}, sin cambiar neumáticos. | En la parada: {pit.add_l}, sin cambiar neumáticos.
+es-419 any  {pit.add_l}, sin cambiar llantas. | En la parada: {pit.add_l}, sin cambiar llantas.
+? pit.add_l pit.tyres
+en    any  {pit.add_l} and {pit.tyres}. | For the stop: {pit.add_l} and {pit.tyres}.
+pt-BR any  {pit.add_l} e {pit.tyres}. | Na parada: {pit.add_l} e {pit.tyres}.
+pt-PT any  {pit.add_l} e {pit.tyres}. | Na paragem: {pit.add_l} e {pit.tyres}.
+es    any  {pit.add_l} y {pit.tyres}. | En la parada: {pit.add_l} y {pit.tyres}.
+? pit.tyres !pit.tyres=keep
+en    any  Only {pit.tyres}, no fuel. | For the stop: only {pit.tyres}, no fuel.
+pt-BR any  Só {pit.tyres}, sem abastecer. | Na parada: só {pit.tyres}, sem abastecer.
+pt-PT any  Só {pit.tyres}, sem abastecer. | Na paragem: só {pit.tyres}, sem abastecer.
+es-ES any  Solo {pit.tyres}, sin repostar. | En la parada: solo {pit.tyres}, sin repostar.
+es-419 any  Solo {pit.tyres}, sin cargar combustible. | En la parada: solo {pit.tyres}, sin cargar combustible.
+
+# "How much do I add?" Without a plan it is what it takes to the finish.
+[answer.refill] 1
+= pit.tell
+? pit.fill_to_pct
+en    any  Energy to {pit.fill_to_pct}.
+pt-BR any  Energia em {pit.fill_to_pct}.
+pt-PT any  Energia a {pit.fill_to_pct}.
+es    any  Energía al {pit.fill_to_pct}.
+? pit.fill_to_l
+en    any  Fuel to {pit.fill_to_l}.
+pt    any  Combustível até {pit.fill_to_l}.
+es    any  Combustible hasta {pit.fill_to_l}.
+? pit.add_l
+en    any  {pit.add_l} to the end.
+pt-BR any  {pit.add_l} até o fim.
+pt-PT any  {pit.add_l} até ao fim.
+es    any  {pit.add_l} hasta el final.
+?
+en    any  I have no stop planned.
+pt-BR any  Não tenho nenhuma parada planejada.
+pt-PT any  Não tenho nenhuma paragem planeada.
+es    any  No tengo ninguna parada prevista.
+
+# He is on his way in, and with what the game will fill he does not see the flag.
+[pit.short] 0
+? pit.voice=yes pit.enough=no pit.add_l
+en    any  Too little fuel. Make it {pit.add_l}?
+pt    any  Falta combustível. Ponho {pit.add_l}?
+es    any  Falta combustible. ¿Pongo {pit.add_l}?
+? pit.enough=no pit.add_l
+en    any  Too little fuel. Press confirm. | Too little fuel. Make it {pit.add_l}, press confirm.
+pt-BR any  Falta combustível. Aperta confirmar. | Falta combustível. Põe {pit.add_l}, aperta confirmar.
+pt-PT any  Falta combustível. Carrega em confirmar. | Falta combustível. Põe {pit.add_l}, carrega em confirmar.
+es    any  Falta combustible. Pulsa confirmar. | Falta combustible. Pon {pit.add_l}, pulsa confirmar.
+
+# The same for who has no button for it.
+[pit.short-tell] 0 pit.enough=no pit.add_l
+en    any  Too little fuel. Make it {pit.add_l}.
+pt    any  Falta combustível. Põe {pit.add_l}.
+es    any  Falta combustible. Pon {pit.add_l}.
+
+[pit.set] 2
+# He has just said yes to it and waits.
+? pit.voice=yes
+en    any  Set.
+en    any  Done, it's in.
+en    any  It's set.
+en    any  All set.
+pt-BR any  Ajustado.
+pt-BR any  Feito.
+pt-BR any  Pronto, tá no jogo.
+pt-BR any  Tudo certo, tá ajustado.
+pt-PT any  Feito.
+pt-PT any  Está feito.
+pt-PT any  Pronto, já está.
+pt-PT any  Já está no jogo.
+es    any  Hecho.
+es    any  Listo.
+es    any  Ya está.
+es    any  Hecho, ya está puesto.
+? pit.add_l
+en    any  Pit stop is set, {pit.add_l}.
+pt-BR any  Parada ajustada, {pit.add_l}.
+pt-PT any  Paragem preparada, {pit.add_l}.
+es    any  Parada preparada, {pit.add_l}.
+?
+en    any  Pit stop is set.
+pt-BR any  Parada ajustada.
+pt-PT any  Paragem preparada.
+es    any  Parada preparada.
+
+[pit.failed] 2
+? pit.auto=on
+en    any  Auto fuel keeps its own amount. Switch it off. | Auto fuel keeps its own amount. Raise its margin, or switch it off.
+pt-BR any  O auto fuel mantém o valor dele. Desliga. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga.
+pt-PT any  O auto fuel mantém o valor dele. Desliga-o. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga-o.
+es    any  El combustible automático mantiene su cantidad. Apágalo. | El combustible automático mantiene su cantidad. Sube el margen, o apágalo.
+?
+en    any  The game didn't take it. Set it yourself, please.
+pt-BR any  O jogo não aceitou. Ajusta você, por favor.
+pt-PT any  O jogo não aceitou. Ajusta tu, por favor.
+es-ES any  El juego no lo ha aceptado. Ajústalo tú, por favor.
+es-419 any  El juego no lo aceptó. Ajústalo tú, por favor.
+
+[plan.letter] 1
+? plan.letter=a
+en    any  Plan A.
+pt    any  Plano A.
+es    any  Plan A.
+? plan.letter=b
+en    any  Plan B.
+pt    any  Plano B.
+es    any  Plan B.
+? plan.letter=c
+en    any  Plan C.
+pt    any  Plano C.
+es    any  Plan C.
+
+# ---- Orders for the stop by voice (StopWords, StopOrder, Director.Stop)
+
+# He reads back what he has understood, and asks. A yes to this sends it. {pit.row} is made of the parts below, "twenty litres, no tyres".
+# Who is asked "sim?" says "sim", and that is so short that the free ears seldom hear it. "Confirma?", "pode ser?" and "¿está bien?" bring answers that they hear.
+[pit.order] 1
+? pit.limit=tank pit.tank_l pit.row
+en     any {pit.tank_l} is all it holds. {pit.row}. Yes?
+pt-BR  any No tanque só cabem {pit.tank_l}. {pit.row}. Confirma?
+pt-PT  any No depósito só cabem {pit.tank_l}. {pit.row}. Confirmas?
+es-ES  any En el depósito solo caben {pit.tank_l}. {pit.row}. ¿Confirmas?
+es-419 any En el tanque solo caben {pit.tank_l}. {pit.row}. ¿Confirmas?
+? pit.limit=enough pit.enough=yes pit.needs_l pit.row
+en     any {pit.needs_l} gets you to the end. Still {pit.row}?
+pt-BR  any Com {pit.needs_l} você chega no fim. Mesmo assim {pit.row}?
+pt-PT  any Com {pit.needs_l} chegas ao fim. Mesmo assim {pit.row}?
+es     any Con {pit.needs_l} llegas al final. ¿Aun así {pit.row}?
+? pit.limit=no_need pit.enough=yes pit.fuel=none pit.row
+en     any You have enough to the end, so {pit.row}. Yes?
+pt-BR  any Você já tem o bastante até o fim, então {pit.row}. Confirma?
+pt-PT  any Já tens o suficiente até ao fim, por isso {pit.row}. Confirmas?
+es     any Ya tienes suficiente hasta el final, así que {pit.row}. ¿Confirmas?
+? pit.limit=no_need pit.enough=yes pit.row
+en     any You have enough to the end. Still {pit.row}?
+pt-BR  any Você já tem o bastante até o fim. Mesmo assim {pit.row}?
+pt-PT  any Já tens o suficiente até ao fim. Mesmo assim {pit.row}?
+es     any Ya tienes suficiente hasta el final. ¿Aun así {pit.row}?
+? pit.limit=short pit.fuel_short_laps pit.row
+en     any {pit.fuel_short_laps} short. Still {pit.row}? | That's {pit.fuel_short_laps} short of the end. Still {pit.row}?
+pt-BR  any Assim [falta/faltam] {pit.fuel_short_laps} de combustível. Mesmo assim {pit.row}?
+pt-PT  any Assim [falta/faltam] {pit.fuel_short_laps} de combustível. Mesmo assim {pit.row}?
+es     any Así [falta/faltan] {pit.fuel_short_laps} de combustible. ¿Aun así {pit.row}?
+? pit.limit=far pit.enough=no pit.row
+en     any A full tank is not enough. {pit.row}. Yes? | Even a full tank won't get you to the end. {pit.row}. Yes?
+pt-BR  any Mesmo com o tanque cheio não dá pra chegar no fim. {pit.row}. Confirma?
+pt-PT  any Mesmo com o depósito cheio não chegas ao fim. {pit.row}. Confirmas?
+es-ES  any Aun con el depósito lleno no llegas al final. {pit.row}. ¿Confirmas?
+es-419 any Aun con el tanque lleno no llegas al final. {pit.row}. ¿Confirmas?
+? pit.row
+en     any {pit.row}. Yes?
+en     any {pit.row}. Shall I do it?
+en     any {pit.row}. Correct?
+en     any {pit.row}. Go ahead?
+pt-BR  any {pit.row}. Confirma?
+pt-BR  any {pit.row}. Pode ser?
+pt-BR  any {pit.row}. É isso?
+pt-BR  any {pit.row}. Tá bom assim?
+pt-PT  any {pit.row}. Confirmas?
+pt-PT  any {pit.row}. Pode ser?
+pt-PT  any {pit.row}. É isso?
+pt-PT  any {pit.row}. Está certo?
+es     any {pit.row}. ¿Confirmas?
+es     any {pit.row}. ¿Está bien?
+es     any {pit.row}. ¿Correcto?
+es     any {pit.row}. ¿De acuerdo?
+
+# He has not understood the answer, or is not sure that it was a yes.
+[pit.again] 1 pit.row
+en     any I didn't get that. {pit.row}: yes or no?
+en     any Say again? {pit.row}: yes or no?
+pt-BR  any Não entendi bem. {pit.row}: confirma ou não?
+pt-BR  any Não ouvi direito. {pit.row}: confirma ou não?
+pt-PT  any Não percebi bem. {pit.row}: confirmas ou não?
+pt-PT  any Não ouvi bem. {pit.row}: confirmas ou não?
+es-ES  any No te he entendido bien. {pit.row}: ¿confirmas o no?
+es-ES  any No te he oído bien. {pit.row}: ¿confirmas o no?
+es-419 any No te entendí bien. {pit.row}: ¿confirmas o no?
+es-419 any No te oí bien. {pit.row}: ¿confirmas o no?
+
+[pit.part-all] 1 pit.all=off
+en    any  everything off
+pt-BR any  tudo desligado
+pt-PT any  tudo desligado
+es    any  todo apagado
+
+[pit.part-fuel] 1
+? pit.fuel=none
+en    any  no fuel
+pt    any  sem combustível
+es    any  sin combustible
+? pit.fuel=full
+en     any a full tank
+pt-BR  any tanque cheio
+pt-PT  any depósito cheio
+es-ES  any depósito lleno
+es-419 any tanque lleno
+? pit.fuel=end pit.enough=yes pit.add_l
+en    any  fuel to the end, {pit.add_l}
+pt-BR any  combustível até o fim, {pit.add_l}
+pt-PT any  combustível até ao fim, {pit.add_l}
+es    any  combustible hasta el final, {pit.add_l}
+? pit.fuel_for_laps pit.add_l
+en    any  {pit.add_l} for {pit.fuel_for_laps}
+pt-BR any  {pit.add_l} pra {pit.fuel_for_laps}
+pt-PT any  {pit.add_l} para {pit.fuel_for_laps}
+es    any  {pit.add_l} para {pit.fuel_for_laps}
+? pit.add_l
+en    any  {pit.add_l}
+pt    any  {pit.add_l}
+es    any  {pit.add_l}
+
+[pit.part-tyres] 1
+? pit.tyres=keep
+en     any no tyres
+pt     any sem trocar pneus
+es-ES  any sin cambiar neumáticos
+es-419 any sin cambiar llantas
+? pit.tyres
+en    any  {pit.tyres}
+pt    any  {pit.tyres}
+es    any  {pit.tyres}
+
+[pit.part-screen] 1
+? pit.screen=yes
+en    any  clean windscreen
+pt-BR any  limpar o para-brisa
+pt-PT any  limpar o para-brisas
+es    any  limpiar el parabrisas
+? pit.screen=no
+en    any  no windscreen
+pt-BR any  sem limpar o para-brisa
+pt-PT any  sem limpar o para-brisas
+es    any  sin limpiar el parabrisas
+
+[pit.part-repair] 1
+? pit.repair=yes
+en    any  fast repair
+pt-BR any  reparo rápido
+pt-PT any  reparação rápida
+es    any  reparación rápida
+? pit.repair=no
+en    any  no fast repair
+pt-BR any  sem reparo rápido
+pt-PT any  sem reparação rápida
+es    any  sin reparación rápida
+
+# "Two tyres."
+[pit.which] 1
+en    any  Left, right, front or rear?
+pt    any  Esquerda, direita, frente ou trás?
+es-ES any  ¿Izquierda, derecha, delante o detrás?
+es-419 any  ¿Izquierda, derecha, adelante o atrás?
+
+# He wants fuel, and nobody can say how much that is.
+[pit.how-much] 1
+en    any  I can't work that out yet. How much do you want?
+pt-BR any  Isso eu ainda não consigo calcular. Quanto você quer?
+pt-PT any  Isso ainda não consigo calcular. Quanto queres?
+es    any  Eso aún no lo puedo calcular. ¿Cuánto quieres?
+
+[pit.no-such-tyre] 1
+en    any  I don't see such a tyre for this car.
+pt-BR any  Não vejo esse pneu pra este carro.
+pt-PT any  Não vejo esse pneu para este carro.
+es-ES any  No veo ese neumático para este coche.
+es-419 any  No veo esa llanta para este auto.
+
+[pit.no-fast-repair] 1
+en    any  There's no fast repair left.
+pt-BR any  Não sobrou nenhum reparo rápido.
+pt-PT any  Já não há nenhuma reparação rápida.
+es    any  Ya no queda ninguna reparación rápida.
+
+# The game has it like that. Nothing has to be sent.
+[pit.already] 1 pit.row
+en    any  It's set like that already: {pit.row}.
+pt-BR any  Já tá assim: {pit.row}.
+pt-PT any  Já está assim: {pit.row}.
+es    any  Ya está así: {pit.row}.
+
+# He has said no.
+[pit.dropped] 1
+en    any  Alright, I leave it as it is.
+en    any  Fine, it stays as it is.
+pt-BR any  Tá, deixo como está.
+pt-BR any  Beleza, não mexo em nada.
+pt-PT any  Está bem, deixo como está.
+pt-PT any  Certo, não mexo em nada.
+es    any  Está bien, lo dejo como está.
+es    any  De acuerdo, no toco nada.
+
+# His ten seconds are over.
+[pit.expired] 1
+en    any  No yes, so nothing is set.
+en    any  I heard no yes, so I leave it as it is.
+pt-BR any  Não ouvi um sim, então não mexi em nada.
+pt-PT any  Não ouvi um sim, por isso não mexi em nada.
+es-ES any  No he oído un sí, así que no he tocado nada.
+es-419 any  No oí un sí, así que no toqué nada.
+
+[pit.no-orders] 1
+en    any  This game takes no orders from me. That one is yours.
+pt-BR any  Este jogo não aceita ordens minhas. Isso é com você.
+pt-PT any  Este jogo não aceita ordens minhas. Isso é contigo.
+es-ES any  Este juego no acepta órdenes mías. Eso te toca a ti.
+es-419 any  Este juego no acepta órdenes mías. Eso te toca a ti.
+
+[pit.not-in-car] 1
+en    any  I can only set that while you're in the car.
+pt-BR any  Só consigo ajustar isso com você no carro.
+pt-PT any  Só consigo ajustar isso contigo no carro.
+es-ES any  Solo puedo ajustarlo contigo en el coche.
+es-419 any  Solo puedo ajustarlo contigo en el auto.
+
+[pit.too-late] 1
+en    any  Too late for this stop.
+pt-BR any  Tarde demais para essa parada.
+pt-PT any  Já é tarde para esta paragem.
+es    any  Ya es tarde para esta parada.
+
+# The car has one switch for all tyres, or one for each side.
+[pit.not-those] 1
+en    any  This car can't change those alone. All four, or none?
+pt-BR any  Este carro não troca só esses. Os quatro ou nenhum?
+pt-PT any  Este carro não troca só esses. Os quatro ou nenhum?
+es-ES any  En este coche no se pueden cambiar solo esos. ¿Los cuatro o ninguno?
+es-419 any  En este auto no se pueden cambiar solo esas. ¿Las cuatro o ninguna?

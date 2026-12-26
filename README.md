@@ -1,48 +1,79 @@
-# Overlay
+# wesimracers
 
-OverlayApp 1.2 portable release in `wesimracers/xoverlay`. See [repository contents and exclusions](REPOSITORY.md) for the source layout, upstream references and publication scope.
+Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**, **Le Mans Ultimate** and **rFactor 2**. One small Windows program. Free, open source, no account, no adverts.
 
-Windows x64 iRacing overlays with Relative, Standings, Sectors, Info, Weather, Fuel, RPM, Input Trace, Tyres, Alerts, Heart Rate, Garage Cover, Wind, RaceChat and Pop-up Protection. The Manager has 15 rows with Config and ON/OFF controls; it adapts to shorter displays without requiring vertical scrolling.
+![The overlays during a race](docs/pictures/race.png)
 
-Weather/Hub displays Rubber in at most seven characters. Wet retains Yes/No; track condition (Dry, Mostly Dry and wet states) appears in its own column with a divider and no quotation marks. Existing layouts split the previous combined column space where possible, preserving custom widths and settings.
+## What it does
 
-Extract the release anywhere and open `OverlayApp.exe` normally. A fresh installation creates its settings under `%LOCALAPPDATA%\OverlayApp\Settings`, using the embedded factory layout. Existing `overlay.json` beside an older executable continues to be used and is preserved by the optional update script. Fresh windows are clamped to the available primary display. There are no packaged personal settings, telemetry captures, OAuth clients or tokens. Python/Qt are bundled; Windows PowerShell and .NET are the existing Windows components, not separate user installation steps.
+**Overlays that stay calm.** Relative, standings, fuel, tyres, sectors, weather, strategy, map and eleven more. Grey is normal, colour means something. Relative counts its seconds the way iRacing's own does, in every game, and when a faster class really reaches you is told apart from that. The lap count says how many laps you will really have done at the finish. Every game keeps its own places on your screen.
 
-In Pop-up Protection Config, choose one of the side-by-side **Allow** or **Block all** modes. **Manage allowed applications** stays available in both modes and manages apps whose windows should stay visible and keep focus in Allow mode. Defaults include Apple Music, Notes, Notepad, Snipping Tool, PowerShell and shared console hosts. **Add executable** grants an exact-path window exception; **Find installed apps** lets you choose a packaged app such as Apple Music. Save the list, then Save Config to persist and apply changes; Cancel Config discards pending mode/list edits. **Open selected** uses ordinary Windows activation and the currently saved protection mode. It never autoapproves elevation or commits pending Config edits. Applying a changed exception list restores previous window placements before reloading the guard. Shared console-host exceptions cover every console hosted by that process; remove those entries if that scope is unwanted.
+**One panel for right now.** It shows the single thing that matters in this minute: a faster class coming, your box, a slippery corner, a duel, the stop window.
 
-Ordinary protection can remain ON while allowed apps open. Both modes remain selectable with any saved list. **Block all** requests experimental blocking of new interactive elevations globally; it does not stop every application, existing elevated process, service or scheduled task. It suspends every saved per-app window exception at runtime and requests the elevation helper regardless of list contents. The saved `allowed_apps` list is preserved across mode changes, reopenings and restarts; `block_elevation` remains the persisted mode key. **Allow** releases this Manager's global blocking request and restores the saved exceptions. Actual UAC status is reported separately from the selected mode; setup readiness alone does not confirm blocking, and another Manager can retain an active global lease. Ordinary Windows consent/security surfaces remain excluded from window manipulation. Administrative setup uses normal shutdown when retiring an existing global broker service for firewall/toast-only setup and refuses removal while restoration or another Manager's active lease remains pending. This does not repair an already unresponsive Windows broker.
+**A race engineer.** After every lap in practice he tells you which corner cost you most, reminds you right before it, and says whether it worked; in a race he tells you the gaps and how they move. He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything: he has a handbook about setups and driving and a sheet of the car you are in, and he remembers what you tell him to. What the data prove wrong he does not say. English, Portuguese and Spanish.
 
-Pop-up Protection checks whether its requested administrative helpers match this release, include the actual account SID, and have the expected service identity. Missing/outdated helpers are provisioned through the embedded `OverlayProtectionSetup.exe`, after one personal Windows administrative approval. Automatic setup waits until supported games close. Explicit **Retry administrative setup** can request approval while a game is open; use it at a convenient pause. Cancelling does not cause repeated prompts. Protection Config also provides **Remove administrative helpers**. Ordinary protection continues with explicit degraded component status until prerequisites are confirmed. Installation is part of the app workflow; standalone scripts are optional recovery/update conveniences.
+**Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
 
-Saving **Block all** while protection is enabled explicitly requests any missing/outdated/retired elevation helper through that in-app Windows approval workflow, including during a game. No external command or list removal is needed. Cancelling or failing setup keeps the requested mode/list saved and leaves actual global blocking unconfirmed. Save Config again to retry missing setup, or use Retry administrative setup for a durable recovery latch. An already pending setup completes before a newly requested component is provisioned; repeated status polling sends no duplicate requests. Provisioning preserves previously authorized account SIDs and profiles. Successful installation only permits the guard's global request; the UAC runtime status still has to confirm the broker's actual result.
+**A setup engineer.** Say what bothers you and how much time you have. You get a plan of test runs, the feeling counts first and then the times, and nothing is called better that is not proven. Setups that you download from a shop find their folder by themselves, for the right car and track.
 
-The experimental global elevation option is **OFF by default and has not passed live acceptance**. Windows rejected earlier activation with error 1061, and users subsequently reported application-launch failures. Restoring the start type and observing Running did not prove recovery of the broker. Do not enable this option until Windows functionality and controlled gate recovery are validated. See [protection details](main/protection/README.md) and [actual acceptance limits](main/protection/UAC-FEASIBILITY.md).
+**Buttons.** Every button of a wheel, a button box, the keyboard or the mouse can press keys, start programs or control the app. Profiles switch by game and car.
 
-RaceChat, heart-rate integrations and external providers require the user's own credentials/URLs and network access. Credentials remain in each user's DPAPI-protected local store. Existing opt-in synchronization between two Windows accounts is supported using their actual registered profiles; its startup hook uses this same executable. A fresh package creates no synchronization task or account pairing. Game/OBS/NoPing settings are not installed or modified.
+**Nothing interrupts you.** Windows of other programs go away while you race and come back afterwards.
 
-## Windows executable
+**It changes itself.** Say what is wrong or what you would like. A setting changes at once; for anything else an AI, with your key, changes the program on your PC, builds it and starts it again. One click takes it back.
 
-Download [OverlayApp.exe](https://github.com/wesimracers/xoverlay/raw/refs/heads/main/releases/windows-x64/OverlayApp.exe). The 48 MB file includes Python 3.12, Qt and the required helper resources. [Checksums and static verification](releases/windows-x64/) accompany it. See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
+**Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
-## Build from source
+**The last 30 seconds.** Something happens, you press a button or say "save the clip", and the film is on your disk. The graphics card makes it, and no other program is needed.
 
-Use Windows x64 with Python 3.12, .NET Framework 4.8's x64 C# compiler, and Windows PowerShell 5.1. Windows 10/11 provide the service/ACL APIs; the toast and firewall helpers require the Windows firewall/registry components and permissions. Managed enterprise policy may reject changes. The release bundles Python, Qt and Python dependencies; end users do not need Python or a compiler.
+**A new PC in one evening.** Once a day, when the PC shuts down, the settings of your games, your wheel, your tools and this app go into a backup: a folder, or your own Google Drive. On a new PC it brings them back. Your own scripts have their place too, on a button or when a game starts.
 
-```powershell
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r main\requirements.txt
-.venv\Scripts\python.exe tools\build_protection_release.py --stage build-staging-portable
-```
+**For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.
 
-The build compiles helpers, embeds their exact bytes in the administrative installer, runs isolated helper tests, builds the full one-file GUI, and compares frozen Python bytecode/resources with source. Output is `build-staging-portable\release`. It never stops or replaces an installed app. `main\build.py` calls the same isolated builder. `--include-user-settings` is an explicit private-copy option; omit it for distribution.
+## What it costs your PC
 
-```powershell
-$env:QT_QPA_PLATFORM='offscreen'
-.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
-Invoke-Expression ([IO.File]::ReadAllText('tests\test_portable_setup.ps1'))
-Invoke-Expression ([IO.File]::ReadAllText('tests\test_firewall_profiles.ps1'))
-.venv\Scripts\python.exe tools\verify_elevation_gate_ui.py --stage build-staging-portable
-.venv\Scripts\python.exe tools\verify_portable_release.py --stage build-staging-portable
-```
+| With all overlays on | |
+|---|---|
+| Processor | about 0.6 % of the whole PC |
+| Memory | 30 to 40 MB, about 50 while its own window is open |
+| Graphics card | nothing: everything is drawn by the processor, and only what has changed |
+| Program | one file, 35 MB |
+| Clip of the last 30 seconds, only if you switch it on | about 200 MB more on a screen of 3440 x 1440, 0.1 % of the processor, and the part of the graphics card that makes films |
+| Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
-These suites use temporary data, mocked services/policies and offscreen Qt. They do not approve UAC, manipulate the desktop or prove live elevation blocking. Source and release hashes are supplied for review; timestamps/compiler environments may affect binary hashes. Review licensing of existing code and bundled dependencies before public release; no new license is implied by this package.
+Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
+
+## Start
+
+1. Download [wesimracers.exe](https://github.com/wesimracers/xoverlay/raw/main/dist/wesimracers.exe) and open it. Older versions are in [versions](versions).
+2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
+3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
+4. No race at hand? Open a saved replay in iRacing: the overlays with *Show in the garage* follow it.
+
+iRacing needs nothing. In Le Mans Ultimate switch on *Settings, Gameplay, Enable Plugins*. rFactor 2 needs its well-known shared memory plugin. Drive in a window without a border.
+
+Everything else is in the [guide](docs/GUIDE.md).
+
+## What it never does
+
+It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you have said yes to it or pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
+
+**iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. Nobody has an official answer, so the choice is yours. Everything else in the app works without him.
+
+## Your data
+
+Everything stays on your PC, unless you set up a backup in a cloud of yours. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+
+## Build it yourself
+
+With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotnet test tests/Wsr.Core.Tests` anywhere. [How it is built](docs/ARCHITECTURE.md)
+
+## The old app
+
+Overlay Manager 1.2 is still there, with its source: [versions/overlay-manager-1.2](versions/overlay-manager-1.2).
+
+## Licence
+
+MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Cohere Transcribe (Apache 2.0) and ONNX Runtime (MIT), and with those of an earlier version Parakeet by NVIDIA (CC BY 4.0) and sherpa-onnx (Apache 2.0).
+
+Not connected with iRacing, Studio 397, Motorsport Games, Image Space or any AI company.
