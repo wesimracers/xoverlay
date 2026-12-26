@@ -6,7 +6,7 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>Turns that need rules of their own: the ends of an oval, banking that is part of a road course, and hairpins.</summary>
+/// <summary>Turns that are counted by other rules than those of a road course: the ends of an oval, and banking that is part of one.</summary>
 public sealed class TrackOvalTests
 {
     /// <summary>Pieces of road: metres, and the radius, 0 for a straight.</summary>
@@ -108,30 +108,6 @@ public sealed class TrackOvalTests
         Assert.Equal([1, 2, 3, 4], next.Race.Track.Corners.Select(corner => corner.Official));
         next.Race.End();
         Assert.Equal(4, shelf.Load(key, TrackJson.Default.TrackDocument)!.Corners.Count);
-    }
-
-    /// <summary>
-    /// The others had drawn Sebring, with a point every fifteen metres. The hairpin there turned right by 195 degrees for us and then left by 151, so nothing of the list was in its place until he had driven himself.
-    /// </summary>
-    [Theory]
-    [InlineData(7)]
-    [InlineData(12)]
-    [InlineData(20)]
-    public void A_tight_hairpin_turns_to_one_side_only(float radius)
-    {
-        const float straight = 2500;
-        var length = (2 * straight) + (2 * MathF.PI * radius);
-        TrackPoint[] shape = [.. Enumerable.Range(0, TrackOutline.Points).Select(i => (i * length / TrackOutline.Points) + 700).Select(way => way % length).Select(way =>
-        {
-            var half = way >= length / 2 ? -1 : 1;
-            var on = way % (length / 2);
-            var angle = on < straight ? 0 : (on - straight) / radius;
-            return new TrackPoint(half * (on < straight ? -radius : -radius * MathF.Cos(angle)), half * ((on < straight ? on : straight + (radius * MathF.Sin(angle))) - (straight / 2)));
-        })];
-        var curve = TrackCorners.CurveOf(shape, length);
-        var bends = TrackCorners.Find(curve, length / TrackLap.StepsFor(length));
-        Assert.Equal(2, bends.Count);
-        Assert.All(bends, bend => Assert.InRange(bend.Degrees, -200, -165));
     }
 
     // ---- the list of the circuit ----

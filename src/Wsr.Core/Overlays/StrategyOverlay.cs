@@ -106,7 +106,8 @@ public sealed class StrategyOverlay : Overlay
     public override bool HasData(OverlayContext context) => context.Race is { Session.IsRace: true, Finish.Finished: false, IsFilm: false };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened((Laps * style.DigitsToPixels(2.7f)) + (4 * style.Unit)), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
+        (style.Widened((Laps * style.DigitsToPixels(2.7f)) + (4 * style.Unit)),
+            style.Switch("strip") ? style.HeightOf(3 + (int)style.Number("choices"), Lanes + 1) + ((Lanes + 1) * (style.Unit / 2)) + (6 * style.Unit) : style.HeightOf(3 + (int)style.Number("choices"), 0) + (3 * style.Unit));
 
     private static int HeadHeight(OverlayStyle style) => (3 * style.RowHeight) + (2 * style.Unit);
 
@@ -159,7 +160,7 @@ public sealed class StrategyOverlay : Overlay
         var font = style.Key.Measure(text) <= place.Width ? style.Key : style.ValueBold;
         // The same words on the same colour as on the Now panel.
         var call = isCalled && !now.PitsClosed;
-        if (call) list.Fill((place with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
+        if (call) list.Fill((OverlayStyle.Middle(place, style.ValueHeight + unit) with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
         list.Text(place, text, font, call ? theme.Panel : now.Plan is null || old ? theme.Off : theme.Key);
 
         if (now.Plan is null) list.Text(second, "It needs a few clean laps", style.Value, theme.Label);

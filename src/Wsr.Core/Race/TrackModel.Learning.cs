@@ -41,8 +41,8 @@ public sealed partial class TrackModel
     /// <summary>The kinks of <see cref="Turns"/>, all of these, and the shape and the bends for which they were looked for.</summary>
     private Corner[] _kinks = [], _withKinks = [];
     private (IReadOnlyList<TrackPoint> Shape, IReadOnlyList<RoadBend> Bends) _kinksOf;
-    /// <summary>The numbers that were given by counting, and to which stretch of road.</summary>
-    private readonly List<(float Place, float From, float Long, bool Left, int Number)> _counted = [];
+    /// <summary>The numbers that were given by counting, and where.</summary>
+    private readonly List<(float Place, bool Left, int Number)> _counted = [];
 
     private Road RoadNow => _wet ? _wetRoad : _dryRoad;
 
@@ -149,7 +149,7 @@ public sealed partial class TrackModel
             _outline.Take(lesson.Lap);
             if (!corners || lesson.Bends.Count == 0) return;
             RoadNow.Add(lesson.Lap, lesson.Normal);
-            Use(Better(lesson.Bends));
+            Use(lesson.Bends);
             RoadNow.Laps.Clear();
         }, () => _drafting = false);
     }
@@ -191,7 +191,7 @@ public sealed partial class TrackModel
         if (_laps.Count < EnoughLaps)
         {
             _laps.Add(lesson.Lap);
-            _found = Better(lesson.Bends);
+            _found = lesson.Bends;
             if (_laps.Count > _restsOn) _outline.Take(lesson.Whole);
         }
         var known = _laps.Count >= FirstLaps;
@@ -203,16 +203,6 @@ public sealed partial class TrackModel
         }
         else NameAndTime();
         if (known) _recalled = false;
-    }
-
-    /// <summary>
-    /// These, or those in use when the list of the circuit fits only to them. On a single lap of his that can be so, and then all numbers would change, and change back with the next lap.
-    /// </summary>
-    private IReadOnlyList<RoadBend> Better(IReadOnlyList<RoadBend> bends)
-    {
-        return IsListed(bends) || !IsListed(_bends) ? bends : _bends;
-
-        bool IsListed(IReadOnlyList<RoadBend> some) => TrackTurns.Fit(_turns, some, Length / TrackLap.StepsFor(Length)).Length > 0;
     }
 
     /// <summary>From now on these are the corners.</summary>
@@ -319,23 +309,19 @@ public sealed partial class TrackModel
         const float near = 0.01f;
         // Of an oval the game sometimes says two where everybody counts four.
         var (numbers, steps, most) = (new int[_bends.Count], (float)TrackLap.StepsFor(Length), _bends.All(bend => bend.Left == _bends[0].Left) ? 0 : Info.Track.TurnCount);
-        foreach (var (place, _, _, left, number) in _counted)
+        foreach (var (place, left, number) in _counted)
         {
             var here = Enumerable.Range(0, numbers.Length).Where(i => numbers[i] == 0 && _bends[i].Left == left && LapPlace.Ahead((_bends[i].Start / steps) - near, place) < ((_bends[i].End - _bends[i].Start) / steps) + (2 * near))
                 .OrderBy(i => LapPlace.Apart(_bends[i].Tightest / steps, place)).FirstOrDefault(-1);
             if (here >= 0) numbers[here] = number;
         }
-        // One bend has become two: both are the turn that it was.
-        foreach (var (_, from, length, left, number) in _counted)
-            for (var i = 0; i < numbers.Length; i++)
-                if (numbers[i] == 0 && _bends[i].Left == left && LapPlace.Ahead(from, _bends[i].Tightest / steps) < length) numbers[i] = number;
-        if (_counted.Count > 0 && numbers.Where(number => number > 0).Distinct().Count() == _counted.Count && !_bends.Where((bend, i) => numbers[i] == 0 && MathF.Abs(bend.Degrees) >= TrackCorners.RealCorner).Any()) return numbers;
+        if (_counted.Count > 0 && numbers.Count(number => number > 0) == _counted.Count && !_bends.Where((bend, i) => numbers[i] == 0 && MathF.Abs(bend.Degrees) >= TrackCorners.RealCorner).Any()) return numbers;
         _counted.Clear();
         var meant = Enumerable.Range(0, numbers.Length).OrderByDescending(i => MathF.Abs(_bends[i].Degrees)).Take(most > 0 ? most : numbers.Length).ToHashSet();
         for (var i = 0; i < numbers.Length; i++)
         {
             numbers[i] = meant.Contains(i) ? _counted.Count + 1 : 0;
-            if (numbers[i] > 0) _counted.Add((_bends[i].Tightest / steps, _bends[i].Start / steps, (_bends[i].End - _bends[i].Start) / steps, _bends[i].Left, numbers[i]));
+            if (numbers[i] > 0) _counted.Add((_bends[i].Tightest / steps, _bends[i].Left, numbers[i]));
         }
         return numbers;
     }

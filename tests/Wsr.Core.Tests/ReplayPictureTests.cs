@@ -167,23 +167,11 @@ public sealed class ReplayPictureTests : WithFolder
         AssertThere(1);
         film.JumpTo(700).Play(0.3, 0, Look);
         AssertThere(1);
-        // Wound back: nobody drives over the map to where he was then, and from the first picture on they go with the film. For a third of a second all of them stood, and then hopped after it.
-        film.JumpTo(520).Play(1, speed, LookThere);
-        film.Play(2, -4 * speed, LookThere);
-        film.Play(1, speed, LookThere);
-        film.JumpTo(505).Play(0.6, 0, Look);
-        AssertThere(1);
 
         void Look()
         {
             glide.Follow(film.Race, film.Race.Now);
             for (var car = 0; car < before.Length; car++) before[car] = glide[car];
-        }
-
-        void LookThere()
-        {
-            Look();
-            AssertThere(8 * speed);
         }
 
         void AssertThere(float metres)

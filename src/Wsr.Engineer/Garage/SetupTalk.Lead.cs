@@ -110,6 +110,8 @@ internal sealed partial class SetupTalk
         var minutes = _plan.Minutes * 60;
         Close();
         ForgetPlan();
+        // Only the time was spoken about, not the car.
+        _hasSpoken = false;
         _until = race.Now + minutes;
         Say(("lead.time", Sheet("lead").Add("have", minutes, FactKind.Minutes).Add("run", LapsToKnow, FactKind.Laps)));
     }

@@ -11,6 +11,7 @@ public sealed unsafe class Surface : IDisposable
 {
     private readonly Rasterizer _rasterizer = new();
     private byte[] _mask = new byte[1024];
+    private float[] _heights = [];
     /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers. What glides has one for every part of a pixel by which it is moved.</summary>
     private readonly Dictionary<(Shape Shape, int Width, int Height, float ShiftX, float ShiftY), byte[]> _shapes = [];
     private void* _owned;
@@ -217,41 +218,103 @@ public sealed unsafe class Surface : IDisposable
     }
 
     /// <summary>
-    /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right.
-    /// Drawing column by column keeps the line equally thick and never blends a pixel twice.
+    /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
+    /// With a thickness of 0 everything below it is filled. No pixel is blended twice.
     /// </summary>
     public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
     {
-        var source = Premultiply(color);
-        thickness = Math.Min(thickness, box.Height);
+        var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);
+        var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));
+        if (from >= until) return;
+        thickness = isArea ? 0 : Math.Clamp(thickness, 1, box.Height);
         var half = thickness * 0.5f;
-        var usable = box.Height - thickness;
-        for (var i = 0; i < values.Length && i < box.Width; i++)
+        // How far the pen reaches up and down while its middle is half a pixel away, one and a half, and so on.
+        Span<float> reach = stackalloc float[Math.Min(32, (int)(half + 0.5f))];
+        for (var i = 0; i < reach.Length; i++) reach[i] = MathF.Sqrt(Math.Max(0, (half * half) - ((i + 0.5f) * (i + 0.5f))));
+        var beside = reach.Length + 1;
+        var needed = until - from + (2 * beside);
+        if (_heights.Length < needed) _heights = new float[needed];
+        var heights = _heights.AsSpan(0, needed);
+        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);
+
+        // Between two columns the pen reaches from here to there, and within one both edges are straight lines.
+        var (top, bottom) = Between(heights, beside, half, reach);
+        for (var i = 0; i < until - from; i++)
         {
-            var x = box.X + i;
-            if (x < _clip.X || x >= _clip.Right) continue;
-            var here = Level(values[i]);
-            var next = i + 1 < values.Length ? Level(values[i + 1]) : here;
-            var top = Math.Min(here, next) - half;
-            var bottom = Math.Max(here, next) + half;
-            // Only the two ends are smooth. What lies between them is much in a filled area, and whole pixels are quick.
-            var (solid, until, end) = ((int)MathF.Ceiling(top), (int)MathF.Floor(bottom), (int)MathF.Ceiling(bottom));
-            if (until > solid) Column(x, solid, until, source);
-            else solid = until = end;
-            Smooth((int)MathF.Floor(top), solid);
-            Smooth(until, end);
+            var x = box.X + from + i;
+            // A foot on the ground does not move for seconds. Whole rows are many times quicker than one column after the other.
+            var same = i + 1;
+            while (same < needed && heights[same] == heights[i]) same++;
+            if (same - i - (2 * beside) is > 0 and var level)
+            {
+                Level(x, level, heights[i] - half, isArea ? box.Bottom : heights[i] + half, source);
+                i += level - 1;
+                (top, bottom) = Between(heights, beside + i + 1, half, reach);
+                continue;
+            }
+            var (nextTop, nextBottom) = Between(heights, beside + i + 1, half, reach);
+            if (isArea) nextBottom = bottom = box.Bottom;
+            var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));
+            // Only the edges are smooth. What lies between them is much in a filled area, and whole pixels are quick.
+            var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));
+            if (end > solid) Column(x, solid, end, source);
+            else solid = end = last;
+            Smooth(first, solid);
+            Smooth(end, last);
+            (top, bottom) = (nextTop, nextBottom);
 
             void Smooth(int from, int to)
             {
-                for (var y = from; y < to; y++)
+                to = Math.Min(to, _clip.Bottom);
+                for (var y = Math.Max(from, _clip.Y); y < to; y++)
                 {
-                    var coverage = Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y));
+                    var coverage = Coverage(Below(top, nextTop, y) - Below(bottom, nextBottom, y));
                     if (coverage != 0) Plot(x, y, source, coverage);
                 }
             }
         }
+    }
 
-        float Level(byte value) => box.Bottom - half - (value / 255f * usable);
+    /// <summary>A box whose upper and lower edge may lie within a pixel. The caller has looked whether its columns are visible.</summary>
+    private void Level(int x, int width, float top, float bottom, uint premultiplied)
+    {
+        var until = Math.Min((int)MathF.Ceiling(bottom), _clip.Bottom);
+        for (var y = Math.Max((int)MathF.Floor(top), _clip.Y); y < until; y++)
+        {
+            var source = Scale(premultiplied, Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y)));
+            var row = new Span<uint>(Pixels + ((long)y * Stride) + x, width);
+            var keep = 255 - (source >> 24);
+            if (keep == 0) row.Fill(source);
+            else
+                foreach (ref var pixel in row) pixel = source + Scale(pixel, keep);
+        }
+    }
+
+    /// <summary>The highest and the lowest point that a round pen reaches between this column and the one before it.</summary>
+    private static (float Top, float Bottom) Between(ReadOnlySpan<float> heights, int column, float half, ReadOnlySpan<float> reach)
+    {
+        float left = heights[column - 1], right = heights[column], middle = (left + right) / 2;
+        var (top, bottom) = (middle - half, middle + half);
+        if (half == 0) return (top, bottom);
+        for (var i = 0; i < reach.Length; i++)
+        {
+            (left, right) = (heights[column - 1 - i], heights[column + i]);
+            (top, bottom) = (Math.Min(top, Math.Min(left, right) - reach[i]), Math.Max(bottom, Math.Max(left, right) + reach[i]));
+        }
+        // Its two ends lie between the last one of these columns and the next.
+        var rest = Math.Min(1, half + 0.5f - reach.Length);
+        left += (heights[column - 1 - reach.Length] - left) * rest;
+        right += (heights[column + reach.Length] - right) * rest;
+        return (Math.Min(top, Math.Min(left, right)), Math.Max(bottom, Math.Max(left, right)));
+    }
+
+    /// <summary>How much of a pixel lies below an edge that comes in at this height at its left side and goes out at that one at its right side.</summary>
+    private static float Below(float left, float right, int y)
+    {
+        var (high, low) = (Math.Min(left, right), Math.Max(left, right));
+        return Above(y + 1) - Above(y);
+
+        float Above(float line) => line <= high ? 0 : line >= low ? line - ((high + low) / 2) : (line - high) * (line - high) / (2 * (low - high));
     }
 
     /// <param name="shiftX">Moves it by a part of a pixel to the right, and below.</param>

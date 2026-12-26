@@ -408,7 +408,7 @@ internal static class PageSheet
         {
             Overlays = [.. AllOverlays.Create(), .. PretendOverlays.Missing()],
             Screens = [at.Scale > 1.2f ? new(1, "main", new Box(0, 0, 3840, 2160), new Box(0, 0, 3840, 2100), true, at.Scale, 0.182f) : new(1, "main", new Box(0, 0, 2560, 1440), new Box(0, 0, 2560, 1400), true, 1, 0.233f)],
-            Status = Racing, Spent = (0.12m, 1.4m), Crew = new("Windows voice", "ChatGPT", "ChatGPT", "Claude", ""),
+            Status = Racing, Spent = (0.12m, 1.4m), Crew = new("Windows voice", "ChatGPT", "", "Claude", "") { Brain = new("anthropic", "Sonnet 5.6", 2.1f, 0.8f) },
             Microphones = [("m1", "Headset microphone (USB Audio)")], Speakers = [("s1", "Headphones (USB Audio)"), ("s2", "Monitor speakers")],
             Secrets = { ["openai"] = "x", ["anthropic"] = "x" },
         };

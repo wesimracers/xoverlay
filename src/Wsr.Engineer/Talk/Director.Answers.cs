@@ -458,6 +458,12 @@ public sealed partial class Director
         }
         // An answer that he has silenced.
         if (cut.Remark is null && _last is { Whole: false } && _now - _silentSince < JustCut) return true;
+        // A press that has slipped off was to become a "no" as well as a yes. What he orders by voice is set by a word or by Confirm: he hears the question once more.
+        if (HasMyOrder)
+        {
+            ReadBack(race, isAgain: true);
+            return true;
+        }
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
@@ -493,7 +499,8 @@ public sealed partial class Director
     {
         if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
         if (race.Track.Busy && !_moment.Free) return;
-        var meaning = _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
+        var meaning = HasMyOrder ? TapMeaning.SayAgain
+            : _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss

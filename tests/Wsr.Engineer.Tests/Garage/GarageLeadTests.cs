@@ -272,8 +272,8 @@ public sealed class GarageLeadTests
         var stage = AtFirstRun(language);
         var at = stage.Now;
         Say(stage, said, answer);
-        // He has just spoken: an answer does not wait for the next straight.
-        Assert.InRange(stage.Line.Heard.Last(heard => heard.Call.Name == answer).From - at, 0, 6);
+        // He has just spoken: an answer does not wait for the next straight. The longest of these sentences takes him three seconds.
+        Assert.InRange(stage.Line.Heard.Last(heard => heard.Call.Name == answer).From - at, 0, 6.5);
         var isDecided = answer is "lead.off" or "lead.copy" or "lead.come-in";
         Assert.Equal(!isDecided, stage.Lab.ForAi().Test?.Phase is TestPhase.Ask or TestPhase.Choose);
     }

@@ -90,6 +90,15 @@ public sealed class SizedFont
         return ends.Length;
     }
 
+    /// <summary>In how many rows the whole text stands. 0 = it needs more than <paramref name="most"/>.</summary>
+    /// <param name="less">So much narrower is the last row.</param>
+    public int RowsFor(ReadOnlySpan<char> text, int width, int most, int less = 0)
+    {
+        Span<int> ends = stackalloc int[most];
+        var rows = Rows(text, width, ends);
+        return Measure(text[(rows < 2 ? 0 : ends[rows - 2])..]) <= width - less ? rows : 0;
+    }
+
     /// <summary>How many characters fit into one row, up to a space or a line end when there is one.</summary>
     public int Row(ReadOnlySpan<char> text, int width)
     {

@@ -58,8 +58,6 @@ public sealed class MapOverlay : Overlay
     /// <summary>The colours of everybody, and for whom they were looked up.</summary>
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
-    /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
-    private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -77,12 +75,19 @@ public sealed class MapOverlay : Overlay
     };
 
     /// <summary>
-    /// How large things are in a window of this size. They grow with it, but less than it does: a large map does not need giant cars, and on a small one they must still be seen.
+    /// How large things are in a window of this size. On a map they grow with it, but less than it does: a large map does not need giant cars, and on a small one they must still be seen. A strip is nothing but
+    /// them, so there they grow as it does, or half of it would be empty.
     /// </summary>
-    private readonly struct Sizes(OverlayStyle style, DisplayList list, (int Width, int Height) usual)
+    private readonly struct Sizes(OverlayStyle style, DisplayList list, bool isStrip = false)
     {
         /// <summary>1 on an ordinary monitor at the start size.</summary>
-        public readonly float Unit = style.Density * Math.Clamp(MathF.Pow(Math.Min(list.Width / (usual.Width * style.Density), list.Height / (usual.Height * style.Density)), 0.55f), 0.6f, 2.5f);
+        public readonly float Unit = style.Density * TimesOf(list.Width / style.Density, list.Height / style.Density, isStrip);
+
+        private static float TimesOf(float width, float height, bool isStrip)
+        {
+            var times = isStrip ? Math.Min(1.5f * width / UsualStrip.Width, height / UsualStrip.Height) : Math.Min(width / Usual.Width, height / Usual.Height);
+            return isStrip && times > 1 ? Math.Min(times, 4) : Math.Clamp(MathF.Pow(times, 0.55f), 0.6f, 2.5f);
+        }
 
         public float Bed => 7.5f * Unit;
         public float Road => 2.8f * Unit;
@@ -101,13 +106,7 @@ public sealed class MapOverlay : Overlay
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
 
-    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
-    {
-        var track = TrackView.Of(context.Race);
-        var name = context.Race.Info.Track.Key;
-        if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);
-        Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
-    }
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Draw(TrackView.Of(context.Race), context, style, list);
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
     {
@@ -118,7 +117,7 @@ public sealed class MapOverlay : Overlay
             Strip(track, context, style, list);
             return;
         }
-        var sizes = new Sizes(style, list, Usual);
+        var sizes = new Sizes(style, list);
         Road(track, style, list, sizes);
         list.StandStill();
         Span<(float X, float Y)> places = stackalloc (float, float)[race.Frame.CarCount];
@@ -143,7 +142,7 @@ public sealed class MapOverlay : Overlay
         list.Line(x - (dx * half), y - (dy * half), x + (dx * half), y + (dy * half), 2 * sizes.Unit, theme.Key);
 
         // Beside the road: there no car drives over them.
-        _road.PlaceNumbers(hasNumbers ? track.Corners : [], font, gap, (sizes.Mine / 2f) + (1.5f * sizes.Unit));
+        _road.PlaceNumbers(hasNumbers ? track.Corners : [], font, gap);
         Span<char> buffer = stackalloc char[8];
         foreach (ref readonly var number in _road.Numbers)
         {
@@ -373,7 +372,7 @@ public sealed class MapOverlay : Overlay
         var (race, theme, whole) = (context.Race, style.Theme, new Box(0, 0, list.Width, list.Height));
         // Where it only waits for the map it has the size of that.
         var isMap = style.Choice("shape") == "map";
-        var sizes = new Sizes(style, list, isMap ? Usual : UsualStrip);
+        var sizes = new Sizes(style, list, isStrip: !isMap);
         var (font, unit) = (sizes.Number, Math.Max(2, (int)MathF.Round(3 * sizes.Unit)));
         if (style.SeeThrough) list.Fill(whole, theme.Glass);
         // Of more classes than that the slowest share the last lane.
@@ -385,6 +384,12 @@ public sealed class MapOverlay : Overlay
         if (Height() > whole.Height) numbers = 0;
         while (Height() > whole.Height && low > 2) low--;
         while (Height() > whole.Height && tall > low) tall--;
+        // A window that he has pulled high gives its room to the lanes.
+        if (!isMap && whole.Height - Height() - (int)(21 * sizes.Unit) is > 0 and var more)
+        {
+            var times = 1 + (more / (float)(Height() - numbers - signs));
+            (tall, low) = ((int)(tall * times), (int)(low * times));
+        }
         var y = Math.Max(0, (whole.Height - Height()) / 2);
         if (isMap && whole.Height > Height() + (5 * font.LineHeight))
             list.Text(new Box(0, y + Height() + unit, whole.Width, 2 * font.LineHeight), "The map comes after one lap", font, theme.Label, TextAlign.Center);
@@ -439,10 +444,10 @@ public sealed class MapOverlay : Overlay
     private static void Turns(IReadOnlyList<Corner> corners, SizedFont font, Theme theme, DisplayList list, Box line, Box row)
     {
         Span<char> buffer = stackalloc char[8];
-        var (free, every) = (0f, MapRoad.Every(corners));
+        var free = 0f;
         for (var i = 0; i < corners.Count; i++)
         {
-            if (!MapRoad.HasNumber(corners, i, every)) continue;
+            if (!MapRoad.IsMain(corners, i)) continue;
             var text = Format.Whole(buffer, corners[i].Official);
             var width = font.Measure(text) + 3;
             var x = X(line, corners[i].Apex) - (width / 2);

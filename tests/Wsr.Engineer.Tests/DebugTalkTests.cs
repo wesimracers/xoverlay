@@ -94,6 +94,28 @@ public sealed class DebugTalkTests : WithFolder
         Assert.EndsWith("s]", his[1], StringComparison.Ordinal);
     }
 
+    /// <summary>When an answer sounded wrong it must be possible to tell whether the AI wrote it or the check made it.</summary>
+    [Fact]
+    public void What_the_check_has_changed_or_stopped_is_there_with_the_reason()
+    {
+        var stage = Stage();
+        stage.Brain.Answers = _ => ["Keep going. We have fuel for 25 laps in the tank. Car 999 is right behind you."];
+        stage.Ask(Hard).UntilSilent();
+        Assert.Matches("^PUT RIGHT  We have fuel for 25 laps in the tank\\.  \\[answer of the AI, spoken as \"We have fuel for eleven and a half laps in the tank\\.\": .*fuel.left_laps is 11.5.*\\]$", Talk[1]);
+        Assert.Matches("^HELD BACK  Car 999 is right behind you\\.  \\[answer of the AI, not let through: .*There is no such car in this session.*\\]$", Talk[2]);
+        Assert.StartsWith("HE         Keep going. We have fuel for eleven and a half laps in the tank.  [answer of the AI", Talk[3], StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever speaks as soon as he presses loses his first word when the microphone needs a moment, and then he looks for the fault in the ears.</summary>
+    [Fact]
+    public void How_much_was_lost_while_the_microphone_woke_up_is_there()
+    {
+        var stage = Stage();
+        stage.Microphone.WakesUpAfter = 0.4;
+        stage.Ask(Hard, held: 1.2).UntilSilent();
+        Assert.EndsWith(", 0.7 s, without the first 0.40 s, because the microphone had to wake up]", Talk[0], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void What_nobody_understood_is_there_too_with_the_reason()
     {

@@ -83,7 +83,7 @@ public sealed partial class Director
     public Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings, GarageDesk? desk = null)
     {
         (_line, _pits, _settings, _desk) = (line, pits, settings, desk);
-        _card = new PitCardNotice(pits, (call, race) => _card!.WithHisWords(Facts(call, race, Rules(_settings()), new CallSubject(-1)), race, isShort: false));
+        _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)), () => IsAskedAboutStop);
         _notices =
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
@@ -427,7 +427,7 @@ public sealed partial class Director
             "box.changed" => StayOut(race),
             "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
             "pit.set" when _card.Taken is { } taken => taken,
-            AsksToConfirm or PitCardNotice.TooLittle => WithRow(_card.WithHisWords(Facts(name, race, Rules(settings), subject), race, isShort: name != AsksToConfirm)),
+            AsksToConfirm or PitCardNotice.TooLittle => WithRow(AsOnTheCard(race, Facts(name, race, Rules(settings), subject))),
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
             "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
@@ -479,6 +479,8 @@ public sealed partial class Director
         if (_call is not null) WasCut(race, "", "something more urgent");
         (_call, _for, _remark, _saidAt, _stopped) = (call, notice, remark, _now, null);
         if (AsksForPress(call.Name)) _put = _pits.Proposal;
+        // A question of his own is a new one: what was not clear about the last one says nothing here.
+        if (AsksForPress(call.Name) && notice is not null) (_isAskedTwice, _isDoubted) = (false, false);
         if (remark is not null) (remark.Fate, remark.Reasons) = (Fate.Speaks, IsAdvice(remark.Call) ? race.Strategy.Reasons : null);
         (_point, _pointBy) = (call.Car, _now + PointWithin);
         _line.Say(call);

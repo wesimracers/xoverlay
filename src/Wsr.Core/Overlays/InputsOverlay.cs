@@ -48,7 +48,8 @@ public sealed class InputsOverlay : Overlay
         var perColumn = seconds * PedalTrace.PerSecond / now;
         // A braking point that comes closer has to run smoothly. Without one every second picture is enough: more only costs, nobody sees it.
         var taken = target is null ? pedals.Taken & ~1 : pedals.Taken;
-        var newest = (long)(taken / (double)perColumn) - 1;
+        // The last column that is not behind the last sample.
+        var newest = (long)((taken - 1) / (double)perColumn);
         var mark = Math.Max(2, style.Unit / 2);
         var past = Box.FromEdges(plot.X, plot.Y + mark + 1, plot.X + now, plot.Bottom);
         var coming = Box.FromEdges(past.Right, past.Y, plot.Right, past.Bottom);
@@ -57,8 +58,10 @@ public sealed class InputsOverlay : Overlay
         Span<byte> turn = stackalloc byte[turns ? now : 0], itsTurn = stackalloc byte[turns ? plot.Width : 0];
         for (var x = 0; x < now; x++)
         {
-            (throttle[x], brake[x], abs[x], var mine) = BackTo(x) is >= 0 and var back ? pedals.At(back) : default;
-            if (turns) turn[x] = (byte)(128 + mine);
+            var (back, share) = BackTo(x);
+            var (older, newer) = (pedals.At(back), pedals.At(back - 1));
+            (throttle[x], brake[x], abs[x]) = (Mix(older.Throttle, newer.Throttle, share), Mix(older.Brake, newer.Brake, share), older.Abs);
+            if (turns) turn[x] = Mix(128 + older.Turn, 128 + newer.Turn, share);
         }
         // What the target does behind the line begins with this second of its lap.
         var (step, next) = (perColumn / PedalTrace.PerSecond, float.NaN);
@@ -66,16 +69,18 @@ public sealed class InputsOverlay : Overlay
         {
             next = (MathF.Floor(Here(context.Race, target) / step) + 1) * step;
             Span<byte> itsThrottle = stackalloc byte[plot.Width], itsBrake = stackalloc byte[plot.Width];
-            for (var x = 0; x < plot.Width; x++)
+            for (var x = 0; x < now; x++)
             {
-                sbyte its = 0;
-                if (x < now) (itsThrottle[x], itsBrake[x], its) = BackTo(x) is >= 0 and var back ? context.Race.Target.Then(back) : default;
-                else if (!float.IsNaN(next))
-                {
-                    var place = target.PlaceAt(next + ((x - now) * step));
-                    ((itsThrottle[x], itsBrake[x], _), its) = (target.PedalsAt(place), target.TurnAt(place));
-                }
-                if (turns) itsTurn[x] = (byte)(128 + its);
+                var (back, share) = BackTo(x);
+                var (older, newer) = (context.Race.Target.Then(back), context.Race.Target.Then(back - 1));
+                (itsThrottle[x], itsBrake[x]) = (Mix(older.Throttle, newer.Throttle, share), Mix(older.Brake, newer.Brake, share));
+                if (turns) itsTurn[x] = Mix(128 + older.Turn, 128 + newer.Turn, share);
+            }
+            for (var x = now; x < plot.Width && !float.IsNaN(next); x++)
+            {
+                var place = target.PlaceAt(next + ((x - now) * step));
+                (itsThrottle[x], itsBrake[x], _) = target.PedalsAt(place);
+                if (turns) itsTurn[x] = (byte)(128 + target.TurnAt(place));
             }
             // What is over stays quiet under his own lines. What comes is what he has to see.
             Area(list, past, itsThrottle[..now], Quiet(style, theme.Throttle, 0.12f));
@@ -99,8 +104,12 @@ public sealed class InputsOverlay : Overlay
         if (!float.IsNaN(next)) Coming(target, style, list, coming with { Y = plot.Y, Height = plot.Height }, next, step);
         list.Fill(new Box(plot.X + now, 0, style.Hair, list.Height), theme.Key);
 
-        // How many samples ago it was, below 0 before the first one.
-        int BackTo(int x) => (long)((newest - now + 1 + x) * (double)perColumn) is >= 0 and var sample ? (int)Math.Min(int.MaxValue, pedals.Taken - 1 - sample) : -1;
+        // How many samples ago it was, below 0 before the first one, and how far from that one to the next, in parts of 256. Between two of them lies a straight line: on a large graph each is several columns
+        // wide, and their steps would be a staircase.
+        (int Back, int Share) BackTo(int x) =>
+            (newest - now + 1 + x) * (double)perColumn is >= 0 and var place && (long)place is var sample ? ((int)Math.Min(int.MaxValue, pedals.Taken - 1 - sample), (int)((place - sample) * 256)) : (-1, 0);
+
+        static byte Mix(int older, int newer, int share) => (byte)(older + ((((newer - older) * share) + 128) >> 8));
     }
 
     /// <summary>A lap that was bought is not for viewers.</summary>
@@ -136,18 +145,17 @@ public sealed class InputsOverlay : Overlay
     /// <summary>So much of a colour. Mixed beforehand where the ground is known: large areas are painted three times quicker without looking at what is below.</summary>
     internal static Rgba Quiet(OverlayStyle style, Rgba color, float share) => style.SeeThrough ? color.WithAlpha(share) : style.Background.Mix(color, share);
 
-    /// <summary>Filled from the ground up. A line that goes down to the ground and up again at every pixel fills everything below it.</summary>
-    private static void Area(DisplayList list, Box field, ReadOnlySpan<byte> values, Rgba color)
-    {
-        Span<byte> comb = stackalloc byte[values.Length];
-        for (var x = 0; x < values.Length; x++) comb[x] = x % 2 == 0 ? values[x] : (byte)0;
-        for (var from = 0; Next(values, ref from, out var to); from = to) list.Trace(field with { X = field.X + from, Width = to - from }, comb[from..to], 1, color);
-    }
+    /// <summary>Filled from the ground up.</summary>
+    private static void Area(DisplayList list, Box field, ReadOnlySpan<byte> values, Rgba color) => Edge(list, field, values, 0, color);
 
-    /// <summary>The curve itself, but only where there is something: else it would run along the ground.</summary>
+    /// <summary>The curve itself, but only where there is something: else it would run along the ground. A column more at both ends, so that it comes from the ground and goes back there.</summary>
     private static void Edge(DisplayList list, Box field, ReadOnlySpan<byte> values, float thickness, Rgba color)
     {
-        for (var from = 0; Next(values, ref from, out var to); from = to) list.Trace(field with { X = field.X + from, Width = to - from }, values[from..to], thickness, color);
+        for (var from = 0; Next(values, ref from, out var to); from = to)
+        {
+            var (first, end) = (Math.Max(0, from - 1), Math.Min(values.Length, to + 1));
+            list.Trace(field with { X = field.X + first, Width = end - first }, values[first..end], thickness, color);
+        }
     }
 
     /// <summary>The next stretch where a pedal is pressed, up to but without <paramref name="to"/>. One column alone would be a dot.</summary>

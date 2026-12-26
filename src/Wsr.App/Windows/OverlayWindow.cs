@@ -68,6 +68,10 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public bool Held => _grip is not null;
     /// <summary>So many pixels inside of its edges he holds the edge.</summary>
     public int Reach { get; init; } = 8;
+    /// <summary>This one is only the frame and the name around that overlay: whoever takes hold of them holds the overlay.</summary>
+    public OverlayWindow? Frames { get; init; }
+    /// <summary>Where its name stands on the screen while he arranges it. There he takes all of it, like a window by its title.</summary>
+    public Box Name { get; set; }
     /// <summary>While dragging: a proposed place goes in, the place to use comes out (snapping).</summary>
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
     /// <summary>He pulls these edges, and has moved the mouse so far since he took them. It must be quick: with every message of a mouse it comes again.</summary>
@@ -116,30 +120,35 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public void SetMovable(bool movable)
     {
         if (Movable == movable) return;
+        LetGo();
         Movable = movable;
-        _grip = null;
         if (!_clickThrough) return;
         const int exStyle = -20;
         var style = User32.GetWindowLongPtr(Handle, exStyle);
         User32.SetWindowLongPtr(Handle, exStyle, movable ? style & ~(nint)User32.WS_EX_TRANSPARENT : style | (nint)User32.WS_EX_TRANSPARENT);
     }
 
-    private void MouseDown(nint l, bool isSecond)
+    /// <summary>What he would hold at this place of the screen. Frame and name stand a little outside.</summary>
+    private Edges EdgesAt(int x, int y) => Name.Contains(x, y) ? Edges.None : Placement.EdgesAt(_at, x, y, Reach);
+
+    /// <param name="x">On the screen, like y.</param>
+    private void MouseDown(int x, int y, bool isSecond)
     {
-        int x = (short)l, y = (short)(l >> 16);
-        if (!Movable) Clicked?.Invoke(this, x, y);
-        else if (isSecond) DoubleClicked?.Invoke();
+        if (!Movable) Clicked?.Invoke(this, x - _at.X, y - _at.Y);
+        // Whoever has pulled it a little and takes it again at once wants to go on, although Windows calls that a double click.
+        else if (isSecond && !_hasMoved) DoubleClicked?.Invoke();
         else
         {
-            var edges = Placement.EdgesAt(_at with { X = 0, Y = 0 }, x, y, Reach);
-            _grip = edges == Edges.None ? (x, y, edges) : (_at.X + x, _at.Y + y, edges);
+            var edges = EdgesAt(x, y);
+            _grip = edges == Edges.None ? (x - _at.X, y - _at.Y, edges) : (x, y, edges);
             _hasMoved = false;
             User32.SetCapture(Handle);
         }
     }
 
-    private void MouseMove()
+    private void MouseMove(bool isDown)
     {
+        if (!isDown) LetGo();
         if (_grip is not { } grip || !User32.GetCursorPos(out var at)) return;
         if (grip.Edges != Edges.None)
         {
@@ -152,11 +161,14 @@ internal sealed unsafe class OverlayWindow : IDisposable
         Move(Dragging?.Invoke(this, place) ?? place);
     }
 
-    private void MouseUp()
+    /// <summary>
+    /// The button is up. Or something has taken the mouse away from him, a question of Windows, Alt and Tab: then nobody tells us when he lets go, and the overlay would hang on his mouse from then on.
+    /// </summary>
+    public void LetGo()
     {
         if (_grip is null) return;
         _grip = null;
-        User32.ReleaseCapture();
+        if (User32.GetCapture() == Handle) User32.ReleaseCapture();
         // A click alone changes nothing.
         if (_hasMoved) Dropped?.Invoke(this);
     }
@@ -166,7 +178,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
     {
         if (!Movable || !User32.GetCursorPos(out var at)) return false;
         const int all = 32646, across = 32644, down = 32645, fallingCorner = 32642, risingCorner = 32643;
-        User32.SetCursor(User32.LoadCursor(0, Placement.EdgesAt(_at, at.X, at.Y, Reach) switch
+        User32.SetCursor(User32.LoadCursor(0, EdgesAt(at.X, at.Y) switch
         {
             Edges.Left or Edges.Right => across, Edges.Top or Edges.Bottom => down, Edges.Left | Edges.Top or Edges.Right | Edges.Bottom => fallingCorner, Edges.None => all, _ => risingCorner,
         }));
@@ -216,21 +228,23 @@ internal sealed unsafe class OverlayWindow : IDisposable
         const int noActivate = 3;
         try
         {
-            if (message is User32.WM_LBUTTONDOWN or User32.WM_LBUTTONDBLCLK or User32.WM_LBUTTONUP or User32.WM_MOUSEMOVE && Open.TryGetValue(handle, out var touched))
+            if (message is User32.WM_LBUTTONDOWN or User32.WM_LBUTTONDBLCLK or User32.WM_LBUTTONUP or User32.WM_MOUSEMOVE or User32.WM_CAPTURECHANGED && Open.TryGetValue(handle, out var touched))
             {
-                if (message == User32.WM_LBUTTONUP) touched.MouseUp();
-                else if (message == User32.WM_MOUSEMOVE) touched.MouseMove();
-                else touched.MouseDown(l, isSecond: message == User32.WM_LBUTTONDBLCLK);
+                const nuint isDown = 1;
+                var overlay = touched.Frames ?? touched;
+                if (message is User32.WM_LBUTTONUP or User32.WM_CAPTURECHANGED) overlay.LetGo();
+                else if (message == User32.WM_MOUSEMOVE) overlay.MouseMove((w & isDown) != 0);
+                else overlay.MouseDown(touched._at.X + (short)l, touched._at.Y + (short)(l >> 16), isSecond: message == User32.WM_LBUTTONDBLCLK);
                 return 0;
             }
             switch (message)
             {
                 case User32.WM_MOUSEACTIVATE: return noActivate;
                 case User32.WM_ERASEBKGND: return 1;
-                case User32.WM_SETCURSOR when Open.TryGetValue(handle, out var pointed) && pointed.ShowCursor(): return 1;
+                case User32.WM_SETCURSOR when Open.TryGetValue(handle, out var pointed) && (pointed.Frames ?? pointed).ShowCursor(): return 1;
                 case User32.WM_CLOSE when Open.TryGetValue(handle, out var asked):
-                    // Windows would take away this window alone, and the app would go on with a hole in its picture.
-                    asked.AskedToEnd?.Invoke();
+                    // Windows would take away this window alone, and the app would go on with a hole in its picture. While he arranges them frame and name lie on top, so they are the ones that are asked.
+                    (asked.Frames ?? asked).AskedToEnd?.Invoke();
                     return 0;
                 case User32.WM_PAINT when Open.TryGetValue(handle, out var window):
                     var dc = User32.BeginPaint(handle, out var paint);

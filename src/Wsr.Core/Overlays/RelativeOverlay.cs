@@ -55,7 +55,7 @@ public sealed class RelativeOverlay : Overlay
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
-        return (style.TableWidth, (rows * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
+        return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
@@ -86,8 +86,7 @@ public sealed class RelativeOverlay : Overlay
         var mine = row.Car == race.Me;
         var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, driver.ClassId));
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
-        if (!mine && context.MarkedCars.Contains(row.Car))
-            list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, style.Theme.Caution, TextAlign.Center);
+        if (!mine && context.MarkedCars.Contains(row.Car)) TableParts.Marked(list, style, y);
         var cells = new CarRow(context, style, list, row.Car, driver)
         {
             Place = race.Standings.TryRow(row.Car, out var place) ? place.ClassPosition : race.Frame.Cars[row.Car].ClassPosition, PlacesGained = place.PlacesGained, SameLap = row.LapsApart == 0, Plate = plate.Plate, Ink = plate.Ink,
@@ -116,7 +115,7 @@ public sealed class RelativeOverlay : Overlay
         var trust = race.Frame.SessionTime - race.Frame.Cars[row.Car].SeenAt > 1 ? Trust.Old : row.Trust;
         TableParts.Value(list, style, cell, Format.Signed(buffer, row.Interval), trust, color, style.Key);
         if (row.LapsApart == 0) return;
-        var (thick, near) = (Math.Max(2, style.Unit * 2 / 3), OverlayStyle.Middle(cell, style.ValueHeight).Inset(0, style.Hair));
+        var (thick, near) = (Math.Max(2, style.SignUnit * 2 / 3), OverlayStyle.Middle(cell, style.ValueHeight).Inset(0, style.Hair));
         list.Fill(new Box(cell.X + (cell.Width / 4), row.LapsApart > 0 ? near.Y : near.Bottom - thick, cell.Width * 3 / 4, thick), color);
     }
 

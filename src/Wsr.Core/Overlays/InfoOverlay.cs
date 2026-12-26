@@ -27,7 +27,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             new("time", "TIME", "Time left (gone: in practice and in races over laps)", 6, Align: TextAlign.Left) { Before = 7.2f, More = static info => TableParts.IsLong(info) ? 1.1f : 0 },
             new("game-clock", "SIM", "Time of day in the game", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
             new("clock", "PC", "Time of day here", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
-            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 6, Not: Sim.RFactor2) { Before = 10 },
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 6, Not: Sim.RFactor2) { Before = 10, More = static info => HasThreeDigits(info) ? 1 : 0 },
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
@@ -36,7 +36,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     private static bool HasThreeDigits(RaceInfo info) =>
         info.Sessions.Any(session => session.LapLimit > 0 ? session.LapLimit > 98 : session.TimeLimit * 65 > 98 * info.Track.LengthMetres && session.TimeLimit < Endless);
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.HeightOf(1, style.Switch("headers") ? 1 : 0));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
@@ -149,8 +149,9 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         }
         var isClose = points >= limit * Close;
         TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key, TextAlign.Right);
-        var height = Math.Max(2, style.Unit / 2);
-        var track = new Box(cell.X, OverlayStyle.Middle(cell, style.ValueHeight).Bottom - (2 * height), cell.Width, height);
+        var (height, line) = (Math.Max(2, style.Unit / 2), OverlayStyle.Middle(cell, style.ValueHeight));
+        // In the smallest letters it would touch them.
+        var track = new Box(cell.X, Math.Max(line.Bottom - (2 * height), line.Bottom - ((line.Height - style.Value.CapHeight) / 2) + 1), cell.Width, height);
         list.Fill(track, theme.Line);
         list.Fill(track with { Width = (int)(track.Width * Math.Clamp(points / limit, 0, 1)) }, isClose ? theme.Caution : theme.Label);
     }
