@@ -328,7 +328,8 @@ internal sealed partial class SetupTalk
         _comesOff = false;
         // Null: he has kept something on a restricted setup.
         var facts = Sheet().Word("kept", test.Kept is null or { Count: > 0 } ? "yes" : "no").Word("put_back", test.IsOnCar ? "no" : "yes");
-        Say(("lead.done", test.StopChanging ? facts.Word("cause", "driving") : facts));
+        // "None of it helped" is not true of an evening on which something stays.
+        Say(("lead.done", test is { StopChanging: true, Kept.Count: 0 } ? facts.Word("cause", "driving") : facts));
     }
 
     /// <summary>He has gone out without it. The first time he may have forgotten it; whoever does it again does not want it.</summary>

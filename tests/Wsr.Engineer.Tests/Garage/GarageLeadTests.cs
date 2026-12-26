@@ -658,6 +658,35 @@ public sealed class GarageLeadTests
         Assert.Equal(GarageSetups.Gt3()[Bar], stage.Values[Bar]);
     }
 
+    /// <summary>"None of it helped, so it's not the car. Take it off again" would be wrong when one thing has helped, and only the step after it and all others have not.</summary>
+    [Fact]
+    public void Who_has_found_something_that_helps_does_not_hear_that_nothing_did()
+    {
+        var stage = AtFirstRun();
+        Say(stage, "Better.", "lead.better");
+        Say(stage, "One more.", "lead.copy");
+        while (Test(stage).Phase != TestPhase.Done)
+        {
+            Run("lead.why");
+            var from = stage.Line.Heard.Count;
+            stage.GoOut();
+            Hear(stage, "lead.how", from, 900);
+            Say(stage, "Feels the same.", "lead.off");
+            Assert.InRange(Test(stage).Run, 1, 9);
+        }
+        Run("lead.done");
+        Assert.Matches("(?i)this one (comes )?off again", Text(stage, "lead.done"));
+        Assert.Equal("6 degrees", stage.Values[Wing]);
+
+        void Run(string call)
+        {
+            var from = stage.Line.Heard.Count;
+            stage.ComeIn();
+            Hear(stage, call, from);
+            DoTheList(stage);
+        }
+    }
+
     /// <summary>The first time he may have forgotten it. Whoever goes out without it again does not want it.</summary>
     [Fact]
     public void Who_leaves_it_alone_twice_is_left_alone()

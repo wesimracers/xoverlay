@@ -376,8 +376,12 @@ internal sealed class TestDrive
         var (before, after) = (_bench.SizeOf(_complaint, _where, first), _bench.SizeOf(_complaint, _where, _driven[trial]));
         var helped = _isByFeel || float.IsNaN(before) || float.IsNaN(after) || before <= 0 ? _answer == Feeling.Better : after <= before * 2 / 3;
         if (helped) _noHelp.Clear();
-        else _noHelp.Add(trial);
+        // One step more of what has helped was one too many: that is no sign that it is not the car.
+        else if (!_results.Exists(result => result.Who != trial && IsSame(result.Who, trial))) _noHelp.Add(trial);
     }
+
+    /// <summary>One is the other one step further, by feel.</summary>
+    internal static bool IsSame(Contender one, Contender other) => one.SettingId.Length > 0 && (one.SettingId, one.Up) == (other.SettingId, other.Up);
 
     // ---- keep it, once more, or go back ----
 
@@ -426,7 +430,7 @@ internal sealed class TestDrive
         else if (_isByFeel)
         {
             _bench.Refuse(trial, _complaint);
-            _turns.RemoveAll(who => (who.SettingId, who.Up) == (trial.SettingId, trial.Up));
+            _turns.RemoveAll(who => IsSame(who, trial));
         }
         // From something new the way back comes first; from the way back this one is finished with.
         else if (Now == _first) _turns.RemoveAll(who => who == trial);

@@ -757,6 +757,21 @@ public sealed class SetupTestDriveTests
         Assert.Equal(["diff-preload"], test.View().ToDo.Select(item => item.Change.SettingId));
     }
 
+    /// <summary>"None of it helped, so it's not the car" is not true when only the step after the one that has helped was one too many.</summary>
+    [Fact]
+    public void By_feel_one_step_too_many_is_no_sign_that_it_is_not_the_car()
+    {
+        var test = BeginByFeel(Wing, Bar, Diff);
+        foreach (var answer in new[] { Better, Same, Same, Same })
+        {
+            _bench.Load(test, test.View().Now.Sheet);
+            Run(test, 1);
+            Press(test, answer);
+            if (answer == Better) Press(test, Better);
+        }
+        Assert.Equal((TestPhase.Done, false, "8 degrees"), (test.View().Phase, test.View().StopChanging, test.View().First.Sheet.Values["Chassis/Rear/RearWingAngle"]));
+    }
+
     [Fact]
     public void By_feel_he_can_refuse_one_thing_and_gets_the_next()
     {
