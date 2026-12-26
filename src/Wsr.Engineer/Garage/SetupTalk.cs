@@ -268,6 +268,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (now.Run == 1) (_toldCure, _toldResult) = (("", false), ("", Verdict.TooEarly));
         // Once more the same run: he had turned the wrong thing back.
         else if (now.Phase == TestPhase.Load && before?.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
+        // "One more" on the track was the last decision of this kind, "it's fine now" is the next one.
+        else if (now.Phase == TestPhase.Choose && before?.Phase != TestPhase.Choose) _told &= ~Told.Decision;
         if (!isOtherRun && before!.Phase == now.Phase) return;
         _phaseSince = race.Now;
         // By feel, and it was no better.

@@ -307,6 +307,8 @@ internal sealed partial class SetupTalk
         else if (lab.Steps.Count > 1 && !_comesOff) why.Word("rest", "back");
         why.Add("run", test.LapsWanted, FactKind.Laps).Block("feel").Word("helps", "against_" + GarageFacts.NameOf(test.Complaint));
         if (_comesOff) Say(("lead.off", Sheet("lead")), ("lead.try", what), ("lead.why", why));
+        // "Take off some rear wing" a second time: without a word before it he thinks that he has not done it.
+        else if (test.IsFurther) Say(("lead.further", Sheet("lead")), ("lead.try", what), ("lead.why", why));
         else Say(("lead.try", what), ("lead.why", why));
         _comesOff = false;
     }
