@@ -70,6 +70,8 @@ internal sealed partial class Blocks
         // They come with the block of the same name.
         ["leaders_1"] = static (_, _, _, in _) => { },
         ["leaders_2"] = static (_, _, _, in _) => { },
+        ["stand"] = static (blocks, _, _, in _) => blocks.Stand(),
+        ["split"] = static (blocks, _, _, in _) => blocks.Split(),
         ["switched"] = static (blocks, _, _, in _) => blocks.Switched(),
         ["switched_1"] = static (_, _, _, in _) => { },
         ["switched_2"] = static (_, _, _, in _) => { },

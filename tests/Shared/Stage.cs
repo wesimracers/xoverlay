@@ -33,7 +33,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
     // public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook()];  // 261226-110601 CLA
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook(), new StandInBackup(), new StandInScripts(), new StandInClips()];  // 261226-110601 CLA
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars(), new StandInVoices(), new StandInFiles(), new StandInWorkshop(), new Wsr.Core.Knowledge.DriverBook(), new Wsr.Core.Knowledge.AiBook(), new StandInBackup(), new StandInScripts(), new StandInClips()];  // 261226-201731 CLA
     /// <summary>For a test that is not about buttons.</summary>
     private readonly StandInWheel _wheel = new();
     /// <summary>For one that is not about the lap in Inputs.</summary>

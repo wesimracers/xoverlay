@@ -198,9 +198,9 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     {
         // var (placed, there, failed, homeless) = (new List<PlacedBatch>(), 0, false, new List<Item>());  // 261226-174142 CLA
         var (placed, there, taken, failed, homeless) = (new List<PlacedBatch>(), 0, 0, false, new List<Item>());  // 261226-174142 CLA
-        // Of several of one kind only one gets the short name: rather the usual one than the safe one, and rather the newer one.
+        // Of several of one kind only one gets the short name: the newer one.
         // foreach (var item in items)  // 261226-174142 CLA
-        foreach (var item in ShortNames ? items.OrderBy(static item => item.Setup.Safe).ThenByDescending(static item => item.Setup.Number) : items)  // 261226-174142 CLA
+        foreach (var item in ShortNames ? items.OrderByDescending(static item => item.Setup.Number) : items)  // 261226-201731 CLA
         {
             if (FolderOf(item) is not { } folder)
             {

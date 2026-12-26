@@ -36,6 +36,30 @@ public sealed class ManualsTests : WithFolder
 
     // ---- finding and loading ----
 
+    /// <summary>"Did you add all the car manuals from iRacing?": they come for every car that he has setups of, one with each call.</summary>
+    [Fact]
+    public async Task The_manuals_of_all_his_cars_come_one_after_the_other()
+    {
+        const string bmw = Files + "2024/07/BMW-M4-GT3-Manual_V3.pdf";
+        _web.On(Page, 200, Link(Ferrari, "Ferrari 296 GT3") + Link(bmw, "BMW M4 GT3 EVO")).On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\"")).On(bmw, _ => Pdf(Manual("1 to 7"), "\"b\""));
+        var shelf = Shelf();
+        string[] folders = ["somebody else's car", "ferrari296gt3", "bmwm4gt3"];
+        for (var i = 1; i <= 2; i++)
+        {
+            shelf.LookFor(folders);
+            await shelf.Work;
+            Assert.Equal(i, shelf.All.Count);
+        }
+        var calls = _web.Calls.Count;
+        shelf.LookFor(folders);
+        await shelf.Work;
+        Assert.Equal(calls, _web.Calls.Count);
+        // When he drives one of them it is the same car, and nothing is loaded twice.
+        await Look(shelf, InFerrari);
+        Assert.Equal(calls, _web.Calls.Count);
+        Assert.Contains("1 to 7", shelf.TextFor("bmwm4gt3", "BMW M4 GT3 with another name"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_manual_of_the_driven_car_is_loaded_once_and_then_left_alone_for_a_week()
     {

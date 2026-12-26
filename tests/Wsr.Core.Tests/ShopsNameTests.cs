@@ -137,13 +137,13 @@ public sealed class ShopsNameTests
 
     [Theory]
     [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L", "E_261222")]
-    // [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222_SAFE")]  // 261226-174142 CLA
-    [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222")]  // 261226-174142 CLA
+    [InlineData("VRS_26S4AB_NSXGT3_Monza_R1_112L_Safe", "E_261222_SAFE")]
     [InlineData("P1Doks_296GT3_Suzuka_GTS_Rwet_26S4W2", "RW_260922")]                // its own week and not that of the download
     [InlineData("P1Doks_296GT3_Suzuka_GTS_R_24S4W2", "R_261222")]                    // too long ago to be sure of the calendar
     [InlineData("E_261215_F66_PARTLY_CLOUD_H56_S7", "E_261215_F66_PARTLY_CLOUD_H56_S7")]
     // [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8_2_SAFE")]  // 261226-174142 CLA
-    [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8")]  // 261226-174142 CLA
+    [InlineData("Q_261222_F68_CLEAR_H68_NW8_Q2_SAFE", "Q_261222_F68_CLEAR_H68_NW8_SAFE")]  // 261226-201731 CLA
+    [InlineData("VRS_26S4AB_NSXGT3_Monza_R2_BOP_Full_Safe", "E_261222_SAFE")]
     [InlineData("VRS_26S4AB_NSXGT3_Monza_R2_BOP_Fixed", "R_261222")]                // "R1, R2, E1, Q1 should not exist"
     [InlineData("baseline_wet", null)]                                              // nobody knows what it is for
     public void A_short_name_is_made_in_the_drivers_own_way(string name, string? expected) => Assert.Equal(expected, NameFacts.Of(name, downloaded: Today).Setup.Short(RaceWeek.ToPrepare(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero))));

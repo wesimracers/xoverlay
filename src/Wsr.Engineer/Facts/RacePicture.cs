@@ -32,6 +32,8 @@ public static class RacePicture
 {
     /// <summary>How to read the sheets, for the rules of the AI.</summary>
     public const string Legend =
+        // "lap" are his last laps with their sectors, "sector" the turns in each and his times beside the best ones, "last_lap_against_the_one_before" the corners that made the difference between these two. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.  // 261226-201731 CLA
+        // removed  261226-201731 CLA
         """
         The data come as JSON in blocks, all of them of this moment. A list is a table: "columns" once, then "rows"; "n" counts the rows, and for laps, turns and cars it is their number. null means not known.
         "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class. "field" is his class in its order, with the gap of everybody to him.
@@ -39,7 +41,8 @@ public static class RacePicture
         Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "equal" that it is too close to tell, "gap_trend" what the gap does, and where it goes up and down "gap_lately" what has become of it since the gap some laps ago that stands beside it. "short" and "spare" count to the end of the race without another stop.
         "laps_vary_by" is how far his clean laps lie apart anyway: a smaller difference between two laps or two setups says nothing. "stop" is what the strategist wants, from "from_lap" to "to_lap" is his window, "loss" is what a stop on this very lap would cost in all, "planned_loss" what the planned one costs and "standing" how long he stands there, "now_" what happens after a stop on this lap, whether one is planned or not. "planned_stop" are all stops of that plan, "option" the plans he has worked out, and "costs" what each of them loses against the best one: "in_the_pits", "on_old_tyres", "by_weight_of_fuel" and "by_saving" are the seconds of the whole race that go there, so two plans side by side say why one is dearer, and "has_to_save" is what it asks for on every lap. "net" places and gaps count all stops that everybody still has to make.
         "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
-        "lap" are his last laps with their sectors, "sector" the turns in each and his times beside the best ones, "last_lap_against_the_one_before" the corners that made the difference between these two. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
+        "lap" are his last laps with their sectors, "sector" the turns in each, his times beside the best ones and how he stands there: "usual" is the mean of his best three of the last five clean laps, "he_is" weak, even or strong against the middle of his class on the same tyres, "place" his place in this sector alone. What lies between him and "car_ahead" or "car_behind" stands there too, so you see in which sector a fight is won. "field" has the usual sectors of everybody.
+        While the track changes "wet_tyres_faster_by" and "dry_tyres_faster_by" in "sector" say what the other tyres would do in that sector now: the road is ready for a change when the sum over the lap says so, and one sector that still costs a lot is where a car on them goes off. "faster_by_its_tyres" and "slower_by_its_tyres" in "field" are what the tyres of a car bring it on every lap against those on the other kind, with what is normal for its driver taken off: that is how you see whether a change has paid. "last_lap_against_the_one_before" the corners that made the difference between these two. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.
         "against_target" is his usual lap against his target lap, his own best one or that of somebody else: call it the target. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does.
         "in_the_car" is what he can turn while he drives, "setup" and "values" what is on the car, "earlier", "earlier_session" and "trouble" what is known of other days here. "last_race_here" is what you have written for today after the last race on this track: use it, and say what has become of it.
         "declared" is what race control has said about the track, "maybe_tyre" our guess which tyres are quicker as long as nobody has tried. "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
@@ -83,6 +86,7 @@ public static class RacePicture
         blocks.Target();
         blocks.Corners();
         blocks.MyLaps();
+        blocks.WhoIsOnWhat();
         blocks.TheClass();
         blocks.Orders();
         var (me, ahead, behind, leader) = (race.Me, blocks.Next(-1), blocks.Next(1), blocks.Leader);

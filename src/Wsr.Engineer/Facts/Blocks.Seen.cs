@@ -23,28 +23,154 @@ internal sealed partial class Blocks
             Put("lap_time", lap.Time, FactKind.LapTime);
             if (lap.FuelUsed > 0) Put("fuel_used", lap.FuelUsed, FactKind.Litres, 2);
             if (lap.EnergyUsed > 0) Put("energy_used", lap.EnergyUsed, FactKind.Percent, 1);
-            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 1);
+            // foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"sector_{number + 1}", race.Sectors.OfLap(race.Me, lap.Number, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
             Word("does_not_count", WhyNot(lap.Marks));
         }
         LastTwo();
-        if (race.Info.Driver(race.Me) is not { } me) return;
+        Sectors();
+    }
+
+    /// <summary>
+    /// Every sector as he would read it from the Sectors overlay, and more: how he stands in it among his class, against the car ahead and behind, and which tyres are quicker there. A tenth decides here, so they have two
+    /// digits behind the point.
+    /// </summary>
+    public void Sectors()
+    {
+        // if (race.Info.Driver(race.Me) is not { } me) return;  // 261226-201731 CLA
+        if (!HasMe || race.Info.Driver(race.Me) is not { } me) return;  // 261226-201731 CLA
+        var (ahead, behind) = (Next(-1), Next(1));
         foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
         {
             Sheet.Block($"sector_{number + 1}");
             Word("turns", TurnsIn(sector));
-            Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 1);
-            Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 1);
-            Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 1);
-            Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 1);
+            // Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put("last", race.Sectors.Last(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            // Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put("on_best_lap", race.Sectors.OnBestLap(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            // Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put("best", race.Sectors.Best(race.Me, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            // Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put("class_best", race.Sectors.ClassBest(me.ClassId, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            Standing(sector);
+            var mine = SectorRanks.Usual(race, race.Me, sector);
+            Against("car_ahead", ahead, mine, sector);
+            Against("car_behind", behind, mine, sector);
+            TyresIn(sector);
         }
+    }
+
+    /// <summary>"Weak", "even" or "strong" against the middle of his class on the same tyres, with his place in this sector and who is the quickest there.</summary>
+    private void Standing(int sector)
+    {
+        var rank = SectorRanks.Of(race, race.Me, sector);
+        if (!rank.IsKnown) return;
+        Put("usual", rank.Usual, FactKind.Seconds, 2);
+        Sheet.Word("he_is", rank.Verdict switch { > 0 => "strong", < 0 => "weak", _ => "even" });
+        Put(rank.Lost > 0 ? "lost_to_the_middle_of_the_class" : "won_on_the_middle_of_the_class", MathF.Abs(rank.Lost), FactKind.Seconds, 2);
+        Sheet.Add("place", rank.Place, FactKind.Place).Add("of", rank.Cars, FactKind.Count);
+        if (rank.QuickestCar == race.Me || race.Info.Driver(rank.QuickestCar) is not { } quickest) return;
+        Put("lost_to_the_quickest", rank.Usual - rank.Quickest, FactKind.Seconds, 2);
+        Sheet.Outside("quickest_car", quickest.CarNumber.TrimStart('#'), 6);
+    }
+
+    /// <summary>For one sentence: the sector in which he is strongest and the one in which he is weakest, when they are that.</summary>
+    private void Stand()
+    {
+        Sheet.Block("stand");
+        if (!HasMe) return;
+        var ranks = race.Sectors.Shown.ToArray().Select((sector, number) => (Number: number + 1, Rank: SectorRanks.Of(race, race.Me, sector))).Where(static one => one.Rank.IsKnown).ToList();
+        if (ranks.Count == 0) return;
+        var (strong, weak) = (ranks.MinBy(static one => one.Rank.Lost), ranks.MaxBy(static one => one.Rank.Lost));
+        if (strong.Rank.Verdict > 0) Sheet.Add("strong_sector", strong.Number, FactKind.Sector).Add("strong_by", -strong.Rank.Lost, FactKind.Seconds, 1);
+        if (weak.Rank.Verdict < 0) Sheet.Add("weak_sector", weak.Number, FactKind.Sector).Add("weak_by", weak.Rank.Lost, FactKind.Seconds, 1);
+        if (ranks.Count == race.Sectors.Shown.Length && ranks.TrueForAll(static one => one.Rank.Verdict == 0)) Sheet.Word("is", "even");
+    }
+
+    /// <summary>Seconds in a sector from which on the other tyres are clearly quicker there, or clearly slower.</summary>
+    private const float ReadyFrom = 0.3f, LateFrom = 0.2f;
+
+    /// <summary>The sectors in which the other kind of tyre is quicker already, one bit for each, and the one in which it still costs most, -1 = nowhere much. Only what two cars at least have shown.</summary>
+    internal static (int Ready, int Best, float Gain, int Late) SplitOf(RaceState race)
+    {
+        const int enough = 2;
+        var (ready, best, gain, late, cost) = (0, -1, ReadyFrom, -1, -LateFrom);
+        var starts = race.Info.Track.SectorStarts;
+        if (race.Me < 0 || !race.Weather.Crossover.Active || starts.Count != race.Sectors.Count) return (0, -1, 0, -1);
+        foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
+        {
+            var other = race.Weather.OtherTyresIn(starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);
+            if (other.OnOther < enough || float.IsNaN(other.Gain)) continue;
+            if (other.Gain >= ReadyFrom) ready |= 1 << number;
+            if (other.Gain >= gain) (best, gain) = (number, other.Gain);
+            if (other.Gain <= cost) (late, cost) = (number, other.Gain);
+        }
+        return (ready, best, best < 0 ? 0 : gain, late);
+    }
+
+    /// <summary>The road is ready for the other tyres in one sector and not yet in another.</summary>
+    private void Split()
+    {
+        Sheet.Block("split");
+        if (SplitOf(race) is not (_, >= 0 and var best, var gain, var late)) return;
+        Word("faster_tyre", TyreWord(race.Tyres.Kind(race.Me) == TyreKind.Dry ? TyreKind.Wet : TyreKind.Dry));
+        Sheet.Add("ready_sector", best + 1, FactKind.Sector).Add("ready_by", gain, FactKind.Seconds, 1, Trust.Estimated);
+        if (late >= 0) Sheet.Add("late_sector", late + 1, FactKind.Sector);
+    }
+
+    /// <summary>How much of what lies between him and his rival is made in this sector.</summary>
+    private void Against(string who, int car, float mine, int sector)
+    {
+        if (car < 0 || SectorRanks.Usual(race, car, sector) is not (> 0 and var his) || !(mine > 0)) return;
+        Put(his < mine ? $"{who}_is_faster_by" : $"{who}_is_slower_by", MathF.Abs(his - mine), FactKind.Seconds, 2);
+    }
+
+    /// <summary>A road dries in one sector sooner than in another: what the other tyres would do there. Nothing as long as nobody drives on them.</summary>
+    private void TyresIn(int sector)
+    {
+        if (!race.Weather.Crossover.Active || StretchOf(sector) is not var (from, to)) return;
+        var other = race.Weather.OtherTyresIn(from, to);
+        if (float.IsNaN(other.Gain) || race.Tyres.Kind(race.Me) is not (TyreKind.Dry or TyreKind.Wet) || TyreWord(race.Tyres.Kind(race.Me) == TyreKind.Dry ? TyreKind.Wet : TyreKind.Dry) is not { } word) return;
+        // One car alone can be a good or a bad driver, or on cold tyres.
+        Put(other.Gain > 0 ? $"{word}_tyres_faster_by" : $"{word}_tyres_slower_by", MathF.Abs(other.Gain), FactKind.Seconds, 1, other.OnOther >= 2 ? Trust.Measured : Trust.Estimated);
+        Sheet.Add($"cars_on_{word}_tyres", other.OnOther, FactKind.Count);
+    }
+
+    /// <summary>Where a sector begins and ends, as shares of the lap. Null where the game does not say it.</summary>
+    private (float From, float To)? StretchOf(int sector)
+    {
+        var starts = race.Info.Track.SectorStarts;
+        return starts.Count != race.Sectors.Count || sector >= starts.Count ? null : (starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);
+    }
+
+    /// <summary>
+    /// How many cars of all classes are on the other kind of tyre while the track changes. What each of his class wins or loses by its tyres stands in its row of the field, with what is normal for it taken off: so a slow
+    /// driver on the right tyres does not hide them.
+    /// </summary>
+    public void WhoIsOnWhat()
+    {
+        if (!HasMe || !race.Weather.Crossover.Active || race.Tyres.Kind(race.Me) is not (TyreKind.Dry or TyreKind.Wet)) return;
+        var others = Enumerable.Range(0, Frame.CarCount).Count(car => car != race.Me && Frame.Cars[car].InWorld && race.Tyres.Kind(car) is TyreKind.Dry or TyreKind.Wet && race.Tyres.Kind(car) != race.Tyres.Kind(race.Me));
+        Sheet.Block("weather").Add("cars_of_all_classes_on_the_other_tyres", others, FactKind.Count);
+    }
+
+    /// <summary>For a row of the field: what the tyres of this car bring it now against those on the other kind.</summary>
+    private void ByItsTyres(int car)
+    {
+        if (!race.Weather.Crossover.Active || race.Weather.TyresBring(car) is var bring && float.IsNaN(bring)) return;
+        Put(bring > 0 ? "faster_by_its_tyres" : "slower_by_its_tyres", MathF.Abs(bring), FactKind.SecondsPerLap, 1, Trust.Estimated);
     }
 
     /// <summary>"T1 to T4": so that somebody who asks about a sector hears of its corners. Null where the game does not say where a sector begins.</summary>
     private string? TurnsIn(int sector)
     {
-        var starts = race.Info.Track.SectorStarts;
-        if (starts.Count != race.Sectors.Count || sector >= starts.Count) return null;
-        var (from, to) = (starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);
+        // var starts = race.Info.Track.SectorStarts;  // 261226-201731 CLA
+        // removed  261226-201731 CLA
+        // if (starts.Count != race.Sectors.Count || sector >= starts.Count) return null;  // 261226-201731 CLA
+        // removed  261226-201731 CLA
+        // var (from, to) = (starts[sector], sector + 1 < starts.Count ? starts[sector + 1] : 1);  // 261226-201731 CLA
+        // removed  261226-201731 CLA
+        if (StretchOf(sector) is not var (from, to)) return null;
         var turns = race.Track.Corners.Where(corner => corner.Official > 0 && corner.Apex >= from && corner.Apex < to).Select(corner => corner.Official).Distinct().ToList();
         return turns.Count == 0 ? null : turns.Count == 1 ? $"T{turns[0]}" : $"T{turns[0]} to T{turns[^1]}";
     }

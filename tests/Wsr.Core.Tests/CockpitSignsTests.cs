@@ -419,7 +419,8 @@ public sealed class CockpitSignsTests
 
     // ---- revolutions ----
 
-    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt);
+    // private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt);  // 261226-201731 CLA
+    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt && command.Box.Width < list.Width);  // 261226-201731 CLA
 
     [Fact]
     public void Revs_that_swing_do_not_make_the_blocks_flicker()
@@ -445,10 +446,10 @@ public sealed class CockpitSignsTests
         Assert.InRange(seen.Zip(seen.Skip(1)).Count(static two => two.First != two.Second), 4, 11);
         // Just below it nothing is green either, and further down it begins green.
         Assert.True(At(0.985f - 0.02f) > 20);
-        Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt).Select(static command => command.Color).Distinct());
+        Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt && command.Color != Colors.Panel).Select(static command => command.Color).Distinct());
         Assert.True(At(0.83f) > 1);
         // Assert.Equal((1, Colors.LapDown), (At(1.0f), Whole()));  // 261226-174142 CLA
-        Assert.Equal(Colors.Gain, Whole());  // 261226-174142 CLA
+        Assert.Equal(Colors.Gain, FirstBlock());  // 261226-202609 CLA
         // Assert.Equal((1, Colors.LapDown), (At(0.98f), Whole()));  // 261226-174142 CLA
         // removed  261226-134130 CLA
         // Assert.NotEqual(Colors.LapDown, At(0.95f) > 1 ? Colors.Gain : Whole());  // 261226-174142 CLA
@@ -460,7 +461,9 @@ public sealed class CockpitSignsTests
             return Lit(stage.Run(0.1).Draw(rpm));
         }
 
-        Rgba Whole() => stage.Draw(rpm).Commands[0].Color;
+        // Behind the blocks lies the dark ground.
+        // Rgba Whole() => stage.Draw(rpm).Commands[0].Color;  // 261226-202609 CLA
+        Rgba FirstBlock() => stage.Draw(rpm).Commands[1].Color;  // 261226-202609 CLA
     }
 
     [Fact]

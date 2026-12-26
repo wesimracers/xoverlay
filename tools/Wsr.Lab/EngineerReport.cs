@@ -32,6 +32,9 @@ internal static class EngineerReport
         ["short"] = Planted.ShortOval, ["oval"] = Planted.ShortOval,
     };
 
+    /// <summary>Where the sectors of the track begin: the old recordings do not hold them, and without them he knows none.</summary>
+    public static float[] SectorStarts { get; set; } = [];
+
     public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, bool corners, bool cars, int seed, int player, string habit, bool coach)
     {
         var settings = new AppSettings();
@@ -206,7 +209,13 @@ internal static class EngineerReport
         {
             var race = new RaceState(NoKnowledge.Instance);
             var steps = new SmoothTape(files, seconds);
-            steps.Play((frame, info) => Step(race, frame, As(kind, info)));
+            var known = (Seen: RaceInfo.Empty, Shown: RaceInfo.Empty);
+            // steps.Play((frame, info) => Step(race, frame, As(kind, info)));  // 261226-201731 CLA
+            steps.Play((frame, info) =>  // 261226-201731 CLA
+            {
+                if (SectorStarts.Length > 0 && !ReferenceEquals(known.Seen, info)) known = (info, info with { Track = info.Track with { SectorStarts = SectorStarts } });
+                Step(race, frame, As(kind, SectorStarts.Length > 0 ? known.Shown : info));
+            });
         }
 
         /// <summary>The same with everybody else on the road, when the file holds them.</summary>

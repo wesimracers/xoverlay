@@ -24,7 +24,7 @@ internal static class WholeApp
     public static IReadOnlyList<Page> Pages() =>
     [
         // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-174142 CLA
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-201731 CLA
         // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
         new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
     ];
@@ -166,12 +166,30 @@ internal static class WholeApp
             var laps = Enumerable.Range((run % 5 * 5) + 1, 5).Select((lap, i) => new LapRecord(lap, (isFirst ? 90.4f : 90.1f) + (0.1f * ((lap * 7) % 4)), i == 0 ? LapMarks.Out : LapMarks.None, lap * 90, 'D', 1, (short)(i + 1), (short)(i + 1), 2.5f, 50 - (2.5f * i), float.NaN, 28, 0));
             lab.Learn(Sim.IRacing, path, track, new TestRun("", evening.AddMinutes(run % 5 * 12), build, [], [.. laps], [], []) { Session = evening.ToUnixTimeSeconds() }, isFirst ? first : second);
         }
+        FromTheGame(lab.FromTheGame);
         return lab;
 
         SetupSheet Sheet(string file, int count, string wing, string bar) => new(path, file, count, new Dictionary<string, string>
         {
             ["Chassis/LeftFront/CornerWeight"] = "2700 N", ["Chassis/Rear/FuelLevel"] = "58.0 L", ["Chassis/Rear/RearWingAngle"] = wing, ["Chassis/Rear/ArbBlades"] = bar, ["Chassis/Front/ArbBlades"] = "3", ["Chassis/GearsDifferential/DiffPreload"] = "75 Nm",
         });
+    }
+
+    /// <summary>Some of iRacing's own setups in some cars. The values are invented.</summary>
+    private static void FromTheGame(GameSetups setups)
+    {
+        foreach (var (car, name, tc, abs, bias, wing, build) in ((string, string, string, string, string, string, string)[])[("bmwm4gt3", "BMW M4 GT3 EVO", "3", "3", "51.8%", "7 degrees", "2026.12.16.02"), ("acuransxevo22gt3", "Acura NSX GT3 EVO 22", "4", "4", "50.5%", "5 degrees", "2026.12.16.02"),
+            ("ferrari296gt3", "Ferrari 296 GT3", "4", "4", "52.0%", "6 degrees", "2026.12.16.02"), ("lamborghinievogt3", "Lamborghini Huracan GT3 EVO", "3", "3", "51.0%", "8 degrees", "2026.11.02.01")])
+            foreach (var file in (string[])["fixed.sto", "ringmeister.sto"])
+                setups.Keep(new RaceInfo
+                {
+                    Sim = Sim.IRacing, GameBuild = build, PlayerCar = new PlayerCarInfo { Path = car, Name = name },
+                    Setup = new SetupSheet(car, file, 1, new Dictionary<string, string>
+                    {
+                        ["Chassis/LeftFront/CornerWeight"] = "3500 N", ["Chassis/RightFront/CornerWeight"] = "3500 N", ["Chassis/LeftRear/CornerWeight"] = "3500 N", ["Chassis/RightRear/CornerWeight"] = "3500 N", ["Chassis/InCarAdjustments/TcSetting"] = $"{tc} (TC)",
+                        ["Chassis/InCarAdjustments/AbsSetting"] = $"{abs} (ABS)", ["Chassis/InCarAdjustments/BrakePressureBias"] = bias, ["TiresAero/AeroBalanceCalc/RearWingAngle"] = wing,
+                    }) { Origin = SetupOrigin.Game },
+                }, build.StartsWith("2026.12", StringComparison.Ordinal) ? new DateTimeOffset(2026, 12, 26, 19, 0, 0, TimeSpan.Zero) : new DateTimeOffset(2026, 12, 5, 19, 0, 0, TimeSpan.Zero));
     }
 
     // ---- races and manuals ----
@@ -319,6 +337,7 @@ internal sealed class StandInTelemetry : ITelemetryFiles
 internal sealed class StandInStream : Wsr.Core.Chat.IStreamDesk
 {
     public string Obs { get; set; } = "";
+    public Wsr.Core.Chat.ObsSetup Setup { get; set; } = Wsr.Core.Chat.ObsSetup.Unknown;
     public IReadOnlyList<string> First { get; set; } = [];
     public bool Works { get; set; }
     public string Says { get; set; } = "";

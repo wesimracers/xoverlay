@@ -34,6 +34,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly nint _window;
     private readonly Tray _tray;
     private readonly Parts _parts;
+    /// <summary>Milliseconds between two cars of which a manual is looked for.</summary>
+    private const long ManualsEvery = 60_000;
+    private long _manualsAt = Environment.TickCount64;
     private readonly Shell _shell;
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
@@ -260,6 +263,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         // From now on what is moved in this game moves only here.
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
+        else if (_store.Current.SetupLab.CheckManuals && loop.Sim == Sim.None && Environment.TickCount64 - _manualsAt > ManualsEvery)
+        {
+            // Then those of his other cars, one each time.
+            _manualsAt = Environment.TickCount64;
+            Task.Run(() => _parts.Manuals.LookFor(_parts.CarsWithSetups()));
+        }
         var parts = new List<PartStatus>(_parts.Services.Count);
         var (trouble, isWatched) = ("", _demo || isOpen);
         foreach (var service in _parts.Services)

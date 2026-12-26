@@ -55,6 +55,24 @@ public sealed record TicksOption(string Id, string Title, string Help, IReadOnly
 /// <summary>A list the driver can reorder, for example which alert wins. Stored as ids separated by commas.</summary>
 public sealed record OrderOption(string Id, string Title, string Help, IReadOnlyList<(string Value, string Title)> Items) : OptionSpec(Id, Title, Help);
 
+/// <summary>How thick the bar of a shift light or of a delta is, one for all of them.</summary>
+internal static class BarThickness
+{
+    public const string Id = "bar";
+    private const int Most = 60;
+
+    /// <summary>For an overlay that has a window of its own. That stays large enough to be taken with the mouse.</summary>
+    public static readonly NumberOption Own = new(Id, "Thickness of the bar", "From very thin to thick. 0 = as high as its window.", 0, 0, Most, 1, "px");
+
+    public static NumberOption In(string place, string title, int start, string off) => new($"{place}-{Id}", title, "", start, 1, Most, 1, "px") { MeansNothingWhile = (place, off) };
+
+    /// <summary>The bar in the middle of its window.</summary>
+    public static Box Of(OverlayStyle style, Box window) => (int)style.Number(Id) is > 0 and var high && high < window.Height ? window with { Y = window.Y + ((window.Height - high) / 2), Height = high } : window;
+
+    /// <summary>What is dark behind the bar: a little more than itself.</summary>
+    public static Box Ground(Box bar, Box window) => bar == window ? window : bar.Inset(0, -Math.Max(1, bar.Height / 6)).Intersect(window);
+}
+
 /// <summary>Everything about an overlay that never changes while the app runs.</summary>
 public sealed record OverlaySpec
 {

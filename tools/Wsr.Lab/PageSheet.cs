@@ -246,8 +246,11 @@ internal static class PageSheet
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
         ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
+        ("setup-cars", at => Open(at, "Setup").Click("Cars")),
         // ("target", at => Open(at, "Target lap")),  // 261226-174142 CLA
-        ("target", at => Inputs(at)),  // 261226-174142 CLA
+        ("ai", at => Open(at, "AI")),  // 261226-201731 CLA
+        ("ai-chapter", at => Open(at, "AI").ScrollTo("4. Slicks or wets", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("4. Slicks or wets")),
+        ("target", at => Inputs(at)),
         // ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),  // 261226-174142 CLA
         ("target-corners", at => Inputs(at, app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),  // 261226-174142 CLA
         // ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),  // 261226-174142 CLA

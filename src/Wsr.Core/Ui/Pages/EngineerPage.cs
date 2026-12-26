@@ -101,6 +101,7 @@ public sealed class EngineerPage : Page
     private string _note = "";
 
     public override string Title => "Engineer";
+    public override string Family => "Engineer";
     public override int Icon => Shapes.Microphone;
     public override double RefreshEvery => _talk.RefreshEvery;
     public override IReadOnlyList<(string What, string Words)> Topics => [(TalkCard.Title, "talk button push speak microphone free ears speech recognition listen hear understand offline without internet key")];

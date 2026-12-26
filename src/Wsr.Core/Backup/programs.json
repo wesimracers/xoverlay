@@ -4,7 +4,7 @@
     {
       "id": "wesimracers", "name": "wesimracers", "group": "This app",
       "folders": [
-        { "at": "{own}", "take": [ "settings.json", "drivers.json", "shops.json", "my-cars.json", "my-engineer.txt", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/", "scripts/", "shops/" ] },
+        { "at": "{own}", "take": [ "settings.json", "drivers.json", "shops.json", "my-cars.json", "my-engineer.txt", "ai/", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/", "scripts/", "shops/" ] },
         { "at": "{data}", "take": [ "settings.json", "drivers.json", "my-cars.json", "knowledge/", "history/", "summaries/", "races_summary/", "reports/", "costs/" ] }
       ],
       "more": [

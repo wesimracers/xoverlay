@@ -689,6 +689,7 @@ near.pit-lane = pit speed | pit limit | speed limit | pit lane speed | pit lane 
   | pit lane closed
 near.pit-cost = lose in the pit~ | lose in the box | lose at the stop | lose with the stop | lose by stopping | lose when i stop | cost~ * stop~ | stop cost~ | how long * the stop | how long * a stop | how long * pit stop
   | how long * pit stops | stop take~ | pit stop take~ | time does a stop
+near.sectors = my sector~ | our sector~ | the sector~ | which sector~ | what sector~ | every sector | each sector | sector times
 near.which-tyre = go to slicks | go to wets | go for slicks | go for wets | need slicks | need wets | need rain tyres | need wet tyres | time for slicks | time for wets | change to slicks | change to wets | switch to slicks
   | switch to wets | put slicks | put wets | put on slicks | put on wets | take slicks | take wets | slicks or | wets or | slicks now | wets now | slicks yet | wets yet | ready for slicks | ready for wets | dry enough | wet enough
   | too wet for

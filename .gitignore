@@ -1,6 +1,8 @@
 bin/
 obj/
 dist/
+# but the newest program lies in the one at the top
+!/dist/
 artifacts/
 TestResults/
 .vs/

@@ -717,6 +717,30 @@ es-419 warm  Es hora de las llantas de lluvia, ya son más rápidas. | Las llant
 es-ES tough Los neumáticos de lluvia ya son más rápidos. Prepárate. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
 es-419 tough Las llantas de lluvia ya son más rápidas. Prepárate. | Las llantas de lluvia ya son más rápidas, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
 
+[tyres.sectors] 3
+? split.faster_tyre=dry split.ready_sector split.ready_by_s split.late_sector
+en     any  Slicks are faster in {split.ready_sector} now. Not yet in {split.late_sector}. | Slicks are faster in {split.ready_sector} now, by {split.ready_by_s}. Not yet in {split.late_sector}.
+pt-BR  any  Slicks já são mais rápidos no {split.ready_sector}. No {split.late_sector} ainda não. | Slicks já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. No {split.late_sector} ainda não.
+pt-PT  any  Os slicks já são mais rápidos no {split.ready_sector}. No {split.late_sector} ainda não. | Os slicks já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. No {split.late_sector} ainda não.
+es     any  Los slicks ya son más rápidos en el {split.ready_sector}. En el {split.late_sector} aún no. | Los slicks ya son más rápidos en el {split.ready_sector}, {split.ready_by_s}. En el {split.late_sector} aún no.
+? split.faster_tyre=wet split.ready_sector split.ready_by_s split.late_sector
+en     any  Wets are faster in {split.ready_sector} now. Not yet in {split.late_sector}. | Wets are faster in {split.ready_sector} now, by {split.ready_by_s}. Not yet in {split.late_sector}.
+pt-BR  any  Pneus de chuva já são mais rápidos no {split.ready_sector}. No {split.late_sector} ainda não. | Pneus de chuva já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. No {split.late_sector} ainda não.
+pt-PT  any  Os pneus de chuva já são mais rápidos no {split.ready_sector}. No {split.late_sector} ainda não. | Os pneus de chuva já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. No {split.late_sector} ainda não.
+es-ES  any  Los neumáticos de lluvia ya son más rápidos en el {split.ready_sector}. En el {split.late_sector} aún no. | Los neumáticos de lluvia ya son más rápidos en el {split.ready_sector}, {split.ready_by_s}. En el {split.late_sector} aún no.
+es-419 any  Las llantas de lluvia ya son más rápidas en el {split.ready_sector}. En el {split.late_sector} aún no. | Las llantas de lluvia ya son más rápidas en el {split.ready_sector}, {split.ready_by_s}. En el {split.late_sector} aún no.
+? split.faster_tyre=dry split.ready_sector split.ready_by_s
+en     any  Slicks are faster in {split.ready_sector} now. The rest is close. | Slicks are faster in {split.ready_sector} now, by {split.ready_by_s}. The rest is close.
+pt-BR  any  Slicks já são mais rápidos no {split.ready_sector}. O resto está perto. | Slicks já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. O resto está perto.
+pt-PT  any  Os slicks já são mais rápidos no {split.ready_sector}. O resto está perto. | Os slicks já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. O resto está perto.
+es     any  Los slicks ya son más rápidos en el {split.ready_sector}. El resto está parejo. | Los slicks ya son más rápidos en el {split.ready_sector}, {split.ready_by_s}. El resto está parejo.
+? split.faster_tyre=wet split.ready_sector split.ready_by_s
+en     any  Wets are faster in {split.ready_sector} now. The rest is close. | Wets are faster in {split.ready_sector} now, by {split.ready_by_s}. The rest is close.
+pt-BR  any  Pneus de chuva já são mais rápidos no {split.ready_sector}. O resto está perto. | Pneus de chuva já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. O resto está perto.
+pt-PT  any  Os pneus de chuva já são mais rápidos no {split.ready_sector}. O resto está perto. | Os pneus de chuva já são mais rápidos no {split.ready_sector}, {split.ready_by_s}. O resto está perto.
+es-ES  any  Los neumáticos de lluvia ya son más rápidos en el {split.ready_sector}. El resto está parejo. | Los neumáticos de lluvia ya son más rápidos en el {split.ready_sector}, {split.ready_by_s}. El resto está parejo.
+es-419 any  Las llantas de lluvia ya son más rápidas en el {split.ready_sector}. El resto está parejo. | Las llantas de lluvia ya son más rápidas en el {split.ready_sector}, {split.ready_by_s}. El resto está parejo.
+
 [track.drying] 3 weather.trend=drying
 en    calm  The track is drying. | The track is drying. It's {weather.track} now.
 en    warm  The track is drying. Coming your way. | The track is drying, {weather.track} now. Feel for the grip.

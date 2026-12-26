@@ -230,7 +230,11 @@ internal sealed partial class Blocks
         Put("pace_lap_time", race.Pace[car].Now, FactKind.LapTime);
         Stint(car);
         if (race.Info.Driver(car) is { Rating: > 0 } driver) Sheet.Setting("irating", driver.Rating.ToString());
+        // So that he sees at once who is quick where. Numbered as in "sector".
+        if (HasMe && race.SameClass(car, race.Me))
+            foreach (var (n, sector) in race.Sectors.Shown.ToArray().Index()) Put($"usual_sector_{n + 1}", SectorRanks.Usual(race, car, sector), FactKind.Seconds, 2);
         Word("tyre", TyreWord(race.Tyres.Mark(car)));
+        ByItsTyres(car);
         Word("pits", PitsOf(car) is { } pits and not "no" ? pits : null);
         Word("status", StatusOf(car));
         if (HasMe && car != race.Me && race.SameClass(car, race.Me)) Plans(car);
@@ -260,14 +264,17 @@ internal sealed partial class Blocks
             Put($"lap_{lap.Number}_time", lap.Time, FactKind.LapTime);
             Word($"lap_{lap.Number}_does_not_count", WhyNot(lap.Marks));
             if (car == race.Me && i < 5) Put($"lap_{lap.Number}_fuel_used", lap.FuelUsed, FactKind.Litres, 2);
-            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 1);
+            // foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
         }
         if (race.Info.Driver(car) is not { } driver) return;
         // Numbered as in the picture and on his screen: of more than three the three longest.
         foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
         {
-            Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 1);
-            Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 1);
+            // Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            // Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
         }
     }
 

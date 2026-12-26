@@ -993,6 +993,33 @@ pt-BR any   Preciso de algumas voltas limpas pra dizer isso.
 pt-PT any   Preciso de algumas voltas limpas para dizer isso.
 es    any   Necesito algunas vueltas limpias para decirlo.
 
+[answer.sectors] 1
+? stand.strong_sector stand.strong_by_s stand.weak_sector stand.weak_by_s
+en    any   Strong in {stand.strong_sector}, weak in {stand.weak_sector}, {stand.weak_by_s} down. | You're strong in {stand.strong_sector}, {stand.strong_by_s} up on the class. {stand.weak_sector} is the weak one, {stand.weak_by_s} down.
+pt-BR any   Forte no {stand.strong_sector}, fraco no {stand.weak_sector}, {stand.weak_by_s} atrás. | Você é forte no {stand.strong_sector}, {stand.strong_by_s} melhor que a categoria. O fraco é o {stand.weak_sector}, {stand.weak_by_s} atrás.
+pt-PT any   Forte no {stand.strong_sector}, fraco no {stand.weak_sector}, {stand.weak_by_s} atrás. | És forte no {stand.strong_sector}, {stand.strong_by_s} melhor do que a classe. O fraco é o {stand.weak_sector}, {stand.weak_by_s} atrás.
+es    any   Fuerte en el {stand.strong_sector}, flojo en el {stand.weak_sector}, {stand.weak_by_s} peor. | Eres fuerte en el {stand.strong_sector}, {stand.strong_by_s} mejor que la clase. El flojo es el {stand.weak_sector}, {stand.weak_by_s} peor.
+? stand.weak_sector stand.weak_by_s
+en    any   Weak in {stand.weak_sector}, {stand.weak_by_s} down on the class. | {stand.weak_sector} is the weak one, {stand.weak_by_s} down on the class. Work on that one first.
+pt-BR any   Fraco no {stand.weak_sector}, {stand.weak_by_s} atrás da categoria. | O fraco é o {stand.weak_sector}, {stand.weak_by_s} atrás da categoria. Trabalha primeiro nele.
+pt-PT any   Fraco no {stand.weak_sector}, {stand.weak_by_s} atrás da classe. | O fraco é o {stand.weak_sector}, {stand.weak_by_s} atrás da classe. Trabalha primeiro nele.
+es    any   Flojo en el {stand.weak_sector}, {stand.weak_by_s} peor que la clase. | El flojo es el {stand.weak_sector}, {stand.weak_by_s} peor que la clase. Trabaja primero en ese.
+? stand.strong_sector stand.strong_by_s
+en    any   Strong in {stand.strong_sector}, {stand.strong_by_s} up. No weak one. | You're strong in {stand.strong_sector}, {stand.strong_by_s} up on the class. None of them is weak.
+pt-BR any   Forte no {stand.strong_sector}, {stand.strong_by_s} melhor. Nenhum fraco. | Você é forte no {stand.strong_sector}, {stand.strong_by_s} melhor que a categoria. Nenhum está fraco.
+pt-PT any   Forte no {stand.strong_sector}, {stand.strong_by_s} melhor. Nenhum fraco. | És forte no {stand.strong_sector}, {stand.strong_by_s} melhor do que a classe. Nenhum está fraco.
+es    any   Fuerte en el {stand.strong_sector}, {stand.strong_by_s} mejor. Ninguno flojo. | Eres fuerte en el {stand.strong_sector}, {stand.strong_by_s} mejor que la clase. Ninguno está flojo.
+? stand.is=even
+en    any   No sector stands out. They're all like the rest of the class.
+pt-BR any   Nenhum setor se destaca. Estão todos como no resto da categoria.
+pt-PT any   Nenhum setor se destaca. Estão todos como no resto da classe.
+es    any   Ningún sector destaca. Todos van como en el resto de la clase.
+?
+en    any   I need a few clean laps before I can say that.
+pt-BR any   Preciso de algumas voltas limpas pra dizer isso.
+pt-PT any   Preciso de algumas voltas limpas para dizer isso.
+es    any   Necesito algunas vueltas limpias para decirlo.
+
 [answer.target] 1
 ? against_target.is=own_best against_target.most=everywhere against_target.lost_s against_target.lost_everywhere_s
 en    any   You lose {against_target.lost_s}, {against_target.lost_everywhere_s} of it a little everywhere. | You lose {against_target.lost_s} to your best lap, {against_target.lost_everywhere_s} of it a little everywhere.

@@ -65,6 +65,63 @@ public sealed class GuestOverlayTests
         }
     }
 
+    /// <summary>"Thickness of the RPM and delta matters, I prefer very small ones, others may prefer thick": each of them for itself, and the pedals get what is left.</summary>
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(3, 2, true)]
+    [InlineData(2, 3, false)]
+    [InlineData(30, 40, true)]
+    [InlineData(60, 60, false)]
+    public void The_bars_of_the_dashboard_are_as_thick_as_he_wants_them(int rpm, int delta, bool number)
+    {
+        const int height = 150;
+        var overlay = new DashboardOverlay();
+        var usual = Draw(overlay, Dress(overlay, new OverlaySettings { Width = 850, Height = height }));
+        var list = Draw(overlay, Dress(overlay, new OverlaySettings { Width = 850, Height = height, Options = { ["rpm-bar"] = $"{rpm}", ["delta-bar"] = $"{delta}" } },
+            spec => new OverlaySettings { Options = { ["number"] = spec.Id == "delta" && !number ? "off" : "on" } }));
+        var most = height * 3 / 10;
+        var (lights, graph) = (Blocks(list), Graph(list));
+        Assert.Equal(24, lights.Length);
+        // A thick one keeps a line of air, a thin one is as thick as he has said.
+        Assert.InRange(lights[0].Height, Math.Min(rpm, most) * 5 / 7, Math.Min(rpm, most));
+        Assert.True(lights[0].Bottom <= graph.Y);
+        var sides = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && command.Box.Y >= graph.Bottom && command.Box.Width > list.Width / 4).Select(static command => command.Box).ToArray();
+        Assert.Equal(2, sides.Length);
+        Assert.All(sides, side => Assert.Equal(Math.Min(delta, most), side.Height));
+        Assert.Equal(number, CockpitStage.TextsOf(list).Contains('.'));
+        if (rpm < 5 && delta < 5) Assert.True(graph.Height > Graph(usual).Height, $"{graph} {Graph(usual)}");
+        Assert.True(sides[0].Bottom < height);
+
+        static Box Graph(DisplayList list) => list.Commands.ToArray().Where(static command => command.Kind == DrawKind.Trace).Select(static command => command.Box).Aggregate(static (all, box) => all.Union(box));
+    }
+
+    private static Box[] Blocks(DisplayList list) =>
+        [.. list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && command.Box.Width < list.Width / 20 && command.Box.Width > list.Width / 40 && command.Box.Height < list.Height * 0.35f && command.Box.Y < list.Height / 3).Select(static command => command.Box)];
+
+    /// <summary>In their own windows too. The window stays large enough to be taken with the mouse, and only the bar is seen of it.</summary>
+    [Fact]
+    public void A_thin_bar_stands_in_the_middle_of_its_window()
+    {
+        var overlay = new RpmOverlay();
+        var list = Draw(overlay, Dress(overlay, new OverlaySettings { Options = { ["bar"] = "2" } }));
+        Assert.True(list.Height >= 8);
+        var lights = list.Commands.ToArray().Where(static command => command.Kind == DrawKind.Fill).Select(static command => command.Box).ToArray();
+        Assert.Equal(25, lights.Length);
+        Assert.All(lights[1..], light => Assert.Equal(((list.Height - 2) / 2, 2), (light.Y, light.Height)));
+        Assert.Equal(4, lights[0].Height);
+        // As it comes nothing is different from before.
+        list = Draw(overlay, Dress(overlay, new OverlaySettings()));
+        Assert.Equal(new Box(0, 0, list.Width, list.Height), list.Commands[0].Box);
+
+        var delta = new DeltaOverlay();
+        list = Draw(delta, Dress(delta, new OverlaySettings { Options = { ["bar"] = "3", ["number"] = "off" } }));
+        Assert.All(list.Commands.ToArray()[1..], command => Assert.Equal((DrawKind.Fill, 3), (command.Kind, command.Box.Height)));
+        Assert.Equal(5, list.Commands[0].Box.Height);
+        list = Draw(delta, Dress(delta, new OverlaySettings { Options = { ["bar"] = "3" } }));
+        Assert.Contains(".", CockpitStage.TextsOf(list), StringComparison.Ordinal);
+        Assert.Equal(list.Height, list.Commands[0].Box.Height);
+    }
+
     /// <summary>What he has chosen for Inputs, RPM and Delta counts here too.</summary>
     [Fact]
     public void The_dashboard_shows_them_as_he_has_set_them()

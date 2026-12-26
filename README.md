@@ -45,7 +45,7 @@ Measured on a Windows PC with four cores, beside pretend games with 60 to 128 ca
 
 ## Start
 
-1. Download `wesimracers.exe` from [Releases](https://github.com/wesimracers/xoverlay/releases) and open it.
+1. Download [wesimracers.exe](https://github.com/wesimracers/xoverlay/raw/main/dist/wesimracers.exe) and open it. Older versions are in [versions](versions).
 2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
 3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
 4. No race at hand? Open a saved replay in iRacing: the overlays with *Show in the garage* follow it.
@@ -70,7 +70,7 @@ With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotne
 
 ## The old app
 
-Overlay Manager 1.2 is still [there](releases/windows-x64), and its source is on the branch [python-legacy](https://github.com/wesimracers/xoverlay/tree/python-legacy).
+Overlay Manager 1.2 is still there, with its source: [versions/overlay-manager-1.2](versions/overlay-manager-1.2).
 
 ## Licence
 

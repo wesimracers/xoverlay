@@ -47,6 +47,8 @@ internal sealed record EngineerSurroundings
     public IAppHands? Hands { get; init; }
     /// <summary>What he wants his engineer to know in every talk.</summary>
     public DriverBook Notes { get; init; } = new();
+    /// <summary>What he looks for and knows, as the driver has it.</summary>
+    public AiBook Handbook { get; init; } = new();
     /// <summary>For a driver who sits before no game and would see nothing on a card: one sentence, and a click on it opens his page. Any thread.</summary>
     public Action<string> Tell { get; init; } = static _ => { };
 }
@@ -108,7 +110,8 @@ internal sealed class EngineerShift : IAsyncDisposable
         Tell(setup);
     }
 
-    private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines };
+    // private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines };  // 261226-201731 CLA
+    private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines, Handbook = () => _with.Handbook.Text };  // 261226-201731 CLA
 
     public LineState State => _radio.State;
 

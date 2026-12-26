@@ -19,8 +19,10 @@ namespace Wsr.Engineer.Garage;
 /// <param name="show">Puts the passage that was found on the driver's screen.</param>
 internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual, Action<ManualSection> show, IRaceArchive? archive)
 {
-    private const string SetupName = "get_setup", ManualName = "read_manual";
-    private const int MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;
+    // private const string SetupName = "get_setup", ManualName = "read_manual";  // 261226-201731 CLA
+    private const string SetupName = "get_setup", ManualName = "read_manual", OfTheGame = "compare_game_setups";  // 261226-201731 CLA
+    // private const int MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;  // 261226-201731 CLA
+    private const int MostRows = 40, MostNames = 30, MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;  // 261226-201731 CLA
     /// <summary>Seconds after he has named the manual in which it may be read for him.</summary>
     private const double AskedWithin = 90;
 
@@ -45,6 +47,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             Lookups.Choice("corners", "How fast the corners are in which it bothers him, his turn in \"turn\" says it too. In slow ones other things help than in fast ones.", [.. Speeds.Select(one => one.Name)])),
         Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.",
             Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
+        Lookups.Tool(OfTheGame, "The setups that iRacing itself offers (ringmeister, fixed, baseline, high_downforce_sprint and so on), car beside car, as he has had them on. For \"which cars have TC 3 in ringmeister?\" or \"which GT3 has the most wing in fixed?\", also before a race and about cars he does not sit in.",
+            Lookups.Text("setup", "Its name, empty = which ones are known."), Lookups.Text("setting", "In English: traction control, ABS, brake bias, rear wing, front spring. Empty = the first four of these."), Lookups.Text("car", "A car or a class such as GT3, empty = all.")),
         PastRaceTalk.PartOfIt,
     ];
 
@@ -66,7 +70,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public Task<FactSheet>? AnswerAsync(ToolCall call, RaceState race, PictureRules rules)
     {
         if (PastRaceTalk.IsOurs(call)) return PastRaceAsync(call, race, rules);
-        if (call.Name is not (SetupName or ManualName)) return null;
+        // if (call.Name is not (SetupName or ManualName)) return null;  // 261226-201731 CLA
+        if (call.Name is not (SetupName or ManualName or OfTheGame)) return null;  // 261226-201731 CLA
         if (!AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked)) asked = default;
         var sheet = new FactSheet(rules.Units, rules.Names);
         var info = race.Info;
@@ -75,7 +80,9 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         {
             try
             {
-                if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);
+                if (call.Name == OfTheGame) OwnOfTheGame(sheet, asked);
+                // if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);  // 261226-201731 CLA
+                else if (call.Name == ManualName) Manual(sheet, info, asked.Text("about"), mayRead);  // 261226-201731 CLA
                 else Setup(sheet, info, asked);
             }
             catch (Exception error)
@@ -224,6 +231,30 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         if (known.Suits is { IsKnown: true } suits) sheet.Block("suits_him").Word("better_for_a_race", $"the setup with {(suits.IsMore ? "more" : "less")} understeer").Add("times", suits.Times, FactKind.Count).Add("of", suits.Of, FactKind.Count);
     }
 
+    /// <summary>The game's own setups of all cars that he has ever had on. What is missing he has to load once: no program can read it before.</summary>
+    private void OwnOfTheGame(FactSheet sheet, JsonElement asked)
+    {
+        var (known, name) = (lab.FromTheGame, asked.Text("setup"));
+        var rows = name.Length == 0 ? [] : known.Table(name, asked.Text("setting"), asked.Text("car"));
+        sheet.Block("game_setups");
+        if (rows.Count == 0)
+        {
+            var names = known.Names();
+            sheet.Word("known", names.Count == 0 ? "none yet" : "none under this name, or not in such a car").Word("how_to_get_one", "he loads it once in that car with this app open, then it is known for good");
+            if (names.Count > 0) sheet.Word("known_are", string.Join(", ", names.Take(MostNames).Select(static one => $"{one.Name} in {one.Cars} cars")));
+            return;
+        }
+        sheet.Add("cars", rows.Select(static row => row.Car).Distinct().Count(), FactKind.Count).Word("all_other_cars", "not known: he has not loaded it there yet");
+        foreach (var (number, row) in rows.Take(MostRows).Index())
+        {
+            sheet.Block($"game_setup_{number + 1}").Outside("model", row.Car, 40);
+            if (row.Class.Length > 0) sheet.Outside("class", row.Class, 24);
+            sheet.Outside("setup", row.Setup, 40);
+            foreach (var value in row.Values) sheet.Setting(Key(value.Id), value.Value);
+            if (row.IsOlder) sheet.Word("may_have_changed", $"seen on {row.Seen:d MMMM yyyy} with an older version of the game");
+        }
+    }
+
     private static string InWords(IEnumerable<SettingChange> changes) => string.Join("; ", changes.Select(change => $"{change.Name}: {change.From} to {change.To}"));
 
     /// <summary>What one click in the cockpit brought.</summary>
@@ -316,7 +347,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).ToHashSet();
         // His laps, his sectors, and where he loses against himself, the others and the target lap.
         string[] about = ["lap_", Blocks.LastLapAgainst, "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
-        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))
+        // foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))  // 261226-201731 CLA
+        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || fact.Path.Contains(".usual_sector_", StringComparison.Ordinal) || (his.Contains(BlockOf(fact))  // 261226-201731 CLA
             && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);
     }

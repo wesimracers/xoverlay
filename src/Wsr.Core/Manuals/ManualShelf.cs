@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
+using Wsr.Core.Shops;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
@@ -70,11 +71,30 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     public void Drives(Sim sim, string carPath, string carName)
     {
         var facts = cars.Find(carPath);
-        var (name, known) = (facts?.Name ?? carName, facts?.ManualUrl ?? "");
+        // var (name, known) = (facts?.Name ?? carName, facts?.ManualUrl ?? "");  // 261226-201731 CLA
+        var (name, known) = (NameOf(carPath, carName), facts?.ManualUrl ?? "");  // 261226-201731 CLA
         // Only iRacing publishes manuals. For the cars of others the user can write an address into his own car file.
         if (name.Length == 0 || (sim != Sim.IRacing && known.Length == 0) || !IsDue(_state.NextLook.GetValueOrDefault(name)) || !mayWork()) return;
         if (Interlocked.Exchange(ref _looking, 1) == 0) InTurn(() => LookAsync(name, known, carName));
     }
+
+    /// <summary>The next of his cars that nobody has looked for yet, or not for a week. Call it now and then while no game runs: one car each time, so the server of iRacing has rest in between.</summary>
+    /// <param name="folders">As iRacing calls the folders of their setups.</param>
+    public void LookFor(IEnumerable<string> folders)
+    {
+        foreach (var folder in folders)
+        {
+            var name = NameOf(folder, SetupCars.NameOf(folder));
+            // Nobody knows what this one is called, so nothing on the page of iRacing can be found for it.
+            if (name == folder || !IsDue(_state.NextLook.GetValueOrDefault(name))) continue;
+            Drives(Sim.IRacing, folder, name);
+            return;
+        }
+    }
+
+    /// <summary>What a car is called in the list of manuals.</summary>
+    /// <param name="shown">By the game, for a car that nobody of us knows.</param>
+    public string NameOf(string carPath, string shown) => cars.Find(carPath)?.Name ?? (SetupCars.NameOf(carPath) is var known && known != carPath ? known : shown);
 
     /// <summary>Copies a PDF of the user into the folder. Returns what is wrong with it in one sentence, empty when it was added.</summary>
     public async Task<string> AddAsync(string pdf, string car)
@@ -104,7 +124,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     /// <summary>The text of the newest manual for this car that can be read, empty when there is none. Reads the disk.</summary>
     public string TextFor(string carPath, string carName)
     {
-        var car = cars.Find(carPath)?.Name ?? carName;
+        // var car = cars.Find(carPath)?.Name ?? carName;  // 261226-201731 CLA
+        var car = NameOf(carPath, carName);  // 261226-201731 CLA
         return _state.Manuals.Reverse().Where(manual => manual.Car == car).Select(TextOf).FirstOrDefault(text => text.Length > 0) ?? "";
     }
 

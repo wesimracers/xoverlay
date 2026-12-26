@@ -7,6 +7,9 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
+/// <param name="IsOpen">It has not been done yet.</param>
+internal sealed record OtherReading(Func<bool> IsOpen, Func<CancellationToken, Task> ReadAsync);
+
 /// <summary>
 /// Reads the old telemetry files of the driver when he has said yes: only while no game runs and nothing fills the screen. As
 /// soon as that changes it stops, and goes on when he is done.
@@ -14,7 +17,9 @@ namespace Wsr.App.Host;
 /// <param name="worker">The one that the readers of <paramref name="learning"/> use.</param>
 /// <param name="games">Their programs.</param>
 /// <param name="places">Game, folder and ending of the files.</param>
-internal sealed class LearningService(Learning learning, SlowWorker worker, IReadOnlyList<string> games, Func<IReadOnlyList<(string Game, string Folder, string Files)>> places) : IAppService, IOldTelemetry
+/// <param name="also">Something else that wants to look through them once, when all the learning is done.</param>
+// internal sealed class LearningService(Learning learning, SlowWorker worker, IReadOnlyList<string> games, Func<IReadOnlyList<(string Game, string Folder, string Files)>> places) : IAppService, IOldTelemetry  // 261226-201731 CLA
+internal sealed class LearningService(Learning learning, SlowWorker worker, IReadOnlyList<string> games, Func<IReadOnlyList<(string Game, string Folder, string Files)>> places, OtherReading? also = null) : IAppService, IOldTelemetry  // 261226-201731 CLA
 {
     /// <summary>Milliseconds: without a game before it begins again, after Windows has started, and between two looks for a game while it reads.</summary>
     private const long Calm = 20_000, WindowsStarts = 180_000;
@@ -77,7 +82,8 @@ internal sealed class LearningService(Learning learning, SlowWorker worker, IRea
         if (_work is not null || !_on || _failed) return;
         if (_again) learning.Forget();
         _again = false;
-        if (!learning.HasWork) return;
+        // if (!learning.HasWork) return;  // 261226-201731 CLA
+        if (!learning.HasWork && also?.IsOpen() != true) return;  // 261226-201731 CLA
         if (IsBusy()) _busyAt = Environment.TickCount64;
         if (Environment.TickCount64 - _busyAt < Calm) return;
         (_over, _hasWorked) = (new CancellationTokenSource(), true);
@@ -86,7 +92,8 @@ internal sealed class LearningService(Learning learning, SlowWorker worker, IRea
 
     private async Task WorkAsync(CancellationTokenSource over)
     {
-        var work = learning.GoOnAsync(_mostFuel, over.Token);
+        // var work = learning.GoOnAsync(_mostFuel, over.Token);  // 261226-201731 CLA
+        var work = learning.HasWork ? learning.GoOnAsync(_mostFuel, over.Token) : also!.ReadAsync(over.Token);  // 261226-201731 CLA
         while (!work.IsCompleted)
         {
             // Nobody would hear of it in time from somebody who looks once a second.

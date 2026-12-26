@@ -13,6 +13,7 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed class OverlaysPage : Page
 {
+    private static readonly int ToTheLeft = Shapes.Add("M15 5.5 L8.5 12 L15 18.5", stroked: true), ToTheRight = Shapes.Add("M9 5.5 L15.5 12 L9 18.5", stroked: true);
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
     private Drag? _drag;
@@ -99,6 +100,18 @@ public sealed class OverlaysPage : Page
             columns.Remove(column);
             columns.Insert(before.Length == 0 ? columns.Count : columns.FindIndex(known => known.Id == before), column);
             Change(now => now.Columns = columns);
+        }
+
+        /// <summary>The columns that are seen in this game, from left to right.</summary>
+        public List<string> Shown => [.. Now.ColumnsInOrder(spec).Where(column => column.On && column.Spec.IsIn(game == Sim.None ? Sim.IRacing : game)).Select(static column => column.Spec.Id)];
+
+        /// <summary>One place to the left or to the right, among those that are seen.</summary>
+        public void StepColumn(string id, int step)
+        {
+            var shown = Shown;
+            var to = shown.IndexOf(id) + step;
+            if (!shown.Contains(id) || to < 0 || to >= shown.Count) return;
+            MoveColumn(id, step < 0 ? shown[to] : to + 1 < shown.Count ? shown[to + 1] : "");
         }
 
         /// <summary>Everything as designed, but where it is and whether it is on stay. In a layout: as in the normal one.</summary>
@@ -424,13 +437,18 @@ public sealed class OverlaysPage : Page
         if (chosen.Spec is null || !chosen.On)
         {
             var about = it.Spec.Columns.FirstOrDefault(column => column.Id == under);
-            ui.List.Text(line, about is null ? "Drag a column to another place. Click it to change its heading or width." : $"{about.Header}: {about.Title}", ui.Small, UiTheme.Soft);
+            // ui.List.Text(line, about is null ? "Drag a column to another place. Click it to change its heading or width." : $"{about.Header}: {about.Title}", ui.Small, UiTheme.Soft);  // 261226-201731 CLA
+            ui.List.Text(line, about is null ? "Click a column to move it, or drag it." : $"{about.Header}: {about.Title}", ui.Small, UiTheme.Soft);  // 261226-201731 CLA
             return;
         }
-        var labels = line.Width > ui.Px(470);
+        // var labels = line.Width > ui.Px(470);  // 261226-201731 CLA
+        var labels = line.Width > ui.Px(540);  // 261226-201731 CLA
         var size = ui.Px(28);
         var row = line.Inset(0, (line.Height - size) / 2);
         var x = line.Right;
+        var (later, earlier) = (Next(size), Next(size));
+        DrawSteps(ui, it, chosen.Spec, earlier, later);
+        Next(ui.Px(12));
         var (wider, number, narrower) = (Next(size), Next(ui.Px(38)), Next(size));
         Label("Width");
         Next(ui.Px(12));
@@ -452,6 +470,20 @@ public sealed class OverlaysPage : Page
         }
     }
 
+    /// <summary>The two arrows that move a column. The first one cannot go further to the left, and the last one not to the right.</summary>
+    private void DrawSteps(Ui ui, Edited it, ColumnSpec column, Box left, Box right)
+    {
+        var (shown, step) = (it.Shown, 0);
+        var at = shown.IndexOf(column.Id);
+        if (ui.IconAt(left, $"Move {column.Title} to the left", ToTheLeft, enabled: at > 0)) step = -1;
+        if (ui.IconAt(right, $"Move {column.Title} to the right", ToTheRight, enabled: at >= 0 && at < shown.Count - 1)) step = 1;
+        if (step == 0) return;
+        it.StepColumn(column.Id, step);
+        _column = column.Id;
+        // The picture above shows it where it was.
+        ui.Changed();
+    }
+
     private void DrawColumns(Ui ui, Edited it)
     {
         var across = Math.Max(1, ui.Width / ui.Px(290));
@@ -467,6 +499,10 @@ public sealed class OverlaysPage : Page
             var cell = new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(12), height);
             var name = NameOf(column.Spec);
             // The whole name stands below the picture as soon as the column is chosen.
+            // Whoever looks for the order finds it here: two arrows beside every column that is shown.
+            var steps = on && it.Shown.Contains(column.Spec.Id) ? ui.Px(52) : 0;
+            if (steps > 0) DrawSteps(ui, it, column.Spec, new Box(cell.Right - steps, cell.Y + ui.Px(2), ui.Px(26), ui.Px(26)), new Box(cell.Right - (steps / 2), cell.Y + ui.Px(2), ui.Px(26), ui.Px(26)));
+            cell = cell with { Width = cell.Width - steps };
             if (ui.Body.Measure(name) > cell.Width - ui.Px(28) && name.IndexOf(" (", StringComparison.Ordinal) is > 0 and var extra) name = name[..extra];
             if (!ui.TickAt(cell, name, ref on)) continue;
             _column = on ? column.Spec.Id : "";

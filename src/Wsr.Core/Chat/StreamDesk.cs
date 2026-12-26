@@ -10,6 +10,9 @@ public interface IStreamDesk
     /// <summary>Where OBS lies. Empty = not found.</summary>
     string Obs { get; }
 
+    /// <summary>Its profiles, as they were a moment ago.</summary>
+    ObsSetup Setup { get; }
+
     /// <summary>Names of his programs that come first.</summary>
     IReadOnlyList<string> First { get; }
 
@@ -28,6 +31,8 @@ public sealed class StreamSurroundings
     /// <summary>Where OBS has been installed, null = nowhere.</summary>
     public required Func<string?> FindObs { get; init; }
     public required Func<bool> ObsRuns { get; init; }
+    /// <summary>Reads the disk.</summary>
+    public Func<ObsSetup> ReadSetup { get; init; } = static () => ObsSetup.Unknown;
     /// <summary>Starts it with these arguments. Returns why not, in words for the driver; empty = it starts.</summary>
     public required Func<string, string, string> StartObs { get; init; }
     public required Func<IReadOnlyList<string>> First { get; init; }
@@ -44,7 +49,7 @@ public sealed class StreamSurroundings
 }
 
 /// <summary>
-/// First his programs for camera and picture, then OBS with whatever profile and scene it had the last time: so camera, places and overlays are those that he has set up there once. The garage cover is on in any case.
+/// First his programs for camera and picture, then OBS with the profile that streams and the scene it had the last time: so camera, places and overlays are those that he has set up there once. The garage cover is on in any case.
 /// </summary>
 public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
 {
@@ -54,9 +59,24 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
     private readonly Lock _gate = new();
     private volatile bool _works;
     private volatile string _says = "";
+    private volatile ObsSetup _setup = ObsSetup.Unknown;
+    private long _readAt = long.MinValue;
 
     public string Obs => with.Settings().ObsPath is { Length: > 0 } chosen && File.Exists(chosen) ? chosen : with.FindObs() ?? "";
     public IReadOnlyList<string> First => with.First();
+
+    public ObsSetup Setup
+    {
+        get
+        {
+            const int seconds = 5;
+            var now = with.Time.GetTimestamp();
+            if (_readAt != long.MinValue && with.Time.GetElapsedTime(_readAt, now).TotalSeconds < seconds) return _setup;
+            (_readAt, _setup) = (now, with.ReadSetup());
+            return _setup;
+        }
+    }
+
     public bool Works => _works;
     public string Says => _says;
     internal Task Done { get; private set; } = Task.CompletedTask;
@@ -96,8 +116,13 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
         if (isFirst) await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(with.Settings().ObsWait, 0, 60)), with.Time).ConfigureAwait(false);
         if (with.ObsRuns()) return await AskAsync().ConfigureAwait(false);
         if (Obs is not { Length: > 0 } obs) return "OBS was not found. Choose it on the page Stream and phone.";
-        return with.StartObs(obs, Arguments) is { Length: > 0 } trouble ? trouble : "OBS starts and goes live, with the profile and the scene it had the last time.";
+        var (setup, profile) = (with.ReadSetup(), Profile());
+        if (profile is null && setup.Profiles.Count > 0) return "OBS has no stream set up yet. In OBS: Settings, Stream.";
+        var arguments = string.Join(' ', new[] { setup.Words, profile is null ? "" : $"--profile \"{profile.Name.Replace("\"", "", StringComparison.Ordinal)}\"", Arguments }.Where(static part => part.Length > 0));
+        return with.StartObs(obs, arguments) is { Length: > 0 } trouble ? trouble : $"OBS starts and goes live{(profile is null ? "" : $" with the profile {profile.Name}")}, with the scene it had the last time.";
     }
+
+    private ObsProfile? Profile() => with.ReadSetup().For(with.Settings().ObsProfile);
 
     /// <summary>It is open already. A second one would only ask questions.</summary>
     private async Task<string> AskAsync()
@@ -109,6 +134,9 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
         {
             await using var obs = await Chat.Obs.OpenAsync(with.Web, address, password, with.Time, end.Token).ConfigureAwait(false);
             if ((await obs.AskAsync("GetStreamStatus", end.Token).ConfigureAwait(false)).Answer.Flag("outputActive")) return "You are live already.";
+            // With another profile it would stream to nowhere.
+            if (Profile() is { } profile && (await obs.AskAsync("GetProfileList", end.Token).ConfigureAwait(false)).Answer.Text("currentProfileName") != profile.Name)
+                await obs.AskAsync("SetCurrentProfile", end.Token, "profileName", profile.Name).ConfigureAwait(false);
             return (await obs.AskAsync("StartStream", end.Token).ConfigureAwait(false)).Done ? "OBS goes live." : "OBS did not start the stream. Its own window says why.";
         }
         catch (ChatException error)

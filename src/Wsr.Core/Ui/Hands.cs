@@ -44,7 +44,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
     public static IReadOnlyList<Page> Pages() =>
     [
         // new BeforeRacePage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),  // 261226-174142 CLA
-        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),  // 261226-174142 CLA
+        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),  // 261226-201731 CLA
     ];
 
     /// <summary>Everything that can be set, in the order of the pages.</summary>

@@ -234,13 +234,14 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.Equal(first, File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "E_261222.sto")));
     }
 
-    /// <summary>A zip with all of them: the usual one gets the name, and not the safe one that comes first in the alphabet or lies on top.</summary>
+    /// <summary>"_SAFE can continue. R1, R2, E1, Q1, BOP, FULL and numbers cannot": the usual one and the safe one, each of them once.</summary>
     [Fact]
-    public void Of_several_of_one_kind_the_usual_and_newest_one_gets_the_name()
+    public void Of_several_of_one_kind_the_newest_one_gets_the_name_and_the_safe_one_its_own()
     {
-        _stage.Set(shortNames: true).Download("VRS_26S4AB_296GT3_Monza.zip", ShopStage.Zip(("VRS_26S4AB_296GT3_Monza_R1_Safe.sto", ShopStage.Sto(1)), ("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(2)), ("VRS_26S4AB_296GT3_Monza_R2.sto", ShopStage.Sto(3)))).Pass(300);
-        Assert.Equal(["ferrari296gt3/MON/R_261222.sto"], _stage.InPlace);
+        _stage.Set(shortNames: true).Download("VRS_26S4AB_296GT3_Monza.zip", ShopStage.Zip(("VRS_26S4AB_296GT3_Monza_R1_Safe.sto", ShopStage.Sto(1)), ("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(2)), ("VRS_26S4AB_296GT3_Monza_R2.sto", ShopStage.Sto(3)), ("VRS_26S4AB_296GT3_Monza_R2_BOP_Safe.sto", ShopStage.Sto(4)))).Pass(300);
+        Assert.Equal(["ferrari296gt3/MON/R_261222.sto", "ferrari296gt3/MON/R_261222_SAFE.sto"], _stage.InPlace);
         Assert.Equal(ShopStage.Sto(3), File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "R_261222.sto")));
+        Assert.Equal(ShopStage.Sto(4), File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "R_261222_SAFE.sto")));
     }
 
     /// <summary>"I keep to myself the R RW E EW Q QW, then the system saves on the pattern R_261222_F67_MOSTLY_CLOUDY_H71_W10": the weather stands in the notes of VRS.</summary>
