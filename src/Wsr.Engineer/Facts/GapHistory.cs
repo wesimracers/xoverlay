@@ -75,4 +75,17 @@ internal static class GapHistory
 
         bool IsOpposite(float moved) => moved * change < 0 && MathF.Abs(moved) > opposite;
     }
+
+    /// <summary>
+    /// The gap some laps ago when it was clearly another one: it goes up and down, or turns just now, and still something has become of it in all. Laps 0 = nothing worth a word, or nobody knows.
+    /// </summary>
+    public static (float Seconds, int Laps) Before(RaceState race, int front, int back, float seconds)
+    {
+        const float another = 0.5f, share = 0.2f;
+        Span<LapGap> gaps = stackalloc LapGap[TrendLaps];
+        var count = Read(race, front, back, gaps, untilBroken: true);
+        if (count < FewestLaps) return default;
+        var then = gaps[count - 1];
+        return MathF.Abs(then.Seconds - seconds) < Math.Max(another, share * MathF.Abs(then.Seconds)) ? default : (then.Seconds, gaps[0].Lap - then.Lap);
+    }
 }

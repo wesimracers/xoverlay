@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ears;
@@ -72,6 +73,25 @@ public sealed class OtherAiServicesTests
         Assert.Equal((null, "ChatGPT can only think after you have signed in."), (parts.Quick.Part, parts.Quick.Missing));
         Assert.Equal(("anthropic", "claude-fable-5-2", ""), (parts.Deep.Part!.Provider, parts.Deep.Model, parts.Deep.Missing));
         Assert.Equal(parts.Quick.Missing, parts.Missing);
+    }
+
+    /// <summary>The versions before knew two jobs, and for each a company and perhaps a model. What he chose himself stays, and the rest becomes the new start.</summary>
+    [Theory]
+    [InlineData("", "", "", "", "claude-sonnet-5-6, Medium", "nobody")]
+    // Claude for both jobs, the models left as they were: that was no wish for the weakest one in the car.
+    [InlineData("anthropic", "", "anthropic", "", "claude-sonnet-5-6, Medium", "nobody")]
+    [InlineData("anthropic", "", "", "", "claude-sonnet-5-6, Medium", "nobody")]
+    [InlineData("", "", "anthropic", "claude-opus-5-6", "claude-opus-5-6, Medium", "nobody")]
+    [InlineData("anthropic", "claude-haiku-5-5", "", "", "claude-sonnet-5-6, Medium", "claude-haiku-5-5, Medium")]
+    [InlineData("google", "", "", "", "claude-sonnet-5-6, Medium", "gemini-helium, Low, without thinking")]
+    [InlineData("none", "", "none", "", "nobody", "nobody")]
+    public void Old_settings_mean_what_they_meant(string quick, string quickModel, string deep, string deepModel, string brain, string inTheCar)
+    {
+        var file = $$$"""{"engineer":{"quickBrain":{"provider":"{{{quick}}}","model":"{{{quickModel}}}"},"deepBrain":{"provider":"{{{deep}}}","model":"{{{deepModel}}}"} } }""";
+        var parts = Services("anthropic google").Make(JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings)!.Engineer);
+        Assert.Equal((brain, inTheCar), (Who(parts.Deep), Who(parts.Quick)));
+
+        static string Who(Chosen<IBrain> one) => one.Part is null ? "nobody" : $"{one.Model}, {one.Manner.Effort}{(one.Manner.Still ? ", without thinking" : "")}";
     }
 
     [Fact]

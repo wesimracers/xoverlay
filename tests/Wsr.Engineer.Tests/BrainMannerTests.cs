@@ -65,6 +65,33 @@ public sealed class BrainMannerTests
         Assert.Equal(3, _web.Calls.Count);
     }
 
+    /// <summary>What was refused lay somewhere else: his choice must not be gone for the rest of the evening because of it.</summary>
+    [Fact]
+    public async Task A_refusal_for_another_reason_takes_none_of_his_wishes_away()
+    {
+        for (var i = 0; i < 2; i++) _web.On(Claude, 400, """{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0: something else"}}""");
+        Answers(1);
+        var brain = OtherAi.Brain("anthropic", _web, _till);
+        await Assert.ThrowsAsync<AiException>(() => brain.RunAsync(Ask("claude-sonnet-5-6", new Manner(Effort.High))));
+        await brain.RunAsync(Ask("claude-sonnet-5-6", new Manner(Effort.High)));
+        Assert.Equal("high", Sent(2).GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
+    /// <summary>Models go, and some never come to an account. That is no reason to ask the same once more without his wishes.</summary>
+    [Theory]
+    [InlineData("anthropic", 404, """{"type":"error","error":{"type":"not_found_error","message":"model: some-model"}}""")]
+    [InlineData("google", 404, """{"error":{"code":"not_found","message":"models/some-model is not found"}}""")]
+    [InlineData("xai", 404, """{"code":"Some requested entity was not found","error":"The model some-model does not exist or your team does not have access to it."}""")]
+    [InlineData("xai", 404, "")]
+    public async Task A_model_that_is_gone_is_known_as_such(string service, int status, string answer)
+    {
+        _web.On("https://", status, answer);
+        var fault = (await Assert.ThrowsAsync<AiException>(() => OtherAi.Brain(service, _web, _till).RunAsync(Ask("some-model", Manner.Usual)))).Error;
+        Assert.Equal((AiErrorKind.BadRequest, true, false), (fault.Kind, fault.NoModel, fault.Retryable));
+        Assert.EndsWith("does not have this model, or not any more. Choose another one on the engineer page.", fault.Message, StringComparison.Ordinal);
+        Assert.Single(_web.Calls);
+    }
+
     [Fact]
     public async Task When_the_fast_machines_are_full_he_goes_on_with_the_others_and_pays_no_more_for_them()
     {

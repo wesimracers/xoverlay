@@ -76,6 +76,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
         if (!CostsNothing && !spending.MaySpend) throw OpenAiCalls.Failed(OpenAiErrors.OwnLimit);
+        var isTrial = false;
         for (var tries = 1; ; tries++)
         {
             AiError fault;
@@ -104,6 +105,13 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             }
             // Hidden thoughts are locked for the account that made them: after a new key or a change to the plan they are refused, with every later question.
             if (fault.Kind == AiErrorKind.BadRequest && request.History.Any(item => IsOwn(item, request)) && _onlyWords.TryAdd(request.CacheKey, true)) continue;
+            // A model that is newer than this app: better asked without our wishes than not at all. When that does not help, it was not our wishes, and they hold again.
+            if (isTrial && fault.Kind == AiErrorKind.BadRequest) _plain.TryRemove(request.Model, out _);
+            else if (fault is { Kind: AiErrorKind.BadRequest, NoModel: false } && _plain.TryAdd(request.Model, true))
+            {
+                isTrial = true;
+                continue;
+            }
             if (!await _calls.WaitAsync(fault, tries, stop)) throw new AiException(fault);
         }
     }
@@ -186,10 +194,13 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             json.WriteEndObject();
             if (thinks.Fast) json.WriteString("service_tier", "fast");
         }
-        json.WriteStartObject("text");
-        json.WriteString("verbosity", request.MaxOutputTokens <= Short ? "low" : "medium");
-        if (request.AnswerSchema is { } schema) json.WriteFormat(schema);
-        json.WriteEndObject();
+        if (how is not null || request.AnswerSchema is not null)
+        {
+            json.WriteStartObject("text");
+            if (how is not null) json.WriteString("verbosity", request.MaxOutputTokens <= Short ? "low" : "medium");
+            if (request.AnswerSchema is { } schema) json.WriteFormat(schema);
+            json.WriteEndObject();
+        }
         if (!plan)
         {
             json.WriteString("prompt_cache_key", request.CacheKey);

@@ -24,6 +24,16 @@ public sealed class SpeechTests
     [InlineData(Language.Portugal, "P4, a 1,2 s do #63, e gastas 3,15 l/volta.", "P quatro, a um vírgula dois segundos do carro sessenta e três, e gastas três vírgula quinze litros por volta.")]
     [InlineData(Language.Spain, "Pierdes 0,3 s/vuelta, sobre todo en la T5. Sube 1 clic el TC.", "Pierdes tres décimas por vuelta, sobre todo en la curva cinco. Sube un clic el TC.")]
     [InlineData(Language.LatinAmerica, "Quedan 11,5 vueltas de nafta, 80 % de lluvia en 10-15 min.", "Quedan once punto cinco vueltas de nafta, ochenta por ciento de lluvia en diez a quince minutos.")]
+    // "Hold it at seven rpm" is what an engine does when it stands.
+    [InlineData(Language.English, "Hold it at 7,000 rpm, the car's 1,250 kilos.", "Hold it at seven thousand rpm, the car's one thousand two hundred and fifty kilos.")]
+    [InlineData(Language.Brazil, "Segura em 7.000 giros, com 3.200 de iRating.", "Segura em sete mil giros, com três mil e duzentos de iRating.")]
+    [InlineData(Language.LatinAmerica, "Mantenlo a 7,000 vueltas por minuto.", "Mantenlo a siete mil vueltas por minuto.")]
+    [InlineData(Language.English, "It's 0.3-0.4s a lap, or 0.4 to 0.5 seconds.", "It's three to four tenths a lap, or four tenths to half a second.")]
+    [InlineData(Language.Spain, "Son 0,1 a 0,3 segundos por vuelta.", "Son una décima a tres décimas por vuelta.")]
+    [InlineData(Language.English, "Low 51s, he's in the 1:50s, you're 23rd and he's 30th.", "Low fifty-ones, he's in the one fifties, you're twenty-third and he's thirtieth.")]
+    [InlineData(Language.English, "P10 -> P8 by the stop, at 2x the wear and on 22x.", "P ten to P eight by the stop, at two times the wear and on twenty-two points.")]
+    [InlineData(Language.Brazil, "Você está em 11º, na 21ª volta, e Um 1:49,6 basta.", "Você está em décimo primeiro, na vinte e um volta, e Um quarenta e nove seis basta.")]
+    [InlineData(Language.Brazil, "Para 1 ou 2 voltas antes, em 1ª.", "Para uma ou duas voltas antes, em primeira.")]
     [InlineData(Language.English, "", "")]
     [InlineData(Language.English, "** - **", "")]
     public void Any_text_becomes_something_a_voice_can_say(Language language, string written, string spoken) => Assert.Equal(spoken, SpeechText.Clean(written, language));

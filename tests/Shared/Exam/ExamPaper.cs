@@ -86,7 +86,7 @@ internal static class ExamPaper
 
     static ExamPaper()
     {
-        var (questions, thinking) = (Read("exam.questions.txt"), Read("exam.thinking.txt"));
+        var (questions, thinking, driver) = (Read("exam.questions.txt"), Read("exam.thinking.txt"), Read("exam.driver.txt"));
         var mistakes = new List<ExamMistake>();
         foreach (var line in Lines("exam.mistakes.txt"))
         {
@@ -98,7 +98,7 @@ internal static class ExamPaper
             }
             else foreach (var (language, text) in Each(line)) mistakes[^1].Texts[language] = text;
         }
-        (Questions, Thinking, Mistakes) = (questions, thinking, mistakes);
+        (Questions, Thinking, Driver, Mistakes) = (questions, thinking, driver, mistakes);
 
         static List<ExamQuestion> Read(string name)
         {
@@ -124,9 +124,11 @@ internal static class ExamPaper
     public static IReadOnlyList<ExamQuestion> Questions { get; }
     /// <summary>Those that need somebody who thinks: a person has to judge the answers of a real AI.</summary>
     public static IReadOnlyList<ExamQuestion> Thinking { get; }
+    /// <summary>More of these, in two languages, by somebody who has not built the check. No service is asked them.</summary>
+    public static IReadOnlyList<ExamQuestion> Driver { get; }
     public static IReadOnlyList<ExamMistake> Mistakes { get; }
 
-    public static ExamQuestion Find(string name) => Questions.Concat(Thinking).First(question => question.Name == name);
+    public static ExamQuestion Find(string name) => Questions.Concat(Thinking).Concat(Driver).First(question => question.Name == name);
 
     /// <summary>The text contains words of this list.</summary>
     public static bool Says(string list, Language language, string text) => Lists[(list, language)].Any(words => text.Contains(words, StringComparison.OrdinalIgnoreCase));

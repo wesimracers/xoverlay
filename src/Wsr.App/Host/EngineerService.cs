@@ -72,6 +72,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
             if (!_costs.MaySpend) return Attention($"Your spending limit is reached. {(MayThink(parts.Deep.Part ?? parts.Quick.Part) ? "Your ChatGPT plan, fixed" : "Fixed")} sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
+            if (shift.BrainNote is { Length: > 0 } note) return Attention(note);
             // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
             (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.Ears, parts.Ears.Missing)];
             foreach (var (choice, missing) in all)

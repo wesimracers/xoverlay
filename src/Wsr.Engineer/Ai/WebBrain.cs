@@ -146,11 +146,17 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         var whole = request.History.OfType<BrainTurn>()
             .Where(turn => turn.Raw.ValueKind == JsonValueKind.Array && turn.CacheKey == request.CacheKey && turn.Model == request.Model && !_refused.TryGetValue(turn, out _))
             .ToHashSet<BrainTurn>(ReferenceEqualityComparer.Instance);
-        while (true)
+        for (var isTrial = false; ;)
         {
             try
             {
                 return await SendAsync(request, whole, key, answer, stop);
+            }
+            // It was not our wishes that were refused, so they hold again.
+            catch (AiException error) when (isTrial && error.Error.Kind == AiErrorKind.BadRequest)
+            {
+                _plain = "";
+                throw;
             }
             // The faster machines have a limit of their own.
             catch (AiException error) when (error.Error.Kind is AiErrorKind.RateLimited or AiErrorKind.Overloaded && HowFor(request) is { Fast: true })
@@ -163,9 +169,9 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
                 whole = [];
             }
             // A model that is newer than this app, or one that has changed: better asked without our wishes than not at all.
-            catch (AiException error) when (error.Error.Kind == AiErrorKind.BadRequest && !error.Error.Code.Contains("not_found", StringComparison.Ordinal) && _plain != request.Model)
+            catch (AiException error) when (error.Error is { Kind: AiErrorKind.BadRequest, NoModel: false } && _plain != request.Model)
             {
-                _plain = request.Model;
+                (_plain, isTrial) = (request.Model, true);
             }
         }
     }

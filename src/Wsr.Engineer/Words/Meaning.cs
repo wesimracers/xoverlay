@@ -129,7 +129,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "briefly", "again", "after", "this", "passed", "rhythm", "even", "within", "first", "whole", "just", "before", "less", "more", "same", "level", "slip", "wide",
+        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "briefly", "again", "after", "this", "passed", "rhythm", "even", "within", "first", "whole", "just", "before", "less", "more", "same", "level", "slip", "wide", "lately",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -179,7 +179,8 @@ internal static class Meaning
         if (fact.Kind == FactKind.Word)
         {
             var text = fact.Text.Replace('_', ' ');
-            var key = IsTyre(fact.Path) ? "tyre" : Parts(fact.Path)[^1];
+            // A fast repair that is left is no damage: in iRacing it is there in nearly every race.
+            var key = IsTyre(fact.Path) ? "tyre" : fact.Path == "damage.fast_repair" ? "" : Parts(fact.Path)[^1];
             if (key == "tyre" || !(Proves.TryGetValue(text, out var claim) || Proves.TryGetValue($"{string.Join(' ', Parts(fact.Path)[^2..])} {text}", out claim))) claim = Proves.GetValueOrDefault($"{key} {text}");
             return claim | fact.Path switch
             {

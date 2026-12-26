@@ -27,7 +27,7 @@ internal sealed class Lexicon
     public PatternSet<Claim> Claims { get; }
     private readonly ConcurrentDictionary<string, Pattern[]> _patterns = new();
     private readonly Lazy<HashSet<string>> _words, _heardWords, _garageWords;
-    private readonly Lazy<FrozenSet<string>> _little;
+    private readonly Lazy<FrozenSet<string>> _little, _passing;
 
     private Lexicon(string file)
     {
@@ -50,6 +50,7 @@ internal sealed class Lexicon
         _heardWords = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key.StartsWith("hear.", StringComparison.Ordinal) && list.Key != "hear.slips")));
         _garageWords = new Lazy<HashSet<string>>(() => [.. WordsOf(_lists.Where(list => list.Key.StartsWith("garage.", StringComparison.Ordinal))).Where(word => word.Length > 6)]);
         _little = new Lazy<FrozenSet<string>>(() => this["little"].ToFrozenSet());
+        _passing = new Lazy<FrozenSet<string>>(() => this["passing"].ToFrozenSet());
         Subjects = new PatternSet<Subject>(Named<Subject>("no-subject"));
         Claims = new PatternSet<Claim>(Named<Claim>("no-claim"));
 
@@ -75,7 +76,8 @@ internal sealed class Lexicon
     /// <summary>An ordinary word of this language, as far as our lists go.</summary>
     public bool Knows(string word) => _words.Value.Contains(word);
 
-    public Pattern[] Patterns(string name) => _patterns.GetOrAdd(name, list => [.. this[list].Select(item => new Pattern(item, _little.Value))]);
+    /// <summary>In an order for the stop no word is passed over: "can we just do fuel" leaves the tyres on.</summary>
+    public Pattern[] Patterns(string name) => _patterns.GetOrAdd(name, list => [.. this[list].Select(item => new Pattern(item, _little.Value, list.StartsWith("pit.", StringComparison.Ordinal) ? null : _passing.Value))]);
 
     public static Lexicon For(Language language) => Loaded[language == Language.English ? 0 : language.IsPortuguese() ? 1 : 2].Value;
 

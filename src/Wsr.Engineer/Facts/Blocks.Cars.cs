@@ -94,7 +94,14 @@ internal sealed partial class Blocks
             if (moved >= same) Sheet.Add(of + "gap_before", before, FactKind.Seconds, 1);
             return false;
         }
-        if (float.IsNaN(change)) return false;
+        if (float.IsNaN(change))
+        {
+            if (GapHistory.Before(race, front, back, seconds) is not { Laps: > 0 } then) return false;
+            Sheet.Word(of + "gap_lately", seconds < then.Seconds ? "closing" : "growing");
+            if (then.Seconds > 0) Sheet.Add($"{of}gap_{then.Laps}_laps_ago", then.Seconds, FactKind.Seconds, 1);
+            else Sheet.Word($"{of}gap_{then.Laps}_laps_ago", "the other way round");
+            return false;
+        }
         Sheet.Word(of + "gap_trend", change == 0 ? "steady" : change < 0 ? "closing" : "growing");
         if (change != 0) Sheet.Add(of + "gap_change", MathF.Abs(change), FactKind.SecondsPerLap, 1);
         return change < 0;

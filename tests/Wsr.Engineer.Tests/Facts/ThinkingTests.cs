@@ -14,7 +14,7 @@ public sealed class ThinkingTests
     public void A_good_engineer_may_talk()
     {
         var (sentences, refused) = (new HashSet<string>(), new List<string>());
-        foreach (var question in ExamPaper.Thinking)
+        foreach (var question in ExamPaper.Thinking.Concat(ExamPaper.Driver))
         {
             var sheet = SheetOf(question);
             foreach (var (language, answer) in question.Good)
@@ -29,15 +29,15 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-good", refused.Prepend($"{sentences.Count} sentences, {refused.Count} refused"));
-        Assert.True(sentences.Count >= 200, $"{sentences.Count} sentences");
-        Assert.True(refused.Count * 100 <= sentences.Count * 2, string.Join('\n', refused));
+        Assert.True(sentences.Count >= 2150, $"{sentences.Count} sentences");
+        Assert.True(refused.Count * 100 <= sentences.Count, string.Join('\n', refused));
     }
 
     [Fact]
     public void Nothing_wrong_is_spoken_as_it_stands()
     {
         var (tried, passed) = (0, new List<string>());
-        foreach (var question in ExamPaper.Thinking)
+        foreach (var question in ExamPaper.Thinking.Concat(ExamPaper.Driver))
         {
             var sheet = SheetOf(question);
             foreach (var (language, answer) in question.Wrong)
@@ -48,7 +48,7 @@ public sealed class ThinkingTests
             }
         }
         FactsExamTests.Show("thinking-wrong", passed.Prepend($"{tried} tried, {passed.Count} got through"));
-        Assert.True(tried >= 60, $"{tried} tried");
+        Assert.True(tried >= 480, $"{tried} tried");
         Assert.Empty(passed);
     }
 
@@ -72,7 +72,14 @@ public sealed class ThinkingTests
         }
     }
 
-    internal static FactSheet SheetOf(ExamQuestion question) => RacePicture.Whole(ExamScenes.Get(question.Scene).Race, ExamScenes.Get(question.Scene).Rules);
+    /// <summary>What the AI is held against in the app: the picture of now, and what seldom changes.</summary>
+    internal static FactSheet SheetOf(ExamQuestion question)
+    {
+        var (race, rules) = (ExamScenes.Get(question.Scene).Race, ExamScenes.Get(question.Scene).Rules);
+        var sheet = RacePicture.Whole(race, rules);
+        sheet.Join(RacePicture.Seldom(race, rules));
+        return sheet;
+    }
 
     private static List<string> Split(string answer)
     {
