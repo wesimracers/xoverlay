@@ -53,9 +53,12 @@ pt-BR tough Te ouço bem. Vamos nessa.
 pt-PT calm  Ouço-te bem.
 pt-PT warm  Ouço-te bem. É bom ouvir-te.
 pt-PT tough Ouço-te bem. Vamos a isto.
-es    calm  Te escucho bien.
-es    warm  Te escucho bien. Qué bueno oírte.
-es    tough Te escucho bien. Vamos.
+es-ES calm  Te oigo bien.
+es-419 calm  Te escucho bien.
+es-ES warm  Te oigo bien. Qué gusto oírte.
+es-419 warm  Te escucho bien. Qué bueno oírte.
+es-ES tough Te oigo bien. Vamos.
+es-419 tough Te escucho bien. Vamos.
 
 [radio.hello] 4
 en    calm  Radio check. If I'm quiet, all is fine.
@@ -68,7 +71,8 @@ pt-PT calm  Teste de rádio. Se eu não disser nada, está tudo bem.
 pt-PT warm  É bom estar contigo. Se eu não disser nada, está tudo bem.
 pt-PT tough Estou no rádio. Se eu não disser nada, está tudo bem.
 es    calm  Prueba de radio. Si no digo nada, todo va bien.
-es    warm  Qué bueno estar contigo. Si no digo nada, todo va bien.
+es-ES warm  Me alegro de estar contigo. Si no digo nada, todo va bien.
+es-419 warm  Qué bueno estar contigo. Si no digo nada, todo va bien.
 es    tough Estoy en la radio. Si no digo nada, todo va bien.
 
 [radio.say-again] 1
@@ -196,7 +200,8 @@ es    any  Cambio de radio. Esta es la voz de reserva.
 en    any  I can't hear you. Check your microphone.
 pt-BR any  Não estou te ouvindo. Verifica o microfone.
 pt-PT any  Não te ouço. Verifica o microfone.
-es    any  No te escucho. Revisa el micrófono.
+es-ES any  No te oigo. Revisa el micrófono.
+es-419 any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
 en    any  I can't hear you yet. My page shows the next step.
