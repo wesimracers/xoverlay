@@ -164,7 +164,8 @@ public sealed class EngineerServiceTests
 
             """));
         room.Press(held: 500);
-        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("No. You are on lap ", StringComparison.Ordinal)), "his answer");
+        // The "no" is spoken at once, while the rest is still on its way.
+        room.Until(() => string.Join(' ', room.Voice.Spoken).Contains("No. You are on lap ", StringComparison.Ordinal), "his answer");
         Assert.DoesNotContain(room.Voice.Spoken, text => text.Contains('{'));
         Assert.Contains("Is it worth it to push harder than now?", FakeWeb.BodyOf(room.Web.Calls.Single(call => call.Address.EndsWith("/responses", StringComparison.Ordinal))), StringComparison.Ordinal);
     }
