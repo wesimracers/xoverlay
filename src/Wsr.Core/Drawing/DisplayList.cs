@@ -61,8 +61,8 @@ public sealed class DisplayList
 
     public ReadOnlySpan<char> TextOf(in DrawCommand command) => _text.AsSpan(command.Start, command.Length);
 
-    /// <summary>One for each column of a curve.</summary>
-    public ReadOnlySpan<ushort> ValuesOf(in DrawCommand command) => MemoryMarshal.Cast<byte, ushort>(BytesOf(command));
+    /// <summary>From left to right.</summary>
+    public ReadOnlySpan<CurvePoint> CurveOf(in DrawCommand command) => MemoryMarshal.Cast<byte, CurvePoint>(BytesOf(command));
 
     /// <summary>x and y in turn, counted from X0 and Y0 of the command.</summary>
     public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(BytesOf(command));
@@ -125,7 +125,7 @@ public sealed class DisplayList
                 case DrawKind.Stroke: Stroke(box, command.Color, command.Thickness, command.Size); break;
                 case DrawKind.Text: Text(box, other.TextOf(command), command.Resource, command.Color, command.Align); break;
                 case DrawKind.Shape: Shape(box, command.Resource, command.Color, command.Size); break;
-                case DrawKind.Trace: Trace(box, other.ValuesOf(command), command.Size, command.Color); break;
+                case DrawKind.Trace: Trace(box, other.CurveOf(command), command.Size, command.Color); break;
                 case DrawKind.Line: Line(command.X0 + x, command.Y0 + y, command.X1 + x, command.Y1 + y, command.Size, command.Color); break;
                 case DrawKind.Path: Path(other.PointsOf(command), command.Size, command.Color, command.X0 + x, command.Y0 + y); break;
             }
@@ -204,14 +204,14 @@ public sealed class DisplayList
         Seal(ref command, bytes);
     }
 
-    /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 65535 the top. So fine that nobody sees a step in it, however large it is.</summary>
+    /// <summary>A curve through these points, from left to right. What of it lies outside of the box is not seen.</summary>
     /// <param name="thickness">0 = no line, but everything below it.</param>
-    public void Trace(Box box, ReadOnlySpan<ushort> values, float thickness, Rgba color)
+    public void Trace(Box box, ReadOnlySpan<CurvePoint> points, float thickness, Rgba color)
     {
-        if (box.IsEmpty || values.IsEmpty) return;
+        if (box.IsEmpty || points.Length < 2) return;
         ref var command = ref Add(DrawKind.Trace, box, color);
         command.Size = thickness;
-        var bytes = MemoryMarshal.AsBytes(values);
+        var bytes = MemoryMarshal.AsBytes(points);
         Keep(ref command, bytes);
         Seal(ref command, bytes);
     }
@@ -452,12 +452,15 @@ public static class Painter
     {
         var ground = backdrop.Of(list, fonts);
         surface.Clip = surface.Bounds;
-        var last = default(Box);
-        foreach (ref readonly var gone in before.Commands[before.Still..])
+        // From the last one to the first: what lies on top is mostly the largest, and brings the ground of all others back.
+        Span<Box> back = stackalloc Box[8];
+        for (var (i, count) = (before.Count - 1, 0); i >= before.Still; i--)
         {
-            // Most things have a dark edge below them, which is a little larger.
+            ref readonly var gone = ref before.Commands[i];
             var box = gone.Reach.Intersect(gone.Clip);
-            if (box.Intersect(last) != box) surface.Copy(ground, last = box);
+            var isBack = box.IsEmpty;
+            foreach (var one in back) isBack |= box.Intersect(one) == box;
+            if (!isBack) surface.Copy(ground, back[count++ % back.Length] = box);
         }
         foreach (ref readonly var command in list.Commands[list.Still..])
         {
@@ -497,7 +500,7 @@ public static class Painter
             case DrawKind.Shape: surface.DrawShape(command.Box, Shapes.ById(command.Resource), command.Color, command.Size, command.X0, command.Y0); break;
             case DrawKind.Line: surface.Line(command.X0, command.Y0, command.X1, command.Y1, command.Size, command.Color); break;
             case DrawKind.Path: surface.Path(list.PointsOf(command), command.X0, command.Y0, command.Box, command.Size, command.Color); break;
-            case DrawKind.Trace: surface.Trace(command.Box, list.ValuesOf(command), command.Size, command.Color); break;
+            case DrawKind.Trace: surface.Trace(command.Box, list.CurveOf(command), command.Size, command.Color); break;
             case DrawKind.Text: DrawText(surface, list.TextOf(command), fonts.ById(command.Resource), command); break;
         }
     }

@@ -158,16 +158,14 @@ public sealed class ScriptsPage : Page
                 LinkHealth.Covered => ($"A folder stands in its place. The link led to {row.Goes}", true),
                 _ => ("This PC has no such folder yet. Is the game installed?", false),
             };
-            if (!isWrong) ui.Value(name, "", help: words);
-            else
-            {
-                var (first, second) = (row.Health == LinkHealth.Broken ? "Make the folder" : "Make the link", "Forget it");
-                var (one, other) = (ui.ButtonWidth(first, -1), ui.ButtonWidth(second, -1));
-                if (!ui.Row(name, words, (int)MathF.Ceiling((one + other + ui.Px(8)) / ui.Scale), out var place)) continue;
-                var y = place.Y + ((place.Height - ui.Px(34)) / 2);
-                if (ui.ButtonAt(new Box(place.Right - one - other - ui.Px(8), y, one, ui.Px(34)), first, ButtonLook.Primary)) _linkNote = desk.Make(row.Link);
-                if (ui.ButtonAt(new Box(place.Right - other, y, other, ui.Px(34)), second)) desk.Forget(row.Link);
-            }
+            var first = row.Health == LinkHealth.Broken ? "Make the folder" : "Make the link";
+            var (one, bin) = (isWrong ? ui.ButtonWidth(first, -1) + ui.Px(6) : 0, ui.Px(44));
+            if (!ui.Row(name, words, (int)MathF.Ceiling((one + bin) / ui.Scale), out var place)) continue;
+            var y = place.Y + ((place.Height - ui.Px(34)) / 2);
+            if (isWrong && ui.ButtonAt(new Box(place.Right - bin - one, y, one - ui.Px(6), ui.Px(34)), first, ButtonLook.Primary)) _linkNote = desk.Make(row.Link);
+            if (!ui.IconAt(new Box(place.Right - bin, y, ui.Px(36), ui.Px(34)), $"Remove {name}", Shapes.Trash)) continue;
+            desk.Forget(row.Link);
+            ui.Toast($"{name} is off the list. The folder stays as it is.", "Undo", () => desk.PutBack(row.Link));
         }
         if (desk.Links.Count == 0) ui.Paragraph("None found.", UiTheme.Soft);
         if (_linkNote.Length > 0) ui.Notice(_linkNote, UiTheme.Warn, Shapes.Warning);

@@ -478,7 +478,7 @@ public sealed class CockpitSignsTests
         Assert.InRange(off.Average(), 0, 0.003);
         Assert.InRange(off.Max(), 0, 0.1);
 
-        static double[] Throttle(DisplayList list) => [.. list.ValuesOf(list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).ToArray().Select(value => value / (double)ushort.MaxValue)];
+        static double[] Throttle(DisplayList list) => [.. CockpitStage.Columns(list, list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).Select(value => value / (double)ushort.MaxValue)];
     }
 
     /// <summary>At 300 % a sample of the pedals is several pixels wide, and a pedal that he presses slowly was a staircase.</summary>
@@ -490,7 +490,7 @@ public sealed class CockpitSignsTests
         var list = stage.Run(20, step: 1 / 30.0).Draw(new InputsOverlay(), settings: new OverlaySettings { TextSize = 3.3f });
         foreach (var color in (Rgba[])[Theme.Standard.Throttle, Theme.Standard.Brake])
         {
-            var curve = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Color == color).Select(command => list.ValuesOf(command).ToArray()).Last();
+            var curve = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Color == color).Select(command => CockpitStage.Columns(list, command)).Last();
             var from = Array.FindIndex(curve, value => value > 1300);
             var rising = curve[from..].TakeWhile(value => value < 64000).ToArray();
             // One and a half seconds, and in each column the same way up.
@@ -509,7 +509,8 @@ public sealed class CockpitSignsTests
         var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).ToArray();
         var (abs, brake) = (Assert.Single(curves, command => command.Color == Colors.Caution), Assert.Single(curves, command => command.Color == Colors.Brake));
         // Two seconds of six.
-        Assert.Equal(2 / 6.0, abs.Box.Width / (double)InputsOverlay.PartsOf(CockpitStage.Dress(overlay, stage.Info, 15, settings), 900, 120).Graph.Width, 0.01);
+        var worked = list.CurveOf(abs);
+        Assert.Equal(2 / 6.0, (worked[^1].X - worked[0].X) / (double)InputsOverlay.PartsOf(CockpitStage.Dress(overlay, stage.Info, 15, settings), 900, 120).Graph.Width, 0.01);
         // The brake comes up from the ground within a sample or two, and goes back there. The edge lies under its line, thicker and with the same middle.
         Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}");
         Assert.True(Array.IndexOf(curves, abs) < Array.IndexOf(curves, brake) && abs.Size >= brake.Size + 2);

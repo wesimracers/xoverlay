@@ -113,15 +113,9 @@ public sealed class Preview
                 case DrawKind.Stroke: to.Stroke(box, command.Color, 1, command.Size * scale); break;
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace:
-                    var values = from.ValuesOf(command);
-                    var fewer = new ushort[box.Width];
-                    for (var i = 0; i < fewer.Length; i++)
-                    {
-                        var at = Math.Clamp(((i + 0.5f) * values.Length / fewer.Length) - 0.5f, 0, values.Length - 1);
-                        var (left, right) = ((int)at, Math.Min((int)at + 1, values.Length - 1));
-                        fewer[i] = (ushort)(values[left] + ((values[right] - values[left]) * (at - left)));
-                    }
-                    to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
+                    var closer = from.CurveOf(command).ToArray();
+                    for (var i = 0; i < closer.Length; i++) closer[i] = new CurvePoint(closer[i].X * scale, closer[i].Y);
+                    to.Trace(box, closer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
                     break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
                 case DrawKind.Path:

@@ -296,17 +296,38 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.Equal("ANY LAP 22–27|HOLD|avoid contact", First(GoalKind.Hold, GoalReason.PointsNearlyGone));
     }
 
-    /// <summary>Whatever the strategist says, in every size and with letters that are wider: nothing covers anything, nothing is cut off.</summary>
+    private static Box PanelOf(DisplayList list) => list.Commands[0].Box;
+
+    /// <summary>A dark block without a word in it was half of the panel, most of the time. Where nothing stands he sees the road now, and what comes later has its place kept.</summary>
+    [Fact]
+    public void The_panel_ends_where_nothing_more_is_to_be_said()
+    {
+        Door[] doors = [new(DoorKind.SkipAStop, 26, 22, 0.03f), new(DoorKind.LongerStint, 27, 9, float.NaN), new(DoorKind.OtherTyres, 28, 14, float.NaN)];
+        var (little, one, all, marked) = (Draw(Moment), Draw(Moment with { Doors = doors[..1] }), Draw(Moment with { Doors = doors }), Draw(Moment with { Next = [new(NextKind.LowSun, 22, 25, -1)] }));
+        Assert.Equal(new Box(0, 0, all.Width, all.Height), PanelOf(all));
+        Assert.InRange(PanelOf(little).Height, 0.4f * all.Height, 0.5f * all.Height);
+        Assert.InRange(PanelOf(marked).Height, PanelOf(little).Height + 1, PanelOf(one).Height - 1);
+        Assert.InRange(PanelOf(one).Height, PanelOf(marked).Height + 1, all.Height - 1);
+        // What has gone at the line takes its row with it.
+        Assert.Equal(PanelOf(little), PanelOf(Draw(Moment with { Lap = 27, Plan = Plan(Stop(31)), Doors = doors[..1] })));
+        // Nothing moves when more comes: the first row of the choices stands where it stood.
+        Assert.Equal(PlaceOf("SKIP A STOP", one), PlaceOf("SKIP A STOP", all));
+
+        static Box PlaceOf(string text, DisplayList list) => list.Commands.ToArray().Single(command => command.Kind == DrawKind.Text && list.TextOf(command).SequenceEqual(text)).Box;
+    }
+
+    /// <summary>Whatever the strategist says, in every size and with letters that are wider: nothing covers anything, nothing is cut off, and everything stands on the panel.</summary>
     [Fact]
     public void Nothing_covers_or_cuts_anything_in_a_thousand_moments()
     {
         var random = new Random(5);
         var cars = Enumerable.Range(0, _stage.Frame.CarCount).ToArray();
         var faults = new List<string>();
-        foreach (var pixels in new[] { 11, 15, 19, 34 })
+        var looks = Enumerable.Range(0, 8).Select(look => new OverlaySettings { Options = { ["strip"] = look < 4 ? "on" : "off", ["choices"] = $"{look % 4}" } }).ToArray();
+        foreach (var (pixels, look) in new[] { 11, 15, 19, 34 }.SelectMany(pixels => looks.Select(look => (pixels, look))))
         {
-            var style = _stage.Style(Overlay, pixels);
-            for (var i = 0; i < 250; i++)
+            var style = _stage.Style(Overlay, pixels, settings: look);
+            for (var i = 0; i < 32; i++)
             {
                 var lap = random.Next(10) == 0 ? random.Next(980, 1800) : random.Next(1, 180);
                 var list = Draw(Anything(lap), style);
@@ -315,6 +336,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
                 for (var one = 0; one < texts.Length; one++)
                     for (var two = one + 1; two < texts.Length; two++)
                         if (texts[one].Ink.Overlaps(texts[two].Ink)) faults.Add($"{pixels} px, lap {lap}: {texts[one]} covers {texts[two]}");
+                if (list.Commands.ToArray().Any(command => command.Box.Bottom > PanelOf(list).Bottom)) faults.Add($"{pixels} px, lap {lap}: something stands below the panel");
+                if (PanelOf(list).Bottom - texts.Max(text => text.Ink.Bottom) is var free && free > 3 * style.RowHeight) faults.Add($"{pixels} px, lap {lap}: {free} pixels of the panel are empty");
             }
         }
         Assert.True(faults.Count == 0, string.Join("\n", faults.Distinct().Take(20)));

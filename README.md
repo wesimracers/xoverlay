@@ -68,6 +68,10 @@ Everything stays on your PC, unless you set up a backup in a cloud of yours. Key
 
 With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotnet test tests/Wsr.Core.Tests` anywhere. [How it is built](docs/ARCHITECTURE.md)
 
+## The old app
+
+Overlay Manager 1.2 is still [there](releases/windows-x64), and its source is on the branch [python-legacy](https://github.com/wesimracers/xoverlay/tree/python-legacy).
+
 ## Licence
 
 MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Cohere Transcribe (Apache 2.0) and ONNX Runtime (MIT), and with those of an earlier version Parakeet by NVIDIA (CC BY 4.0) and sherpa-onnx (Apache 2.0).

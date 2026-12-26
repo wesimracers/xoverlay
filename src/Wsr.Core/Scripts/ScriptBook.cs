@@ -91,6 +91,8 @@ public sealed class ScriptBook
     public const string Folder = "scripts";
     public List<ScriptEntry> Entries { get; set; } = [];
     public List<FolderLink> Links { get; set; } = [];
+    /// <summary>The places of links that he has taken off the list, as <see cref="FolderLink.At"/>. They stand on his disk as before, and without this the next look would bring them back.</summary>
+    public List<string> Unwanted { get; set; } = [];
 
     public static ScriptBook Load(string own)
     {
@@ -98,6 +100,7 @@ public sealed class ScriptBook
         // What is missing in the file is null here, whatever the types say. Such a line is none.
         book.Entries = [.. (book.Entries ?? []).Where(static entry => entry is { Id: not null, Name: not null, File: not null, Arguments: not null })];
         book.Links = [.. (book.Links ?? []).Where(static link => link is { At: not null, Target: not null })];
+        book.Unwanted = [.. (book.Unwanted ?? []).Where(static at => at is not null)];
         return book;
     }
 

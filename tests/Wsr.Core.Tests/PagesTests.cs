@@ -388,6 +388,44 @@ public sealed class PagesTests
         Assert.True(stage.Shows("Last lap") && stage.Shows("Heading"));
     }
 
+    /// <summary>A wide table is shown as a smaller copy, and it gets smaller with every pull. The column ran away from the pointer then, and was at its widest when he came back.</summary>
+    [Theory]
+    [InlineData(2.4f, 1180, 820)]
+    [InlineData(1.6f, 860, 560)]
+    public void A_column_that_is_pulled_in_a_smaller_picture_goes_with_the_pointer_and_comes_back_with_it(float wide, int width, int height)
+    {
+        var app = App(app => app.Settings.Overlays["relative"].Wide = wide);
+        var stage = new Stage(app, [new OverlaysPage()], width, height).Open("Overlays").Wait();
+        var last = stage.Find("LAST")!.Value;
+        var x = last.Right - 6;
+        while (stage.Move(x, last.Y + 30).Ui.Cursor != UiCursor.SizeColumn) x++;
+        float Digits() => Relative(app).Columns.Find(column => column.Id == "last")?.Digits ?? 6;
+        stage.Move(x, last.Y + 30).Press();
+        for (var way = 3; way <= 30; way += 3) stage.Move(x + way, last.Y + 30);
+        var pulled = Digits();
+        for (var i = 0; i < 5; i++) stage.Move(x + 30, last.Y + 30 + (i % 2));
+        Assert.Equal(pulled, Digits());
+        for (var way = 27; way >= 0; way -= 3) stage.Move(x + way, last.Y + 30);
+        stage.Release();
+        Assert.InRange(pulled, 7, 20);
+        Assert.Equal(6, Digits());
+    }
+
+    /// <summary>In the smallest window a row has no room for three ticks beside its name. They stood outside of their card.</summary>
+    [Fact]
+    public void In_the_smallest_window_all_ticks_of_a_row_stand_in_their_card()
+    {
+        var stage = new Stage(App(), [new OverlaysPage()], 860, 560).Open("Overlays").Wait();
+        var list = stage.Find("Relative")!.Value;
+        stage.ScrollTo("Inputs", list.X + 5, list.Y + 100).Click("Inputs");
+        var place = stage.Find("Your pedals")!.Value;
+        stage.ScrollTo("Compare with", place.X + 20, 520);
+        var ticks = stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && stage.List.TextOf(command) is "Throttle" or "Brake" or "Steering").Select(command => command.Box).ToArray();
+        Assert.True(ticks.Length >= 3);
+        // Where the card has its last column.
+        Assert.All(ticks, tick => Assert.InRange(tick.Right, place.X, stage.Width - 18));
+    }
+
     [Fact]
     public void A_column_gets_wider_at_its_edge_and_one_undo_takes_it_back()
     {

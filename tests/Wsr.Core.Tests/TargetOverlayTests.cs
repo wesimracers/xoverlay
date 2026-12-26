@@ -117,7 +117,7 @@ public sealed class TargetOverlayTests
             var (his, other) = (Curves(all, mine)[0], Curves(all, its)[0]);
             Assert.InRange(his.Box.X - other.Box.X, -1, 1);
             Assert.InRange(his.Box.Right - other.Box.Right, -1, 1);
-            var (line, under) = (list.ValuesOf(his).ToArray(), list.ValuesOf(other).ToArray());
+            var (line, under) = (CockpitStage.Columns(list, his), CockpitStage.Columns(list, other));
             Assert.InRange(line.Zip(under).Average(pair => Math.Abs(pair.First - pair.Second)) / ushort.MaxValue, 0, 0.02);
         }
     });
@@ -133,6 +133,38 @@ public sealed class TargetOverlayTests
             // Twenty metres at 75 m/s are 27 hundredths of a second.
             Assert.InRange((Curves(all, Over)[0].Box.X - Curves(all, Ink.Brake)[0].Box.X) / second, 0.22f, 0.32f);
         }, TargetStage.Lap(early));
+    }
+
+    /// <summary>The valves of the ABS work in pulses. One that was shorter than a column came and went while it moved to the left, and a whole braking was a row of dots.</summary>
+    [Theory]
+    [InlineData(1, 40, 6)]
+    [InlineData(1, 40, 20)]
+    [InlineData(3, 60, 40)]
+    [InlineData(1, 4, 6)]
+    [InlineData(3, 2, 6)]
+    [InlineData(3, 2, 40)]
+    public void The_edge_for_the_abs_goes_with_its_line_and_never_flickers(int on, int off, int seconds)
+    {
+        var (style, tick, pictures) = (Style(("seconds", $"{seconds}"), ("compare", "none")), 0, new List<Box[]>());
+        _stage.Edit = frame => (frame.Player.Throttle, frame.Player.Brake, frame.Player.AbsActive) = (0, 0.8f, tick++ % (on + off) < on);
+        _stage.Drive(Coach, each: _ =>
+        {
+            if (tick > (seconds + 1) * 60 && pictures.Count < 200) pictures.Add([.. Draw(style).Where(command => command.Kind == DrawKind.Trace && command.Color == Ink.Caution).Select(command => command.Box)]);
+        });
+        Assert.Equal(200, pictures.Count);
+        var graph = InputsOverlay.PartsOf(style, style.Size.Width, style.Size.Height).Graph;
+        if (off <= 4)
+        {
+            // A braking with ABS is one, and only at the "now" nobody knows yet whether it has ended.
+            Assert.All(pictures, edges => Assert.Equal((graph.X, 1), (edges[0].X, edges.Length)));
+            Assert.All(pictures, edges => Assert.InRange(graph.Right - edges[0].Right, 0, (off * graph.Width / (seconds * 60f)) + 1));
+            return;
+        }
+        var expected = seconds * 60f / (on + off);
+        Assert.All(pictures, edges => Assert.InRange(edges.Length, (int)expected - 1, (int)expected + 2));
+        // Of those that are whole in the picture none gets longer or shorter by more than the column that it leaves or enters.
+        var widths = pictures.SelectMany(edges => edges.Where(edge => edge.X > graph.X && edge.Right < graph.Right)).Select(edge => edge.Width).ToArray();
+        Assert.InRange(widths.Max() - widths.Min(), 0, 2);
     }
 
     /// <summary>What he watches with one eye must not tremble: every picture brings it closer by the same way, to a tenth of a pixel, and never by whole pixels.</summary>
@@ -202,7 +234,7 @@ public sealed class TargetOverlayTests
         {
             var list = new DisplayList();
             var all = Draw(Style(), list);
-            var (his, its) = (list.ValuesOf(Curves(all, Ink.Key)[0]).ToArray(), list.ValuesOf(Curves(all, Turned)[0]).ToArray());
+            var (his, its) = (CockpitStage.Columns(list, Curves(all, Ink.Key)[0]), CockpitStage.Columns(list, Curves(all, Turned)[0]));
             Assert.True(his.Min() < ushort.MaxValue * 0.3, "the corner goes to the right");
             Assert.InRange(his.Zip(its).Max(pair => Math.Abs(pair.First - pair.Second)) / (float)ushort.MaxValue, 0, 0.05f);
         });
@@ -413,6 +445,38 @@ public sealed class TargetOverlayTests
         Garbage.AssertNone(() => Garbage.Of(() => CockpitStage.Draw(_context, _overlay, style, list)));
     }
 
+    /// <summary>What was kept to draw the round ends of the lines quickly grew with every picture: twenty megabytes in an hour of driving.</summary>
+    [Theory]
+    [InlineData("target")]
+    [InlineData("both")]
+    public void Painting_it_for_laps_needs_no_more_memory_than_for_one(string compare)
+    {
+        _stage.Race.Target.Name(Coach, TargetStage.Lap(TargetStage.AtTheLimit(1.05f), 1.05f));
+        var style = Style(("compare", compare));
+        var (now, before, dirty) = (new DisplayList(), new DisplayList(), new DirtyRegion());
+        using var backdrop = new Backdrop();
+        using var surface = new Surface(style.Size.Width, style.Size.Height);
+        var (pictures, bytes) = (0, 0L);
+        void Paint(float _)
+        {
+            // As the window of the overlay does it.
+            (now, before) = (before, now);
+            now.Begin(surface.Width, surface.Height, style.Background);
+            _overlay.Compose(_context, style, now);
+            dirty.Clear();
+            if (pictures++ == 0) dirty.Add(surface.Bounds);
+            else dirty.Compare(before, now);
+            if (dirty.IsEmpty) return;
+            if (pictures > 1 && now.StandsOnSame(before)) Painter.PaintMoving(surface, before, now, CockpitStage.Fonts, backdrop);
+            else Painter.Paint(surface, now, CockpitStage.Fonts, dirty.Boxes, backdrop);
+        }
+        for (var lap = 0; lap < 2; lap++) _stage.Drive(Coach, each: Paint);
+        pictures = 1;
+        _stage.Drive(Coach, each: metres => bytes += Garbage.Of(() => Paint(metres)));
+        // A digit or a place of a line that was never there before still needs its own.
+        Assert.True(pictures > 3000 && bytes < 20_000, $"{pictures} pictures, {bytes} bytes");
+    }
+
     /// <summary>Seen in others: the first braking point behind the line comes from the lap that begins there.</summary>
     [Fact]
     public void Across_the_line_the_next_lap_is_seen_already() => At(TargetStage.Length - 40, () =>
@@ -426,16 +490,17 @@ public sealed class TargetOverlayTests
     [Fact]
     public void While_the_car_and_his_feet_stand_still_nothing_moves_in_it()
     {
-        var (style, stands, foot) = (Style(), false, 0f);
+        var (style, stands, foot, gear) = (Style(), false, 0f, (sbyte)0);
         _stage.Edit = frame =>
         {
-            if (stands) (frame.Player.Speed, frame.Player.ForwardSpeed, frame.Player.Throttle, frame.Player.Brake, frame.Player.Steering) = (0, 0, foot, 0, 0.1f);
+            if (stands) (frame.Player.Speed, frame.Player.ForwardSpeed, frame.Player.Throttle, frame.Player.Brake, frame.Player.Steering, frame.Player.Gear) = (0, 0, foot, 0, 0.1f, gear);
         };
         var (stood, moves) = (0.0, new List<(double Since, bool Moves)>());
         _stage.Drive(Coach, each: metres =>
         {
             if (!stands && metres > 1000) (stands, stood) = (true, _stage.Race.Now);
             if (metres > 3000) foot = 0.3f;
+            if (metres > 4600) gear = 1;
             moves.Add((stands ? _stage.Race.Now - stood : -1, _overlay.Moves(_context, style)));
         });
         Assert.All(moves.Where(at => at.Since < Behind), at => Assert.True(at.Moves));
@@ -446,6 +511,9 @@ public sealed class TargetOverlayTests
         var again = Array.FindIndex(still, at => at.Moves);
         Assert.True(again > 300);
         Assert.InRange(still.Skip(again).TakeWhile(at => at.Moves).Count() / 60.0, Behind + 0.8, Behind + 1.2);
+        // On the grid he puts in the first gear, and that is seen at once too.
+        var rest = still.Skip(again).SkipWhile(at => at.Moves).ToArray();
+        Assert.True(rest.TakeWhile(at => !at.Moves).Count() is > 60 and var waits && waits < rest.Length);
     }
 
     // ---- how his wheel belongs to the way the car turns ----

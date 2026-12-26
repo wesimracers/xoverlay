@@ -61,7 +61,7 @@ public sealed partial class OverlayPullTests : IDisposable
         Steps(20, drives);
         var before = _overlays.Select(overlay => Shown(overlay)).ToArray();
         // Through the round ones he sees the road.
-        Assert.All(before, (shown, i) => Assert.True(shown.Unpainted == 0 || _overlays[i].Spec.SeeThrough || _overlays[i].Spec.IsRound));
+        Assert.All(before, (shown, i) => Assert.True(shown.Unpainted == 0 || _overlays[i].Spec.SeeThrough || _overlays[i].Spec.DrawsPanel));
         var larger = _settings.Copy();
         larger.MakeLarger(1.6f);
         _host.Apply(larger);
@@ -72,7 +72,7 @@ public sealed partial class OverlayPullTests : IDisposable
             for (var i = 0; i < _overlays.Length; i++)
             {
                 var (size, unpainted) = Shown(_overlays[i]);
-                Assert.True(unpainted == 0 || _overlays[i].Spec.SeeThrough || _overlays[i].Spec.IsRound, $"{_overlays[i].Spec.Title} after {steps} steps: {unpainted} empty pixels in {size}");
+                Assert.True(unpainted == 0 || _overlays[i].Spec.SeeThrough || _overlays[i].Spec.DrawsPanel, $"{_overlays[i].Spec.Title} after {steps} steps: {unpainted} empty pixels in {size}");
                 if (size != before[i].Size) grown++;
             }
             Assert.True(steps < 20, $"only {grown} have grown");

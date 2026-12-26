@@ -62,7 +62,10 @@ public interface IScriptDesk
     /// <returns>Why not, for the driver. Empty = it stands.</returns>
     string Make(FolderLink link);
     string AddLink(string place, string target);
+    /// <summary>Off the list for good. The link itself and all files stay where they are.</summary>
     void Forget(FolderLink link);
+    /// <summary>On the list again.</summary>
+    void PutBack(FolderLink link);
 }
 
 /// <summary>
@@ -359,6 +362,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     private void WriteBook() => new ScriptBook
     {
         Links = _book.Links,
+        Unwanted = _book.Unwanted,
         Entries = [.. _book.Entries.Select(entry =>
         {
             var line = entry.Copy();
@@ -503,7 +507,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         lock (_gate)
         {
             // What is known stays known when it is gone: that is the moment when he needs it.
-            var fresh = found.Where(link => !_book.Links.Exists(known => known.At.Equals(link.At, StringComparison.OrdinalIgnoreCase))).ToList();
+            var fresh = found.Where(link => !_book.Unwanted.Contains(link.At, StringComparer.OrdinalIgnoreCase) && !_book.Links.Exists(known => known.At.Equals(link.At, StringComparison.OrdinalIgnoreCase))).ToList();
             _book.Links.AddRange(fresh);
             if (fresh.Count > 0) WriteBook();
             all = [.. _book.Links];
@@ -526,20 +530,36 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         if (links.Make(link) is { Length: > 0 } trouble) return trouble;
         lock (_gate)
         {
-            _book.Links.RemoveAll(known => known.At.Equals(link.At, StringComparison.OrdinalIgnoreCase));
-            _book.Links.Add(link);
+            Know(link);
         }
         Save();
         LookAtLinks();
         return "";
     }
 
-    /// <summary>The link itself stays where it is.</summary>
+    private void Know(FolderLink link)
+    {
+        _book.Unwanted.RemoveAll(at => at.Equals(link.At, StringComparison.OrdinalIgnoreCase));
+        _book.Links.RemoveAll(known => known.At.Equals(link.At, StringComparison.OrdinalIgnoreCase));
+        _book.Links.Add(link);
+    }
+
     public void Forget(FolderLink link)
     {
-        lock (_gate) _book.Links.Remove(link);
+        lock (_gate)
+        {
+            _book.Links.Remove(link);
+            if (!_book.Unwanted.Contains(link.At, StringComparer.OrdinalIgnoreCase)) _book.Unwanted.Add(link.At);
+        }
         _links = [.. _links.Where(row => row.Link != link)];
         Save();
+    }
+
+    public void PutBack(FolderLink link)
+    {
+        lock (_gate) Know(link);
+        Save();
+        LookAtLinks();
     }
 
     public void Dispose()

@@ -131,8 +131,8 @@ public sealed class OverlayStyle
     public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
-    public Rgba Background => SeeThrough || _spec.IsRound ? Rgba.Transparent : Theme.Panel;
-    /// <summary>For whoever draws the panel itself, see <see cref="OverlaySpec.IsRound"/>.</summary>
+    public Rgba Background => SeeThrough || _spec.DrawsPanel ? Rgba.Transparent : Theme.Panel;
+    /// <summary>For whoever draws the panel itself, see <see cref="OverlaySpec.DrawsPanel"/>.</summary>
     public Rgba Panel => SeeThrough ? Theme.Glass : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>
     public ReadOnlySpan<ColumnPlace> Columns => _columns;

@@ -310,7 +310,7 @@ The page *Scripts* starts what you start by hand today: PowerShell, Python, batc
 - A script starts only after you have allowed it, and again when its file has changed or a backup has brought something into its folder. No AI can add one or start one.
 - One that ends with an error or takes too long says so on *Home*.
 
-**Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed.
+**Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed. The bin takes a link off this list for good; the link itself and your files stay as they are.
 
 ## Sharing a PC
 

@@ -127,6 +127,8 @@ public sealed class SettingsStore
                 settings?.TakeEarlierSizes();
                 // It is in every file from 0.1.0 on.
                 if (file.AsSpan().IndexOf("\"columnSpace\""u8) < 0) settings?.TakeEarlierWidths();
+                // And this from 0.2.0 on.
+                if (file.AsSpan().IndexOf("\"clip\""u8) < 0) settings?.TakeEarlierInputs();
                 return settings;
             }
             catch (JsonException fault) when (tries < 50 && JsonWithout.Value(file, fault.Path) is { } rest)

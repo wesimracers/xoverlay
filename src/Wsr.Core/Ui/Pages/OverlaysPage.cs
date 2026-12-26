@@ -284,10 +284,11 @@ public sealed class OverlaysPage : Page
 
     // ---- columns ----
 
-    /// <param name="From">Where in the picture the pointer took hold.</param>
+    /// <param name="From">Where in the window the pointer took hold.</param>
     /// <param name="Digits">Width of the column at that moment.</param>
+    /// <param name="Digit">Width of one digit in the picture at that moment. A wide table is shown smaller with every pull, and with the size of now the column would run away from the pointer.</param>
     /// <param name="Left">Where the picture stood: it must not slide away under the pointer while a column gets wider.</param>
-    private sealed record Drag(string Column, int From, float Digits, int Left, bool Widens)
+    private sealed record Drag(string Column, int From, float Digits, float Digit, int Left, bool Widens)
     {
         /// <summary>More than a click.</summary>
         public bool Moves { get; set; }
@@ -312,7 +313,7 @@ public sealed class OverlaysPage : Page
         {
             _column = columns[edge >= 0 ? edge : under].Spec.Id;
             // Its own width: in a wide table it may have got more.
-            _drag = new Drag(_column, x, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, place.X, edge >= 0);
+            _drag = new Drag(_column, ui.Pointer.X, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, style.DigitWidth * shrunk, place.X, edge >= 0);
         }
         if (!touch.Held) _drag = null;
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
@@ -340,12 +341,12 @@ public sealed class OverlaysPage : Page
         if (drag.Widens)
         {
             if (ui.Happened.Kind != UiEventKind.Move) return;
-            var digits = Math.Clamp(MathF.Round((drag.Digits + ((x - drag.From) / style.DigitWidth)) * 5) / 5, 1, 60);
+            var digits = Math.Clamp(MathF.Round((drag.Digits + ((ui.Pointer.X - drag.From) / drag.Digit)) * 5) / 5, 1, 60);
             it.ChangeColumn(drag.Column, column => column.Digits = digits, sameStep: drag.Moves);
             drag.Moves = true;
             return;
         }
-        drag.Moves |= Math.Abs(x - drag.From) * shrunk > ui.Px(6);
+        drag.Moves |= Math.Abs(ui.Pointer.X - drag.From) > ui.Px(6);
         if (!drag.Moves) return;
         var to = 0;
         while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
@@ -534,7 +535,11 @@ public sealed class OverlaysPage : Page
     {
         const int tick = 28, gap = 18;
         var widths = option.Items.Select(item => (int)MathF.Ceiling(ui.Body.Measure(item.Title)) + ui.Px(tick)).ToArray();
-        if (!ui.Row(option.Title, option.Help, (int)MathF.Ceiling((widths.Sum() + (ui.Px(gap) * (widths.Length - 1))) / ui.Scale), out var place, string.Join(' ', option.Items.Select(item => item.Title)))) return false;
+        var wide = widths.Sum() + (ui.Px(gap) * (widths.Length - 1));
+        // A row gives its control half of its width. In a small window that is not enough, and they get a line of their own.
+        var fits = wide <= ui.Width / 2;
+        if (!ui.Row(option.Title, option.Help, fits ? (int)MathF.Ceiling(wide / ui.Scale) : 0, out var place, string.Join(' ', option.Items.Select(item => item.Title)))) return false;
+        if (!fits) place = ui.Take(ui.Px(36));
         var (on, changed, x) = (text.Split(',').ToHashSet(), false, place.X);
         using var own = ui.Scope(option.Id);
         for (var i = 0; i < widths.Length; i++)

@@ -161,7 +161,7 @@ internal sealed class WebPicture(Overlay overlay)
                 break;
             case DrawKind.Trace:
                 Write(json, command.Size);
-                json.WriteBase64StringValue(MemoryMarshal.AsBytes(_now.ValuesOf(command)));
+                json.WriteBase64StringValue(MemoryMarshal.AsBytes(_now.CurveOf(command)));
                 break;
             case DrawKind.Path:
                 Write(json, command.Size);
