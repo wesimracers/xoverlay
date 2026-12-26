@@ -65,9 +65,9 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
 
     /// <summary>The driver changes something on the page.</summary>
     /// <param name="sort">Null = he was never asked.</param>
-    public ShopStage Set(bool? sort = true, bool shortNames = false)
+    public ShopStage Set(bool? sort = true, bool shortNames = false, bool withoutNotes = false)
     {
-        Desk.Apply(Settings = new ShopSettings { ShortNames = shortNames });
+        Desk.Apply(Settings = new ShopSettings { ShortNames = shortNames, WithoutNotes = withoutNotes });
         Desk.Sort(sort switch { null => SortWish.NotAsked, true => SortWish.Yes, false => SortWish.No });
         return this;
     }

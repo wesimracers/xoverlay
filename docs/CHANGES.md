@@ -9,7 +9,8 @@ The app shows these lines to everybody before an update. One line for each thing
 - Inputs is new: smooth lines for throttle, brake and steering, with gear, speed and your wheel beside them. You choose the lines and how thick they are, and compare with your best lap, a lap file or both.
 - Strategy ends where it has nothing more to say. The dark empty rows below are gone.
 - The app starts with Windows when it is installed. General switches that off.
-- In a replay during a session only those overlays stay that you want in the garage.
+- In a replay only those overlays stay that you want in the garage.
+- Setups from shops can go into the folder of iRacing without the notes of the shop.
 - Fixed: in a lone qualifying of iRacing, Relative, map and warnings showed cars that are not on your road.
 
 ## 0.1.0

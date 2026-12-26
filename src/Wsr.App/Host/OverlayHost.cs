@@ -351,8 +351,8 @@ internal sealed class OverlayHost : IDisposable
         // It has nothing to do with his car, so any session and any replay will do. But it goes with the game: nobody wants it on his desktop for the rest of the evening.
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
         if (!race.Live || race.Me < 0) return false;
-        // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
-        return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
+        // Every replay is like the garage, also one from a file: he wants to see the picture.
+        return race.IsAtTheWheel || item.Settings.ShowInGarage;
     }
 
     private void Paint(Item item, OverlayContext context, long step)

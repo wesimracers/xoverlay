@@ -456,36 +456,29 @@ public sealed class TargetOverlayTests
         var (now, before, dirty) = (new DisplayList(), new DisplayList(), new DirtyRegion());
         using var backdrop = new Backdrop();
         using var surface = new Surface(style.Size.Width, style.Size.Height);
-        var (pictures, bytes) = (0, 0L);
-        var seen = new List<string>(4000);
-        long Here() => GC.GetAllocatedBytesForCurrentThread();
-        var (a, b, c, d) = (0L, 0L, 0L, 0L);
+        var pictures = 0;
         void Paint(float _)
         {
-            a = b = c = d = Here();
+            // As the window of the overlay does it.
             (now, before) = (before, now);
             now.Begin(surface.Width, surface.Height, style.Background);
             _overlay.Compose(_context, style, now);
-            b = c = d = Here();
             dirty.Clear();
             if (pictures++ == 0) dirty.Add(surface.Bounds);
             else dirty.Compare(before, now);
-            c = d = Here();
             if (dirty.IsEmpty) return;
             if (pictures > 1 && now.StandsOnSame(before)) Painter.PaintMoving(surface, before, now, CockpitStage.Fonts, backdrop);
             else Painter.Paint(surface, now, CockpitStage.Fonts, dirty.Boxes, backdrop);
-            d = Here();
         }
         for (var lap = 0; lap < 2; lap++) _stage.Drive(Coach, each: Paint);
         pictures = 1;
-        _stage.Drive(Coach, each: metres => 
+        var needed = new List<long>();
+        _stage.Drive(Coach, each: metres =>
         {
-            var (g0, g1, g2, one) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), Garbage.Of(() => Paint(metres)));
-            bytes += one;
-            if (one != 0) seen.Add($"{pictures}:{one}={b - a}+{c - b}+{d - c} gc{GC.CollectionCount(0) - g0}{GC.CollectionCount(1) - g1}{GC.CollectionCount(2) - g2}");
+            if (Garbage.Of(() => Paint(metres)) is not 0 and var bytes) needed.Add(bytes);
         });
-        // A digit or a place of a line that was never there before still needs its own.
-        Assert.Fail($"CAUGHT {compare} {pictures} pictures, {bytes} bytes, {seen.Count} times: {string.Join(" ", seen.Take(60))}");
+        // What grows needs a little in hundreds of them. Beside other tests the runtime counts the rest of this thread's buffer now and then, up to 8 KB, see Garbage: that hits a handful.
+        Assert.True(pictures > 3000 && needed.Count < 40 && needed.TrueForAll(static bytes => bytes <= 8192), $"{needed.Count} of {pictures} pictures needed {needed.Sum()} bytes, one of them {needed.DefaultIfEmpty().Max()}");
     }
 
     /// <summary>Seen in others: the first braking point behind the line comes from the lap that begins there.</summary>

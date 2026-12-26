@@ -68,6 +68,7 @@ public sealed partial class SetupPage
         var sorts = shops.Wish == SortWish.Yes;
         if (ui.Toggle("Sort what I download", ref sorts, "New setups and lap files in your Windows folder Downloads get a copy where the game looks for them. The download itself stays, and nothing of yours is overwritten.")) shops.Sort(sorts ? SortWish.Yes : SortWish.No);
         if (ui.Toggle("Short names", ref app.Settings.Shops.ShortNames, "E_261222_SAFE instead of the name from the shop: E for endurance, R for race, Q for qualifying, W for wet, and the Tuesday of the race week.")) app.Save();
+        if (ui.Toggle("Without notes", ref app.Settings.Shops.WithoutNotes, "What the shop has written into the notes of an iRacing setup does not come along. The values stay as they are, and your download keeps its notes.", also: "clean remove clear text sto")) app.Save();
     }
 
     /// <summary>Here and on Home, until he has decided.</summary>
