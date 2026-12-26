@@ -202,7 +202,6 @@ public sealed class DisplayList
     }
 
     /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 255 the top.</summary>
-    /// <param name="thickness">0 = no line, but everything below it.</param>
     public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
     {
         if (box.IsEmpty || values.IsEmpty) return;

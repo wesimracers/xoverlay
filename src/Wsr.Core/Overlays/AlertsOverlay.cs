@@ -46,14 +46,11 @@ public sealed class AlertsOverlay : Overlay
         Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
     };
 
-    /// <summary>The card without the air that the driver has given it.</summary>
-    private static int Lowest(OverlayStyle style) => style.Hero.CapHeight + (8 * style.Unit);
-
-    private static int CardHeight(OverlayStyle style) => style.Raised(Lowest(style));
+    private static int CardHeight(OverlayStyle style) => style.Raised(style.Hero.CapHeight + (8 * style.Unit));
 
     private static int StripHeight(OverlayStyle style) => style.HeaderHeight + style.Unit;
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Widened(style.DigitsToPixels(41)), style.Raised(Lowest(style) + style.LabelHeight) + (2 * style.Unit));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Widened(style.DigitsToPixels(41)), CardHeight(style) + style.Unit + StripHeight(style));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

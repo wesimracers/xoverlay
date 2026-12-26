@@ -1,0 +1,101 @@
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Shops;
+
+public enum SetupKind : byte { Unknown, Qualifying, Race, Endurance }
+
+/// <summary>What a setup is made for, as far as the name of its file says it. What it does not say is unknown or false.</summary>
+public sealed record SetupName
+{
+    public SetupKind Kind { get; init; }
+    public bool Wet { get; init; }
+    /// <summary>Surely for a dry track: it says so, or its name is built in a way in which a wet one would say so.</summary>
+    public bool Dry { get; init; }
+    /// <summary>Easier to drive.</summary>
+    public bool Safe { get; init; }
+    /// <summary>The fastest and hardest to drive, "Esport".</summary>
+    public bool Fast { get; init; }
+    public bool Fixed { get; init; }
+    /// <summary>For cars whose weight and power the series has adjusted.</summary>
+    public bool Bop { get; init; }
+    public bool OneLap { get; init; }
+    public bool FullTank { get; init; }
+    public float Litres { get; init; } = float.NaN;
+    /// <summary>1 when it does not say.</summary>
+    public int Number { get; init; } = 1;
+    /// <summary>The Tuesday of its race week.</summary>
+    public DateOnly? Week { get; init; }
+    /// <summary>Year and month of the version of the game it is made for, "2026.09" for 26S4. Empty when it does not say.</summary>
+    public string Version { get; init; } = "";
+    /// <summary>The weather it was made in.</summary>
+    public SetupWeather? Weather { get; init; }
+
+    /// <summary>What the name of a setup file tells, with or without its ending.</summary>
+    public static SetupName Of(string file) => NameFacts.Of(StemOf(file)).Setup;
+
+    /// <summary>"race.v2" for "race.v2.sto": a point in the name is no ending.</summary>
+    internal static string StemOf(string file) => Path.GetExtension(file).ToLowerInvariant() is ".sto" or ".svm" or ".blap" or ".olap" ? Path.GetFileNameWithoutExtension(file) : file;
+
+    /// <summary>"Endurance, week of 15 December, made for 19 °C, 56 % humidity". Empty when the name says nothing.</summary>
+    public string InWords(bool metric, bool celsius)
+    {
+        var parts = new List<string>();
+        if (Kind != SetupKind.Unknown) parts.Add($"{Kind}{(Number > 1 ? $" {Number}" : "")}");
+        if (Fixed) parts.Add("fixed setup");
+        if (Wet) parts.Add("wet");
+        if (Safe) parts.Add("safe");
+        if (Fast) parts.Add("fastest");
+        if (OneLap) parts.Add("one lap");
+        if (FullTank) parts.Add("full tank");
+        if (Litres > 0) parts.Add(metric ? $"{Litres:0} litres" : $"{new Model.Units(metric, celsius).Volume(Litres):0.0} gallons");
+        if (Bop) parts.Add("BOP");
+        if (Week is { } week) parts.Add($"week of {week:d MMMM}");
+        if (Weather is { } weather) parts.Add($"made for {(celsius ? $"{(weather.AirF - 32) / 1.8f:0} °C" : $"{weather.AirF} °F")}, {weather.Humidity} % humidity");
+        var words = string.Join(", ", parts);
+        return Format.Capital(words);
+    }
+
+    /// <summary>
+    /// The short name of the driver's own way: E_261215_F66_PARTLY_CLOUD_H56_S7. Kind, W for wet, the Tuesday of the race week,
+    /// the weather when it is known, and behind that what sets it apart from others. Null when it is not known what it is for.
+    /// </summary>
+    public string? Short(DateOnly week)
+    {
+        if (Kind == SetupKind.Unknown) return null;
+        // With a full tank or a number of litres it is for a long race.
+        var letter = Kind == SetupKind.Race && (FullTank || Litres > 0) ? 'E' : Kind.ToString()[0];
+        var weather = Weather is { } known ? $"_F{known.AirF}_{known.Sky}_H{known.Humidity}_{known.Wind}{known.WindMph}" : "";
+        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Number > 1 ? $"_{Number}" : "")}{(Fixed ? "_FIXED" : "")}{(Bop ? "_BOP" : "")}{(OneLap ? "_1LAP" : "")}{(Fast ? "_FAST" : "")}{(Safe ? "_SAFE" : "")}";
+    }
+}
+
+/// <param name="AirF">Degrees Fahrenheit, as the names have it.</param>
+/// <param name="Sky">"PARTLY_CLOUD".</param>
+/// <param name="Wind">Where it comes from, "NNE".</param>
+public sealed record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)
+{
+    private static readonly string[] Skies = ["clear", "mostly_clear", "partly_cloud", "partly_cloudy", "mostly_cloudy", "cloudy", "overcast", "heavy_overcast", "fog"];
+    private static readonly string[] Winds = ["n", "nne", "ne", "ene", "e", "ese", "se", "sse", "s", "ssw", "sw", "wsw", "w", "wnw", "nw", "nnw"];
+
+    /// <summary>f66, partly, cloud, h56, s7. Null when it is anything else.</summary>
+    internal static SetupWeather? Of(ReadOnlySpan<string> words)
+    {
+        for (var sky = 1; sky <= 2 && sky + 2 < words.Length; sky++)
+        {
+            var name = string.Join('_', words.Slice(1, sky)!);
+            var wind = words[sky + 2].TrimEnd("0123456789").ToString();
+            if (words[0][0] == 'f' && int.TryParse(words[0][1..], out var air) && Skies.Contains(name) && words[sky + 1][0] == 'h' && int.TryParse(words[sky + 1][1..], out var humidity) && humidity <= 100
+                && Winds.Contains(wind) && int.TryParse(words[sky + 2][wind.Length..], out var speed))
+                return new SetupWeather(air, (name == "partly_cloudy" ? "partly_cloud" : name).ToUpperInvariant(), humidity, wind.ToUpperInvariant(), speed);
+        }
+        return null;
+    }
+
+    /// <summary>What another program tells, checked: it becomes part of a file name.</summary>
+    internal static SetupWeather? Of(float airF, string sky, float humidity, string wind, float windMph)
+    {
+        sky = sky.Trim().Replace(' ', '_').Replace('-', '_').ToLowerInvariant();
+        return airF is > -100 and < 180 && humidity is >= 0 and <= 100 && windMph is >= 0 and < 200 && Skies.Contains(sky) && Winds.Contains(wind.Trim().ToLowerInvariant())
+            ? new SetupWeather((int)MathF.Round(airF), (sky == "partly_cloudy" ? "partly_cloud" : sky).ToUpperInvariant(), (int)MathF.Round(humidity), wind.Trim().ToUpperInvariant(), (int)MathF.Round(windMph)) : null;
+    }
+}

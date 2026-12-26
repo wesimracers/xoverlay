@@ -49,10 +49,7 @@ public sealed class FuelOverlay : Overlay
         ],
     };
 
-    /// <summary>A line of numbers without the air that the driver has given it.</summary>
-    private static int Lowest(OverlayStyle style) => (style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2;
-
-    private static int NumberHeight(OverlayStyle style) => style.Raised(Lowest(style));
+    private static int NumberHeight(OverlayStyle style) => style.Raised((style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2);
 
     /// <summary>Two lines wherever a car can have virtual energy. It shows its first value only when it is on track, and then the window must not grow.</summary>
     private static int Lines(RaceState race) =>
@@ -63,7 +60,7 @@ public sealed class FuelOverlay : Overlay
     /// <summary>However few columns the driver keeps, the warnings below them have room.</summary>
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         (Math.Max(style.TableWidth, style.Switch("outlook") ? (int)style.Label.Measure("SHORT ~99.9 gal") + (7 * style.Unit) : 0),
-            style.Raised((style.Switch("headers") ? style.LabelHeight : 0) + (Lines(context.Race) * Lowest(style)) + (style.Switch("outlook") ? style.ValueHeight : 0)));
+            (style.Switch("headers") ? style.HeaderHeight : 0) + (Lines(context.Race) * NumberHeight(style)) + (style.Switch("outlook") ? style.RowHeight : 0));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

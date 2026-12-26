@@ -1,0 +1,86 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Overlays;
+
+/// <summary>
+/// Revolutions as 24 blocks that wake up near the shift point. Blocks change only a few times per second, a sliding bar
+/// would change sixty times and cost more smoothness than all tables together. In the pit lane it watches the speed instead.
+/// </summary>
+public sealed class RpmOverlay : Overlay
+{
+    private const int Blocks = 24;
+    private const float WakesAt = 0.70f, CautionFrom = 0.60f, RedFrom = 0.88f;
+    /// <summary>Revs that swing around a border would make a block flicker: it goes out only when they are this far below, in blocks; the shift light in shares of the shift point.</summary>
+    private const float Play = 0.4f, ShiftPlay = 0.03f;
+    /// <summary>Without a shift point from the game: a bit before the engine is cut off.</summary>
+    private const float ShareOfLimiter = 0.97f;
+    /// <summary>m/s over the limit of the pit lane that a limiter needs to settle.</summary>
+    private const float Tolerance = 0.4f;
+    private int _lit;
+    private bool _shift;
+
+    public override OverlaySpec Spec { get; } = new()
+    {
+        Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
+        FreeSize = (420, 12),
+    };
+
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
+
+    public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Player.Rpm);
+
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    {
+        var (race, theme) = (context.Race, style.Theme);
+        var player = race.Frame.Player;
+        var whole = new Box(0, 0, list.Width, list.Height);
+        if (style.SeeThrough) list.Fill(whole, theme.Glass);
+        var inLane = race.Me >= 0 && race.Pits[race.Me].InLane;
+        if (inLane || player.PitLimiter)
+        {
+            Limit(style, list, whole, race.Info.Track.PitSpeedLimit, inLane, player.Speed);
+            return;
+        }
+        var share = player.Rpm / ShiftPoint(context);
+        _shift = share >= (_shift ? 1 - ShiftPlay : 1);
+        if (_shift)
+        {
+            // Higher than the blocks: a change of the whole shape is seen without looking, one more red block is not.
+            list.Fill(whole, theme.LapDown);
+            return;
+        }
+        var level = (share - WakesAt) / (1 - WakesAt) * Blocks;
+        if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
+        const int gap = 2;
+        var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
+        for (var i = 0; i < Blocks; i++)
+        {
+            var left = 1 + (i * (list.Width - 2) / Blocks);
+            var right = 1 + ((i + 1) * (list.Width - 2) / Blocks) - gap;
+            var place = i / (float)Blocks;
+            var color = i >= _lit ? theme.PanelAlt : place >= RedFrom ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;
+            list.Fill(Box.FromEdges(left, top, right, bottom), color);
+        }
+    }
+
+    /// <summary>Amber with the limit; red when the car is too fast for it, because that costs a penalty. Also red-hot news: a limiter that is still on outside of the lane.</summary>
+    private static void Limit(OverlayStyle style, DisplayList list, Box whole, float limit, bool inLane, float speed)
+    {
+        var theme = style.Theme;
+        var tooFast = inLane && speed > limit + Tolerance;
+        list.Fill(whole.Inset(1), tooFast ? theme.Critical : theme.Caution);
+        if (style.Label.CapHeight + 2 > whole.Height) return;
+        Span<char> buffer = stackalloc char[24];
+        var text = !inLane ? "LIMITER ON" : limit > 0 ? Format.Line(buffer, $"{(tooFast ? "TOO FAST, MAX" : "PIT")} {(int)MathF.Round(style.Units.Speed(limit))}") : "PIT";
+        list.Text(whole, text, style.Label, tooFast ? Rgba.White : theme.Panel, TextAlign.Center);
+    }
+
+    private static float ShiftPoint(OverlayContext context)
+    {
+        var car = context.Race.Info.PlayerCar;
+        if (context.Race.Settings.RedlineByCar.TryGetValue(car.Path, out var chosen) && chosen > 0) return chosen;
+        if (context.Race.Frame.Player.ShiftRpm > 0) return context.Race.Frame.Player.ShiftRpm;
+        return car.ShiftRpm > 0 ? car.ShiftRpm : car.RedlineRpm > 0 ? car.RedlineRpm * ShareOfLimiter : 9000;
+    }
+}

@@ -63,7 +63,7 @@ public sealed class Sizing
 
     /// <summary>The settings for a room of this size. What cannot be that small gets its smallest size.</summary>
     /// <param name="held">What he pulls. With a corner everything grows, with an edge only the room.</param>
-    /// <param name="got">How large it is then: as he has asked for it, unless it cannot be so small.</param>
+    /// <param name="got">How large it is then: its rows are all equally high, so a few pixels can be missing.</param>
     public OverlaySettings To(int width, int height, Edges held, out (int Width, int Height) got)
     {
         var isSide = (held & (Edges.Left | Edges.Right)) != 0;
@@ -99,7 +99,7 @@ public sealed class Sizing
         bool Fits(int trial) => Measure(trial, wide, high) is var (needs, tall) && needs <= width && tall <= height;
     }
 
-    /// <summary>The air with which the rows fill the height.</summary>
+    /// <summary>The air with which the rows fill the height. They are all equally high, so a few pixels may be left.</summary>
     private float Higher(int size, float wide, int height)
     {
         var (low, high) = (_overlay.Spec.Least.High, 1f);

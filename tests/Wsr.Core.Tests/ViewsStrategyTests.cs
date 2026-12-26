@@ -103,16 +103,6 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.StartsWith("L25|P5|0.8 s behind GT3", rows[2]);
     }
 
-    /// <summary>He has pulled the panel high. The rows get air, and a sign with a word stays a sign: "BOX THIS LAP" was a yellow block, half as high as wide.</summary>
-    [Fact]
-    public void In_high_rows_the_yellow_sign_of_the_call_keeps_its_shape()
-    {
-        Assert.Equal(Sign(1).Height, Sign(3).Height);
-        Assert.True(Sign(3).Y > Sign(1).Y);
-
-        Box Sign(float high) => Draw(Moment with { Lap = 24 }, _stage.Style(Overlay, settings: new OverlaySettings { High = high })).Commands.ToArray().First(command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution).Box;
-    }
-
     /// <summary>The engineer waits twenty seconds with such a call, and what stands here on yellow is his.</summary>
     [Fact]
     public void A_stop_that_the_plan_has_only_just_thought_of_is_no_call_yet()

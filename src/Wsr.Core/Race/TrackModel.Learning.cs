@@ -41,8 +41,8 @@ public sealed partial class TrackModel
     /// <summary>The kinks of <see cref="Turns"/>, all of these, and the shape and the bends for which they were looked for.</summary>
     private Corner[] _kinks = [], _withKinks = [];
     private (IReadOnlyList<TrackPoint> Shape, IReadOnlyList<RoadBend> Bends) _kinksOf;
-    /// <summary>The numbers that were given by counting, and where.</summary>
-    private readonly List<(float Place, bool Left, int Number)> _counted = [];
+    /// <summary>The numbers that were given by counting, and to which stretch of road.</summary>
+    private readonly List<(float Place, float From, float Long, bool Left, int Number)> _counted = [];
 
     private Road RoadNow => _wet ? _wetRoad : _dryRoad;
 
@@ -130,26 +130,26 @@ public sealed partial class TrackModel
     {
         if ((lap.Marks & NotNormal) != 0 || !TryLap(lap, out var from, out var until)) return;
         var road = Wet(lap.Wetness, lap.Tyre) ? _wetRoad : _dryRoad;
-        var (samples, length, turns) = (Trace.Borrow(from, until), Length, _turns);
+        var (samples, length, turns, count) = (Trace.Borrow(from, until), Length, _turns, Info.Track.TurnCount);
         TrackLap[] recent = [.. road.Laps], before = [.. _laps];
-        Race.InBackground(() => Study(samples, length, recent, before, turns), lesson => Take(lesson, road));
+        Race.InBackground(() => Study(samples, length, recent, before, turns, count), lesson => Take(lesson, road));
     }
 
     /// <summary>A new track, and the car has been everywhere once: enough for a first idea, whatever kind of lap it was.</summary>
     private void Draft(long from, bool corners)
     {
-        var (samples, length, turns) = (Trace.Borrow(from, Trace.Count), Length, _turns);
+        var (samples, length, turns, count) = (Trace.Borrow(from, Trace.Count), Length, _turns, Info.Track.TurnCount);
         _drafting = true;
         _stretch = (0, Trace.Count - 1);
         if (corners) _raced = _stretch;
-        Race.InBackground(() => Study(samples, length, [], [], turns), lesson =>
+        Race.InBackground(() => Study(samples, length, [], [], turns, count), lesson =>
         {
             _drafting = false;
             if (lesson is null || (_bends.Count > 0 && !_isRead)) return;
             _outline.Take(lesson.Lap);
             if (!corners || lesson.Bends.Count == 0) return;
             RoadNow.Add(lesson.Lap, lesson.Normal);
-            Use(lesson.Bends);
+            Use(Better(lesson.Bends));
             RoadNow.Laps.Clear();
         }, () => _drafting = false);
     }
@@ -158,12 +158,8 @@ public sealed partial class TrackModel
     private void ReadShape()
     {
         _read = Outline;
-        var (shape, length, turns) = (Outline, Length, _turns);
-        Race.InBackground(() =>
-        {
-            var bends = TrackCorners.Find(TrackCorners.CurveOf(shape, length), length / TrackLap.StepsFor(length));
-            return TrackCorners.Choose(bends, TrackTurns.Fit(turns, bends, length / TrackLap.StepsFor(length)), normal: null);
-        }, bends =>
+        var (shape, length, turns, count) = (Outline, Length, _turns, Info.Track.TurnCount);
+        Race.InBackground(() => TrackCorners.Corners(TrackCorners.CurveOf(shape, length), length / TrackLap.StepsFor(length), turns, count, normal: null), bends =>
         {
             if (bends.Count == 0 || (_bends.Count > 0 && !_isRead)) return;
             _fromLastTime = TrackCorners.Shown(bends, TrackLap.StepsFor(length));
@@ -172,7 +168,7 @@ public sealed partial class TrackModel
         });
     }
 
-    private static Lesson? Study(ArraySegment<TraceSample> samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
+    private static Lesson? Study(ArraySegment<TraceSample> samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns, int count)
     {
         // In a spin the car turns where the road does not.
         const float spin = 0.5f;
@@ -182,8 +178,7 @@ public sealed partial class TrackModel
         TrackTrace.GiveBack(samples);
         if (lap is null) return null;
         var whole = before.Length < EnoughLaps ? TrackLap.Middle([.. before, lap]) : lap;
-        var bends = TrackCorners.Find(whole.Curve, whole.Metres);
-        bends = TrackCorners.Choose(bends, TrackTurns.Fit(turns, bends, whole.Metres), whole);
+        var bends = TrackCorners.Corners(whole.Curve, whole.Metres, turns, count, whole);
         return new Lesson(lap, TrackLap.Middle([.. recent, lap]), whole, bends, forces.Length == 0 ? 0 : forces[(int)(forces.Length * 0.98f)]);
     }
 
@@ -196,7 +191,7 @@ public sealed partial class TrackModel
         if (_laps.Count < EnoughLaps)
         {
             _laps.Add(lesson.Lap);
-            _found = lesson.Bends;
+            _found = Better(lesson.Bends);
             if (_laps.Count > _restsOn) _outline.Take(lesson.Whole);
         }
         var known = _laps.Count >= FirstLaps;
@@ -208,6 +203,16 @@ public sealed partial class TrackModel
         }
         else NameAndTime();
         if (known) _recalled = false;
+    }
+
+    /// <summary>
+    /// These, or those in use when the list of the circuit fits only to them. On a single lap of his that can be so, and then all numbers would change, and change back with the next lap.
+    /// </summary>
+    private IReadOnlyList<RoadBend> Better(IReadOnlyList<RoadBend> bends)
+    {
+        return IsListed(bends) || !IsListed(_bends) ? bends : _bends;
+
+        bool IsListed(IReadOnlyList<RoadBend> some) => TrackTurns.Fit(_turns, some, Length / TrackLap.StepsFor(Length)).Length > 0;
     }
 
     /// <summary>From now on these are the corners.</summary>
@@ -312,20 +317,25 @@ public sealed partial class TrackModel
     private int[] Count()
     {
         const float near = 0.01f;
-        var (numbers, steps, most) = (new int[_bends.Count], (float)TrackLap.StepsFor(Length), Info.Track.TurnCount);
-        foreach (var (place, left, number) in _counted)
+        // Of an oval the game sometimes says two where everybody counts four.
+        var (numbers, steps, most) = (new int[_bends.Count], (float)TrackLap.StepsFor(Length), _bends.All(bend => bend.Left == _bends[0].Left) ? 0 : Info.Track.TurnCount);
+        foreach (var (place, _, _, left, number) in _counted)
         {
             var here = Enumerable.Range(0, numbers.Length).Where(i => numbers[i] == 0 && _bends[i].Left == left && LapPlace.Ahead((_bends[i].Start / steps) - near, place) < ((_bends[i].End - _bends[i].Start) / steps) + (2 * near))
                 .OrderBy(i => LapPlace.Apart(_bends[i].Tightest / steps, place)).FirstOrDefault(-1);
             if (here >= 0) numbers[here] = number;
         }
-        if (_counted.Count > 0 && numbers.Count(number => number > 0) == _counted.Count && !_bends.Where((bend, i) => numbers[i] == 0 && MathF.Abs(bend.Degrees) >= TrackCorners.RealCorner).Any()) return numbers;
+        // One bend has become two: both are the turn that it was.
+        foreach (var (_, from, length, left, number) in _counted)
+            for (var i = 0; i < numbers.Length; i++)
+                if (numbers[i] == 0 && _bends[i].Left == left && LapPlace.Ahead(from, _bends[i].Tightest / steps) < length) numbers[i] = number;
+        if (_counted.Count > 0 && numbers.Where(number => number > 0).Distinct().Count() == _counted.Count && !_bends.Where((bend, i) => numbers[i] == 0 && MathF.Abs(bend.Degrees) >= TrackCorners.RealCorner).Any()) return numbers;
         _counted.Clear();
         var meant = Enumerable.Range(0, numbers.Length).OrderByDescending(i => MathF.Abs(_bends[i].Degrees)).Take(most > 0 ? most : numbers.Length).ToHashSet();
         for (var i = 0; i < numbers.Length; i++)
         {
             numbers[i] = meant.Contains(i) ? _counted.Count + 1 : 0;
-            if (numbers[i] > 0) _counted.Add((_bends[i].Tightest / steps, _bends[i].Left, numbers[i]));
+            if (numbers[i] > 0) _counted.Add((_bends[i].Tightest / steps, _bends[i].Start / steps, (_bends[i].End - _bends[i].Start) / steps, _bends[i].Left, numbers[i]));
         }
         return numbers;
     }
@@ -410,6 +420,12 @@ public sealed partial class TrackModel
     private void Recall(TrackDocument known)
     {
         var steps = TrackLap.StepsFor(Length);
+        if (known.Shape.Count == 2 * TrackOutline.Points)
+            _outline.Take([.. Enumerable.Range(0, TrackOutline.Points).Select(i => new TrackPoint(known.Shape[i], known.Shape[TrackOutline.Points + i]))]);
+        _lane.Lines = known.PitLines;
+        // An earlier version has taken the turns of an oval as they came. Then they are read from the shape, like those of a track that he has not driven.
+        if (Outline.Count > 0 && TrackCorners.CurveOf(Outline, Length) is var curve
+            && TrackCorners.Oval(curve, Length / steps, TrackCorners.Find(curve, Length / steps), Info.Track.TurnCount) is { } oval && oval.Count != known.Corners.Count) return;
         _bends = [.. known.Corners.Select(corner => new RoadBend(StepAt(corner.Start), StepAt(corner.Tightest), StepAt(corner.End), corner.Degrees))];
         _fromLastTime = [.. known.Corners.Select((corner, i) => new Corner
         {
@@ -418,9 +434,6 @@ public sealed partial class TrackModel
         })];
         _restsOn = known.Laps;
         Ready = _recalled = _bends.Count > 0;
-        if (known.Shape.Count == 2 * TrackOutline.Points)
-            _outline.Take([.. Enumerable.Range(0, TrackOutline.Points).Select(i => new TrackPoint(known.Shape[i], known.Shape[TrackOutline.Points + i]))]);
-        _lane.Lines = known.PitLines;
 
         int StepAt(float place) => (int)MathF.Round(place * steps);
     }

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>wesimracers</title>
+<style>
+@font-face { font-family: wsr; font-weight: 500; src: url(data:font/ttf;base64,{medium}); }
+@font-face { font-family: wsr; font-weight: 600; src: url(data:font/ttf;base64,{semibold}); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+canvas { position: absolute; }
+.lost canvas { display: none; }
+#note { display: none; }
+.wall { overflow: auto; background: #0E1116; -webkit-user-select: none; user-select: none; }
+.wall.lost canvas { display: block; opacity: .2; }
+.wall.quiet #note {
+  display: block; position: fixed; top: 40%; left: 0; right: 0; padding: 14px 8%; z-index: 1;
+  text-align: center; white-space: pre-line; background: #0E1116; color: #C6CDD8; font: 500 20px/1.4 wsr, sans-serif;
+}
+</style>
+</head>
+<body>
+<div id="note"></div>
+<script>
+'use strict';
+// Draws the same list of commands as the app, on a canvas in the pixels of this screen: sharp at every size.
+// Two uses: one overlay that fills its window (OBS), or all overlays of the pit wall (phone, tablet).
+// The language is that of 2015 on purpose: old tablets make good pit walls.
+const version = '{version}', path = location.pathname.replace(/\/+$/, ''), wall = path.startsWith('/wall/');
+const Fill = 0, Stroke = 1, Text = 2, Shape = 3, Line = 4, Trace = 5, Path = 6;
+const body = document.body, note = document.getElementById('note');
+const pictures = new Map(), paths = new Map(), fonts = new Map();
+let socket, heard = 0, tried = 0;
+
+// ---- the live connection ----
+
+function connect() {
+  tried = Date.now();
+  if (socket) {
+    socket.onmessage = socket.onclose = null;
+    socket.close();
+  }
+  socket = new WebSocket('ws://' + location.host + path + '/live');
+  socket.onmessage = event => take(JSON.parse(event.data));
+  // On the wall: the code may have changed. Then the app answers with a page that says so.
+  if (wall) socket.onclose = () => fetch(path + '/live').then(answer => { if (answer.status === 404) location.reload(); }, () => { });
+}
+
+// Milliseconds since then. A clock that was set back counts as a long time.
+const since = time => Math.abs(Date.now() - time);
+
+// Once a second, and at once when a phone wakes up. Old numbers must never look like new ones.
+function check() {
+  if (!socket) return;
+  tell(since(heard) > 3000);
+  if (socket.readyState > 1 ? since(tried) > 900 : Math.min(since(heard), since(tried)) > 5000) connect();
+}
+
+function tell(lost) {
+  let shown = 0;
+  pictures.forEach(p => { shown += p.width; });
+  const state = (wall ? 'wall' : '') + (lost ? ' lost' : '') + (lost || !shown ? ' quiet' : '');
+  const words = lost ? 'No connection to your PC. Trying again.\nIf this stays, scan the code in wesimracers again.' : pictures.size ? 'Nothing to show right now.\nThe overlays come when you are in a session.' : 'No overlay is switched on for this page yet.';
+  if (body.className === state && note.textContent === words) return;
+  body.className = state;
+  note.textContent = words;
+}
+
+function take(letter) {
+  heard = Date.now();
+  if (letter.page && letter.page !== version && sessionStorage.page !== letter.page) {
+    sessionStorage.page = letter.page;
+    location.reload();
+  }
+  if (letter.all) {
+    pictures.forEach(p => p.canvas.remove());
+    pictures.clear();
+    for (const id of letter.all) {
+      const canvas = body.appendChild(document.createElement('canvas'));
+      pictures.set(id, { canvas, g: canvas.getContext('2d'), width: 0, height: 0, ground: '', commands: [], scale: 1 });
+    }
+  }
+  let moved = !!letter.all;
+  for (const news of letter.now || []) {
+    const p = pictures.get(news.id), dirty = p.dirty = [];
+    if ('w' in news) {
+      [p.width, p.height, p.ground, p.commands] = [news.w, news.h, news.ground, []];
+      moved = true;
+    }
+    for (const gone of p.commands.slice(news.n)) dirty.push(area(p, gone));
+    p.commands.length = news.n;
+    for (const command of news.c) {
+      const before = p.commands[command[0]];
+      if (before) dirty.push(area(p, before));
+      dirty.push(area(p, command));
+      p.commands[command[0]] = command;
+    }
+  }
+  // A field of cars that moves is quicker painted once as a whole than car by car.
+  if (moved) arrange();
+  else for (const news of letter.now || []) {
+    const p = pictures.get(news.id);
+    if (p.dirty.length > 24) p.dirty = [p.dirty.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])])];
+    for (const box of p.dirty) paint(p, box);
+  }
+  tell(false);
+}
+
+// ---- where everything goes ----
+
+const gap = 8;
+
+function arrange() {
+  const shown = Array.from(pictures.values()).filter(p => p.width > 0);
+  if (wall) hang(shown);
+  else for (const p of shown) [p.left, p.top, p.zoom] = [0, 0, Math.min(innerWidth / p.width, innerHeight / p.height)];
+  const ratio = devicePixelRatio || 1;
+  pictures.forEach(p => {
+    p.scale = p.width ? p.zoom * ratio : 0;
+    p.canvas.width = Math.round(p.width * p.scale);
+    p.canvas.height = Math.round(p.height * p.scale);
+    p.canvas.style.width = p.canvas.width / ratio + 'px';
+    p.canvas.style.height = p.canvas.height / ratio + 'px';
+    p.canvas.style.left = Math.round((p.left || 0) * ratio) / ratio + 'px';
+    p.canvas.style.top = Math.round((p.top || 0) * ratio) / ratio + 'px';
+    if (p.width) paint(p, [0, 0, p.canvas.width, p.canvas.height]);
+  });
+}
+
+// The pit wall is read from a distance: everything as large as possible, in as many columns as that takes.
+function hang(shown) {
+  const widest = count => (innerWidth - gap * (count + 1)) / count;
+  let columns = 1, width = 0;
+  for (let count = 1; count <= shown.length; count++)
+    for (let trial = widest(count); trial > width; trial *= .98)
+      if (flow(shown, count, trial)) [columns, width] = [count, trial];
+  // Too much for one screen: then it scrolls.
+  if (width < Math.min(340, widest(1))) {
+    columns = Math.max(1, Math.floor(innerWidth / 400));
+    width = widest(columns);
+  }
+  flow(shown, columns, width);
+}
+
+// Fills one column after the other. True when nothing sticks out at the bottom.
+function flow(shown, columns, width) {
+  const left = (innerWidth - columns * (width + gap) + gap) / 2;
+  let column = 0, top = gap, lowest = 0;
+  for (const p of shown) {
+    const zoom = width / p.width, height = p.height * zoom;
+    if (top > gap && top + height + gap > innerHeight && column < columns - 1) [column, top] = [column + 1, gap];
+    [p.left, p.top, p.zoom] = [left + column * (width + gap), top, zoom];
+    top += height + gap;
+    lowest = Math.max(lowest, top);
+  }
+  return lowest <= innerHeight;
+}
+
+// ---- drawing: boxes are [left, top, right, bottom] in screen pixels ----
+
+function place(p, x, y, width, height) {
+  const left = Math.round(x * p.scale), top = Math.round(y * p.scale);
+  return [left, top, Math.max(left + 1, Math.round((x + width) * p.scale)), Math.max(top + 1, Math.round((y + height) * p.scale))];
+}
+
+const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+
+function area(p, c) {
+  const box = place(p, c[2], c[3], c[4], c[5]);
+  return c[7] ? cut(box, place(p, ...c[7])) : box;
+}
+
+function paint(p, box) {
+  const g = p.g;
+  g.clearRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+  g.fillStyle = p.ground;
+  g.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+  for (const c of p.commands) {
+    const seen = cut(area(p, c), box);
+    if (seen[0] >= seen[2] || seen[1] >= seen[3]) continue;
+    g.fillStyle = g.strokeStyle = c[6];
+    if (c[1] === Fill && !c[8]) {
+      g.fillRect(seen[0], seen[1], seen[2] - seen[0], seen[3] - seen[1]);
+      continue;
+    }
+    g.save();
+    g.beginPath();
+    g.rect(seen[0], seen[1], seen[2] - seen[0], seen[3] - seen[1]);
+    g.clip();
+    draw(g, p.scale, c, place(p, c[2], c[3], c[4], c[5]));
+    g.restore();
+  }
+}
+
+function draw(g, scale, c, box) {
+  const [left, top, right, bottom] = box;
+  g.beginPath();
+  switch (c[1]) {
+    case Fill:
+      corners(g, box, c[8] * scale);
+      g.fill();
+      break;
+    case Stroke: {
+      const pen = Math.max(1, Math.round(c[9] * scale));
+      corners(g, box, c[8] * scale);
+      corners(g, [left + pen, top + pen, right - pen, bottom - pen], Math.max(0, c[8] * scale - pen));
+      g.fill('evenodd');
+      break;
+    }
+    case Text:
+      write(g, scale, c, box);
+      break;
+    case Shape: {
+      // A field of 24 x 24 in the middle of the box, turned clockwise.
+      const size = Math.min(c[4], c[5]) * scale / 24;
+      if (!paths.has(c[10])) paths.set(c[10], new Path2D(c[10]));
+      g.translate((left + right) / 2, (top + bottom) / 2);
+      g.rotate(c[8]);
+      g.scale(size, size);
+      g.translate(-12, -12);
+      if (c[9]) round(g, c[9]).stroke(paths.get(c[10]));
+      else g.fill(paths.get(c[10]));
+      break;
+    }
+    case Line:
+      g.moveTo(c[9] * scale, c[10] * scale);
+      g.lineTo(c[11] * scale, c[12] * scale);
+      round(g, Math.max(1, c[8] * scale)).stroke();
+      break;
+    case Trace: {
+      // One value per column of the box: 0 at the bottom, 255 at the top.
+      const values = atob(c[9]), usable = c[5] - c[8];
+      for (let i = 0; i < values.length; i++) g.lineTo((c[2] + i + .5) * scale, (c[3] + c[5] - c[8] / 2 - values.charCodeAt(i) / 255 * usable) * scale);
+      round(g, Math.max(1, c[8] * scale)).stroke();
+      break;
+    }
+    case Path:
+      for (let i = 0; i < c[9].length; i += 2) g.lineTo(c[9][i] * scale, c[9][i + 1] * scale);
+      round(g, Math.max(1, c[8] * scale)).stroke();
+      break;
+  }
+}
+
+function round(g, pen) {
+  g.lineCap = g.lineJoin = 'round';
+  g.lineWidth = pen;
+  return g;
+}
+
+function corners(g, [left, top, right, bottom], radius) {
+  const r = Math.min(radius, (right - left) / 2, (bottom - top) / 2);
+  g.moveTo(left + r, top);
+  g.arcTo(right, top, right, bottom, r);
+  g.arcTo(right, bottom, left, bottom, r);
+  g.arcTo(left, bottom, left, top, r);
+  g.arcTo(left, top, right, top, r);
+  g.closePath();
+}
+
+// ---- text, by the rules of the app: digits share one width, capitals sit in the middle of the row, what is too long ends with dots ----
+
+// Scripts of our font need no joining. Everything else is left to the browser as a whole: its own fonts, joined letters, right to left.
+const simple = /^[ -~\u00A0-\u024F\u0370-\u03FF\u0400-\u045F\u1E00-\u1EFF\u2010-\u22FF]*$/;
+
+// Capitals of the app's font, as a share of the font size.
+const capitals = .691;
+
+function fontOf(g, weight, size) {
+  const name = weight + ' ' + size + 'px wsr, "Segoe UI", system-ui, sans-serif';
+  g.font = name;
+  if (!fonts.has(name)) {
+    const digits = Array.from('0123456789', digit => g.measureText(digit).width);
+    fonts.set(name, { digits, digit: Math.max(...digits), dots: g.measureText('\u2026').width });
+  }
+  return fonts.get(name);
+}
+
+// Calls back for every piece with its place and returns the width of all.
+function pieces(g, font, words, each) {
+  if (!simple.test(words)) {
+    if (each) each(words, 0);
+    return g.measureText(words).width;
+  }
+  let at = 0;
+  for (const piece of words.match(/\d|\D+/g) || []) {
+    const digit = piece >= '0' && piece <= '9' ? font.digits[piece] : -1;
+    if (each) each(piece, digit < 0 ? at : at + (font.digit - digit) / 2);
+    at += digit < 0 ? g.measureText(piece).width : font.digit;
+  }
+  return at;
+}
+
+function write(g, scale, c, [left, top, right, bottom]) {
+  g.textRendering = 'geometricPrecision';
+  const font = fontOf(g, c[9], c[10] * scale), room = right - left;
+  let words = c[11], width = pieces(g, font, words);
+  if (width > room + scale / 2) {
+    const letters = Array.from(words);
+    do {
+      letters.pop();
+      words = letters.join('').replace(/\s+$/, '');
+      width = pieces(g, font, words);
+    } while (letters.length && width > room - font.dots);
+    words += '\u2026';
+    width += font.dots;
+  }
+  const start = Math.max(left, c[8] === 1 ? left + (room - width) / 2 : c[8] === 2 ? right - width : left);
+  // Capitals and digits fill whole rows of pixels, so their edges stay sharp on an ordinary screen too.
+  const exact = capitals * c[10] * scale, rows = Math.max(1, Math.round(exact));
+  g.translate(start, Math.round((top + bottom + rows) / 2));
+  g.scale(1, rows / exact);
+  pieces(g, font, words, (piece, at) => g.fillText(piece, at, 0));
+}
+
+// ---- start ----
+
+addEventListener('resize', () => {
+  fonts.clear();
+  arrange();
+});
+document.addEventListener('visibilitychange', check);
+for (const event of ['pageshow', 'online', 'focus']) addEventListener(event, check);
+if (wall) addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen && document.documentElement.requestFullscreen());
+if (wall) body.className = 'wall';
+Promise.all([500, 600].map(weight => document.fonts.load(weight + ' 20px wsr'))).catch(() => { }).then(() => {
+  connect();
+  setInterval(check, 1000);
+});
+// OBS opens its pages once, often before the app has started. From the second time on it then takes the copy kept here.
+if (!wall && navigator.serviceWorker && window.caches) {
+  navigator.serviceWorker.register('/worker.js');
+  caches.open('pages').then(pages => pages.add(location.href));
+}
+</script>
+</body>
+</html>

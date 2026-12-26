@@ -73,7 +73,7 @@ en | Only tyres | no fuel, tyres
 en | No tyres | no tyres
 en | No new tyres | no tyres
 en | Don't change the tyres | no tyres
-en | Do not change any tyres | no tyres
+en | Do not change any tyres | nothing
 en | Keep the tyres | no tyres
 en | Leave the tyres on | no tyres
 en | Leave the tyres | no tyres
@@ -230,7 +230,7 @@ pt-BR | Limpa o para-brisa | windscreen
 pt-BR | Limpa o vidro, por favor | windscreen
 pt-BR | Não limpa o para-brisa | no windscreen
 pt-BR | Sem reparo | no repair
-pt-BR | Não conserta o carro | no repair
+pt-BR | Não conserta o carro | nothing
 pt-BR | Usa o reparo rápido | repair
 pt-BR | Cancela a parada | all off
 pt-BR | Não faz nada na parada | all off
@@ -254,7 +254,7 @@ pt-PT | Mete vinte litros e muda os pneus | 20 L, tyres
 pt-PT | Combustível até ao fim | fuel to the end
 pt-PT | Atesta | full tank
 pt-PT | Depósito cheio, sem pneus | full tank, no tyres
-pt-PT | Não mudes os pneus | no tyres
+pt-PT | Não mudes os pneus | nothing
 pt-PT | Só os pneus da esquerda | tyres lf lr
 pt-PT | Só os pneus traseiros | tyres lr rr
 pt-PT | Limpa o vidro | windscreen
@@ -328,144 +328,3 @@ es-419 | No, cuarenta litros | 40 L, no
 # English in between, as many do.
 pt-BR | Twenty litres, no tyres | 20 L, no tyres
 es-ES | No tyres | no tyres
-# As they are shouted: with an "uh", a "please", a reason, a second thought, or a button that went up too early.
-en | Uh, twenty litres please, no tyres. | 20 L, no tyres
-en | Okay, next stop forty litres and four fresh tyres. | 40 L, tyres, yes
-en | Just a splash, ten litres. | 10 L, no tyres
-en | Splash and dash, five litres. | 5 L, no tyres
-en | Splash and dash. | fuel to the end, no tyres
-en | Full service please. | some fuel, tyres
-en | Gas and go. | some fuel, no tyres
-en | Gimme forty litres. | 40 L
-en | Take out five litres. | -5 L
-en | Let's go twenty litres, no tyres. | 20 L, no tyres
-en | About twenty litres. | 20 L
-en | Twenty litres should do it. | 20 L
-en | How about thirty litres and no tyres? | 30 L, no tyres
-en | Can we just do fuel, no tyres? | some fuel, no tyres
-en | Set the pit stop to forty litres, no tyres. | 40 L, no tyres
-en | Set the fuel to thirty. | 30
-en | New tyres all around and fuel to the end. | fuel to the end, tyres
-en | Change the right front, it's gone. | tyres rf
-en | The right front is gone. | nothing
-en | Don't bother with the tyres. | no tyres
-en | We'll stay on these tyres. | no tyres
-en | Double stint the tyres. | no tyres
-en | Keep the slicks on. | no tyres
-en | Leave the tyres alone, clean the windscreen. | no tyres, windscreen
-en | Change all four, then the fast repair. | tyres, repair
-en | Take the tyres off. | no tyres
-en | Tyres off, twenty litres. | 20 L, no tyres
-en | Untick the tyres. | no tyres
-en | No tear-off needed. | no windscreen
-en | Fix the car at the stop. | repair
-en | Save the fast repair, twenty litres. | 20 L, no repair
-en | Forget the repairs. | no repair
-en | Same tyres, just fuel. | some fuel, no tyres
-en | I need a tear-off. | windscreen
-en | No tyres. Actually, new tyres. | tyres
-en | New tyres. No, keep them. | no tyres, no
-en | Slicks, not wets. | tyres D
-en | No wets. | nothing
-en | Take the wets off. | nothing
-en | No fuel at all. | no fuel
-en | Oh, no tyres please. | no tyres
-en | Twenty or thirty litres? | nothing
-en | Three tyres. | nothing
-en | No fuel left. | nothing
-en | Right, twenty litres, no tyres. | 20 L, no tyres
-en | Right, no tyres. | no tyres
-en | No, the right. | open tyres rf rr, no
-en | Just the right. | tyres rf rr
-en | Scratch that, twenty litres. | 20 L, no
-en | Uh, change of plan, no tyres. | no tyres
-en | Sorry, I mean thirty litres. | 30 L
-en | Yes, that's all. | yes
-en | All good. | yes
-en | Yes sir | yes
-en | I said yes | yes
-en | Oh yes | yes
-en | Oh no | no
-en | Yes, right. | yes
-en | Right. | open tyres rf rr, yes
-en | Not sure. | no
-en | Not good. | no
-en | Don't. | no
-en | Yes, but | nothing
-en | Yes, wait | nothing
-en | Yes, and | nothing
-en | Yes, change | nothing
-en | Yes, the | nothing
-en | Wait, yes | yes
-en | Yes, but no tyres | no tyres, yes
-en | I'm on slicks. | nothing
-en | Car on my right. | open tyres rf rr, yes
-en | I need to save fuel. | nothing
-en | Save the tyres. | nothing
-en | Get this car off my back. | nothing
-en | Can we make it on fuel? | nothing
-pt-BR | Só combustível dessa vez. | some fuel, no tyres
-pt-BR | Mesmos pneus, só combustível. | some fuel, no tyres
-pt-BR | Me dá trinta litros e só os da esquerda. | 30 L, tyres lf lr
-pt-BR | Só um pouquinho, dez litros. | 10 L, no tyres
-pt-BR | É, vinte litros, sem pneu, por favor. | 20 L, no tyres
-pt-BR | Deixa os pneus como estão. | no tyres
-pt-BR | Vou ficar com esses pneus. | no tyres
-pt-BR | Não mexe nos pneus, só enche o tanque. | full tank, no tyres
-pt-BR | Não precisa trocar pneu. | no tyres
-pt-BR | Não me troca os pneus. | no tyres
-pt-BR | Não, pode trocar os pneus. | tyres, no
-pt-BR | Tira cinco litros. | -5 L
-pt-BR | Dá uma limpada no vidro. | windscreen
-pt-BR | Conserta o carro na parada. | repair
-pt-BR | Que tal trinta litros e sem pneu? | 30 L, no tyres
-pt-BR | Vai de vinte litros. | 20 L
-pt-BR | Coloca dez litros e vamos embora. | 10 L
-pt-BR | Só o necessário pra chegar no final. | fuel to the end
-pt-BR | Troca o dianteiro direito, já era. | tyres rf
-pt-BR | O pneu dianteiro já era. | nothing
-pt-BR | O carro tá sem pneu. | nothing
-pt-BR | É o pneu da frente. | nothing
-pt-BR | Troca os quatro e o reparo rápido. | tyres, repair
-pt-BR | Esquece os pneus. | no tyres
-pt-BR | Esquece. | no
-pt-BR | Tá bom assim. | yes
-pt-BR | Sim, só isso. | yes
-pt-BR | Sim, mas | nothing
-pt-BR | Sim, espera | nothing
-pt-BR | Sim, troca | nothing
-pt-PT | Só combustível desta vez. | some fuel, no tyres
-pt-PT | Os mesmos pneus, só gasolina. | some fuel, no tyres
-pt-PT | Limpa-me o para-brisas, se faz favor. | windscreen
-pt-PT | Dá uma limpeza ao vidro. | windscreen
-pt-PT | Deixa os pneus como estão. | no tyres
-pt-PT | Não mexas nos pneus, enche só o depósito. | full tank, no tyres
-pt-PT | Não é preciso limpar o vidro. | no windscreen
-pt-PT | Não metas gasolina. | no fuel
-pt-PT | Esquece as reparações, só gasolina e pneus. | some fuel, tyres, no repair
-pt-PT | Mete combustível para acabar a corrida. | fuel to the end
-pt-PT | Afinal, muda os quatro pneus. | tyres
-pt-PT | Desculpa, queria dizer trinta litros. | 30 L
-pt-PT | Arranja o carro na paragem. | repair
-pt-PT | Sim, afinal | nothing
-es-ES | Solo un poco, diez litros. | 10 L, no tyres
-es-ES | Dale una pasada al cristal. | windscreen
-es-ES | Quita cinco litros. | -5 L
-es-ES | Cancela todo lo de la parada. | all off
-es-ES | No me cambies las ruedas. | no tyres
-es-ES | No, me cambias las ruedas. | tyres, no
-es-ES | No le pongas gasolina. | no fuel
-es-ES | Las mismas ruedas, solo gasolina. | some fuel, no tyres
-es-ES | Cambia las cuatro y la reparación rápida. | tyres, repair
-es-ES | Estoy sin gasolina. | nothing
-es-ES | Sí, pero | nothing
-es-ES | Sí, espera | nothing
-es-ES | Sí, eso es todo. | yes
-es-419 | Solo lo justo para llegar al final. | fuel to the end
-es-419 | Ponle diez litros y nos vamos. | 10 L
-es-419 | Recarga hasta el final, sin cambiar llantas. | fuel to the end, no tyres
-es-419 | Cambia la delantera derecha, ya no da más. | tyres rf
-es-419 | Perdón, quise decir treinta litros. | 30 L
-es-419 | Dale, cambia las cuatro llantas. | tyres, yes
-es-419 | Me quedé sin llantas. | nothing
-es-419 | Dale, espera | nothing

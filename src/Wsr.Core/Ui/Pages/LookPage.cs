@@ -120,7 +120,7 @@ public sealed class LookPage : Page
             changed = true;
         }
         var space = (int)MathF.Round(look.Padding * 100);
-        if (ui.Slider("Space at the edges", ref space, 50, 200, "%"))
+        if (ui.Slider("Space at the edges", ref space, 50, 300, "%"))
         {
             look.Padding = space / 100f;
             changed = true;

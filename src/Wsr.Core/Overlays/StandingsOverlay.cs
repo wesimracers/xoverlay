@@ -44,12 +44,13 @@ public sealed class StandingsOverlay : Overlay
 
     // ---- size ----
 
+    /// <summary>What stands above the rows: the name of the class, the headings, the three fastest last laps.</summary>
+    private static int Head(OverlayStyle style) => style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0) + (style.Switch("best-laps") ? style.HeaderHeight : 0);
+
     /// <summary>Rows of the player's class.</summary>
     private static int OwnRows(OverlayStyle style) => (int)(style.Number("top") + style.Number("ahead") + style.Number("behind")) + 1;
 
-    /// <summary>Above the rows stand the name of the class, the headings and the three fastest last laps.</summary>
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.TableWidth, style.HeightOf(1 + RowsOf(context.Race, style), (style.Switch("headers") ? 1 : 0) + (style.Switch("best-laps") ? 1 : 0)));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, Head(style) + (RowsOf(context.Race, style) * style.RowHeight));
 
     /// <summary>Counted from the list of entries: that is complete from the start, the order on track comes later.</summary>
     private static int RowsOf(RaceState race, OverlayStyle style)
@@ -142,7 +143,7 @@ public sealed class StandingsOverlay : Overlay
         var plate = ClassPlates.For(leader, style.Plates, TableParts.ClassRank(race, table.ClassId));
         list.Fill(new Box(0, y, list.Width, style.RowHeight), theme.PanelAlt);
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
-        var (x, end) = (style.BarWidth + style.Unit, list.Width - (2 * style.Unit));
+        var x = style.BarWidth + style.Unit;
         var code = new Box(x, y, Math.Min(list.Width - x, Math.Max(style.DigitsToPixels(5), (int)style.ValueBold.Measure(plate.Code) + (2 * style.Unit))), style.RowHeight);
         TableParts.Plate(list, style, code, plate.Code, plate.Plate, plate.Ink);
         x = code.Right + (2 * style.Unit);
@@ -156,20 +157,14 @@ public sealed class StandingsOverlay : Overlay
         x += 3 * style.Unit;
         if (table.StrengthOfField > 0)
         {
-            var strength = Format.Thousands(buffer, table.StrengthOfField);
-            // The word without its number says nothing.
-            if (x + Wide("SOF ", style.Label) + Wide(strength, style.Value) > end) x = end;
-            else
-            {
-                Write("SOF ", style.Label, theme.Label);
-                Write(strength, style.Value, theme.Text);
-            }
+            Write("SOF ", style.Label, theme.Label);
+            Write(Format.Thousands(buffer, table.StrengthOfField), style.Value, theme.Text);
         }
         var net = race.Strategy.NetPosition;
         if (place == 0 || net <= 0 || net == place || context.HidesPlans) return;
         // The place he really has when everybody's stops are counted, at the right edge.
         var text = Format.Line(buffer, $"P{net}");
-        var left = end - style.Unit - Wide("NET", style.Label) - Wide(text, style.ValueBold);
+        var left = list.Width - (3 * style.Unit) - (int)MathF.Ceiling(style.Label.Measure("NET") + style.ValueBold.Measure(text));
         if (left < x) return;
         x = left;
         Write("NET", style.Label, theme.Label);
@@ -179,13 +174,11 @@ public sealed class StandingsOverlay : Overlay
         // With few columns there is not room for everything: what does not fit stays away, and all that follows it.
         void Write(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {
-            var width = Wide(text, font);
-            if (x + width <= end) list.Text(new Box(x, y, width + 1, style.RowHeight), text, font, color);
-            else x = end;
+            var width = (int)MathF.Ceiling(font.Measure(text));
+            if (x + width <= list.Width) list.Text(new Box(x, y, width + 1, style.RowHeight), text, font, color);
+            else x = list.Width;
             x += width;
         }
-
-        static int Wide(ReadOnlySpan<char> text, SizedFont font) => (int)MathF.Ceiling(font.Measure(text));
     }
 
     /// <summary>The three fastest last laps of the class: who is quick right now, whatever his place.</summary>
@@ -238,7 +231,7 @@ public sealed class StandingsOverlay : Overlay
         var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, table.ClassId));
         if (mine) TableParts.ClassBar(list, style, y, style.RowHeight, plate);
         var isMarked = !mine && context.MarkedCars.Contains(row.Car);
-        if (isMarked) TableParts.Marked(list, style, y);
+        if (isMarked) list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, theme.Caution, TextAlign.Center);
         // The heading has the colour of the class already. In its rows only the player's own car wears it.
         var cells = new CarRow(context, style, list, row.Car, driver)
         {

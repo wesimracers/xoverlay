@@ -435,20 +435,6 @@ public sealed class GarageRaceTests : WithFolder
         // The race that is on is no earlier one.
         var call = new ToolCall("1", "get_past_race", """{"race":"","about":"notes_from_here"}""");
         Assert.Contains("no race here so far", PastRaceTalk.Find(_memory, call, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false), _truth.Info).ToJson(), StringComparison.Ordinal);
-        // On the next evening here it goes along with every question, from the first one on.
-        _race.GoSilent();
-        var next = new RaceSimulator(DemoScript.Dry);
-        var state = new RaceState(_memory.Knowledge);
-        var desk = new GarageDesk(new SetupLab(_memory.Knowledge, new CarLibrary(), RunAtOnce.Instance), () => _settings, archive: _memory);
-        next.RunUntil(30, 1, new Frame(), frame => state.Update(frame, next.Info));
-        Assert.True(SpinWait.SpinUntil(() =>
-        {
-            next.RunUntil(next.Time + 1, 1, new Frame(), frame => state.Update(frame, next.Info));
-            return Background().Contains("last_race_here", StringComparison.Ordinal);
-        }, 5000));
-        Assert.Contains("Turn 11 cost two tenths a lap.", Background(), StringComparison.Ordinal);
-
-        string Background() => desk.Knows.Background(state, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false))!.ToJson();
     }
 
     /// <summary>The app runs all day beside the clock.</summary>

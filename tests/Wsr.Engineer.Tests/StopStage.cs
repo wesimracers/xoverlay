@@ -120,23 +120,6 @@ internal sealed class StopStage : IPitCommands, IDisposable
     public string Ask(string words, bool isSure = true)
     {
         Assert.True(Tell(words, isSure), $"\"{words}\" is not for him");
-        return Answer(words);
-    }
-
-    /// <summary>The press breaks off before he has said a word. He hears the answer to its end.</summary>
-    public string Touch()
-    {
-        Director.BeginsToSpeak(Race);
-        Line.Stop();
-        Line.Listening = true;
-        Live(0.2);
-        Line.Listening = false;
-        Assert.True(Director.Handle(new AppCommand(CommandKind.Talk), Race, tapped: true));
-        return Answer("a touch");
-    }
-
-    private string Answer(string words)
-    {
         var before = Line.Heard.Count;
         Assert.True(Until(() => Line.Heard.Count > before && Line.State == LineState.Silent, 15), $"No answer to \"{words}\"");
         return LastText;

@@ -70,12 +70,10 @@ public sealed class RpmOverlay : Overlay
         var theme = style.Theme;
         var tooFast = inLane && speed > limit + Tolerance;
         list.Fill(whole.Inset(1), tooFast ? theme.Critical : theme.Caution);
-        // It grows with a bar that he has pulled higher.
-        var font = style.Sized(Math.Max(style.Label.Size, Math.Min(whole.Height * 0.72f, whole.Width * 0.09f)));
-        if (font.CapHeight + 2 > whole.Height) return;
+        if (style.Label.CapHeight + 2 > whole.Height) return;
         Span<char> buffer = stackalloc char[24];
         var text = !inLane ? "LIMITER ON" : limit > 0 ? Format.Line(buffer, $"{(tooFast ? "TOO FAST, MAX" : "PIT")} {(int)MathF.Round(style.Units.Speed(limit))}") : "PIT";
-        list.Text(whole, text, font, tooFast ? Rgba.White : theme.Panel, TextAlign.Center);
+        list.Text(whole, text, style.Label, tooFast ? Rgba.White : theme.Panel, TextAlign.Center);
     }
 
     private static float ShiftPoint(OverlayContext context)

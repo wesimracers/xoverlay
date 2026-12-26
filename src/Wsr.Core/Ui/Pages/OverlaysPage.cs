@@ -16,6 +16,8 @@ public sealed class OverlaysPage : Page
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
     private Drag? _drag;
+    /// <summary>The room that he has asked for last, and what the overlay has made of it: its rows are all equally high, so a few pixels can be missing, and they must not get more with every step of a slider.</summary>
+    private (string Id, int Width, int Height, (int, int) Got) _room;
     /// <summary>What he has chosen himself, None = the one that runs, and the one that ran when we last looked.</summary>
     private Sim _game, _running;
 
@@ -455,10 +457,17 @@ public sealed class OverlaysPage : Page
         if (!sizing.KeepsShape)
         {
             var (start, least, (width, height)) = (sizing.Start, sizing.Least, sizing.Now);
-            if (ui.Slider("Width", ref width, least.Width, Math.Max(width, Math.Min(screen.Area.Width, 3 * start.Width)), "px")) Take(sizing.To(width, sizing.Now.Height, Edges.Right, out _));
-            if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "Or pull its edges while you move the overlays.")) Take(sizing.To(sizing.Now.Width, height, Edges.Bottom, out _));
+            var room = _room.Id == spec.Id && _room.Got == sizing.Now ? (_room.Width, _room.Height) : sizing.Now;
+            if (ui.Slider("Width", ref width, least.Width, Math.Max(width, Math.Min(screen.Area.Width, 3 * start.Width)), "px")) Give((width, room.Height), Edges.Right);
+            if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "Or pull its edges while you move the overlays.")) Give((room.Width, height), Edges.Bottom);
         }
         if (!now.IsStart(spec) && ui.Link("Back to the start size")) it.Change(changed => changed.StartAgain(spec));
+
+        void Give((int Width, int Height) wanted, Edges held)
+        {
+            Take(sizing.To(wanted.Width, wanted.Height, held, out var got));
+            _room = (spec.Id, wanted.Width, wanted.Height, got);
+        }
 
         void Take(OverlaySettings settings) => it.Change(changed => changed.SetSize(settings), ui.SameStep);
     }
