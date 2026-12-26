@@ -44,6 +44,8 @@ internal sealed class CarGlide
             Array.Fill(_cars, Way.Unknown);
             (_epoch, _now) = (race.Epoch, now);
         }
+        // Our clock stands while a replay is being wound back. Nobody can glide then: everybody is where he was measured.
+        var stands = now == _now;
         _now = Math.Max(_now, now);
         var (frame, length, newest) = (race.Frame, race.Track.AboutLength, double.NaN);
         for (var car = 0; car < frame.CarCount; car++)
@@ -56,7 +58,7 @@ internal sealed class CarGlide
             ref var way = ref _cars[car];
             ref readonly var sample = ref frame.Cars[car];
             if (car >= frame.CarCount || !sample.InWorld) way = Way.Unknown;
-            else if (double.IsNaN(way.Seen)) way = Put(sample);
+            else if (double.IsNaN(way.Seen) || (stands && sample.SeenAt != way.Seen)) way = Put(sample);
             else if (sample.SeenAt != way.Seen && (car != race.Me || isNews || _now - _othersAt > Silent)) way = sample.HeldAtLine ? way with { Seen = sample.SeenAt, IsHeld = true } : Go(way, sample, length);
         }
     }
