@@ -533,6 +533,32 @@ public sealed class TargetOverlayTests
         Assert.Equal((now, graph.Right), (foot[0].Box.X, foot[^1].Box.Right));
     });
 
+    /// <summary>In his box and in the garage the graph is a flat line: nobody has to work it out sixty times a second. As soon as something moves it is there again.</summary>
+    [Fact]
+    public void While_the_car_and_his_feet_stand_still_nothing_moves_in_it()
+    {
+        var (style, stands, foot) = (Style(), false, 0f);
+        _stage.Edit = frame =>
+        {
+            if (stands) (frame.Player.Speed, frame.Player.ForwardSpeed, frame.Player.Throttle, frame.Player.Brake, frame.Player.Steering) = (0, 0, foot, 0, 0.1f);
+        };
+        var (stood, moves) = (0.0, new List<(double Since, bool Moves)>());
+        _stage.Drive(Coach, each: metres =>
+        {
+            if (!stands && metres > 1000) (stands, stood) = (true, _stage.Race.Now);
+            if (metres > 3000) foot = 0.3f;
+            moves.Add((stands ? _stage.Race.Now - stood : -1, _overlay.Moves(_context, style)));
+        });
+        Assert.All(moves.Where(at => at.Since < Behind), at => Assert.True(at.Moves));
+        // All that he has done before has left the graph.
+        var still = moves.Where(at => at.Since > Behind + 1.1).ToArray();
+        Assert.True(still.Length > 300 && !still[0].Moves);
+        // Then he puts his foot down, and it is seen until it has gone through.
+        var again = Array.FindIndex(still, at => at.Moves);
+        Assert.True(again > 300);
+        Assert.InRange(still.Skip(again).TakeWhile(at => at.Moves).Count() / 60.0, Behind + 0.8, Behind + 1.2);
+    }
+
     // ---- how his wheel belongs to the way the car turns ----
 
     /// <summary>The ratio of his car and what its front tyres need are found while he drives, and what he did in a slide is left out.</summary>

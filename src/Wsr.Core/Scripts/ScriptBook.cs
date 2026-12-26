@@ -19,7 +19,7 @@ public sealed class ScriptEntry
     /// <summary>Never changes: a button on the wheel uses it.</summary>
     public string Id = "";
     public string Name = "";
-    /// <summary>A script lies in our folder, so this is only its name. A program stays where it is, and so does a script that uses files beside it: then this is the whole way there.</summary>
+    /// <summary>A script lies in our folder, so this is only its name. A program stays where it is, and so does a script that uses files beside it: then this is the whole way there, in the file as "{documents}/tools/fetch.ps1".</summary>
     public string File = "";
     public string Arguments = "";
     public ScriptWhen When;
@@ -31,7 +31,7 @@ public sealed class ScriptEntry
 
     [JsonIgnore] public bool IsProgram => ScriptFile.KindOf(File) == ScriptKind.Program;
     /// <summary>It is not in our folder.</summary>
-    [JsonIgnore] public bool StaysThere => IsProgram || Path.IsPathFullyQualified(File);
+    [JsonIgnore] public bool StaysThere => IsProgram || File.StartsWith('{') || Path.IsPathFullyQualified(File);
 
     public ScriptEntry Copy() => (ScriptEntry)MemberwiseClone();
 }
@@ -81,6 +81,8 @@ public sealed class ScriptState
     public string Said { get; set; } = "";
     /// <summary>What the driver has let in: the print of the file, or the way to the program, with its moment and the words behind it. Another one, and he is asked again.</summary>
     public string Allowed { get; set; } = "";
+    /// <summary>Where it was then, as <see cref="ScriptEntry.File"/>. A list out of a changed backup can name another file under the same id.</summary>
+    public string At { get; set; } = "";
 }
 
 /// <summary>The list, in the order in which they start. It lies beside the scripts, so it goes along in the backup.</summary>
@@ -90,7 +92,14 @@ public sealed class ScriptBook
     public List<ScriptEntry> Entries { get; set; } = [];
     public List<FolderLink> Links { get; set; } = [];
 
-    public static ScriptBook Load(string own) => SafeFile.Read(PathIn(own), static bytes => JsonSerializer.Deserialize(bytes, ScriptJson.Default.ScriptBook)) ?? new ScriptBook();
+    public static ScriptBook Load(string own)
+    {
+        var book = SafeFile.Read(PathIn(own), static bytes => JsonSerializer.Deserialize(bytes, ScriptJson.Default.ScriptBook)) ?? new ScriptBook();
+        // What is missing in the file is null here, whatever the types say. Such a line is none.
+        book.Entries = [.. (book.Entries ?? []).Where(static entry => entry is { Id: not null, Name: not null, File: not null, Arguments: not null })];
+        book.Links = [.. (book.Links ?? []).Where(static link => link is { At: not null, Target: not null })];
+        return book;
+    }
 
     public void Save(string own) => SafeFile.Write(PathIn(own), JsonSerializer.SerializeToUtf8Bytes(this, ScriptJson.Default.ScriptBook));
 

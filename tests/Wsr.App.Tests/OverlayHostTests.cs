@@ -64,6 +64,39 @@ public sealed class OverlayHostTests
         Assert.NotEmpty(host.Shown(everything: true));
     }
 
+    private sealed class Runner : Overlay
+    {
+        public int Pictures;
+        public bool IsMoving = true;
+
+        public override OverlaySpec Spec { get; } = new() { Id = "runner", Title = "Runner", Purpose = "", Rate = WithTheGame, FreeSize = (60, 20), OnByDefault = true, HoldsWhenBusy = false };
+        public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
+        public override bool Moves(OverlayContext context, OverlayStyle style) => IsMoving;
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Pictures++;
+    }
+
+    /// <summary>A picture in which nothing moves is worked out four times a second, for the case that something else has changed.</summary>
+    [Fact]
+    public void While_nothing_moves_in_it_the_quickest_overlay_rests()
+    {
+        var (race, simulator, frame, runner) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Busy), new Frame(), new Runner());
+        using var host = new OverlayHost([runner]);
+        host.Attach(race);
+        host.Apply(new AppSettings());
+        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
+        foreach (var (moves, fewest, most) in new[] { (true, 118, 122), (false, 7, 9), (true, 118, 122) })
+        {
+            (runner.IsMoving, runner.Pictures) = (moves, 0);
+            for (var i = 0; i < 120; i++)
+            {
+                simulator.Step(1 / 60.0, frame);
+                race.Update(frame, simulator.Info);
+                host.Step(frame.Clock);
+            }
+            Assert.InRange(runner.Pictures, fewest, most);
+        }
+    }
+
     /// <summary>His lines run as smoothly as the game itself: a new picture with every one of the game, however unevenly they come. All others keep their own pace.</summary>
     [Theory]
     [InlineData(0, 1, 57, 62)]

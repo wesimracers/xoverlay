@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Wsr.Core.Scripts;
+using Wsr.Core.Shops;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Backup;
@@ -16,7 +18,7 @@ public readonly record struct BackupItem(string At, string Path, string File, lo
 /// <param name="Unread">Folders that Windows does not let us read, and files that lie only in the cloud.</param>
 /// <param name="Links">Links that are not followed.</param>
 /// <param name="TooMany">Files beyond the most that one program can have.</param>
-/// <param name="Print">Another one as soon as a file is new, gone, larger, smaller or written again.</param>
+/// <param name="Print">Another one as soon as a file is new, gone, larger, smaller or written again, or goes along locked and did not before.</param>
 public sealed record BackupFound(BackupProgram Program, IReadOnlyList<BackupItem> Files, int Unread, int Links, int TooMany, string Print)
 {
     public long Size { get; } = Files.Sum(static file => file.Size);
@@ -25,7 +27,7 @@ public sealed record BackupFound(BackupProgram Program, IReadOnlyList<BackupItem
     public long LastingSize { get; } = Files.Where(static file => !BackupScan.IsJournal(file.Path)).Sum(static file => file.Size);
 }
 
-/// <summary>Looks through the folders of a program. It only reads names, sizes and dates, so all of them together take less than a second.</summary>
+/// <summary>Looks through the folders of a program. Of most files it only reads name, size and date. Where a login may stand, <see cref="LoginSense"/> reads texts too, each of them once as long as it stays as it is.</summary>
 public static class BackupScan
 {
     private const int MostFiles = 60_000, Deepest = 24;
@@ -43,9 +45,10 @@ public static class BackupScan
         {
             if (BackupList.Resolve(places, folder.At) is not { } root || !Directory.Exists(root)) continue;
             var take = folder.Take.Select(static text => new PathPattern(text)).ToArray();
-            var leave = folder.Leave.Select(static text => new PathPattern(text)).Concat(always).ToArray();
+            // A single file that he has pointed at goes along whatever it is called, "my-laps.log" too.
+            var leave = folder.Leave.Select(static text => new PathPattern(text)).Concat(program.IsOwn && take.Length > 0 ? [] : always).ToArray();
             var logins = folder.Logins.Select(static text => new PathPattern(text)).ToArray();
-            bool IsLogin(FileInfo file, string[] below) => Array.Exists(logins, one => one.Takes(below)) || ((program.IsOwn || (program.Id == BackupDesk.OwnId && below[0] is "scripts" or "shops")) && LoginSense.IsLogin(file, below));
+            bool IsLogin(FileInfo file, string[] below) => Array.Exists(logins, one => one.Takes(below)) || (MayHoldOne(program, below) && LoginSense.IsLogin(file, below, isListed: !program.IsOwn && program.Id != BackupDesk.OwnId));
             Walk(new DirectoryInfo(root), []);
 
             void Walk(DirectoryInfo here, string[] path)
@@ -89,13 +92,24 @@ public static class BackupScan
         return new BackupFound(program, files, unread, links, tooMany, PrintOf(files));
     }
 
+    /// <summary>Our list knows where games keep their logins, and nobody reads thousands of setups. Of this app only what comes from somebody else is looked through.</summary>
+    private static bool MayHoldOne(BackupProgram program, string[] below) => program.IsOwn || (program.Id == BackupDesk.OwnId ? below[0] is ScriptBook.Folder or AddOn.Home : program.Group != BackupList.Games);
+
+    /// <summary>The same file can go along on two ways, in a folder of his own that lies in one of a game. When it is a login on one of them, it is one on both.</summary>
+    public static BackupFound WithLogins(BackupFound found, IReadOnlySet<string> logins)
+    {
+        if (!found.Files.Any(file => !file.IsLogin && logins.Contains(file.File))) return found;
+        IReadOnlyList<BackupItem> files = [.. found.Files.Select(file => file with { IsLogin = file.IsLogin || logins.Contains(file.File) })];
+        return found with { Files = files, Print = PrintOf(files) };
+    }
+
     /// <summary>The folders of OneDrive carry the same mark of Windows as a link, and lead nowhere else: whoever has his documents there has all his games in them.</summary>
     private static bool IsLink(DirectoryInfo folder) => (folder.Attributes & FileAttributes.ReparsePoint) != 0 && folder.LinkTarget is not null;
 
     public static string PrintOf(IEnumerable<BackupItem> files)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var file in files) hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{file.At}|{file.Path}|{file.Size}|{file.Written.Ticks}\n")));
+        foreach (var file in files) hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{file.At}|{file.Path}|{file.Size}|{file.Written.Ticks}|{(file.IsLogin ? 1 : 0)}\n")));
         return Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
     }
 }

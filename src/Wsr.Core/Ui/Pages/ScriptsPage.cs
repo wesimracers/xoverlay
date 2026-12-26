@@ -111,7 +111,7 @@ public sealed class ScriptsPage : Page
         using var own = ui.Scope(entry.Id);
         if (!row.IsAllowed && row.IsThere)
         {
-            ui.Notice(entry.IsProgram ? "It came with your backup. Do you want it to start on this PC?" : "Its file has changed, or it came with your backup. Look at it, and let it run when it is what you want.", UiTheme.Warn, Shapes.Warning);
+            ui.Notice(entry.IsProgram ? "It came with your backup, or something in its folder did. Do you want it to start on this PC?" : "Its file or one beside it has changed, or it came with your backup. Look at it, and let it run when it is what you want.", UiTheme.Warn, Shapes.Warning);
             var pressed = entry.IsProgram ? ui.Buttons(("Let it run", ButtonLook.Primary)) + 1 : ui.Buttons(("Look at it", ButtonLook.Primary), ("Let it run", ButtonLook.Normal));
             if (pressed == 0 && !entry.IsProgram) ui.Host.OpenFile(row.Place);
             else if (pressed == 1 && !ui.Doubled) desk.Allow(entry.Id);

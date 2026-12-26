@@ -57,6 +57,30 @@ public sealed class ClipServiceTests : WithFolder
         }
     }
 
+    /// <summary>He may send the log to somebody, and his name stands in the way to his videos.</summary>
+    [Fact]
+    public void Where_his_videos_lie_does_not_stand_in_the_log()
+    {
+        var log = new ConcurrentQueue<string>();
+        void Read(string line)
+        {
+            if (line.Contains("clip:", StringComparison.Ordinal)) log.Enqueue(line);
+        }
+        Log.Written += Read;
+        try
+        {
+            _session = true;
+            Pass(2);
+            foreach (var word in (string[])[ClipOrder.Ready, ClipOrder.Failed, "else", ClipOrder.Wrong]) _started[^1].Say($@"{word} Access to the path 'C:\Users\someone\Videos\clip.mp4' is denied.");
+        }
+        finally
+        {
+            Log.Written -= Read;
+        }
+        Assert.Equal(4, log.Count(static line => line.Contains("denied", StringComparison.Ordinal)));
+        Assert.DoesNotContain(log, static line => line.Contains("someone", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void It_films_beside_a_session_and_a_press_saves_the_last_seconds()
     {

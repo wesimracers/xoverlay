@@ -69,6 +69,40 @@ public sealed class BackupServiceTests : WithFolder
         Assert.Contains("is not there", service.State.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>The app starts with Windows, and the program of Google makes its drive half a minute later. That drive is gone as soon as its program ends, so then our turn has to come first.</summary>
+    [Fact]
+    public async Task A_drive_that_comes_after_the_app_is_known_too()
+    {
+        var drive = Path.Combine(_folder, "G");
+        using var desk = Desk(Places());
+        desk.Choose(BackupTo.Folder, drive);
+        var said = new System.Collections.Concurrent.ConcurrentQueue<bool>();
+        using var service = new BackupService(desk, () => _plays, static (_, _) => { }, place =>
+        {
+            said.Enqueue(Directory.Exists(place));
+            return said.Last();
+        }) { Again = 0 };
+        await CheckUntil(() => said.Count >= 2);
+        Assert.DoesNotContain(true, said);
+        Directory.CreateDirectory(drive);
+        await CheckUntil(() => said.Contains(true));
+        // Now it is known, and nobody asks a third time.
+        await Task.Delay(100);
+        var count = said.Count;
+        for (var i = 0; i < 5; i++) service.Check();
+        await Task.Delay(100);
+        Assert.Equal((true, count), (said.Last(), said.Count));
+
+        async Task CheckUntil(Func<bool> isDone)
+        {
+            for (var tries = 0; tries < 200 && !isDone(); tries++)
+            {
+                service.Check();
+                await Task.Delay(10);
+            }
+        }
+    }
+
     [Fact]
     public void Games_of_steam_are_found_wherever_they_lie()
     {

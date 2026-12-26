@@ -147,28 +147,27 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         Compare();
     }
 
-    /// <summary>
-    /// Where he was at this sample of <see cref="PedalTrace.At"/>, or between it and the one after it, as a lap fraction. What another lap did there lies right under his own lines when both do the same. NaN in the
     // public (byte Throttle, byte Brake, sbyte Turn) Then(int back)  // 261226-134130 CLA
     // removed  261226-134130 CLA
-    /// pits, out of the car, and older than known.
-    /// </summary>
-    public float PlaceThen(long back, float share)
-    {
+    // {  // 261226-140050 CLA
+    // removed  261226-134130 CLA
         // if (Lap is not { } lap || back < 0 || back >= Math.Min(_taken, PedalTrace.Length)) return default;  // 261226-134130 CLA
-        if (back < 0 || back >= Math.Min(_taken, PedalTrace.Length)) return float.NaN;  // 261226-134130 CLA
-        var (from, to) = (Place(back), Place(Math.Max(0, back - 1)));
-        return LapPlace.Within(from + (LapPlace.Way(from, to) * share));
-
+        // removed  261226-134130 CLA
         // var place = _places[(int)((_taken - 1 - back) % PedalTrace.Length)];  // 261226-134130 CLA
-        float Place(long back) => _places[(_taken - 1 - back) & (PedalTrace.Length - 1)];  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         // if (float.IsNaN(place)) return default;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // var (throttle, brake, _) = lap.PedalsAt(place);  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // return (throttle, brake, lap.TurnAt(place));  // 261226-134130 CLA
         // removed  261226-134130 CLA
-    }
+    // }  // 261226-140050 CLA
+    // removed  261226-134130 CLA
+    /// <summary>
+    /// Where he was at this sample of <see cref="PedalTrace.At"/>, as a lap fraction. What another lap did there lies right under his own lines when both do the same. NaN in the pits, out of the car, and older than
+    /// known.
+    /// </summary>
+    public float PlaceThen(long back) => back >= 0 && back < Math.Min(_taken, PedalTrace.Length) ? _places[(_taken - 1 - back) & (PedalTrace.Length - 1)] : float.NaN;
 
     public override void Reset()
     {

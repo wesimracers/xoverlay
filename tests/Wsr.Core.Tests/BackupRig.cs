@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Wsr.Core.Backup;
+using Wsr.Core.Scripts;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -40,7 +41,7 @@ public abstract class BackupRig : WithFolder
         return file;
     }
 
-    private protected BackupDesk Desk(string? pc = null, string name = "ACER", bool isShared = false, Places? places = null, string mark = "", (string, string)? google = null, Func<IReadOnlyList<string>>? scripts = null)
+    private protected BackupDesk Desk(string? pc = null, string name = "ACER", bool isShared = false, Places? places = null, string mark = "", (string, string)? google = null, Func<IReadOnlyList<string>>? scripts = null, Func<IReadOnlyList<CloudFolder>>? clouds = null, Action<IReadOnlyList<string>>? replaced = null, IBackupShelf? shelf = null)
     {
         pc ??= Pc;
         Directory.CreateDirectory(Path.Combine(pc, "own"));
@@ -48,14 +49,14 @@ public abstract class BackupRig : WithFolder
         return new BackupDesk(new BackupSurroundings
         {
             Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai"], GameRuns = () => _plays, Pc = name, Mark = () => mark, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
-            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []),
+            Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = folder => shelf ?? new FolderShelf(folder),
         });
     }
 
     /// <summary>One that goes onto the second disk.</summary>
-    private protected BackupDesk Ready(string? pc = null, string name = "ACER", bool withKeys = false, string mark = "", Places? places = null, Func<IReadOnlyList<string>>? scripts = null)
+    private protected BackupDesk Ready(string? pc = null, string name = "ACER", bool withKeys = false, string mark = "", Places? places = null, Func<IReadOnlyList<string>>? scripts = null, Action<IReadOnlyList<string>>? replaced = null)
     {
-        var desk = Desk(pc, name, mark: mark, places: places, scripts: scripts);
+        var desk = Desk(pc, name, mark: mark, places: places, scripts: scripts, replaced: replaced);
         desk.Choose(BackupTo.Folder, Shelf);
         desk.WithKeys(withKeys);
         return desk;
@@ -98,6 +99,34 @@ public abstract class BackupRig : WithFolder
     private protected static ReturnRow Back(BackupDesk desk, string name) => desk.View.Back.Single(row => row.Name == name);
 
     private protected string[] Kept(string pc = "ACER") => Directory.Exists(Path.Combine(Root, pc)) ? [.. Directory.GetFiles(Path.Combine(Root, pc), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(Root, pc), file).Replace('\\', '/')).Order(StringComparer.Ordinal)] : [];
+
+    /// <summary>The locked package, opened with his code.</summary>
+    private protected ZipArchive Unlocked(string file) => new(LockedBox.Open(File.OpenRead(file), _secrets.Read("backup-code")!) ?? throw new InvalidDataException("It does not open."));
+
+    /// <summary>All packages in which a file with this name lies, with the way from the folder of the PC.</summary>
+    private protected string[] With(string name) => [.. Kept().Where(package =>
+    {
+        var file = Path.Combine(Root, "ACER", package);
+        using var zip = package.EndsWith(BackupPack.LockedEnd, StringComparison.Ordinal) ? Unlocked(file) : ZipFile.OpenRead(file);
+        return zip.Entries.Any(entry => entry.Name == name);
+    })];
+
+    /// <summary>His scripts on this PC. None of them really runs.</summary>
+    private protected ScriptDesk Scripts(string? pc = null) => new(Path.Combine(pc ?? Pc, "own"), new Nobody(), new FolderLinks(new Places(pc ?? Pc), static (_, _) => { }), _clock, static () => { });
+
+    private protected sealed class Nobody : IScriptRunner
+    {
+        public Task<ScriptEnd> RunAsync(ScriptEntry script, string file, CancellationToken stop) => Task.FromResult(new ScriptEnd(0, ""));
+        public string Start(ScriptEntry program) => "";
+        public bool Runs(string program) => false;
+    }
+
+    private protected static async Task<ScriptDesk> Looked(ScriptDesk scripts)
+    {
+        scripts.LookAround();
+        await scripts.Done();
+        return scripts;
+    }
 
     private protected static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 

@@ -27,6 +27,8 @@ internal sealed class OverlayHost : IDisposable
     private const int Smooth = 2;
     /// <summary>Seconds between two pictures of an overlay that goes with the game. The game has a new one every 0.0167 seconds, a little sooner or later: each of them counts, and two that come at once do not.</summary>
     private const double Shortest = 0.01;
+    /// <summary>The same while nothing moves in it.</summary>
+    private const double WhileStill = 0.25;
     /// <summary>Seconds between two pictures of an overlay that he pulls larger, and more sizes of letters than all overlays together need.</summary>
     private const double PullEvery = 0.012;
     private const int ManyFonts = 120;
@@ -342,7 +344,7 @@ internal sealed class OverlayHost : IDisposable
         }
     }
 
-    private bool IsJustPainted(Item item) => item.Rate >= Overlay.WithTheGame && !item.Fresh && _clock - item.PaintedAt < Shortest;
+    private bool IsJustPainted(Item item) => item.Rate >= Overlay.WithTheGame && !item.Fresh && _clock - item.PaintedAt is var passed && (passed < Shortest || (passed < WhileStill && !item.Overlay.Moves(ContextOf(item.Overlay), item.Style)));
 
     private bool ShouldShow(Item item, OverlayContext context)
     {

@@ -59,6 +59,25 @@ public sealed class ScriptWindowsTests : WithFolder
         Assert.True(child.WaitForExit(5000));
     }
 
+    /// <summary>Windows deletes no folder in which a program works. The bin on a script that runs just now takes it off the list all the same, and brings it back.</summary>
+    [Fact]
+    public async Task The_bin_takes_a_script_that_still_runs()
+    {
+        using var desk = new ScriptDesk(Path.Combine(_folder, "own"), _runner, new FolderLinks(new BackupPlaces(new UserFolders(_folder), new Folders(_folder, _folder), _folder), Junction.Make), TimeProvider.System, static () => { });
+        Assert.Equal("", desk.Add(Put("waits.cmd", "@echo off\r\necho x > ready.txt\r\nping -n 60 127.0.0.1 > nul\r\n")));
+        var home = Path.Combine(desk.Folder, "waits.cmd");
+        desk.Run(desk.Rows[0].Entry.Id);
+        for (var tries = 0; tries < 300 && !File.Exists(Path.Combine(home, "ready.txt")); tries++) await Task.Delay(50);
+        File.Delete(Path.Combine(home, "ready.txt"));
+        desk.Remove(desk.Rows[0].Entry.Id);
+        Assert.Empty(desk.Rows);
+        Assert.Single(Directory.GetFiles(Path.Combine(_folder, "own", "scripts-removed")));
+        await desk.Done();
+        desk.PutBack();
+        await desk.Done();
+        Assert.Equal((true, true), (desk.Rows[0].IsThere, desk.Rows[0].IsAllowed));
+    }
+
     /// <summary>"Start my programs" is what many scripts are for: they end, and what they have started stays.</summary>
     [Fact]
     public async Task What_a_script_has_started_goes_on_when_it_ends()

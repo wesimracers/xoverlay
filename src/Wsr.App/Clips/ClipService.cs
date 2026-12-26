@@ -135,7 +135,7 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
         {
             case ClipOrder.Ready:
                 (_isFilming, _trouble) = (true, "");
-                Log.Info($"clip: {what}");
+                Log.Info($"clip: {Log.Clean(what)}");
                 break;
             case ClipOrder.Saved:
                 _savingSince = 0;
@@ -148,10 +148,10 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
                 _savingSince = 0;
                 with.Tell("The clip could not be saved");
                 _trouble = $"The last clip could not be saved. {what}";
-                Log.Info($"clip: not saved. {what}");
+                Log.Info($"clip: not saved. {Log.Clean(what)}");
                 break;
             case ClipOrder.Again:
-                Log.Info($"clip: begins anew. {what}");
+                Log.Info($"clip: begins anew. {Log.Clean(what)}");
                 Drop();
                 // At once, but whoever changes the size of his screen all the time gets no film and no warm processor.
                 if (with.Clock.GetElapsedTime(_startedAt, now) < StartsAgain) Again(now);
@@ -159,7 +159,7 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
                 break;
             case ClipOrder.Wrong:
                 _trouble = what;
-                Log.Info($"clip: does not film. {what}");
+                Log.Info($"clip: does not film. {Log.Clean(what)}");
                 Drop();
                 Again(now);
                 break;
@@ -170,7 +170,7 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
                 if (_vain > 2) _trouble = "The recorder ends again and again. A new driver for the graphics card may help.";
                 break;
             default:
-                Log.Info($"clip: {what}");
+                Log.Info($"clip: {Log.Clean(what)}");
                 break;
         }
         with.Changed();

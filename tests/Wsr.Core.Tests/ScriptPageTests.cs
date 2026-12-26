@@ -55,7 +55,7 @@ public sealed class ScriptPageTests
     public void One_that_he_has_not_seen_waits_for_him()
     {
         var stage = Open().Click("Router first");
-        Assert.Contains("Its file has changed, or it came with your backup.", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("Its file or one beside it has changed, or it came with your backup.", stage.Read(), StringComparison.Ordinal);
         stage.Click("Look at it").Click("Let it run");
         Assert.Equal(Path.Combine("scripts", "router.cmd"), stage.Links[^1]);
         Assert.Equal("allow router", _desk.Asked[^1]);

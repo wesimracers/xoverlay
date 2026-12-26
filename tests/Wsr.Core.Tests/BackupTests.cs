@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using Wsr.Core.Backup;
 using Wsr.Core.Util;
@@ -407,22 +408,90 @@ public sealed class BackupTests : BackupRig
         Assert.DoesNotContain(list.Programs.SelectMany(static program => program.Folders).SelectMany(static folder => folder.Take), static take => take.Contains("loginusers", StringComparison.OrdinalIgnoreCase) || take.Contains("ookies", StringComparison.Ordinal) || take.EndsWith("config.vdf", StringComparison.Ordinal) && !take.EndsWith("localconfig.vdf", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Only_his_code_opens_the_locked_box()
+    [Theory]
+    [InlineData(4)]
+    [InlineData(0)]
+    // One piece exactly, a byte more, and some of them.
+    [InlineData(1 << 20)]
+    [InlineData((1 << 20) + 1)]
+    [InlineData(5 << 19)]
+    public void Only_his_code_opens_the_locked_box(int size)
     {
         var code = SpareCode.New();
         Assert.Equal((25, code), (code.Length, SpareCode.From(SpareCode.Shown(code).ToLowerInvariant())));
-        var box = LockedBox.Close("keys"u8, code);
-        Assert.DoesNotContain("keys", Encoding.Latin1.GetString(box), StringComparison.Ordinal);
-        Assert.Equal("keys", Encoding.UTF8.GetString(LockedBox.Open(box, code)!));
-        Assert.Null(LockedBox.Open(box, SpareCode.New()));
-        for (var at = 0; at < box.Length; at += 7)
+        var content = new byte[size];
+        new Random(size).NextBytes(content);
+        var box = Locked(content, code);
+        Assert.Equal(content, Opened(box, code));
+        Assert.Null(Opened(box, SpareCode.New()));
+        const int head = 28, piece = (1 << 20) + 16;
+        // Wherever somebody changes it, or cuts it: also right between two pieces, and with two of them the other way round.
+        foreach (var at in (int[])[0, 9, 13, head, head + (size / 2), box.Length - 1])
         {
             var changed = (byte[])box.Clone();
             changed[at] ^= 1;
-            Assert.Null(LockedBox.Open(changed, code));
+            Assert.Null(Opened(changed, code));
         }
-        Assert.Null(LockedBox.Open([], code));
+        foreach (var left in (int[])[0, 12, head, box.Length - 1, head + piece])
+            if (left < box.Length) Assert.Null(Opened(box[..left], code));
+        if (box.Length > head + (2 * piece)) Assert.Null(Opened([.. box[..head], .. box[(head + piece)..(head + (2 * piece))], .. box[head..(head + piece)], .. box[(head + (2 * piece))..]], code));
         Assert.Null(SpareCode.From("too short"));
+    }
+
+    /// <summary>Somebody reads the end first, as every zip is read.</summary>
+    [Fact]
+    public void Of_a_large_locked_box_only_one_piece_stands_in_the_memory()
+    {
+        var code = SpareCode.New();
+        var content = new byte[5 << 20];
+        new Random(1).NextBytes(content);
+        using var box = LockedBox.Open(new MemoryStream(Locked(content, code)), code)!;
+        Assert.Equal((content.Length, true), (box.Length, box.CanSeek));
+        var some = new byte[3000];
+        foreach (var at in (int[])[content.Length - 3000, 0, (1 << 20) - 1500, 3 << 20])
+        {
+            box.Position = at;
+            box.ReadExactly(some);
+            Assert.Equal(content[at..(at + 3000)], some);
+        }
+        box.Seek(0, SeekOrigin.End);
+        Assert.Equal(0, box.Read(some));
+    }
+
+    /// <summary>One seal for all of it: some lie in a Drive already.</summary>
+    [Fact]
+    public void A_locked_box_of_the_first_version_opens_too()
+    {
+        var (code, salt, nonce) = (SpareCode.New(), new byte[16], new byte[12]);
+        var (content, locked, tag, head) = ("keys"u8.ToArray(), new byte[4], new byte[16], (byte[])[.. "WSRLOCK1"u8, .. BitConverter.GetBytes(600_000)]);
+        using (var seal = new AesGcm(Rfc2898DeriveBytes.Pbkdf2(Encoding.ASCII.GetBytes(code), salt, 600_000, HashAlgorithmName.SHA256, 32), 16)) seal.Encrypt(nonce, content, locked, tag, head);
+        byte[] box = [.. head, .. salt, .. nonce, .. tag, .. locked];
+        Assert.Equal(content, Opened(box, code));
+        Assert.Null(Opened(box, SpareCode.New()));
+        Assert.Null(Opened(box[..^1], code));
+    }
+
+    private static byte[] Locked(byte[] content, string code)
+    {
+        var box = new MemoryStream();
+        using (var into = LockedBox.Close(box, code)) into.Write(content);
+        return box.ToArray();
+    }
+
+    /// <summary>Null when it does not open, or not to its end.</summary>
+    private static byte[]? Opened(byte[] box, string code)
+    {
+        using var open = LockedBox.Open(new MemoryStream(box), code);
+        if (open is null) return null;
+        try
+        {
+            var content = new MemoryStream();
+            open.CopyTo(content);
+            return content.ToArray();
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 }

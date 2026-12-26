@@ -159,7 +159,7 @@ public sealed partial class BackupPage : Page
                     if (_goes == row.Id) DrawFarewell(ui, desk, view, row);
                     if (row is { Shrunk: true, On: true })
                     {
-                        ui.Notice($"{row.Name} has much less than the last time: {Format.Count(row.Files, "file")} now, {row.FilesBefore} before. The good backup stays as it is until you say that this is right.", UiTheme.Warn, Shapes.Warning);
+                        ui.Notice($"{row.Name} has much less than the last time{LessInWords(row)}. The good backup stays as it is until you say that this is right.", UiTheme.Warn, Shapes.Warning);
                         if (ui.Button("Yes, that is right")) desk.Agree(row.Id);
                     }
                     if (!row.On) continue;
@@ -184,7 +184,7 @@ public sealed partial class BackupPage : Page
 
     private void DrawFarewell(Ui ui, IBackupDesk desk, BackupView view, BackupRow row)
     {
-        ui.Notice($"{row.Name} comes off the list. What is kept of it too? {(view.To == BackupTo.GoogleDrive ? "It goes into the bin of your Google Drive, where it stays for 30 days." : $"It is deleted in {view.Folder}.")}", UiTheme.Warn, Shapes.Trash);
+        ui.Notice($"{row.Name} comes off the list. What is kept of it too? {(view.To == BackupTo.GoogleDrive ? "It goes into the bin of your Google Drive, where it stays for 30 days." : $"It is deleted in {view.Folder}.")}{(row.LoginsBefore > 0 ? " Its sign-ins lie locked together with all others: new backups come without them, and the old ones go little by little." : "")}", UiTheme.Warn, Shapes.Trash);
         switch (ui.Buttons(("Delete that too", ButtonLook.Primary), ("Only off the list", ButtonLook.Normal), ("Leave it", ButtonLook.Normal)))
         {
             case 0: TakeOff(ui, desk, row, withBackups: true); break;
@@ -201,8 +201,11 @@ public sealed partial class BackupPage : Page
     {
         _goes = "";
         desk.TakeOff(row.Id, withBackups);
-        ui.Toast(withBackups ? $"{row.Name} is off the list, and what was kept of it is deleted" : $"{row.Name} is off the list");
+        ui.Toast(!withBackups ? $"{row.Name} is off the list" : row.LoginsBefore > 0 ? $"{row.Name} is off the list, and new backups come without it" : $"{row.Name} is off the list, and what was kept of it is deleted");
     }
+
+    private static string LessInWords(BackupRow row) => row.Files < row.FilesBefore ? $": {Format.Count(row.Files, "file")} now, {row.FilesBefore} before"
+        : row.Logins < row.LoginsBefore ? $": {(row.Logins == 0 ? "no file" : Format.Count(row.Logins, "file"))} with a sign-in now, {row.LoginsBefore} before" : "";
 
     private static string InWords(BackupRow row, BackupView view)
     {

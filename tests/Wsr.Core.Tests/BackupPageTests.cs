@@ -80,6 +80,12 @@ public sealed class BackupPageTests
         // Nothing is kept of this one, so there is nothing to ask.
         stage.ClickIcon("Remove Trading Paints");
         Assert.Equal("take off trading-paints", _desk.Asked[^1]);
+        // Its sign-in lies in one package with those of all others, and it says so.
+        _desk.View = _desk.View with { Rows = [StandInBackup.Rig().Rows[1] with { LoginsBefore = 1 }] };
+        stage.Send(default).ClickIcon("Remove iRacing");
+        Assert.Contains("Its sign-ins lie locked together with all others: new backups come without them, and the old ones go little by little.", stage.Read().ReplaceLineEndings(" "), StringComparison.Ordinal);
+        stage.Click("Delete that too");
+        Assert.True(stage.Shows("iRacing is off the list, and new backups come without it"));
         _desk.View = _desk.View with { Off = [new ProgramOff("noping", "NoPing"), new ProgramOff("x-mouse", "X-Mouse Button Control")] };
         stage.Click("X-Mouse Button Control");
         Assert.Equal("put back x-mouse", _desk.Asked[^1]);
@@ -113,6 +119,9 @@ public sealed class BackupPageTests
         Assert.Contains("12 files now, 7184 before", stage.Read(), StringComparison.Ordinal);
         stage.Click("Yes, that is right");
         Assert.Equal(["agree iracing"], _desk.Asked);
+        // As many files as before, but those with his logins are gone.
+        _desk.View = _desk.View with { Rows = [_desk.View.Rows[0] with { FilesBefore = 12, Logins = 0, LoginsBefore = 4 }] };
+        Assert.Contains("iRacing has much less than the last time: no file with a sign-in now, 4 before.", Open().Read(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,6 +161,11 @@ public sealed class BackupPageTests
         Assert.Equal(["take back"], _desk.Asked);
         stage.Click("Start again now");
         Assert.Equal(Util.CommandKind.StartAgain, _app.Commands[^1].Kind);
+        // What the start of the app has done nobody has seen.
+        _desk.View = _desk.View with { WantsStart = false, Brought = new BroughtBack(DateTime.UtcNow, ["wesimracers"], "1 file of wesimracers did not come back.") };
+        stage = Open();
+        Assert.Contains("1 file of wesimracers did not come back.", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("wait for your yes, each on its page.", stage.Read(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -17,6 +17,11 @@ public sealed class InputsOverlay : Overlay
     public const string Compare = "compare", Nothing = "none";
     private const string Yours = "lines", Its = "its-lines", Throttle = "throttle", Brake = "brake", Steering = "steering";
     private const int MostColumns = 4096;
+    // private TargetLap? _lap;  // 261226-140050 CLA
+    // removed  261226-134130 CLA
+    // private TargetBraking[] _brakings = [];  // 261226-140050 CLA
+    // removed  261226-134130 CLA
+    private const float MostBehind = 40;
     /// <summary>A foot that is lighter than this is beside the pedal.</summary>
     private const float Touch = 0.01f;
     /// <summary>Degrees of the steering wheel at the upper and lower end of the graph, and up to where its line is almost straight. Behind that it gets flatter, so that a quick bend and an oval are seen as well as a hairpin.</summary>
@@ -32,10 +37,9 @@ public sealed class InputsOverlay : Overlay
     /// <summary>One line after the other is worked out in these: its height in every column, and whether there is anything.</summary>
     private readonly ushort[] _heights = new ushort[MostColumns];
     private readonly bool[] _shown = new bool[MostColumns];
-    /// <summary>Where the other lap is looked at, for every column and every part of it.</summary>
-    private readonly float[] _places = new float[MostColumns];
-    private TargetLap? _lap;
-    private TargetBraking[] _brakings = [];
+    /// <summary>Of the driver, for every sample of the graph and some more at both ends; and where the other lap is looked at, for every column and every part of it.</summary>
+    private readonly float[] _samples = new float[(int)(MostBehind * PedalTrace.PerSecond) + 16], _places = new float[MostColumns];
+    private readonly LapLines _line = new(), _area = new();
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -50,7 +54,7 @@ public sealed class InputsOverlay : Overlay
             new NumberOption("line", "Thickness of your lines", "", 3, 1, 12, 0.5f, "px"),
             new NumberOption("its-line", "Thickness of its lines", "", 2, 1, 12, 0.5f, "px") { MeansNothingWhile = (Compare, Nothing) },
             // new NumberOption("seconds", "Seconds shown", "", 12, 4, 40, 1, "s"),  // 261226-134130 CLA
-            new NumberOption("seconds", "Seconds behind you", "", 6, 2, 40, 1, "s"),  // 261226-134130 CLA
+            new NumberOption("seconds", "Seconds behind you", "", 6, 2, MostBehind, 1, "s"),  // 261226-140050 CLA
             // new NumberOption(Ahead, "Seconds ahead", "With a target lap: its next braking point runs towards you, with the gear for the corner. Behind you the graph shows as many seconds as ahead. 0 = without the target.", 3, 0, 5, 0.5f, "s"),  // 261226-134130 CLA
             new NumberOption("ahead", "Seconds ahead", "What that lap does next: its braking points run towards you, with the gear for the corner. 0 = only what is behind you.", 3, 0, 10, 0.5f, "s") { MeansNothingWhile = (Compare, Nothing) },  // 261226-134130 CLA
             // new SwitchOption("turns", "Where the target turns", "Yours is the bright line, up = left. Lap files hold no steering wheel, but how quickly the car turns.", true),  // 261226-134130 CLA
@@ -63,6 +67,9 @@ public sealed class InputsOverlay : Overlay
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
 
     public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Player.Throttle);
+
+    /// <summary>The car stands, and all that he has done before has left the graph.</summary>
+    public override bool Moves(OverlayContext context, OverlayStyle style) => context.Race.Frame.Player.Speed > 0.1f || context.Race.Now - context.Race.Pedals.MovedAt < style.Number("seconds") + 1;
 
     // ---- where everything stands ----
 
@@ -280,14 +287,45 @@ public sealed class InputsOverlay : Overlay
 
     // private static float Here(RaceState race, TargetLap target) => race.Me >= 0 && !race.Frame.PlayerCar.OnPitRoad ? target.SecondsAt(race.Track.Here) : float.NaN;  // 261226-134130 CLA
     // removed  261226-134130 CLA
+    // private void Coming(TargetLap target, OverlayStyle style, DisplayList list, Box field, float first, float step)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
+    // {  // 261226-134130 CLA
+    // removed  261226-134130 CLA
+        // Span<char> gear = stackalloc char[4];  // 261226-140050 CLA
+        // removed  261226-134130 CLA
+        // foreach (var braking in _brakings)  // 261226-140050 CLA
+        // removed  261226-134130 CLA
+        // {  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+            // var (begins, slowest) = (Until(braking.From), Until(braking.Slowest));  // 261226-140050 CLA
+            // removed  261226-134130 CLA
+            // if (slowest < begins) begins = 0;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // else if ((int)(begins / step) is var x && x < field.Width) list.Fill(new Box(field.X + x, field.Y, style.Hair, field.Height), style.Theme.Brake.Mix(Rgba.White, 0.35f));  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // var place = new Box(field.X + (int)(begins / step) + (2 * style.Unit), field.Y, (int)style.ValueBold.Measure("0") + 2, style.ValueBold.Size);  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // if (place.Right <= field.Right) list.Text(place, Format.Number(gear, braking.Gear), style.ValueBold, style.Theme.Key);  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+        // }  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // float Until(float place) => target.SecondsAt(place) - first is var wait && wait < 0 ? wait + target.Time : wait;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+    // }  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     /// <summary>A little lighter than the panel.</summary>
     private static Rgba Lighter(OverlayStyle style, float share) => Quiet(style, Rgba.White, share);
 
     /// <summary>So much of a colour. Mixed beforehand where the ground is known: large areas are painted three times quicker without looking at what is below.</summary>
-    internal static Rgba Quiet(OverlayStyle style, Rgba color, float share) => style.SeeThrough ? color.WithAlpha(share) : style.Panel.Mix(color, share);
+    // internal static Rgba Quiet(OverlayStyle style, Rgba color, float share) => style.SeeThrough ? color.WithAlpha(share) : style.Background.Mix(color, share);  // 261226-134130 CLA
+    internal static Rgba Quiet(OverlayStyle style, Rgba color, float share) => style.SeeThrough ? color.WithAlpha(share) : style.Panel.Mix(color, share);  // 261226-140050 CLA
 
+    // private static void Area(DisplayList list, Box field, ReadOnlySpan<byte> values, Rgba color) => Edge(list, field, values, 0, color);  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     // ---- the graph ----
 
+    // private static void Edge(DisplayList list, Box field, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     private enum Line : byte { Throttle, Brake, Steering }
 
     /// <summary>What every line of one picture has in common.</summary>
@@ -295,18 +333,17 @@ public sealed class InputsOverlay : Overlay
     /// <param name="PerColumn">Seconds.</param>
     /// <param name="Behind">How many samples the moment of this picture is older than the newest one.</param>
     /// <param name="Fine">So many times each column is looked at: with many seconds in little room a short press would come and go while it moves.</param>
-    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, double Behind, int Fine)
+    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, float Behind, int Fine)
     {
-        /// <summary>The sample right before this place of the graph, counted in columns, and how far it is from there to the next one.</summary>
-        public (long Back, float Share) At(double column)
-        {
-            var back = Math.Max(0, Behind + ((Now - column) * PerColumn * PedalTrace.PerSecond));
-            var older = (long)Math.Ceiling(back);
-            return (older, (float)(older - back));
-        }
-
-        /// <summary>The middle of each part of each column, one after the other.</summary>
-        public (long Back, float Share) AtPart(int part) => At((part + 0.5) / Fine);
+        // for (var from = 0; Next(values, ref from, out var to); from = to)  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        /// <summary>Samples on the way from one part of a column to the next.</summary>
+        public float Step => PerColumn / Fine * PedalTrace.PerSecond;
+        /// <summary>So many samples back lies the oldest one that is needed: a curve looks at one more to both sides.</summary>
+        public int Oldest => (int)MathF.Ceiling(Behind + (Now * PerColumn * PedalTrace.PerSecond)) + 2;
+        /// <summary>The middle of the first part of the first column, counted from the oldest sample. And the "now".</summary>
+        public float First => Oldest - Behind - (Now * PerColumn * PedalTrace.PerSecond) + (Step / 2);
+        public float Last => Oldest - Behind;
     }
 
     private static Clockwork ClockFor(OverlayContext context, OverlayStyle style, Box graph, bool compares)
@@ -314,19 +351,25 @@ public sealed class InputsOverlay : Overlay
         var (race, columns) = (context.Race, Math.Max(1, graph.Width));
         var (behind, ahead) = (style.Number("seconds"), compares ? style.Number("ahead") : 0);
         var now = Math.Max(1, (int)MathF.Round(columns * behind / (behind + ahead)));
-        // One sample late: so it lies between two that are known, and nothing has to be guessed.
-        return new Clockwork(race, graph.Inset(0, 1), columns, now, behind / now, (race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond,
+        // One sample late: so it lies between two that are known, and nothing has to be guessed. When the game has no news the newest one counts.
+        return new Clockwork(race, graph.Inset(0, 1), columns, now, behind / now, Math.Max(0, (float)((race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond)),
             Math.Clamp((int)MathF.Ceiling(behind / now * PedalTrace.PerSecond), 1, Math.Max(1, MostColumns / columns)));
     }
 
     private void DrawGraph(TargetLap? line, TargetLap? area, in Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
     {
-        var (theme, goesOn, (back, share)) = (style.Theme, clock.Now < clock.Columns, clock.At(clock.Now));
-        var here = clock.Race.Target.PlaceThen(back, share);
-        if (area is not null) DrawOther(area, isArea: true, here, clock, style, list);
-        if (line is not null) DrawOther(line, isArea: false, here, clock, style, list);
-        if (goesOn && !float.IsNaN(here)) DrawBrakings((line ?? area)!, here, clock, style, list, graph);
-
+        var (theme, goesOn) = (style.Theme, clock.Now < clock.Columns);
+        if ((line ?? area) is { } lap)
+        {
+            // var (first, end) = (Math.Max(0, from - 1), Math.Min(values.Length, to + 1));  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // list.Trace(field with { X = field.X + first, Width = end - first }, values[first..end], thickness, color);  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            var here = Places(clock);
+            if (area is not null) DrawOther(_area.Of(area, clock.Race), isArea: true, here, clock, style, list);
+            if (line is not null) DrawOther(_line.Of(line, clock.Race), isArea: false, here, clock, style, list);
+            if (goesOn && !float.IsNaN(here)) DrawBrakings(line is null ? _area : _line, lap, here, clock, style, list, graph);
+        }
         var pen = Pen(style, "line", clock);
         if (style.Ticked(Yours, Steering)) DrawYours(Line.Steering, pen * 0.75f, theme.Key, goesOn, clock, theme, list);
         if (style.Ticked(Yours, Throttle)) DrawYours(Line.Throttle, pen, theme.Throttle, goesOn, clock, theme, list);
@@ -369,58 +412,87 @@ public sealed class InputsOverlay : Overlay
     /// <param name="hasTip">A round end, because the graph goes on behind it.</param>
     private void DrawYours(Line line, float pen, Rgba color, bool hasTip, in Clockwork clock, Theme theme, DisplayList list)
     {
-        var pedals = clock.Race.Pedals;
+        var (pedals, oldest) = (clock.Race.Pedals, clock.Oldest);
+        var samples = _samples.AsSpan(0, oldest + 1);
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var sample = pedals.At(oldest - i);
+            samples[i] = line switch { Line.Throttle => sample.Throttle, Line.Brake => sample.Brake, _ => InGraph(sample.Wheel) };
+        }
+        var (at, step, fine) = (clock.First, clock.Step, clock.Fine);
         for (var x = 0; x < clock.Now; x++)
         {
             var sum = 0f;
-            for (var part = 0; part < clock.Fine; part++) sum += ValueAt(clock.AtPart((x * clock.Fine) + part));
-            Put(x, line, sum / clock.Fine);
+            for (var part = 0; part < fine; part++) sum += SmoothCurve.At(samples, at + (((x * fine) + part) * step));
+            Put(x, line, sum / fine);
         }
         if (line == Line.Brake) DrawAbs(pen, clock, theme.Caution, list);
         DrawShown(list, clock.Field, 0, clock.Now, line, pen, color);
-        var tip = ValueAt(clock.At(clock.Now));
+        var tip = SmoothCurve.At(samples, clock.Last);
         if (!hasTip || !Shows(line, tip)) return;
         var size = pen * 2.4f;
         var (left, top, side) = (clock.Field.X + clock.Now - (size / 2), clock.Field.Bottom - (pen / 2) - (tip * (clock.Field.Height - pen)) - (size / 2), (int)MathF.Ceiling(size));
         list.Shift = (left - MathF.Floor(left), top - MathF.Floor(top));
         list.Shape(new Box((int)MathF.Floor(left), (int)MathF.Floor(top), side, side), Tip, color);
         list.Shift = default;
+    }
 
-        float ValueAt((long Back, float Share) at)
+    /// <summary>Where he was in every part of every column up to now, as lap fractions, NaN in the pits and older than known. Returns where he is now.</summary>
+    private float Places(in Clockwork clock)
+    {
+        var (target, oldest) = (clock.Race.Target, clock.Oldest);
+        var samples = _samples.AsSpan(0, oldest + 1);
+        // Across the line it goes on counting: between two samples lies the short way.
+        for (var i = 0; i < samples.Length; i++)
         {
-            var value = SmoothCurve.Between(Of(at.Back + 1), Of(at.Back), Of(at.Back - 1), Of(at.Back - 2), at.Share);
-            return line == Line.Steering ? InGraph(value) : value;
+            var place = target.PlaceThen(oldest - i);
+            samples[i] = i > 0 && !float.IsNaN(samples[i - 1]) ? samples[i - 1] + LapPlace.Way(samples[i - 1], place) : place;
         }
+        // Right at the newest one its neighbour is asked for too.
+        _samples[oldest + 1] = _samples[oldest];
+        var (at, step) = (clock.First, clock.Step);
+        for (var i = 0; i < clock.Now * clock.Fine; i++) _places[i] = Between(at + (i * step), _samples);
+        return Between(clock.Last, _samples);
 
-        float Of(long back)
+        static float Between(float at, float[] samples)
         {
-            var sample = pedals.At(Math.Max(0, back));
-            return line switch { Line.Throttle => sample.Throttle, Line.Brake => sample.Brake, _ => sample.Wheel };
+            var from = (int)at;
+            return LapPlace.Within(samples[from] + ((samples[from + 1] - samples[from]) * (at - from)));
         }
     }
 
+    // private static bool Next(ReadOnlySpan<byte> values, ref int from, out int to)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     /// <summary>What the other lap did where he was, and what it does next. Behind the line it is quiet, because his own lines lie over it; what comes is what he has to see.</summary>
     /// <param name="here">Where he is now, NaN in the pits: then nothing comes.</param>
-    private void DrawOther(TargetLap lap, bool isArea, float here, Clockwork clock, OverlayStyle style, DisplayList list)
+    private void DrawOther(LapLines lines, bool isArea, float here, Clockwork clock, OverlayStyle style, DisplayList list)
     {
-        var (race, past, every) = (clock.Race, clock.Now * clock.Fine, clock.PerColumn / clock.Fine);
-        for (var i = 0; i < past; i++)
-        {
-            var (back, share) = clock.AtPart(i);
-            _places[i] = race.Target.PlaceThen(back, share);
-        }
+        // const byte nothing = 2;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // for (to = from; ; from = to)  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        var (lap, past, every) = (lines.Lap!, clock.Now * clock.Fine, clock.PerColumn / clock.Fine);
         var coming = _places.AsSpan(past, (clock.Columns * clock.Fine) - past);
         if (float.IsNaN(here)) coming.Fill(float.NaN);
         else lap.PlacesFrom(lap.SecondsAt(here) + (every / 2), every, coming);
 
-        var (theme, pen, ruler) = (style.Theme, Pen(style, "its-line", clock), race.Pedals.Ruler);
+        var (theme, pen, steps) = (style.Theme, Pen(style, "its-line", clock), lap.Steps);
         for (var line = Line.Throttle; line <= Line.Steering; line++)
         {
+            // while (from < values.Length && values[from] <= nothing) from++;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // to = from;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // while (to < values.Length && values[to] > nothing) to++;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // if (to - from != 1) return from < to;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             if (!style.Ticked(Its, line switch { Line.Throttle => Throttle, Line.Brake => Brake, _ => Steering })) continue;
+            var heights = lines.Heights(line);
             for (var x = 0; x < clock.Columns; x++)
             {
                 var sum = 0f;
-                for (var part = 0; part < clock.Fine; part++) sum += ValueAt(line, _places[(x * clock.Fine) + part]);
+                for (var part = 0; part < clock.Fine; part++) sum += _places[(x * clock.Fine) + part] is var place && float.IsNaN(place) ? float.NaN : SmoothCurve.At(heights, place * steps);
                 Put(x, line, sum / clock.Fine);
             }
             var color = line switch { Line.Throttle => theme.Throttle, Line.Brake => theme.Brake, _ => theme.Key };
@@ -436,9 +508,41 @@ public sealed class InputsOverlay : Overlay
                 DrawShown(list, clock.Field, clock.Now, clock.Columns, line, pen, Quiet(style, color, share.Ahead));
             }
         }
+    }
 
-        float ValueAt(Line line, float place) =>
-            float.IsNaN(place) ? float.NaN : line == Line.Steering ? InGraph(ruler.On(lap, place)) : lap.SmoothAt(line == Line.Throttle ? lap.Throttle : lap.Brake, place);
+    // private static bool Next(ReadOnlySpan<bool> columns, ref int from, out int to)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
+    /// <summary>One lap as it stands in the graph, at every step of the road. It is worked out once, because it is asked for thousands of times in every picture.</summary>
+    private sealed class LapLines
+    {
+        // while (from < columns.Length && !columns[from]) from++;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        /// <summary>Seconds after which the steering is worked out anew: meanwhile the app has learned more about his wheel.</summary>
+        private const double Every = 5;
+        private readonly float[][] _heights = [[], [], []];
+        private double _at;
+
+        public TargetLap? Lap { get; private set; }
+        public TargetBraking[] Brakings { get; private set; } = [];
+
+        public ReadOnlySpan<float> Heights(Line line) => _heights[(int)line];
+
+        public LapLines Of(TargetLap lap, RaceState race)
+        {
+            var isNew = !ReferenceEquals(lap, Lap);
+            if (isNew)
+            {
+                (Lap, Brakings) = (lap, TargetBraking.In(lap));
+                for (var line = 0; line < _heights.Length; line++) _heights[line] = new float[lap.Steps + 1];
+                for (var step = 0; step <= lap.Steps; step++) (_heights[(int)Line.Throttle][step], _heights[(int)Line.Brake][step]) = (lap.Throttle[step] / 255f, lap.Brake[step] / 255f);
+            }
+            if (!isNew && race.Now - _at is >= 0 and < Every) return this;
+        // to = from;  // 261226-134130 CLA
+            _at = race.Now;  // 261226-140050 CLA
+            var steering = _heights[(int)Line.Steering];
+            for (var step = 0; step < steering.Length; step++) steering[step] = InGraph(race.Pedals.Ruler.On(lap, step / (float)lap.Steps));
+            return this;
+        }
     }
 
     /// <summary>Straight on is the middle, up is to the left.</summary>
@@ -461,7 +565,8 @@ public sealed class InputsOverlay : Overlay
         {
             if (!_shown[first]) continue;
             var end = first + 1;
-            while (end < to && _shown[end]) end++;
+        // while (to < columns.Length && columns[to]) to++;  // 261226-134130 CLA
+            while (end < to && _shown[end]) end++;  // 261226-140050 CLA
             var (left, right) = (Math.Max(from, first - more), Math.Min(to, end + more));
             list.Trace(field with { X = field.X + left, Width = right - left }, _heights.AsSpan(left, right - left), pen, color);
             first = end;
@@ -477,97 +582,35 @@ public sealed class InputsOverlay : Overlay
         for (var from = 0; from < clock.Now; from++)
         {
             var to = from;
-            while (to < clock.Now && _shown[to] && clock.Race.Pedals.At(clock.At(to + 0.5).Back).Abs) to++;
+            while (to < clock.Now && _shown[to] && clock.Race.Pedals.At(clock.Oldest - (long)(clock.First + (to * clock.Fine * clock.Step))).Abs) to++;
             if (to == from) continue;
             list.Trace(field with { X = field.X + from, Width = to - from }, _heights.AsSpan(from, to - from), pen + (2 * edge), color);
-            from = to;
+        // return from < to;  // 261226-134130 CLA
+            from = to;  // 261226-140050 CLA
         }
     }
 
     /// <summary>Every braking point as a line of full height that runs to the "now", and the gear for its corner until the slowest place.</summary>
-    // private void Coming(TargetLap target, OverlayStyle style, DisplayList list, Box field, float first, float step)  // 261226-134130 CLA
-    private void DrawBrakings(TargetLap lap, float here, in Clockwork clock, OverlayStyle style, DisplayList list, Box graph)  // 261226-134130 CLA
+    private static void DrawBrakings(LapLines lines, TargetLap lap, float here, in Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
     {
-        if (!ReferenceEquals(lap, _lap)) (_lap, _brakings) = (lap, TargetBraking.In(lap));
         var (first, font) = (lap.SecondsAt(here), style.Sized(graph.Height * 0.24f, 600));
         Span<char> gear = stackalloc char[4];
-        foreach (var braking in _brakings)
+        foreach (var braking in lines.Brakings)
         {
             var (begins, slowest) = (Until(braking.From), Until(braking.Slowest));
             var x = graph.X + clock.Now + (begins / clock.PerColumn);
             // He is on the brakes there already.
-            // if (slowest < begins) begins = 0;  // 261226-134130 CLA
-            if (slowest < begins) x = graph.X + clock.Now;  // 261226-134130 CLA
+            if (slowest < begins) x = graph.X + clock.Now;
             else if (x < graph.Right - style.Hair)
             {
                 list.Shift = (x - MathF.Floor(x), 0);
-            // else if ((int)(begins / step) is var x && x < field.Width) list.Fill(new Box(field.X + x, field.Y, style.Hair, field.Height), style.Theme.Brake.Mix(Rgba.White, 0.35f));  // 261226-134130 CLA
-                list.Fill(new Box((int)x, graph.Y, style.Hair, graph.Height), Quiet(style, style.Theme.Brake.Mix(Rgba.White, 0.35f), 0.9f));  // 261226-134130 CLA
+                list.Fill(new Box((int)x, graph.Y, style.Hair, graph.Height), Quiet(style, style.Theme.Brake.Mix(Rgba.White, 0.35f), 0.9f));
             }
-            // var place = new Box(field.X + (int)(begins / step) + (2 * style.Unit), field.Y, (int)style.ValueBold.Measure("0") + 2, style.ValueBold.Size);  // 261226-134130 CLA
-            var place = new Box((int)x + (2 * style.Unit), graph.Y + (style.Unit / 2), (int)font.Measure("0") + 2, font.Size);  // 261226-134130 CLA
-            // if (place.Right <= field.Right) list.Text(place, Format.Number(gear, braking.Gear), style.ValueBold, style.Theme.Key);  // 261226-134130 CLA
-            if (place.Right <= graph.Right) list.Text(place, Format.Whole(gear, braking.Gear), font, style.Theme.Key);  // 261226-134130 CLA
+            var place = new Box((int)x + (2 * style.Unit), graph.Y + (style.Unit / 2), (int)font.Measure("0") + 2, font.Size);
+            if (place.Right <= graph.Right) list.Text(place, Format.Whole(gear, braking.Gear), font, style.Theme.Key);
             list.Shift = default;
         }
 
-        // float Until(float place) => target.SecondsAt(place) - first is var wait && wait < 0 ? wait + target.Time : wait;  // 261226-134130 CLA
-        float Until(float place) => lap.SecondsAt(place) - first is var wait && wait < 0 ? wait + lap.Time : wait;  // 261226-134130 CLA
-    // }  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // internal static Rgba Quiet(OverlayStyle style, Rgba color, float share) => style.SeeThrough ? color.WithAlpha(share) : style.Background.Mix(color, share);  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // private static void Area(DisplayList list, Box field, ReadOnlySpan<byte> values, Rgba color) => Edge(list, field, values, 0, color);  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // private static void Edge(DisplayList list, Box field, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // {  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-        // for (var from = 0; Next(values, ref from, out var to); from = to)  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // {  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-            // var (first, end) = (Math.Max(0, from - 1), Math.Min(values.Length, to + 1));  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // list.Trace(field with { X = field.X + first, Width = end - first }, values[first..end], thickness, color);  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-        // }  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-    // }  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // private static bool Next(ReadOnlySpan<byte> values, ref int from, out int to)  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // {  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-        // const byte nothing = 2;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // for (to = from; ; from = to)  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // {  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-            // while (from < values.Length && values[from] <= nothing) from++;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // to = from;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // while (to < values.Length && values[to] > nothing) to++;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // if (to - from != 1) return from < to;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-        // }  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-    // }  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // private static bool Next(ReadOnlySpan<bool> columns, ref int from, out int to)  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    // {  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-        // while (from < columns.Length && !columns[from]) from++;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // to = from;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // while (to < columns.Length && columns[to]) to++;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // return from < to;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+        float Until(float place) => lap.SecondsAt(place) - first is var wait && wait < 0 ? wait + lap.Time : wait;
     }
 }

@@ -40,7 +40,7 @@ public sealed class ButtonAction
     public string Path = "";
     public string Arguments = "";
     public string Folder = "";
-    /// <summary>It would start something, and came with a backup: it waits until the driver has said yes on this PC.</summary>
+    /// <summary>It could start something, see <see cref="ButtonCheck.CanStart"/>, and came with a backup: it waits until the driver has said yes on this PC.</summary>
     public bool Asks;
     public MouseButton Button;
     public int Layer = 1;

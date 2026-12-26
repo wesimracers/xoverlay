@@ -20,7 +20,7 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
     // private readonly (byte Throttle, byte Brake, bool Abs, sbyte Turn)[] _ring = new (byte, byte, bool, sbyte)[Length];  // 261226-134130 CLA
     // removed  261226-134130 CLA
     private readonly PedalSample[] _ring = new PedalSample[Length];
-    private PedalSample _before;
+    private PedalSample _before, _rests;
     // private double _next;  // 261226-134130 CLA
     private double _beforeAt;  // 261226-134130 CLA
 
@@ -32,6 +32,9 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
     /// <summary>When the next sample is due, see <see cref="RaceState.Now"/>. The newest one is a step older.</summary>
     public double NextAt { get; private set; }
 
+    /// <summary>When a foot or the wheel has last moved, by more than a hand trembles that rests on it. See <see cref="RaceState.Now"/>.</summary>
+    public double MovedAt { get; private set; }
+
     /// <summary>How his wheel belongs to the way in which the car turns.</summary>
     public WheelRuler Ruler { get; } = new();
 
@@ -41,7 +44,7 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
     // public override void Reset() => (Taken, _next) = (0, 0);  // 261226-134130 CLA
     public override void Reset()  // 261226-134130 CLA
     {
-        (Taken, NextAt) = (0, 0);
+        (Taken, NextAt, MovedAt) = (0, 0, 0);
         Ruler.Reset();
     }
 
@@ -61,6 +64,7 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
 
             float Mix(float older, float newer) => older + ((newer - older) * share);
         }
+        if (MathF.Abs(now.Throttle - _rests.Throttle) + MathF.Abs(now.Brake - _rests.Brake) > 0.01f || MathF.Abs(now.Wheel - _rests.Wheel) > 0.5f || now.Abs != _rests.Abs || float.IsNaN(now.Wheel) != float.IsNaN(_rests.Wheel)) (_rests, MovedAt) = (now, Race.Now);
         (_before, _beforeAt) = (now, Race.Now);
         Ruler.Take(player.ForwardSpeed, player.YawRate, player.Steering);
     }

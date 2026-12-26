@@ -3,6 +3,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -390,15 +391,15 @@ public sealed class TargetTests
             // The newest sample is up to a sixtieth of a second old, and the one before it another one.
             var (race, speed) = (stage.Race, stage.Race.Frame.Player.Speed);
             var age = race.Now - race.Pedals.NextAt + (1.0 / PedalTrace.PerSecond);
-            Assert.Equal(metres - (age * speed), target.PlaceThen(0, 0) * TargetStage.Length, 0.3);
-            Assert.Equal(metres - ((age + (0.5 / PedalTrace.PerSecond)) * speed), target.PlaceThen(1, 0.5f) * TargetStage.Length, 0.3);
+            Assert.Equal(metres - (age * speed), target.PlaceThen(0) * TargetStage.Length, 0.3);
+            Assert.Equal(metres - ((age + (5.0 / PedalTrace.PerSecond)) * speed), target.PlaceThen(5) * TargetStage.Length, 0.8);
             seen++;
         });
         Assert.True(seen > 60);
         // Assert.Equal(default, target.Then(-1));  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // Assert.Equal(default, target.Then(PedalTrace.Length));  // 261226-134130 CLA
-        Assert.Equal((float.NaN, float.NaN), (target.PlaceThen(-1, 0), target.PlaceThen(PedalTrace.Length, 0)));  // 261226-134130 CLA
+        Assert.Equal((float.NaN, float.NaN), (target.PlaceThen(-1), target.PlaceThen(PedalTrace.Length)));  // 261226-140050 CLA
     }
 
     /// <summary>The game says at uneven moments what the feet do. A curve through that would tremble, so between two pictures it is worked out what was true exactly then.</summary>
@@ -443,18 +444,16 @@ public sealed class TargetTests
     [Fact]
     public void Between_two_steps_a_pedal_is_a_smooth_curve_that_never_goes_too_far()
     {
-        var lap = new TargetLap(20, [.. Enumerable.Range(0, 11).Select(step => step / 10f)], [0, 0, 0, 100, 200, 255, 255, 255, 40, 0, 0], [255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0], new sbyte[11]) { Speed = new float[11] };
-        for (var place = 0f; place <= 1; place += 0.001f)
+        float[] pedal = [1, 1, 0, 0, 0, 0.4f, 0.8f, 1, 1, 1, 0.15f, 0, 0];
+        for (var place = 0f; place <= 12; place += 0.01f)
         {
-            var (throttle, brake) = (lap.SmoothAt(lap.Throttle, place), lap.SmoothAt(lap.Brake, place));
-            Assert.InRange(throttle, 0, 1);
-            Assert.InRange(brake, 0, 1);
-            var (rough, _, _) = lap.PedalsAt(place);
-            Assert.Equal(rough / 255f, throttle, 0.12f);
+            var (smooth, step) = (SmoothCurve.At(pedal, place), Math.Min((int)place, 11));
+            Assert.InRange(smooth, Math.Min(pedal[step], pedal[step + 1]), Math.Max(pedal[step], pedal[step + 1]));
+            Assert.Equal(pedal[step] + ((place - step) * (pedal[step + 1] - pedal[step])), smooth, 0.12f);
         }
-        Assert.All((int[])[2, 3, 5, 8], step => Assert.Equal(lap.Throttle[step] / 255f, lap.SmoothAt(lap.Throttle, step / 10f), 0.001f));
-        // Up to the step it is level, and behind it.
-        Assert.Equal((0, 1), (lap.SmoothAt(lap.Throttle, 0.15f), lap.SmoothAt(lap.Throttle, 0.6f)));
+        Assert.All(Enumerable.Range(0, pedal.Length), step => Assert.Equal(pedal[step], SmoothCurve.At(pedal, step), 0.0001f));
+        // Beside both ends it goes on straight.
+        Assert.Equal((1, 0, 0.5f), (SmoothCurve.At(pedal, -3), SmoothCurve.At(pedal, 40), SmoothCurve.At([0.5f], 0.7f)));
     }
 
     // ---- his own best lap ----

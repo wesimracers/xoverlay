@@ -20,10 +20,14 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
 
     /// <summary>Milliseconds. Windows gives half a minute to a program that says what it is doing, and the app needs some of it to end itself. What does not listen to a stop is left alone for the last two seconds.</summary>
     internal const int AtTheEnd = 22_000, Stopping = 2000;
-    private long _quietSince = Environment.TickCount64;
+    /// <summary>Milliseconds until it is asked again whether a place vanishes that is not there yet: the program of Google makes its drive some time after the start of Windows.</summary>
+    internal int Again { get; init; } = 30_000;
+    private long _quietSince = Environment.TickCount64, _askedAt;
     private DateOnly _told;
     private bool _isAnnounced;
+    private volatile bool _isPlaceThere;
     private string _place = "";
+    private Task _turn = Task.CompletedTask;
 
     public string Name => "Backup";
     public string Page => BackupPage.Name;
@@ -69,9 +73,13 @@ internal sealed class BackupService(BackupDesk desk, Func<bool> gameRuns, Action
     {
         var view = desk.View;
         var place = view.To == BackupTo.Folder ? view.Folder : "";
-        if (vanishes is null || place == _place) return;
-        _place = place;
-        Task.Run(() => Kernel32.SetProcessShutdownParameters(place.Length > 0 && vanishes(place) ? BeforeAll : AfterTheOthers, 0));
+        if (vanishes is null || !_turn.IsCompleted || (place == _place && (_isPlaceThere || place.Length == 0 || Environment.TickCount64 - _askedAt < Again))) return;
+        (_place, _askedAt) = (place, Environment.TickCount64);
+        _turn = Task.Run(() =>
+        {
+            Kernel32.SetProcessShutdownParameters(place.Length > 0 && vanishes(place) ? BeforeAll : AfterTheOthers, 0);
+            _isPlaceThere = Directory.Exists(place);
+        });
     }
 
     public bool Handle(AppCommand command) => false;

@@ -1,5 +1,3 @@
-using Wsr.Core.Util;
-
 namespace Wsr.Core.Race;
 
 /// <summary>Where a lap to drive against comes from.</summary>
@@ -114,24 +112,24 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         byte Between(byte[] pedal) => (byte)MathF.Round(pedal[step] + ((at - step) * (pedal[step + 1] - pedal[step])));
     }
 
-    // public sbyte TurnAt(float place)  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    /// <summary>One of the two pedals for a curve that is drawn: 0 to 1, and without corners where a step of the road is wide on the screen.</summary>
-    public float SmoothAt(ReadOnlySpan<byte> pedal, float place)
-    {
-        // if (Turns.Length == 0) return 0;  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        var at = Math.Clamp(place, 0, 1) * Steps;
-        var step = Math.Min((int)at, Steps - 1);
-        // return (sbyte)MathF.Round(Turns[step] + ((at - step) * (Turns[step + 1] - Turns[step])));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        return SmoothCurve.Between(pedal[Math.Max(0, step - 1)], pedal[step], pedal[step + 1], pedal[Math.Min(Steps, step + 2)], at - step) / byte.MaxValue;
-    }
-
     /// <summary>rad/s, NaN when nobody knows.</summary>
     public float YawAt(float place) => Yaw.Length > 0 ? Between(Yaw, place) : float.NaN;
 
     /// <summary>Degrees, NaN when nobody knows.</summary>
+    // public sbyte TurnAt(float place)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
+    // {  // 261226-134130 CLA
+    // removed  261226-134130 CLA
+        // if (Turns.Length == 0) return 0;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // var at = Math.Clamp(place, 0, 1) * Steps;  // 261226-140050 CLA
+        // removed  261226-134130 CLA
+        // var step = Math.Min((int)at, Steps - 1);  // 261226-140050 CLA
+        // removed  261226-134130 CLA
+        // return (sbyte)MathF.Round(Turns[step] + ((at - step) * (Turns[step + 1] - Turns[step])));  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+    // }  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     public float WheelAt(float place) => Wheel.Length > 0 ? Between(Wheel, place) : float.NaN;
 
     /// <summary>

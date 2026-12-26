@@ -25,7 +25,16 @@ public readonly record struct ReturnFile(BackupLine Line, string Target, ReturnK
 public sealed record ReturnPlan(BackupNote Note, BackupProgram Program, IReadOnlyList<ReturnFile> Files)
 {
     public int Count(ReturnKind kind) => Files.Count(file => file.Kind == kind);
+
+    /// <summary>Those that would be written.</summary>
+    public IEnumerable<ReturnFile> Changing => Files.Where(static file => file.Kind is ReturnKind.New or ReturnKind.Other);
 }
+
+/// <summary>What has become of a way back.</summary>
+/// <param name="Failed">So many files could not be put back.</param>
+/// <param name="Changed">So many the driver had changed since. His are kept.</param>
+/// <param name="Loose">So many of before stand in no line, because the list is damaged. They are kept too, but nobody knows any more where they belong.</param>
+public readonly record struct UndoResult(int Failed, int Changed, int Loose);
 
 /// <summary>One file that was written or put aside.</summary>
 /// <param name="Owner">Id of the program to which it belongs.</param>
@@ -100,10 +109,12 @@ public static class BackupReturn
         if ((program.Root.Length > 0 ? program.Root : BackupList.Resolve(places, at)) is not { } root) return null;
         // The folder of a game is there when the game is. Of all others ours can be the first file.
         if (at.StartsWith("{steam", StringComparison.Ordinal) && !Directory.Exists(root)) return null;
-        root = Path.GetFullPath(root);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var target = Path.GetFullPath(Path.Combine([root, .. parts]));
-        if (!target.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
-        return program.IsOwn && ((IsOfWindows(target) && !IsOfWindows(root)) || IsInOurs(target, places)) ? null : target;
+        if (!BackupList.IsWithin(target, root)) return null;
+        // Whoever chooses a folder of Windows himself wants that. Whoever chooses a whole drive has not thought of what lies there.
+        var isChosen = IsOfWindows(root) && Path.GetPathRoot(root) != root;
+        return program.IsOwn && ((IsOfWindows(target) && !isChosen) || IsInOurs(target, places)) ? null : target;
     }
 
     private static bool Takes(BackupFolder folder, string[] parts) => folder.Take.Count == 0 || folder.Take.Any(take => new PathPattern(take).Takes(parts));
@@ -117,6 +128,8 @@ public static class BackupReturn
         var plain = "/" + folder.Replace('\\', '/').Trim('/').ToLowerInvariant() + "/";
         // Without its drive.
         if (plain.IndexOf(':', StringComparison.Ordinal) is > 0 and var drive) plain = plain[(drive + 1)..];
+        // What stands in there runs with every start of PowerShell.
+        if (plain.EndsWith("profile.ps1/", StringComparison.Ordinal) && (plain.Contains("/windowspowershell/", StringComparison.Ordinal) || plain.Contains("/powershell/", StringComparison.Ordinal))) return true;
         return plain is "/" or "//" || theirs.Any(one => plain.StartsWith(one + "/", StringComparison.Ordinal) || (one.Count(static letter => letter == '/') > 1 || one is "/start menu" or "/startup") && plain.Contains(one + "/", StringComparison.Ordinal));
     }
 
@@ -125,7 +138,7 @@ public static class BackupReturn
     /// <returns>Files that could not be written, with the reason.</returns>
     public static IReadOnlyList<string> Apply(ReturnPlan plan, ZipArchive zip, string keep, CancellationToken stop)
     {
-        var files = plan.Files.Where(static file => file.Kind is ReturnKind.New or ReturnKind.Other).ToList();
+        var files = plan.Changing.ToList();
         if (files.Count == 0) return [];
         List<string> failed = [];
         Directory.CreateDirectory(keep);
@@ -192,31 +205,34 @@ public static class BackupReturn
 
     /// <summary>Everything as it was before <see cref="Apply"/>. Files that were not there go away again. Nothing gets lost: what the driver has changed since is kept.</summary>
     /// <param name="aside">For that. In it every file has the way to its place before its name.</param>
-    /// <returns>How many files could not be put back, and how many he had changed.</returns>
-    public static (int Failed, int Changed) Undo(string keep, string aside)
+    public static UndoResult Undo(string keep, string aside)
     {
-        var (failed, changed) = (0, 0);
-        foreach (var line in LinesOf(keep))
+        var (failed, changed, loose, lines) = (0, 0, 0, LinesOf(keep));
+        var targets = lines.Select(static line => line.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in lines)
         {
             try
             {
                 var before = line.Before.Length > 0 ? Path.Combine(keep, line.Before) : "";
+                // What its program has written since belongs to the database that goes now.
+                foreach (var journal in JournalsLeft(line.Target, targets).ToList())
+                {
+                    PutAside(journal);
+                    SafeFile.Patiently(() => File.Delete(journal));
+                }
                 if (File.Exists(line.Target))
                 {
                     var now = BackupPackage.ShaOf(line.Target);
                     // Back already, in a first try that did not get to its end.
                     if (before.Length > 0 && now == BackupPackage.ShaOf(before)) continue;
-                    if (now != line.Sha)
-                    {
-                        var other = Path.Combine(aside, line.Target.Replace(":", "", StringComparison.Ordinal).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
-                        File.Copy(line.Target, other, overwrite: true);
-                        Free(other);
-                        changed++;
-                    }
+                    if (now != line.Sha) PutAside(line.Target);
                     Free(line.Target);
                 }
-                if (before.Length == 0) SafeFile.Patiently(() => File.Delete(line.Target));
+                // The game may be gone meanwhile, with its folder.
+                if (before.Length == 0)
+                {
+                    if (File.Exists(line.Target)) SafeFile.Patiently(() => File.Delete(line.Target));
+                }
                 else
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(line.Target)!);
@@ -230,8 +246,24 @@ public static class BackupReturn
                 failed++;
             }
         }
-        if (failed == 0 && Directory.Exists(keep)) Directory.Delete(keep, recursive: true);
-        return (failed, changed);
+        if (failed > 0 || !Directory.Exists(keep)) return new UndoResult(failed, changed, loose);
+        foreach (var file in Directory.GetFiles(keep).Where(file => Path.GetFileName(file) is var name && name != Undoing && !lines.Exists(line => line.Before == name)))
+        {
+            Directory.CreateDirectory(aside);
+            File.Move(file, Path.Combine(aside, Path.GetFileName(file)), overwrite: true);
+            loose++;
+        }
+        Directory.Delete(keep, recursive: true);
+        return new UndoResult(failed, changed, loose);
+
+        void PutAside(string file)
+        {
+            var other = Path.Combine(aside, file.Replace(":", "", StringComparison.Ordinal).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+            File.Copy(file, other, overwrite: true);
+            Free(other);
+            changed++;
+        }
     }
 
     /// <summary>Some drivers protect their settings against the game: then Windows lets nobody write, move or delete the file.</summary>

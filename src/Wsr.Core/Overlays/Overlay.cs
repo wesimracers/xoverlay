@@ -122,6 +122,9 @@ public abstract class Overlay
     /// <summary>False hides the overlay because this game or car has no such data, for example wind in LMU.</summary>
     public virtual bool HasData(OverlayContext context) => true;
 
+    /// <summary>For those that go with the game (<see cref="WithTheGame"/>): false while everything in it stands still, so that nobody works out the same picture sixty times a second.</summary>
+    public virtual bool Moves(OverlayContext context, OverlayStyle style) => true;
+
     /// <summary>It shows something to click with this style: its window takes clicks even when all others let them through.</summary>
     public virtual bool WantsClicks(OverlayStyle style) => false;
 
