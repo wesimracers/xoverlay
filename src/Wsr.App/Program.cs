@@ -49,6 +49,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it, whatever this was started for.
+        const uint withoutOurMemory = 1;
+        Kernel32.WerSetFlags(withoutOurMemory);
         // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
         if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
         var result = args switch
@@ -64,7 +67,7 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--workshop", var folder, var wish] => WorkshopTry.Run(folder, OwnFolder, wish),
-            ["--talk", var folder, .. var more] => EngineerTry.Talk(folder, OwnFolder, more),
+            ["--talk", var folder, .. var more] => EngineerTry.Talk(folder, OwnFolder, more, static () => new Net.WinHttpWeb()),
             ["--hear", var folder, ..] => EngineerTry.Hear(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
@@ -77,9 +80,6 @@ internal static class Program
 
     private static int Start(string[] args)
     {
-        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
-        const uint withoutOurMemory = 1;
-        Kernel32.WerSetFlags(withoutOurMemory);
         if (uint.TryParse(args.SkipWhile(arg => arg != After).ElementAtOrDefault(1), out var before)) Programs.WaitForEnd(before, LongestEnd);
         if (HandsOver(args)) return 0;
         using var only = Enter();
