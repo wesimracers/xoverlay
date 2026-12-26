@@ -66,9 +66,9 @@ public sealed class OverlayHostTests
 
     /// <summary>His lines run as smoothly as the game itself: a new picture with every one of the game, however unevenly they come. All others keep their own pace.</summary>
     [Theory]
-    [InlineData(0, 1, 57, 61)]
+    [InlineData(0, 1, 57, 62)]
     [InlineData(15, 1, 14, 16)]
-    [InlineData(0, 2, 13, 16)]
+    [InlineData(0, 2, 14, 16)]
     public void The_curve_of_the_pedals_moves_with_every_picture_of_the_game(int rate, int slower, int fewest, int most)
     {
         var (race, simulator, frame, luck) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Busy), new Frame(), new Random(2));
@@ -86,6 +86,8 @@ public sealed class OverlayHostTests
             var next = 0.004 * luck.NextDouble();
             simulator.Step((1 / 60.0) + next - late, frame);
             late = next;
+            // On a straight nothing would move, and what is the same is not painted.
+            (frame.Player.Throttle, frame.Player.Steering) = (0.5f + (0.4f * MathF.Sin(i * 0.1f)), MathF.Sin(i * 0.07f));
             race.Update(frame, simulator.Info);
             // The loop comes round more often than the game has news: with a key, or a message of Windows.
             host.Step(frame.Clock);
