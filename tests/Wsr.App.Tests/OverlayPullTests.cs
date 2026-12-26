@@ -90,8 +90,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var start = Place(overlay);
         Assert.Equal(All, CursorAt(start.X + 60, start.Y + 40));
         Assert.Equal(FallingCorner, CursorAt(start.Right - 3, start.Bottom - 3));
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         var widths = new List<int>();
         const int far = 120, down = 40;
         for (var pulled = 6; pulled <= far; pulled += 6)
@@ -169,8 +168,7 @@ public sealed partial class OverlayPullTests : IDisposable
         // Not a double click.
         Steps(20);
         CursorAt(start.X + 60, start.Y + 40);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(start.X + 60 + 333, start.Y + 40 + 531));
         var there = Placement.Snap(start.Offset(333, 531), Screen, Others(overlay));
         for (var i = 0; i < 30; i++)
@@ -222,13 +220,11 @@ public sealed partial class OverlayPullTests : IDisposable
         var start = Place(overlay);
         var (x, y) = (start.Right - 3, start.Y + (start.Height / 2));
         CursorAt(x, y);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(x + 1, y));
         Steps(1);
         Mouse(Up, 0, 0, 0, 0);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(x + 71, y));
         Steps(2);
         Mouse(Up, 0, 0, 0, 0);
@@ -249,8 +245,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var start = Place(overlay);
         var (x, y) = pulls ? (start.Right - 3, start.Bottom - 3) : (start.X + 60, start.Y + 40);
         CursorAt(x, y);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(x + 60, y + 24));
         Steps(2);
         var there = Place(overlay);
@@ -276,8 +271,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var overlay = _overlays[1];
         var start = Place(overlay);
         CursorAt(start.Right - 3, start.Bottom - 3);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(start.Right + 57, start.Bottom + 21));
         Steps(2);
         var larger = Place(overlay);
@@ -305,8 +299,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var overlay = _overlays[0];
         var start = Place(overlay);
         CursorAt(start.Right - 3, start.Bottom - 3);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(start.Right + 27, start.Bottom + 27));
         Steps(2);
         Assert.Equal(0, OtherClasses());
@@ -383,8 +376,7 @@ public sealed partial class OverlayPullTests : IDisposable
         Steps(3);
         var start = Place(_overlays[1]);
         CursorAt(start.Right - 3, start.Bottom - 3);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(start.Right + 57, start.Bottom + 21));
         Pump();
         _host.Dispose();
@@ -408,12 +400,18 @@ public sealed partial class OverlayPullTests : IDisposable
     private void Pull(int x, int y, int dx, int dy)
     {
         CursorAt(x, y);
-        Mouse(Down, 0, 0, 0, 0);
-        Steps(1);
+        Grab();
         Assert.NotEqual(0, SetCursorPos(x + dx, y + dy));
         Steps(2);
         Mouse(Up, 0, 0, 0, 0);
         Steps(2);
+    }
+
+    /// <summary>Presses the button until the overlay has it. On a busy machine the click comes some steps later, and a mouse that has gone on by then would hold nothing.</summary>
+    private void Grab()
+    {
+        Mouse(Down, 0, 0, 0, 0);
+        for (var tries = 0; !IsOurs(User32.GetCapture()); Steps(1)) Assert.True(tries++ < 60, "The click never came to the overlay.");
     }
 
     /// <summary>What the mouse looks like there. A window of the test before may still lie over the overlay for a moment.</summary>
