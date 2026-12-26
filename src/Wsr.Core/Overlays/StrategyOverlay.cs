@@ -95,7 +95,8 @@ public sealed class StrategyOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "strategy", Title = "Strategy", Purpose = "When do you stop, and where do you come back?", Rate = 1, Audience = Audience.NotRivals, DrawsPanel = true,
+        // Id = "strategy", Title = "Strategy", Purpose = "When do you stop, and where do you come back?", Rate = 1, Audience = Audience.NotRivals,  // 261226-153942 CLA
+        Id = "strategy", Title = "Strategy", Purpose = "When do you stop, and where do you come back?", Rate = 1, Audience = Audience.NotRivals, DrawsPanel = true,  // 261226-153942 CLA
         Options =
         [
             new SwitchOption("strip", "Strip of the next laps", "Your stop, the stops of your rivals and the last lap, side by side.", true),
@@ -130,14 +131,22 @@ public sealed class StrategyOverlay : Overlay
         var below = hasStrip ? top + StripHeight(style) : top;
         // The rows keep their places, but where nothing stands he sees the road.
         var end = used == most && (used > 0 || hasLanes || !hasStrip) ? list.Height : used > 0 ? below + (used * style.RowHeight) + style.Unit : hasStrip ? top + StripGround(style, hasLanes) : top;
-        list.Fill(new Box(0, 0, list.Width, end), style.Panel);
+        // if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);  // 261226-153942 CLA
+        list.Fill(new Box(0, 0, list.Width, end), style.Panel);  // 261226-153942 CLA
         Head(now, race, style, list);
-        if (hasStrip)
+        // var y = HeadHeight(style);  // 261226-153942 CLA
+        // removed  261226-153942 CLA
+        // if (style.Switch("strip"))  // 261226-153942 CLA
+        if (hasStrip)  // 261226-153942 CLA
         {
             list.Fill(new Box(0, top, list.Width, StripGround(style, hasLanes)), style.SeeThrough ? style.Theme.Glass : style.Theme.PanelAlt);
-            Strip(now, race, style, list, top);
+            // Strip(now, race, style, list, y);  // 261226-153942 CLA
+            Strip(now, race, style, list, top);  // 261226-153942 CLA
+            // y += StripHeight(style);  // 261226-153942 CLA
+            // removed  261226-153942 CLA
         }
-        Choices(now, race, style, list, below, most);
+        // Choices(now, race, style, list, y);  // 261226-153942 CLA
+        Choices(now, race, style, list, below, most);  // 261226-153942 CLA
     }
 
     /// <summary>Under the numbers of the laps lie the lanes for what others do.</summary>
@@ -262,6 +271,8 @@ public sealed class StrategyOverlay : Overlay
     {
         var (theme, unit, lane) = (style.Theme, style.Unit, LaneHeight(style));
         var cell = (list.Width - (4 * unit)) / Laps;
+        // list.Fill(new Box(0, top, list.Width, StripHeight(style) - unit), style.SeeThrough ? theme.Glass : theme.PanelAlt);  // 261226-153942 CLA
+        // removed  261226-153942 CLA
         var numbers = new Box((list.Width - (Laps * cell)) / 2, top + unit, Laps * cell, lane);
         var lanes = new Box(numbers.X, numbers.Bottom + unit, numbers.Width, lane);
         numbers = OverlayStyle.Middle(numbers, style.LabelHeight + (unit / 2));
@@ -340,7 +351,8 @@ public sealed class StrategyOverlay : Overlay
         if (to < from) return;
         // A sign stands on one lap, the likeliest.
         if (icon >= 0) from = to = (from + to) / 2;
-        if (!IsInStrip(from, to)) return;
+        // if (to < 0 || from >= Laps) return;  // 261226-153942 CLA
+        if (!IsInStrip(from, to)) return;  // 261226-153942 CLA
         (from, to) = (Math.Max(0, from), Math.Min(to, Laps - 1));
         var cell = lanes.Width / Laps;
         var words = Wide(style.Label, text) + (2 * style.Unit);
@@ -382,19 +394,30 @@ public sealed class StrategyOverlay : Overlay
         return Math.Min(most, used + hasOrders);
     }
 
-    private static void Choices(in Outlook now, RaceState race, OverlayStyle style, DisplayList list, int y, int rows)
+    // private static void Choices(in Outlook now, RaceState race, OverlayStyle style, DisplayList list, int y)  // 261226-153942 CLA
+    private static void Choices(in Outlook now, RaceState race, OverlayStyle style, DisplayList list, int y, int rows)  // 261226-153942 CLA
     {
+        // var rows = (int)style.Number("choices");  // 261226-153942 CLA
+        // removed  261226-153942 CLA
         var row = new Box(2 * style.Unit, y, list.Width - (4 * style.Unit), style.RowHeight);
         for (var i = 0; i < now.Doors.Count && rows > 0; i++)
         {
-            if (!IsOpen(now.Doors[i], now)) continue;
+            // if (now.Doors[i].LastLap < now.Lap) continue;  // 261226-153942 CLA
+            if (!IsOpen(now.Doors[i], now)) continue;  // 261226-153942 CLA
             Closing(now.Doors[i], now, race, style, list, row);
             (rows, row) = (rows - 1, row.Offset(0, row.Height));
         }
+        // var inUse = now.Plan is { } plan ? now.LetterOf(plan) : '\0';  // 261226-153942 CLA
+        // removed  261226-153942 CLA
         for (var i = 0; i < now.Options.Count && rows > 0; i++)
         {
+            // var letter = now.LetterOf(now.Options[i]);  // 261226-153942 CLA
+            // removed  261226-153942 CLA
+            // if (letter == '\0' || letter == inUse) continue;  // 261226-153942 CLA
+            // removed  261226-153942 CLA
             if (!IsOther(now.Options[i], now)) continue;
-            Other(now.LetterOf(now.Options[i]), now.Options[i], now, race, style, list, row);
+            // Other(letter, now.Options[i], now, race, style, list, row);  // 261226-153942 CLA
+            Other(now.LetterOf(now.Options[i]), now.Options[i], now, race, style, list, row);  // 261226-153942 CLA
             (rows, row) = (rows - 1, row.Offset(0, row.Height));
         }
         if (rows > 0) Orders(now, race, style, list, row);

@@ -17,12 +17,14 @@ public static class SampleRace
         // For the laps long ago half-second steps are fine: the race is ready three times sooner.
         simulator.RunUntil(seconds - 240, 0.5, frame, _ => race.Update(frame, simulator.Info));
         // A new session begins without a target, so it can only be chosen now. The invented driver takes every corner like this lap: so that there are two lines to see, the coach does everything a little later.
-        var lap = simulator.Track.LapOf(simulator.ClassOf(simulator.Player));
+        // race.Target.Choose(simulator.Track.LapOf(simulator.ClassOf(simulator.Player)));  // 261226-134130 CLA
+        var lap = simulator.Track.LapOf(simulator.ClassOf(simulator.Player));  // 261226-134130 CLA
         var (coach, best) = (Later(lap, 10), Later(lap, -6));
         race.Target.Choose(coach);
         race.Target.Name(best, coach);
         var feet = new Feet();
-        simulator.RunUntil(seconds, 1 / 20.0, frame, _ =>
+        // simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));  // 261226-134130 CLA
+        simulator.RunUntil(seconds, 1 / 20.0, frame, _ =>  // 261226-134130 CLA
         {
             feet.Press(frame.Player);
             race.Update(frame, simulator.Info);

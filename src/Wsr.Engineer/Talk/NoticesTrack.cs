@@ -223,7 +223,8 @@ internal sealed class TyreNotice() : Notice("tyres")
     private bool _isTried;
     private int _others;
 
-    public override void Reset() => (_switch, _maybe, _freeFor, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, -1, false, 0, 0);
+    // public override void Reset() => (_switch, _maybe, _freeFor, _isTried, _others) = (TyreKind.Unknown, TyreKind.Unknown, -1, false, 0);  // 261226-201731 CLA
+    public override void Reset() => (_switch, _maybe, _freeFor, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, -1, false, 0, 0);  // 261226-201731 CLA
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -231,7 +232,8 @@ internal sealed class TyreNotice() : Notice("tyres")
         if (happened.Kind == RaceEventKind.TyreKindChanged)
         {
             // On the new kind of tyre the question starts afresh.
-            if (happened.Car == race.Me) (_switch, _maybe, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, false, 0, 0);
+            // if (happened.Car == race.Me) (_switch, _maybe, _isTried, _others) = (TyreKind.Unknown, TyreKind.Unknown, false, 0);  // 261226-201731 CLA
+            if (happened.Car == race.Me) (_switch, _maybe, _isTried, _others, _ready) = (TyreKind.Unknown, TyreKind.Unknown, false, 0, 0);  // 261226-201731 CLA
             else _isTried |= race.SameClass(happened.Car, race.Me) && (TyreKind)happened.Value != race.Tyres.Kind(race.Me);
         }
         // What came while he was in the pits himself he hears a lap later.

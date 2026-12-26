@@ -166,9 +166,11 @@ internal sealed class OverlayHost : IDisposable
     /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
     public List<ShownText> Shown(bool everything = false)
     {
-        var target = Context.Race.Target;
+        // var hasBought = Context.Race.Target.Lap is { Bought: true };  // 261226-134130 CLA
+        var target = Context.Race.Target;  // 261226-134130 CLA
         var hasBought = target.Lap is { Bought: true } || target.ByName.File is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay or DashboardOverlay)))
+        // return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))  // 261226-160929 CLA
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay or DashboardOverlay)))  // 261226-160929 CLA
             .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
@@ -231,7 +233,8 @@ internal sealed class OverlayHost : IDisposable
     private (int Width, int Height) Dress(Item item, Box screen)
     {
         var context = Drawn(item.Overlay);
-        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels, Others);
+        // item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels);  // 261226-160929 CLA
+        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels, Others);  // 261226-160929 CLA
         var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
         return (Math.Clamp(width, 8, screen.Width), Math.Clamp(height, 4, screen.Height));
     }
@@ -280,7 +283,8 @@ internal sealed class OverlayHost : IDisposable
         }
         _clock = clock;
         var step = (long)(clock * Overlay.StepsPerSecond);
-        if (step == _lastStep)
+        // if (step == _lastStep) return;  // 261226-134130 CLA
+        if (step == _lastStep)  // 261226-134130 CLA
         {
             GoWithTheGame();
             return;
@@ -312,8 +316,11 @@ internal sealed class OverlayHost : IDisposable
                 item.Window?.Show(false);
                 continue;
             }
+            // var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             if (IsJustPainted(item)) continue;
-            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, item.Rate)) * Slower;
+            // var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, rate)) * Slower;  // 261226-134130 CLA
+            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, item.Rate)) * Slower;  // 261226-134130 CLA
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
@@ -355,13 +362,15 @@ internal sealed class OverlayHost : IDisposable
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
         if (!race.Live || race.Me < 0) return false;
         // Every replay is like the garage, also one from a file: he wants to see the picture.
-        return race.IsAtTheWheel || item.Settings.ShowInGarage;
+        // return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;  // 261226-153942 CLA
+        return race.IsAtTheWheel || item.Settings.ShowInGarage;  // 261226-153942 CLA
     }
 
     private void Paint(Item item, OverlayContext context, long step)
     {
         var started = Stopwatch.GetTimestamp();
-        (item.LastPaint, item.PaintedAt) = (step, _clock);
+        // item.LastPaint = step;  // 261226-134130 CLA
+        (item.LastPaint, item.PaintedAt) = (step, _clock);  // 261226-134130 CLA
         try
         {
             // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
@@ -430,7 +439,8 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>He pulls edges of an overlay, and the mouse is so far from where he has taken them. The overlay follows with the next step: a mouse can say a thousand times per second where it is.</summary>
     private void PullTo(Item item, Edges held, int dx, int dy)
     {
-        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels, Others));
+        // if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));  // 261226-160929 CLA
+        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels, Others));  // 261226-160929 CLA
         (_pull.X, _pull.Y, _pull.IsNews) = (dx, dy, true);
     }
 
@@ -569,7 +579,8 @@ internal sealed class OverlayHost : IDisposable
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
-            (Style.Background.A < byte.MaxValue ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
+            // (Style.SeeThrough ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);  // 261226-134130 CLA
+            (Style.Background.A < byte.MaxValue ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);  // 261226-134130 CLA
 
         public void OpenWindow(OverlayHost host, LookSettings look)
         {

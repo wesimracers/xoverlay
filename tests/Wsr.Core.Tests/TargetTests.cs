@@ -402,6 +402,8 @@ public sealed class TargetTests
     }
 
     [Fact]
+    // public void What_the_target_did_lies_exactly_under_what_the_driver_does_at_the_same_place()  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     public void Where_he_was_at_every_moment_of_the_last_minute_is_known_to_the_metre()
     {
         var stage = new TargetStage(perSecond: 60);
@@ -412,6 +414,12 @@ public sealed class TargetTests
         stage.Drive(slow, each: metres =>
         {
             if (metres is < 400 or > 1500 || float.IsNaN(stage.Race.Track.Here)) return;
+            // var then = target.Then(0);  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // Assert.Contains(Enumerable.Range(0, 25), back => Coach.PedalsAt((metres - (back * 0.1f)) / TargetStage.Length) is var at && Math.Abs(at.Throttle - then.Throttle) + Math.Abs(at.Brake - then.Brake) < 20);  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // if (then.Brake > 100) seen++;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             // The newest sample is up to a sixtieth of a second old, and the one before it another one.
             var (race, speed) = (stage.Race, stage.Race.Frame.Player.Speed);
             var age = race.Now - race.Pedals.NextAt + (1.0 / PedalTrace.PerSecond);
@@ -420,7 +428,10 @@ public sealed class TargetTests
             seen++;
         });
         Assert.True(seen > 60);
-        Assert.Equal((float.NaN, float.NaN), (target.PlaceThen(-1), target.PlaceThen(PedalTrace.Length)));
+        // Assert.Equal(default, target.Then(-1));  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // Assert.Equal(default, target.Then(PedalTrace.Length));  // 261226-134130 CLA
+        Assert.Equal((float.NaN, float.NaN), (target.PlaceThen(-1), target.PlaceThen(PedalTrace.Length)));  // 261226-140050 CLA
     }
 
     /// <summary>The game says at uneven moments what the feet do. A curve through that would tremble, so between two pictures it is worked out what was true exactly then.</summary>

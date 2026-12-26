@@ -24,7 +24,8 @@ public sealed class TargetPageTests : WithFolder
         app.Save();
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [_laps, _cues, watch ?? _alone]);
-        return new Stage(app, WholeApp.Pages(), 1600, 2400).Open("Overlays").Send(default).Click("Inputs").Wait();
+        // return new Stage(app, WholeApp.Pages(), 1180, 2400).Open("Target lap").Send(default).Wait();  // 261226-174142 CLA
+        return new Stage(app, WholeApp.Pages(), 1600, 2400).Open("Overlays").Send(default).Click("Inputs").Wait();  // 261226-174142 CLA
     }
 
     /// <summary>He is faster than the lap he has chosen, so nothing is missing anywhere.</summary>
@@ -73,7 +74,8 @@ public sealed class TargetPageTests : WithFolder
             var stage = Open(watch: watch);
             ((StandInApp)stage.App).Status = AppStatus.Empty with { Sim = sim };
             stage.Send(default);
-            foreach (var word in (string[])["file", "iRacing"]) Assert.DoesNotContain(word, stage.Read()[stage.Read().IndexOf("The lap\n", StringComparison.Ordinal)..], StringComparison.Ordinal);
+            // foreach (var word in (string[])["file", "iRacing"]) Assert.DoesNotContain(word, stage.Read()[stage.Read().IndexOf("Target lap", StringComparison.Ordinal)..], StringComparison.Ordinal);  // 261226-174142 CLA
+            foreach (var word in (string[])["file", "iRacing"]) Assert.DoesNotContain(word, stage.Read()[stage.Read().IndexOf("The lap\n", StringComparison.Ordinal)..], StringComparison.Ordinal);  // 261226-174142 CLA
             return stage;
         }
     }
@@ -133,7 +135,8 @@ public sealed class TargetPageTests : WithFolder
         Assert.Equal(looks, _laps.Looks);
         stage.Open("Home").Send(default);
         stage.Clock += 60;
-        stage.Open("Overlays").Send(default);
+        // stage.Open("Target lap").Send(default);  // 261226-174142 CLA
+        stage.Open("Overlays").Send(default);  // 261226-174142 CLA
         Assert.Equal(looks + 1, _laps.Looks);
     }
 
@@ -156,16 +159,31 @@ public sealed class TargetPageTests : WithFolder
 
     /// <summary>"The target lap is part of the overlay on the input that also shares into the dashboard": whoever chooses a lap sees it, whatever was compared before, and Dashboard draws the same one.</summary>
     [Fact]
+    // public void One_switch_brings_the_overlay_and_the_target_in_it()  // 261226-174142 CLA
+    // removed  261226-174142 CLA
     public void The_lap_that_is_chosen_is_the_one_that_Inputs_and_Dashboard_draw()
     {
         var inputs = new InputsOverlay().Spec;
-        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "session");
+        // var stage = Open(settings => settings.EditOverlay(inputs).Options["ahead"] = "0");  // 261226-134130 CLA
+        var stage = Open(settings => settings.EditOverlay(inputs).Options["compare"] = "session");  // 261226-174142 CLA
+        // stage.Click("In the overlay Inputs");  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // var settings = stage.App.Settings.Overlay(inputs);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // Assert.True(settings.On);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // Assert.DoesNotContain("ahead", settings.Options.Keys);  // 261226-134130 CLA
+        // removed  261226-174142 CLA
+        // stage.Click("In the overlay Inputs");  // 261226-174142 CLA
+        // removed  261226-174142 CLA
         // With his own laps there is no file to choose.
         Assert.False(stage.Shows("Which lap"));
         stage.Click("Your best lap of this session").Click("A lap file (VRS and others)");
         stage.Click("Always the fastest lap").Click($"{Util.Format.LapTime(stackalloc char[16], _laps.Fitting[1].Time).ToString()}  Another Example, 100002_testcar.blap");
-        Assert.Equal("other", stage.App.Settings.Race.Target.Lap);
-        Assert.Equal("file", stage.App.Settings.Overlay(inputs).Options["compare"]);
+        // settings = stage.App.Settings.Overlay(inputs);  // 261226-174142 CLA
+        Assert.Equal("other", stage.App.Settings.Race.Target.Lap);  // 261226-174142 CLA
+        // Assert.Equal((true, "0"), (settings.On, settings.Options["ahead"]));  // 261226-134130 CLA
+        Assert.Equal("file", stage.App.Settings.Overlay(inputs).Options["compare"]);  // 261226-174142 CLA
         // There is one place for it: no page of its own, and Dashboard leads here.
         Assert.False(stage.Open("Home").Send(default).Shows("Target lap"));
         stage.Open("Overlays").Send(default).Click("Dashboard");
@@ -288,7 +306,8 @@ public sealed class TargetPageTests : WithFolder
         stage.Move(curve.X + (curve.Width / 8), curve.Y + 20);
         Assert.Matches(@"\nYou\n\d+ km/h, gear \d\nTarget\n\d+ km/h, gear \d\n\d+ m before\n", stage.Read());
 
-        List<Box> Curves() => [.. stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Box.Y > stage.Find("The lap")!.Value.Y).Select(command => command.Box)];
+        // List<Box> Curves() => [.. stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).Select(command => command.Box)];  // 261226-174142 CLA
+        List<Box> Curves() => [.. stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Box.Y > stage.Find("The lap")!.Value.Y).Select(command => command.Box)];  // 261226-174142 CLA
     }
 
     [Fact]
@@ -329,6 +348,7 @@ public sealed class TargetPageTests : WithFolder
     {
         var stage = Open().Open("Home").Click("Find a setting").Type(word);
         Assert.False(stage.Shows("Nothing found."));
-        Assert.Contains("Overlays", stage.Read(), StringComparison.Ordinal);
+        // Assert.Contains("Target lap", stage.Read(), StringComparison.Ordinal);  // 261226-174142 CLA
+        Assert.Contains("Overlays", stage.Read(), StringComparison.Ordinal);  // 261226-174142 CLA
     }
 }
