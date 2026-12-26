@@ -30,7 +30,7 @@ internal static class EngineerTry
         var said = string.Join(' ', more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)));
         var words = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
-        if (LimitIn(string.Join(' ', words.Where(word => !Changes(settings.Engineer.DeepBrain, word)))) is not { } limit)
+        if (LimitIn(string.Join(' ', words.Where(word => !Changes(settings.Engineer, word)))) is not { } limit)
         {
             tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar. {Tries}low and {Thinks}little may stand beside it.");
             return false;
@@ -43,15 +43,17 @@ internal static class EngineerTry
     });
 
     /// <summary>Another way to think, for this trial alone: nothing of it is saved. False when the word says nothing about that.</summary>
-    private static bool Changes(BrainChoice brain, string word)
+    internal static bool Changes(EngineerSettings engineer, string word)
     {
+        // Another AI may answer while he drives, and then most of the questions are for that one.
+        BrainChoice[] brains = [engineer.DeepBrain, engineer.QuickBrain];
         if (word.StartsWith(Thinks, StringComparison.OrdinalIgnoreCase) && word[Thinks.Length..].ToLowerInvariant() is var how && how is "little" or "off" or "automatic")
         {
-            brain.Still = how != "automatic";
+            foreach (var brain in brains) brain.Still = how != "automatic";
             return true;
         }
         if (!word.StartsWith(Tries, StringComparison.OrdinalIgnoreCase) || !Enum.TryParse<Effort>(word[Tries.Length..], ignoreCase: true, out var effort) || !Enum.IsDefined(effort) || char.IsAsciiDigit(word[^1])) return false;
-        brain.Effort = effort;
+        foreach (var brain in brains) brain.Effort = effort;
         return true;
     }
 

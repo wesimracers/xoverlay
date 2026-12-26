@@ -20,10 +20,16 @@ public static class NearAnswers
         {
             "update" => isRace ? Of("answer.position", "answer.gaps", "answer.pit") : Of("answer.position", "answer.best-lap", "answer.fuel"),
             "pace" => Of("answer.last-lap", "answer.losing-time"),
+            "goal" when race.Finish.Finished => Of("answer.laps"),
             // The strategist knows it. Without an order of his the two things that decide it.
             "goal" => race.Strategy.Goal.Kind switch { GoalKind.Push => Of("goal.push"), GoalKind.Save => Of("goal.save"), GoalKind.Hold => Of("goal.hold"), _ => isRace ? Of("answer.gaps", "answer.fuel") : Of("answer.losing-time") },
+            "penalty" => race.Status.OpenPenalties(race.Me) > 0 || race.Info.Sim == Sim.RFactor2 ? Of("answer.penalty") : Of("answer.penalty", "answer.incidents"),
             "traffic" => race.Traffic.FasterBehind is [var first, ..] ? [("traffic.first", first.Car)] : Of("answer.no-traffic"),
             "gap-" + Hearing.Him => Of(him.Length > 0 ? "answer.gap-" + him : "answer.gaps"),
+            // "Can I catch him?" Nobody catches the one behind.
+            "catch-" + Hearing.Him => Of(him == "leader" ? "answer.gap-leader" : "answer.catch-ahead"),
+            "faster-" + Hearing.Him => him.Length > 0 ? For("faster-" + him, race, "") : Of("answer.faster-ahead", "answer.faster-behind"),
+            "catch-leader" or "faster-leader" => Of("answer.gap-leader"),
             "stops-" + Hearing.Him => Of("answer.stops-" + (him.Length > 0 ? him : "ahead")),
             _ => Phrases.Calls.Contains("answer." + topic) ? Of("answer." + topic) : [],
         };

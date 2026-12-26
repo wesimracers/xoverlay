@@ -71,6 +71,7 @@ internal sealed class Sentence
         void EndClause()
         {
             if (clause.Count == 0) return;
+            if (facts is not null) NameCars(clause, lexicon, facts);
             // "Six laps in the tank with thirty to go" says two things.
             var with = whole ? -1 : clause.FindIndex(item => lexicon["with"].Contains(item.Word));
             if (with > 0 && clause[..with].Exists(IsAmount) && clause[with..].Exists(IsAmount))
@@ -86,6 +87,17 @@ internal sealed class Sentence
         bool IsBetween() => clause.FindLastIndex(item => between.Contains(item.Word)) is >= 0 and var from && clause.Skip(from).Count(item => item.Number is not null || item.Fact is not null) == 1;
 
         static bool IsAmount(Item item) => item.Number?.Can(Facts.FactKind.Name) == false || item.Fact?.Fact.Value is >= 0 or < 0;
+    }
+
+    /// <summary>In English nothing but the article says that "the 41" is a car, and only when somebody has that number.</summary>
+    private void NameCars(List<Item> clause, Lexicon lexicon, FactIndex facts)
+    {
+        for (var at = 1; at < clause.Count; at++)
+        {
+            if (clause[at].Number is not { Bare: true, Meanings: [var said, ..] } number || !lexicon["by-number"].Contains(clause[at - 1].Word) || Tokens[number.From].Kind != TokenKind.Whole) continue;
+            if (facts.CarsNumbered(number.Digits) is not { } cars || cars == Subject.None || lexicon.Patterns("counts-some").Any(some => some.Match(clause, at, []) > at)) continue;
+            clause[at] = clause[at] with { Number = number with { Meanings = [.. number.Meanings, said with { Kind = Facts.FactKind.Name }] }, Cars = cars };
+        }
     }
 
     /// <summary>"Stop and go" becomes "stop-and-go", or the "and" would end the clause.</summary>

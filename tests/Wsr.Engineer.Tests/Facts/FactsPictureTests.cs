@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
@@ -529,12 +530,15 @@ public sealed class FactsPictureTests
         Assert.True(told > 200 && wrong.Count == 0, $"{told} told, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
     }
 
-    /// <summary>It closes on one lap and opens on the next: that is no trend, but "you're catching him" is wrong all the same when he is two seconds further away than five laps ago.</summary>
+    /// <summary>
+    /// It closes on one lap and opens on the next: that is no trend, but "you're catching him" is wrong all the same when he is two seconds further away than five laps ago. And who has
+    /// come closer until two laps ago and drops back since then is not told to come closer.
+    /// </summary>
     [Fact]
     public void What_has_become_of_a_gap_that_goes_up_and_down_is_known()
     {
         var play = new FactsRace(DemoScript.Busy with { Player = 4, RaceSeconds = 3600 });
-        var (told, wrong) = (0, new List<string>());
+        var (told, turned, wrong) = (0, 0, new List<string>());
         Span<LapGap> line = stackalloc LapGap[GapHistory.TrendLaps];
         for (var at = 600; at < 3400; at += 7)
         {
@@ -544,14 +548,21 @@ public sealed class FactsPictureTests
             {
                 if (sheet.Text(block + ".gap_lately") is not { } way || sheet.Find(block + ".gap_s") is not { } gap) continue;
                 var other = new RaceOrder(race).Next(race.Me, step);
-                var then = line[GapHistory.Read(race, step < 0 ? other : race.Me, step < 0 ? race.Me : other, line, untilBroken: true) - 1];
-                var laps = race.Laps[race.Me].All[^1].Number - then.Lap;
+                var count = GapHistory.Read(race, step < 0 ? other : race.Me, step < 0 ? race.Me : other, line, untilBroken: true);
+                var ago = sheet.Facts.Single(fact => fact.Path.StartsWith(block + ".gap_", StringComparison.Ordinal) && fact.Path.Contains("_laps_ago", StringComparison.Ordinal));
+                var (laps, newest) = (int.Parse(ago.Path.Split('_')[1], CultureInfo.InvariantCulture), line[0].Lap);
+                var then = line[..count].ToArray().Single(lap => lap.Lap == newest - laps);
                 told++;
-                if (sheet.Has(block + ".gap_trend") || Math.Abs(gap.Value - then.Seconds) < 0.4 || way != (gap.Value < then.Seconds ? "closing" : "growing")
-                    || (then.Seconds > 0 ? Math.Abs(sheet.Value($"{block}.gap_{laps}_laps_ago_s") - then.Seconds) > 0.06 : sheet.Text($"{block}.gap_{laps}_laps_ago") is null)) wrong.Add($"{at} s: {block} {gap.Value:F1} s, {then.Seconds:F1} s {laps} laps ago, {way}");
+                if (then.Lap != line[count - 1].Lap) turned++;
+                var isAgainstBoth = Moved(line[0], line[1], way) < 0 && Moved(line[1], line[2], way) < 0 && Math.Abs(gap.Value - line[2].Seconds) > 0.35;
+                if (sheet.Has(block + ".gap_trend") || Math.Abs(gap.Value - then.Seconds) < 0.4 || way != (gap.Value < then.Seconds ? "closing" : "growing") || isAgainstBoth
+                    || (then.Seconds > 0 ? Math.Abs(ago.Value - then.Seconds) > 0.06 : ago.Text.Length == 0)) wrong.Add($"{at} s: {block} {gap.Value:F1} s, {then.Seconds:F1} s {laps} laps ago, {way}");
             }
         }
-        Assert.True(told > 50 && wrong.Count == 0, $"{told} told, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
+        Assert.True(told > 50 && turned > 3 && wrong.Count == 0, $"{told} told, {turned} from where it has turned, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
+
+        // Above zero when it did what the word says.
+        static float Moved(LapGap now, LapGap before, string way) => (now.Seconds - before.Seconds) * (way == "growing" ? 1 : -1);
     }
 
     /// <summary>With the leader more than half a lap away the voice said up to six seconds more than the table.</summary>

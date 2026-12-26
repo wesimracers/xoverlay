@@ -67,7 +67,7 @@ es-ES any  La trasera no se está quieta {lead.corners}. ¿Lo notas?
 es-ES any  {lead.corners} la trasera se mueve una y otra vez. ¿Lo sientes así?
 es-419 any  La cola desliza una y otra vez {lead.corners}. ¿Tú también lo sientes?
 es-419 any  Veo que la cola se mueve sin parar {lead.corners}. ¿Te molesta?
-es-419 any  La cola no está quieta {lead.corners}. ¿Lo notas?
+es-419 any  La cola no para quieta {lead.corners}. ¿Lo notas?
 es-419 any  {lead.corners} la cola se mueve una y otra vez. ¿Lo sientes así?
 ?
 en    any  How's the car? Does it push, or is the rear loose? | How does the car feel? Does it push, or does the rear step out?
@@ -83,8 +83,8 @@ pt-PT any  E o carro, como vai? É a frente que escorrega ou a traseira?
 pt-PT any  Fala-me do carro. Está a fugir de frente ou solto de trás?
 pt-PT any  O que sentes no carro? A frente foge ou a traseira está nervosa?
 es-ES any  ¿Cómo va el coche? ¿Se va de morro o se te va la trasera?
-es-ES any  Cuéntame del coche. ¿Es el morro el que desliza o la trasera?
-es-ES any  ¿Qué tal el coche? ¿Es el morro o se mueve de detrás?
+es-ES any  Háblame del coche. ¿Es el morro el que desliza o la trasera?
+es-ES any  ¿Qué tal el coche? ¿Es el morro o se mueve de atrás?
 es-ES any  ¿Cómo lo sientes? ¿El morro no entra o la trasera está nerviosa?
 es-419 any  ¿Cómo va el auto? ¿Se va de trompa o se te va la cola?
 es-419 any  Cuéntame del auto. ¿Es la trompa la que desliza o la cola?
@@ -162,18 +162,18 @@ es    any  Bien, {feel.what}. Lo miramos cuando entres.
 en    any  That helped, so once more the same.
 en    any  That was the right way. Once more.
 en    any  It worked, so let's do more of it.
-pt-BR any  Ajudou, então mais uma vez o mesmo.
+pt-BR any  Ajudou, então vamos repetir a dose.
 pt-BR any  Era por aí mesmo. Mais uma vez.
-pt-BR any  Funcionou, então vamos fazer mais disso.
-pt-PT any  Ajudou, por isso outra vez o mesmo.
+pt-BR any  Funcionou, então vamos mais um passo nessa direção.
+pt-PT any  Ajudou, por isso vamos repetir a dose.
 pt-PT any  Era por aí. Mais uma vez.
-pt-PT any  Resultou, por isso vamos fazer mais disso.
+pt-PT any  Resultou, por isso vamos mais um passo nessa direção.
 es-ES any  Ha ayudado, así que otra vez lo mismo.
 es-ES any  Era por ahí. Una vez más.
-es-ES any  Ha funcionado, así que hacemos más de eso.
+es-ES any  Ha funcionado, así que damos otro paso en esa dirección.
 es-419 any  Ayudó, así que otra vez lo mismo.
 es-419 any  Era por ahí. Una vez más.
-es-419 any  Funcionó, así que hacemos más de eso.
+es-419 any  Funcionó, así que damos otro paso en esa dirección.
 
 # One thing, in the pits: what to turn, and how far. lead.why comes right behind it.
 [lead.try] 1
@@ -214,15 +214,15 @@ en    any  Let's {test.change} with {test.with}. | Let's {test.change} with {tes
 pt-BR any  Testa isso: {test.change} com {test.with}. | Testa isso: {test.change} com {test.with}, até mostrar {test.shows}.
 pt-BR any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
 pt-BR any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até você ler {test.shows}.
-pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Pode parar quando mostrar {test.shows}.
 pt-PT any  Testa isto: {test.change} com {test.with}. | Testa isto: {test.change} com {test.with}, até mostrar {test.shows}.
 pt-PT any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
 pt-PT any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até leres {test.shows}.
-pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Podes parar quando mostrar {test.shows}.
 es    any  Prueba esto: {test.change} con {test.with}. | Prueba esto: {test.change} con {test.with}, hasta que marque {test.shows}.
 es    any  Una sola cosa: {test.change} con {test.with}. | Una sola cosa: {test.change} con {test.with}, hasta leer {test.shows}.
 es    any  Vamos a {test.change} con {test.with}. | Vamos a {test.change} con {test.with}, hasta que veas {test.shows}.
-es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Para cuando marque {test.shows}.
+es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Puedes parar cuando marque {test.shows}.
 ? test.change test.with
 en    any  Try this: {test.change} with {test.with}. | Try this: {test.change} with {test.with}. The number is on your screen.
 en    any  One thing: {test.change} with {test.with}. | One thing: {test.change} with {test.with}. You see the number on your screen.
@@ -310,16 +310,16 @@ en    any  The one before goes back. {test.run_laps}, then tell me. | It brings 
 en    any  And take the last one off. Give me {test.run_laps}, then tell me. | You get {feel.helps}. And take the last one off. Give me {test.run_laps}, then tell me.
 en    any  The last change goes back. {test.run_laps}, then tell me. | For {feel.helps}. The last change goes back, see your screen. {test.run_laps}, then tell me.
 pt-BR any  O último ajuste sai também. {test.run_laps}, depois me conta. | Isso é pra ter {feel.helps}. O último ajuste sai também, tá na sua tela. {test.run_laps}, depois me conta.
-pt-BR any  O de antes volta. {test.run_laps}, depois me fala. | Traz {feel.helps}. O de antes volta como era. {test.run_laps}, depois me fala.
-pt-BR any  E tira o último. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. E tira o último. Dá {test.run_laps} e me conta.
-pt-BR any  A última mudança volta. {test.run_laps} e me diz como ficou. | É pra ter {feel.helps}. A última mudança volta, olha na sua tela. {test.run_laps} e me diz como ficou.
+pt-BR any  E desfaz o ajuste de antes. {test.run_laps}, depois me fala. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois me fala.
+pt-BR any  E tira o último ajuste. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. E tira o último ajuste. Dá {test.run_laps} e me conta.
+pt-BR any  Desfaz também a última mudança. {test.run_laps} e me diz como ficou. | É pra ter {feel.helps}. Desfaz também a última mudança, olha na sua tela. {test.run_laps} e me diz como ficou.
 pt-PT any  O último ajuste sai também. {test.run_laps}, depois diz-me. | Isso é para ter {feel.helps}. O último ajuste sai também, está no teu ecrã. {test.run_laps}, depois diz-me.
-pt-PT any  O de antes volta atrás. {test.run_laps}, depois conta-me. | Traz {feel.helps}. O de antes volta atrás. {test.run_laps}, depois conta-me.
-pt-PT any  E tira o último. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. E tira o último. Dá {test.run_laps} e diz-me.
-pt-PT any  A última mudança volta atrás. {test.run_laps} e diz-me como ficou. | É para ter {feel.helps}. A última mudança volta atrás, vê no teu ecrã. {test.run_laps} e diz-me como ficou.
+pt-PT any  E desfaz o ajuste de antes. {test.run_laps}, depois conta-me. | Traz {feel.helps}. E desfaz o ajuste de antes. {test.run_laps}, depois conta-me.
+pt-PT any  E tira o último ajuste. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. E tira o último ajuste. Dá {test.run_laps} e diz-me.
+pt-PT any  Desfaz também a última alteração. {test.run_laps} e diz-me como ficou. | É para ter {feel.helps}. Desfaz também a última alteração, vê no teu ecrã. {test.run_laps} e diz-me como ficou.
 es    any  El último cambio se quita. {test.run_laps}, y me cuentas. | Eso es para tener {feel.helps}. El último cambio se quita, está en tu pantalla. {test.run_laps}, y me cuentas.
-es    any  El de antes vuelve como estaba. {test.run_laps}, y luego me dices. | Te da {feel.helps}. El de antes vuelve como estaba. {test.run_laps}, y luego me dices.
-es    any  Y quita el último. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. Y quita el último. Da {test.run_laps} y me cuentas.
+es    any  Y deshaz el cambio de antes. {test.run_laps}, y luego me dices. | Te da {feel.helps}. Y deshaz el cambio de antes. {test.run_laps}, y luego me dices.
+es    any  Y quita el último cambio. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. Y quita el último cambio. Da {test.run_laps} y me cuentas.
 es    any  El último cambio se deshace. {test.run_laps} y me dices cómo va. | Es para tener {feel.helps}. El último cambio se deshace, míralo en tu pantalla. {test.run_laps} y me dices cómo va.
 ? feel.helps test.run_laps test.rest=yes
 en    any  The rest is on your screen. {test.run_laps}, then tell me. | That's for {feel.helps}. The rest of it is on your screen. {test.run_laps}, then tell me.
@@ -379,8 +379,8 @@ es    any  Bien, ese vuelve a {lead.back_to}.
 ? lead.on=dial
 en    any  Then turn that one back.
 en    any  Copy, that wasn't it. Turn it back.
-pt-BR any  Então volta esse como era.
-pt-BR any  Entendi, não era isso. Volta como era.
+pt-BR any  Então volta esse pra como estava.
+pt-BR any  Entendi, não era isso. Volta pra como estava.
 pt-PT any  Então volta a pôr esse como estava.
 pt-PT any  Percebi, não era isso. Volta a pôr como estava.
 es    any  Entonces vuelve a ponerlo como estaba.
@@ -390,24 +390,24 @@ en    any  Copy. Then it comes off again. Come in, I have something else.
 en    any  Alright, then we take it off. Next time you're in, something else.
 en    any  Understood, that wasn't it. Come in, and we try the next thing.
 en    any  Fair enough. It goes, and I have another one when you're in.
-pt-BR any  Copiado. Então sai de novo. Entra, que eu tenho outra coisa.
+pt-BR any  Copiado. Então a gente desfaz. Entra, que eu tenho outra coisa.
 pt-BR any  Tá, então a gente tira. Quando você entrar, outra coisa.
 pt-BR any  Entendi, não era isso. Entra que a gente testa a próxima.
-pt-BR any  Beleza. Isso sai, e eu tenho outra pra quando você entrar.
-pt-PT any  Entendido. Então sai outra vez. Entra, que tenho outra coisa.
+pt-BR any  Beleza. Isso sai, e eu tenho outra coisa pra quando você entrar.
+pt-PT any  Entendido. Então desfazemos isso. Entra, que tenho outra coisa.
 pt-PT any  Está bem, então tiramos. Quando entrares, outra coisa.
 pt-PT any  Percebi, não era isso. Entra e testamos a próxima.
-pt-PT any  Certo. Isso sai, e tenho outra para quando entrares.
-es    any  Recibido. Entonces fuera. Entra, que tengo otra cosa.
+pt-PT any  Certo. Isso sai, e tenho outra coisa para quando entrares.
+es    any  Recibido. Entonces lo deshacemos. Entra, que tengo otra cosa.
 es    any  Bueno, entonces lo quitamos. Cuando entres, otra cosa.
 es    any  Entendido, no era eso. Entra y probamos lo siguiente.
-es    any  Bien. Eso se quita, y tengo otra para cuando entres.
+es    any  Bien. Eso se quita, y tengo otra cosa para cuando entres.
 ? lead.on=track
 en    any  Copy. Then it comes off again when you're in.
 en    any  Alright, then we take it off when you're in.
-pt-BR any  Copiado. Então isso sai quando você entrar.
+pt-BR any  Copiado. Quando você entrar, a gente desfaz isso.
 pt-BR any  Tá, então a gente tira quando você entrar.
-pt-PT any  Entendido. Então isso sai quando entrares.
+pt-PT any  Entendido. Quando entrares, desfazemos isso.
 pt-PT any  Está bem, então tiramos quando entrares.
 es    any  Recibido. Entonces lo quitamos cuando entres.
 es    any  Bueno, eso lo quitamos cuando entres.
@@ -416,15 +416,15 @@ en    any  Alright, that one comes off again.
 en    any  Then that goes back to how it was.
 en    any  That wasn't it. Take it off again.
 en    any  Fine, we undo that one.
-pt-BR any  Tá, essa sai de novo.
-pt-BR any  Então isso volta como era.
+pt-BR any  Tá, essa a gente tira.
+pt-BR any  Então isso volta pro que era.
 pt-BR any  Não era isso. Pode tirar.
 pt-BR any  Beleza, essa a gente desfaz.
-pt-PT any  Está bem, essa sai outra vez.
+pt-PT any  Está bem, essa sai.
 pt-PT any  Então isso volta ao que era.
 pt-PT any  Não era isso. Podes tirar.
 pt-PT any  Certo, essa desfazemos.
-es    any  Bueno, eso se quita otra vez.
+es    any  Bueno, eso se quita.
 es    any  Entonces eso vuelve a como estaba.
 es    any  No era eso. Quítalo.
 es    any  Bien, eso lo deshacemos.
@@ -457,9 +457,9 @@ pt-BR any  Ainda é o acerto antigo. Tudo bem, fica pra próxima.
 pt-PT any  Saíste com a afinação antiga. Testamos na próxima.
 pt-PT any  Ainda é a afinação antiga. Tudo bem, fica para a próxima.
 es-ES any  Has salido con el reglaje viejo. Lo probamos a la próxima.
-es-ES any  Sigue el reglaje viejo. No pasa nada, a la próxima.
+es-ES any  Aún llevas el reglaje viejo. No pasa nada, a la próxima.
 es-419 any  Saliste con la puesta a punto vieja. Lo probamos en la próxima.
-es-419 any  Sigue la puesta a punto vieja. No pasa nada, en la próxima.
+es-419 any  Todavía llevas la puesta a punto vieja. No pasa nada, en la próxima.
 
 [lead.how] 2 test.run_laps
 en    any  That's your {test.run_laps}. Better, the same or worse?
@@ -482,6 +482,33 @@ es    any  Cuéntame. ¿Mejor, igual o peor?
 # He likes it.
 # A yes to all of these means one more thing, and "it's fine now" is understood too.
 [lead.better] 1
+? test.cured=yes test.next=further
+en    any  Good, and the data agrees. One step more of it? | Good, and I see it in the data too. It stays. Shall we go one step further with it?
+en    any  The data says the same, so it stays. Shall we do a bit more of it?
+pt-BR any  Boa, e os dados mostram isso também. Mais um passo disso? | Boa, e eu vejo isso nos dados também. Fica no carro. Vamos dar mais um passo nisso?
+pt-BR any  Os dados dizem o mesmo, então fica. Quer um pouco mais disso?
+pt-PT any  Boa, e os dados também o mostram. Mais um passo disso? | Boa, e também o vejo nos dados. Fica no carro. Damos mais um passo nisso?
+pt-PT any  Os dados dizem o mesmo, por isso fica. Queres um pouco mais disso?
+es    any  Bien, y los datos lo confirman. ¿Un paso más de eso? | Bien, y lo veo también en los datos. Lo dejamos puesto. ¿Damos un paso más con eso?
+es    any  Los datos dicen lo mismo, así que lo dejamos. ¿Quieres un poco más de eso?
+? test.next=further test.else=yes
+en    any  Good, it stays. One step further with it, or something else?
+en    any  Nice, we keep it. A bit more of that, or something else?
+pt-BR any  Boa, fica no carro. Mais um passo disso, ou outra coisa?
+pt-BR any  Show, a gente deixa. Um pouco mais disso, ou outra coisa?
+pt-PT any  Boa, fica no carro. Mais um passo disso, ou outra coisa?
+pt-PT any  Ótimo, deixamos. Um pouco mais disso, ou outra coisa?
+es    any  Bien, lo dejamos puesto. ¿Un paso más de eso, u otra cosa?
+es    any  Genial, lo dejamos. ¿Un poco más de eso, u otra cosa?
+? test.next=further
+en    any  Good, it stays. Shall we go one step further with it?
+en    any  That's what I wanted to hear. It stays. One more step of it?
+pt-BR any  Boa, fica no carro. Vamos dar mais um passo nisso?
+pt-BR any  Era isso que eu queria ouvir. Fica. Mais um passo disso?
+pt-PT any  Boa, fica no carro. Damos mais um passo nisso?
+pt-PT any  Era isso que eu queria ouvir. Fica. Mais um passo disso?
+es    any  Bien, lo dejamos puesto. ¿Damos un paso más con eso?
+es    any  Eso es lo que quería oír. Lo dejamos puesto. ¿Un paso más de eso?
 ? test.cured=yes
 en    any  Good, and the data agrees. Shall we try one more? | Good, and I see it in the data too. It stays. Shall we try one more thing?
 en    any  That matches the data. It stays. One more? | That matches what I see in the data. We keep it. Want to try something else?
@@ -497,7 +524,7 @@ pt-PT any  Boa, os dados dizem o mesmo. Queres testar outra? | Boa, os dados diz
 pt-PT any  Também o vejo. Fica no carro. Queres a próxima?
 es    any  Bien, y los datos lo confirman. ¿Vamos con una más? | Bien, y lo veo también en los datos. Lo dejamos puesto. ¿Vamos con una más?
 es    any  Coincide con lo que veo. Lo dejamos puesto. ¿Probamos otra?
-es    any  Bien, los datos dicen lo mismo. ¿Quieres probar otra? | Bien, los datos dicen lo mismo, así que lo dejamos. ¿Quieres probar otra?
+es    any  Bien, los datos dicen lo mismo. ¿Quieres probar otra? | Bien, los datos dicen lo mismo, así que no lo quitamos. ¿Quieres probar otra?
 es    any  Yo también lo veo. Lo dejamos puesto. ¿Quieres lo siguiente?
 ?
 en    any  Good, it stays. Shall we try one more thing?
@@ -505,16 +532,16 @@ en    any  Nice, we keep it. Want to try something else?
 en    any  That's what I wanted to hear. It stays. One more?
 en    any  Good, we leave that on. Do you want the next one?
 pt-BR any  Boa, fica no carro. Vamos de mais uma?
-pt-BR any  Show, a gente deixa. Quer testar mais uma coisa?
+pt-BR any  Show, a gente deixa no carro. Quer testar mais uma coisa?
 pt-BR any  Era isso que eu queria ouvir. Fica. Mais uma?
 pt-BR any  Boa, isso fica. Quer a próxima?
 pt-PT any  Boa, fica no carro. Vamos a mais uma?
-pt-PT any  Ótimo, deixamos. Queres testar mais uma coisa?
+pt-PT any  Ótimo, deixamos no carro. Queres testar mais uma coisa?
 pt-PT any  Era isso que eu queria ouvir. Fica. Mais uma?
 pt-PT any  Boa, isso fica. Queres a próxima?
 es    any  Bien, lo dejamos puesto. ¿Vamos con una más?
-es    any  Genial, lo dejamos. ¿Quieres probar otra cosa?
-es    any  Eso quería oír. Lo dejamos. ¿Una más?
+es    any  Genial, eso no se toca. ¿Quieres probar otra cosa?
+es    any  Eso quería oír. Lo dejamos así. ¿Una más?
 es    any  Bien, eso lo dejamos puesto. ¿Quieres lo siguiente?
 
 # On the track, to "one more" and to "it's fine now".
@@ -533,7 +560,7 @@ pt-PT any  Entendido. Digo-te quando entrares.
 pt-PT any  Está bem, deixo tudo pronto para quando entrares.
 pt-PT any  Certo. Entra e mudamos.
 es    any  Bien. Entra cuando quieras, ya tengo lo siguiente.
-es    any  Recibido. Te digo cuando entres.
+es    any  Recibido. Te lo digo cuando entres.
 es    any  Está bien, te lo preparo para cuando entres.
 es    any  De acuerdo. Entra y lo cambiamos.
 ?
@@ -542,37 +569,37 @@ en    any  Copy, we keep it.
 en    any  Alright, we leave it there.
 en    any  Good. Then that stays on.
 pt-BR any  Boa, fica assim.
-pt-BR any  Copiado, a gente deixa.
+pt-BR any  Copiado, isso não sai mais.
 pt-BR any  Tá, então fica como está.
 pt-BR any  Beleza, isso fica no carro.
 pt-PT any  Boa, fica assim.
-pt-PT any  Entendido, deixamos.
+pt-PT any  Entendido, não mexemos mais.
 pt-PT any  Está bem, então fica como está.
 pt-PT any  Certo, isso fica no carro.
 es    any  Bien, así lo dejamos.
 es    any  Recibido, lo dejamos puesto.
 es    any  De acuerdo, entonces no lo tocamos más.
-es    any  Perfecto, eso va así.
+es    any  Perfecto, ya no lo quitamos.
 
 [lead.done] 1
 # None of it was any better.
 ? test.cause=driving
 en    any  None of it helped, so it's not the car. Take it off again. | None of it helped, so it's not the car. Take that off again, then we look at how you drive it.
 en    any  That's not the car. Put it back, and we look at the driving. | Nothing helped, so I'd leave the car alone. Put it back as it was, and we look at the driving.
-pt-BR any  Nada ajudou, então não é o carro. Volta como era. | Nada disso ajudou, então não é o carro. Volta como era e a gente olha a pilotagem.
-pt-BR any  Não é o carro. Tira isso de novo, depois a gente vê como você guia.
+pt-BR any  Nada ajudou, então não é o carro. Deixa como estava. | Nada disso ajudou, então não é o carro. Deixa como estava e a gente olha a pilotagem.
+pt-BR any  Não é o carro. Tira isso, depois a gente vê como você pilota.
 pt-PT any  Nada ajudou, por isso não é o carro. Volta ao que era. | Nada disto ajudou, por isso não é o carro. Volta ao que era e olhamos para a condução.
-pt-PT any  Não é o carro. Tira isso outra vez, depois vemos como conduzes.
+pt-PT any  Não é o carro. Tira isso, depois vemos como conduzes.
 es-ES any  Nada ha ayudado, así que no es el coche. Déjalo como estaba. | Nada de eso ha ayudado, así que no es el coche. Déjalo como estaba y miramos la conducción.
-es-ES any  No es el coche. Quítalo otra vez, y luego vemos cómo conduces.
+es-ES any  No es el coche. Quítalo, y luego vemos cómo conduces.
 es-419 any  Nada ayudó, así que no es el auto. Déjalo como estaba. | Nada de eso ayudó, así que no es el auto. Déjalo como estaba y miramos el manejo.
-es-419 any  No es el auto. Quítalo otra vez, y luego vemos cómo manejas.
+es-419 any  No es el auto. Quítalo, y luego vemos cómo manejas.
 ? test.kept=yes test.put_back=yes
 en    any  This one comes off again, the rest stays. Then save it. | Then this one comes off again, and the rest stays. Save it under a new name.
 en    any  Take this one off again, keep the rest. Then save it. | Take this one off again and keep the rest. And save it under a new name.
-pt-BR any  Então essa sai de novo e o resto fica. Salva com um nome novo.
+pt-BR any  Então essa sai e o resto fica. Salva com um nome novo.
 pt-BR any  Tira essa e deixa o resto. E salva com um nome novo.
-pt-PT any  Então essa sai outra vez e o resto fica. Guarda com um nome novo.
+pt-PT any  Então essa sai e o resto fica. Guarda com um nome novo.
 pt-PT any  Tira essa e deixa o resto. E guarda com um nome novo.
 es    any  Entonces quita esto y deja el resto. Guárdalo con otro nombre.
 es    any  Quita esto y deja lo demás. Y guárdalo con otro nombre.
@@ -591,7 +618,7 @@ es-419 any  Entonces esa es tu puesta a punto. Guárdala con otro nombre antes d
 en    any  Then that comes off too. That's all I'd try for this. | Then that comes off again too. More than that I wouldn't change for it.
 en    any  Put that back as it was. That's all I'd try against it.
 pt-BR any  Então essa também sai. Mais do que isso eu não mudaria.
-pt-BR any  Volta isso como era. É tudo que eu testaria contra isso.
+pt-BR any  Deixa isso como estava. É tudo que eu testaria contra isso.
 pt-PT any  Então essa também sai. Mais do que isso eu não mudava.
 pt-PT any  Volta a pôr como estava. É tudo o que eu testava contra isso.
 es    any  Entonces eso también se quita. Más que eso yo no tocaría.
@@ -608,6 +635,16 @@ es-419 any  Entonces dejamos el auto como está.
 
 # With a fixed setup, when no dial has helped.
 [lead.dials-done] 1
+# He wants something else, and there is nothing else.
+? lead.kept=yes
+en    any  The dials can't do more against that, so it stays as it is.
+en    any  That's all the cockpit can do. We leave it there.
+pt-BR any  Mais que isso o cockpit não faz, então fica como tá.
+pt-BR any  É tudo que dá pra fazer no cockpit. Fica assim.
+pt-PT any  Mais do que isso o cockpit não faz, por isso fica como está.
+pt-PT any  É tudo o que dá para fazer no cockpit. Fica assim.
+es    any  Más no se puede hacer desde el cockpit, así que lo dejamos como está.
+es    any  Es todo lo que dan los mandos. Lo dejamos así.
 ? lead.back_to
 en    any  Turn that back to {lead.back_to}. That's all the cockpit can do. | Turn that back to {lead.back_to}. That's all the cockpit can do, so we look at how you drive it.
 en    any  Back to {lead.back_to} with that. The dials can't do more. | Back to {lead.back_to} with that. The dials can't do more against it, so we look at the driving.
@@ -621,7 +658,7 @@ es-419 any  Vuelve a ponerlo en {lead.back_to}. Más no se puede hacer desde el 
 es-419 any  De vuelta a {lead.back_to}. Es todo lo que dan los mandos. | De vuelta a {lead.back_to}. Es todo lo que dan los mandos, así que miramos el manejo.
 ?
 en    any  Turn that one back. That's all the cockpit can do. | Turn that one back. That's all the cockpit can do, so we look at how you drive it.
-pt-BR any  Volta esse como era. Mais que isso o cockpit não faz. | Volta esse como era. Mais que isso o cockpit não faz, então a gente olha a sua pilotagem.
+pt-BR any  Volta esse pra como estava. Mais que isso o cockpit não faz. | Volta esse pra como estava. Mais que isso o cockpit não faz, então a gente olha a sua pilotagem.
 pt-PT any  Volta a pôr esse como estava. Mais do que isso o cockpit não faz. | Volta a pôr esse como estava. Mais do que isso o cockpit não faz, por isso olhamos para a tua condução.
 es-ES any  Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit, así que miramos cómo conduces.
 es-419 any  Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit, así que miramos cómo manejas.
@@ -772,34 +809,34 @@ es-419 any  Lo que yo probaría está en tu pantalla. | Lo que yo probaría est�
 [setup.offer] 1
 ? test.choice=both test.changes=1
 en    any  Quick, for a direction, or properly, to prove it? | Quickly, for a direction, or properly, to prove {test.smallest_s} or more?
-pt-BR any  Rapidinho, pra ter uma direção, ou com calma, pra provar? | Rapidinho, pra ter uma direção, ou com calma, pra provar {test.smallest_s} ou mais?
-pt-PT any  Depressa, para ter uma direção, ou com calma, para provar? | Depressa, para ter uma direção, ou com calma, para provar {test.smallest_s} ou mais?
-es    any  ¿Rápido, para tener una dirección, o a fondo, para demostrarlo? | ¿Rápido, para tener una dirección, o a fondo, para demostrar {test.smallest_s} o más?
+pt-BR any  Rapidinho, pra ter uma ideia, ou com calma, pra provar? | Rapidinho, pra ter uma ideia, ou com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Depressa, para ter uma ideia, ou com calma, para provar? | Depressa, para ter uma ideia, ou com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Rápido, para hacernos una idea, o a fondo, para demostrarlo? | ¿Rápido, para hacernos una idea, o a fondo, para demostrar {test.smallest_s} o más?
 ? test.choice=both test.changes
 en    any  Quick tests for a direction, or one properly? | {test.changes} quickly, for a direction, or one properly, to prove {test.smallest_s} or more?
-pt-BR any  Testes rápidos, pra ter uma direção, ou um só com calma? | {test.changes} rapidinho, pra ter uma direção, ou uma só com calma, pra provar {test.smallest_s} ou mais?
-pt-PT any  Testes rápidos, para ter uma direção, ou um só com calma? | {test.changes} depressa, para ter uma direção, ou uma só com calma, para provar {test.smallest_s} ou mais?
-es    any  ¿Pruebas rápidas, para tener una dirección, o una sola a fondo? | ¿{test.changes} rápido, para tener una dirección, o uno solo a fondo, para demostrar {test.smallest_s} o más?
+pt-BR any  Testes rápidos, pra ter uma ideia, ou um só com calma? | {test.changes} rapidinho, pra ter uma ideia, ou uma só com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Testes rápidos, para ter uma ideia, ou um só com calma? | {test.changes} rápidas, para ter uma ideia, ou uma só com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Pruebas rápidas, para hacernos una idea, o una sola a fondo? | ¿{test.changes} en poco tiempo, para hacernos una idea, o uno solo a fondo, para demostrar {test.smallest_s} o más?
 ? test.choice=both
 en    any  Quick tests for a direction, or a single one properly? | Quick tests, for a direction, or a single one properly, to prove {test.smallest_s} or more?
-pt-BR any  Testes rápidos, pra ter uma direção, ou um só com calma? | Testes rápidos, pra ter uma direção, ou um só com calma, pra provar {test.smallest_s} ou mais?
-pt-PT any  Testes rápidos, para ter uma direção, ou um só com calma? | Testes rápidos, para ter uma direção, ou um só com calma, para provar {test.smallest_s} ou mais?
-es    any  ¿Pruebas rápidas, para tener una dirección, o una sola a fondo? | ¿Pruebas rápidas, para tener una dirección, o una sola a fondo, para demostrar {test.smallest_s} o más?
+pt-BR any  Testes rápidos, pra ter uma ideia, ou um só com calma? | Testes rápidos, pra ter uma ideia, ou um só com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Testes rápidos, para ter uma ideia, ou um só com calma? | Testes rápidos, para ter uma ideia, ou um só com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Pruebas rápidas, para hacernos una idea, o una sola a fondo? | ¿Pruebas rápidas, para hacernos una idea, o una sola a fondo, para demostrar {test.smallest_s} o más?
 ? test.changes=1
 en    any  That shows a direction, no more. Shall we? | There's time to try it once. That shows a direction, no more than that. Shall we?
-pt-BR any  Isso mostra uma direção, ainda não prova nada. Vamos? | Dá tempo pra testar uma vez. Isso mostra uma direção, ainda não prova nada. Vamos?
-pt-PT any  Isso mostra uma direção, ainda não prova nada. Vamos? | Há tempo para testar uma vez. Isso mostra uma direção, ainda não prova nada. Vamos?
-es    any  Eso muestra una dirección, todavía no demuestra nada. ¿Vamos? | Hay tiempo para probarlo una vez. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
+pt-BR any  Isso dá uma ideia, ainda não prova nada. Vamos? | Dá tempo pra testar uma vez. Isso dá uma ideia, ainda não prova nada. Vamos?
+pt-PT any  Isso dá uma ideia, ainda não prova nada. Vamos? | Há tempo para testar uma vez. Isso dá uma ideia, ainda não prova nada. Vamos?
+es    any  Eso nos da una idea, todavía no demuestra nada. ¿Vamos? | Hay tiempo para probarlo una vez. Eso nos da una idea, todavía no demuestra nada. ¿Vamos?
 ? test.changes
 en    any  There's time for {test.changes}, for a direction. Shall we? | There's time for {test.changes}. That shows a direction, no more than that. Shall we?
-pt-BR any  Dá tempo pra {test.changes}, pra ter uma direção. Vamos? | Dá tempo pra {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
-pt-PT any  Há tempo para {test.changes}, para ter uma direção. Vamos? | Há tempo para {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
-es    any  Hay tiempo para {test.changes}, para tener una dirección. ¿Vamos? | Hay tiempo para {test.changes}. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
+pt-BR any  Dá tempo pra {test.changes}, pra ter uma ideia. Vamos? | Dá tempo pra {test.changes}. Isso dá uma ideia, ainda não prova nada. Vamos?
+pt-PT any  Há tempo para {test.changes}, para ter uma ideia. Vamos? | Há tempo para {test.changes}. Isso dá uma ideia, ainda não prova nada. Vamos?
+es    any  Hay tiempo para {test.changes}, para hacernos una idea. ¿Vamos? | Hay tiempo para {test.changes}. Eso nos da una idea, todavía no demuestra nada. ¿Vamos?
 ?
 en    any  There's time for quick tests, for a direction. Shall we? | There's time for quick tests. That shows a direction, no more than that. Shall we?
-pt-BR any  Dá tempo pra testes rápidos, pra ter uma direção. Vamos? | Dá tempo pra testes rápidos. Isso mostra uma direção, ainda não prova nada. Vamos?
-pt-PT any  Há tempo para testes rápidos, para ter uma direção. Vamos? | Há tempo para testes rápidos. Isso mostra uma direção, ainda não prova nada. Vamos?
-es    any  Hay tiempo para pruebas rápidas, para tener una dirección. ¿Vamos? | Hay tiempo para pruebas rápidas. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
+pt-BR any  Dá tempo pra testes rápidos, pra ter uma ideia. Vamos? | Dá tempo pra testes rápidos. Isso dá uma ideia, ainda não prova nada. Vamos?
+pt-PT any  Há tempo para testes rápidos, para ter uma ideia. Vamos? | Há tempo para testes rápidos. Isso dá uma ideia, ainda não prova nada. Vamos?
+es    any  Hay tiempo para pruebas rápidas, para hacernos una idea. ¿Vamos? | Hay tiempo para pruebas rápidas. Eso nos da una idea, todavía no demuestra nada. ¿Vamos?
 
 [setup.no-other] 1
 en    any  I know no other setup of this car yet. | I know no other setup of this car yet. Load another, then I can compare them.
@@ -860,8 +897,8 @@ es-419 any  En carrera no. Miramos la puesta a punto cuando termine.
 
 [test.first-run] 1 test.run_laps
 en    any  To begin with, {test.run_laps} with the car as it is. | To begin with, {test.run_laps} with the car as it is. Only clean laps count. I'll tell you when it's enough.
-pt-BR any  Pra começar, {test.run_laps} com o carro como está. | Pra começar, {test.run_laps} com o carro como está. Só contam as limpas. Eu aviso quando chega.
-pt-PT any  Para começar, {test.run_laps} com o carro como está. | Para começar, {test.run_laps} com o carro como está. Só contam as limpas. Eu aviso quando chegar.
+pt-BR any  Pra começar, {test.run_laps} com o carro como está. | Pra começar, {test.run_laps} com o carro como está. Só contam as limpas. Eu te aviso quando puder parar.
+pt-PT any  Para começar, {test.run_laps} com o carro como está. | Para começar, {test.run_laps} com o carro como está. Só contam as limpas. Eu aviso-te quando puderes parar.
 es-ES any  Para empezar, {test.run_laps} con el coche como está. | Para empezar, {test.run_laps} con el coche como está. Solo cuentan las limpias. Yo te aviso.
 es-419 any  Para empezar, {test.run_laps} con el auto como está. | Para empezar, {test.run_laps} con el auto como está. Solo cuentan las limpias. Yo te aviso.
 
@@ -870,7 +907,7 @@ es-419 any  Para empezar, {test.run_laps} con el auto como está. | Para empezar
 ? test.again=yes
 en    any  The same change once more. The list is on your screen.
 pt-BR any  A mesma mudança mais uma vez. A lista está na sua tela.
-pt-PT any  A mesma mudança mais uma vez. A lista está no teu ecrã.
+pt-PT any  A mesma alteração mais uma vez. A lista está no teu ecrã.
 es    any  El mismo cambio otra vez. La lista está en tu pantalla.
 ? test.change test.from test.to test.rest=yes
 en    any  Now {test.change}. The list is on your screen. | Now {test.change}, from {test.from} to {test.to}. What goes with it is on your screen.
@@ -899,7 +936,7 @@ es    any  Ahora toca {test.change}. El valor está en tu pantalla.
 ?
 en    any  Now the next change. The list is on your screen.
 pt-BR any  Agora a próxima mudança. A lista está na sua tela.
-pt-PT any  Agora a próxima mudança. A lista está no teu ecrã.
+pt-PT any  Agora a próxima alteração. A lista está no teu ecrã.
 es    any  Ahora el siguiente cambio. La lista está en tu pantalla.
 
 [test.back] 1
@@ -939,7 +976,7 @@ es    any  Ya está puesto. {test.run_laps}. Fíjate en las curvas rápidas.
 ? test.run_laps test.watch=middle
 en    any  That's on the car. {test.run_laps}. Watch the middle of the corners.
 pt    any  Está no carro. {test.run_laps}. Repara no meio das curvas.
-es    any  Ya está puesto. {test.run_laps}. Fíjate en la mitad de las curvas.
+es    any  Ya está puesto. {test.run_laps}. Fíjate en el centro de las curvas.
 ? test.run_laps test.watch=throttle
 en    any  That's on the car. {test.run_laps}. Watch what it does when you lift. | That's on the car. {test.run_laps}. Watch what it does when you lift, and when you go back on the throttle.
 pt-BR any  Está no carro. {test.run_laps}. Repara no carro quando tira o pé. | Está no carro. {test.run_laps}. Repara no que ele faz quando você tira o pé, e quando volta a acelerar.
@@ -1036,14 +1073,14 @@ es    any  Esa no cuenta. [Queda/Quedan] {test.to_go_laps}.
 [test.enough] 2
 ? test.first=yes
 en    any  That's enough. Come in.
-pt-BR any  Chega. Pode entrar.
-pt-PT any  Chega. Podes entrar.
-es    any  Ya basta. Puedes entrar.
+pt-BR any  Já deu. Pode entrar.
+pt-PT any  Já chega. Podes entrar.
+es    any  Con eso basta. Puedes entrar.
 ?
 en    any  That's enough, come in. Better, the same or worse?
-pt-BR any  Chega, pode entrar. Melhor, igual ou pior?
-pt-PT any  Chega, podes entrar. Melhor, igual ou pior?
-es    any  Ya basta, entra. ¿Mejor, igual o peor?
+pt-BR any  Já deu, pode entrar. Melhor, igual ou pior?
+pt-PT any  Já chega, podes entrar. Melhor, igual ou pior?
+es    any  Con eso basta, entra. ¿Mejor, igual o peor?
 
 [test.feeling] 1
 en    any  Better, the same or worse than before?
@@ -1080,12 +1117,12 @@ es    any  El cronómetro dice otra cosa.
 [test.cure] 1
 ? feel.what test.cure=less
 en    any  The data shows less of what bothered you: {feel.what}.
-pt    any  Os dados mostram menos do que te incomodava: {feel.what}.
-es    any  Los datos muestran menos de lo que te molestaba: {feel.what}.
+pt    any  Os dados mostram menos daquilo que te incomodava: {feel.what}.
+es    any  Los datos muestran menos de eso que te molestaba: {feel.what}.
 ? feel.what test.cure=more
 en    any  But the data shows more of what bothered you: {feel.what}.
-pt    any  Mas os dados mostram mais do que te incomodava: {feel.what}.
-es    any  Pero los datos muestran más de lo que te molestaba: {feel.what}.
+pt    any  Mas os dados mostram mais daquilo que te incomodava: {feel.what}.
+es    any  Pero los datos muestran más de eso que te molestaba: {feel.what}.
 
 [test.result] 1
 ? test.verdict=early test.complete=yes
@@ -1130,14 +1167,14 @@ es    any  Demostrado: la versión nueva es peor, en {test.worse_by_s_per_lap}.
 # He has heard the same after the run before: now only how far away the proof is.
 ? test.still=yes test.better_by_s_per_lap test.missing_laps
 en    any  Still {test.better_by_s_per_lap} better, not proven. | Still {test.better_by_s_per_lap} better. To prove it I need about {test.missing_laps} more.
-pt-BR any  Continua {test.better_by_s_per_lap} melhor, sem prova. | Continua {test.better_by_s_per_lap} melhor. Pra provar [falta/faltam] cerca de {test.missing_laps}.
-pt-PT any  Continua {test.better_by_s_per_lap} melhor, sem prova. | Continua {test.better_by_s_per_lap} melhor. Para provar [falta/faltam] cerca de {test.missing_laps}.
-es    any  Sigue siendo {test.better_by_s_per_lap} mejor, sin demostrar. | Sigue siendo {test.better_by_s_per_lap} mejor. Para demostrarlo [falta/faltan] cerca de {test.missing_laps}.
+pt-BR any  Continua melhor, {test.better_by_s_per_lap}. Ainda sem prova. | Continua melhor, {test.better_by_s_per_lap}. Pra provar [falta/faltam] cerca de {test.missing_laps}.
+pt-PT any  Continua melhor, {test.better_by_s_per_lap}. Ainda sem prova. | Continua melhor, {test.better_by_s_per_lap}. Para provar [falta/faltam] cerca de {test.missing_laps}.
+es    any  Sigue siendo mejor, {test.better_by_s_per_lap}. Aún sin demostrar. | Sigue siendo mejor, {test.better_by_s_per_lap}. Para demostrarlo [falta/faltan] cerca de {test.missing_laps}.
 ? test.still=yes test.worse_by_s_per_lap test.missing_laps
 en    any  Still {test.worse_by_s_per_lap} worse, not proven. | Still {test.worse_by_s_per_lap} worse. To prove it I need about {test.missing_laps} more.
-pt-BR any  Continua {test.worse_by_s_per_lap} pior, sem prova. | Continua {test.worse_by_s_per_lap} pior. Pra provar [falta/faltam] cerca de {test.missing_laps}.
-pt-PT any  Continua {test.worse_by_s_per_lap} pior, sem prova. | Continua {test.worse_by_s_per_lap} pior. Para provar [falta/faltam] cerca de {test.missing_laps}.
-es    any  Sigue siendo {test.worse_by_s_per_lap} peor, sin demostrar. | Sigue siendo {test.worse_by_s_per_lap} peor. Para demostrarlo [falta/faltan] cerca de {test.missing_laps}.
+pt-BR any  Continua pior, {test.worse_by_s_per_lap}. Ainda sem prova. | Continua pior, {test.worse_by_s_per_lap}. Pra provar [falta/faltam] cerca de {test.missing_laps}.
+pt-PT any  Continua pior, {test.worse_by_s_per_lap}. Ainda sem prova. | Continua pior, {test.worse_by_s_per_lap}. Para provar [falta/faltam] cerca de {test.missing_laps}.
+es    any  Sigue siendo peor, {test.worse_by_s_per_lap}. Aún sin demostrar. | Sigue siendo peor, {test.worse_by_s_per_lap}. Para demostrarlo [falta/faltan] cerca de {test.missing_laps}.
 ? test.verdict=likely_better test.better_by_s_per_lap test.missing_laps
 en    any  The new version is likely better, by {test.better_by_s_per_lap}. Not proven. | The new version is likely better, by {test.better_by_s_per_lap}. To prove it I need about {test.missing_laps} more.
 pt-BR any  A versão nova provavelmente é melhor, em {test.better_by_s_per_lap}. Ainda não está provado. | A versão nova provavelmente é melhor, em {test.better_by_s_per_lap}. Pra provar [falta/faltam] cerca de {test.missing_laps}.
@@ -1153,12 +1190,12 @@ pt    any  A versão nova provavelmente é pior, em {test.worse_by_s_per_lap}. A
 es    any  La versión nueva es probablemente peor, en {test.worse_by_s_per_lap}. Aún no está demostrado.
 ? test.verdict=leaning_better test.better_by_s_per_lap
 en    any  The new version leans better, maybe {test.better_by_s_per_lap}. | The new version leans better, maybe {test.better_by_s_per_lap}. That's a direction, no proof.
-pt    any  A versão nova parece melhor, talvez {test.better_by_s_per_lap}. É uma direção, não é prova.
-es    any  La versión nueva parece mejor, quizás {test.better_by_s_per_lap}. Es una dirección, no una prueba.
+pt    any  A versão nova parece melhor, talvez {test.better_by_s_per_lap}. É um indício, não é prova.
+es    any  La versión nueva parece mejor, quizás {test.better_by_s_per_lap}. Es un indicio, no una prueba.
 ? test.verdict=leaning_worse test.worse_by_s_per_lap
 en    any  The new version leans worse, maybe {test.worse_by_s_per_lap}. | The new version leans worse, maybe {test.worse_by_s_per_lap}. That's a direction, no proof.
-pt    any  A versão nova parece pior, talvez {test.worse_by_s_per_lap}. É uma direção, não é prova.
-es    any  La versión nueva parece peor, quizás {test.worse_by_s_per_lap}. Es una dirección, no una prueba.
+pt    any  A versão nova parece pior, talvez {test.worse_by_s_per_lap}. É um indício, não é prova.
+es    any  La versión nueva parece peor, quizás {test.worse_by_s_per_lap}. Es un indicio, no una prueba.
 
 # What he would do next. "Yes" is enough.
 [test.choose] 1
@@ -1237,8 +1274,8 @@ es-419 any  Entonces, ¿qué: la versión nueva, otra vez o la puesta a punto de
 en    any  None of that took it away. I'd leave the car alone now. | None of that took it away, so I'd leave the car alone now. Back to the setup from before, then we look at the driving.
 pt-BR any  Nada disso resolveu. Eu não mexeria mais no carro. | Nada disso resolveu, então eu não mexeria mais no carro. Volta pro acerto de antes, depois a gente olha a pilotagem.
 pt-PT any  Nada disto resolveu. Eu não mexia mais no carro. | Nada disto resolveu, por isso eu não mexia mais no carro. Volta à afinação de antes, depois olhamos para a condução.
-es-ES any  Nada de eso lo quitó. Yo no tocaría más el coche. | Nada de eso lo quitó, así que yo no tocaría más el coche. Vuelve al reglaje de antes, luego miramos la conducción.
-es-419 any  Nada de eso lo quitó. Yo no tocaría más el auto. | Nada de eso lo quitó, así que yo no tocaría más el auto. Vuelve a la puesta a punto de antes, luego miramos el manejo.
+es-ES any  Nada de eso lo ha arreglado. Yo no tocaría más el coche. | Nada de eso lo ha arreglado, así que yo no tocaría más el coche. Vuelve al reglaje de antes, luego miramos la conducción.
+es-419 any  Nada de eso lo arregló. Yo no tocaría más el auto. | Nada de eso lo arregló, así que yo no tocaría más el auto. Vuelve a la puesta a punto de antes, luego miramos el manejo.
 
 # He asks for his lap time in the middle of a run.
 [test.no-times] 1
@@ -1252,9 +1289,9 @@ es    any  Los tiempos te los doy cuando me digas cómo va.
 ? test.still_on=yes
 en    any  The test is over. The last change is still on the car. | The test is over. The last change is still on the car, so take it off or save it.
 pt-BR any  O teste acabou. A última mudança ainda está no carro. | O teste acabou. A última mudança ainda está no carro, então tira ou salva.
-pt-PT any  O teste acabou. A última mudança ainda está no carro. | O teste acabou. A última mudança ainda está no carro, por isso tira-a ou guarda-a.
-es-ES any  La prueba terminó. El último cambio sigue en el coche. | La prueba terminó. El último cambio sigue en el coche, así que quítalo o guárdalo.
-es-419 any  La prueba terminó. El último cambio sigue en el auto. | La prueba terminó. El último cambio sigue en el auto, así que quítalo o guárdalo.
+pt-PT any  O teste acabou. A última alteração ainda está no carro. | O teste acabou. A última alteração ainda está no carro, por isso tira-a ou guarda-a.
+es-ES any  Prueba terminada. El último cambio sigue en el coche. | Prueba terminada. El último cambio sigue en el coche, así que quítalo o guárdalo.
+es-419 any  Prueba terminada. El último cambio sigue en el auto. | Prueba terminada. El último cambio sigue en el auto, así que quítalo o guárdalo.
 ? test.cause=driving test.put_back=yes
 en    any  Good. The list is on your screen. | Good. The list is on your screen. Then drive some laps, and I look at the corners.
 pt-BR any  Boa. A lista está na sua tela. | Boa. A lista está na sua tela. Depois dá umas voltas, que eu olho as curvas.
@@ -1264,7 +1301,7 @@ es    any  Bien. La lista está en tu pantalla. | Bien. La lista está en tu pan
 en    any  Good. The test is over. Now we look at the driving. | Good. The test is over. Now drive some laps, and I look at the corners.
 pt-BR any  Boa. O teste acabou. Agora dá umas voltas, que eu olho as curvas.
 pt-PT any  Boa. O teste acabou. Agora dá umas voltas, que eu olho para as curvas.
-es    any  Bien. La prueba terminó. Ahora da unas vueltas, y yo miro las curvas.
+es    any  Bien. Prueba terminada. Ahora da unas vueltas, y yo miro las curvas.
 ? test.kept=last test.verdict=proven test.better_by_s_per_lap
 en    any  The new version stays. It's proven, by {test.better_by_s_per_lap}. | That was the test. The new version stays. It's proven, by {test.better_by_s_per_lap}.
 pt-BR any  Fica a versão nova. Está provada, {test.better_by_s_per_lap}. | Esse foi o teste. Fica a versão nova. Está provada, {test.better_by_s_per_lap}.
@@ -1282,8 +1319,8 @@ pt-PT any  O teste está feito. Fica a versão nova.
 es    any  Prueba terminada. Mantenemos la versión nueva.
 ? test.kept=before
 en    any  That was the test. The last one goes, what you kept before stays.
-pt-BR any  Esse foi o teste. A última sai, o que você já tinha escolhido fica.
-pt-PT any  O teste está feito. A última sai, o que já tinhas escolhido fica.
+pt-BR any  Esse foi o teste. A última mudança sai, e o que você já tinha escolhido fica.
+pt-PT any  O teste está feito. A última alteração sai, e o que já tinhas escolhido fica.
 es    any  Prueba terminada. Quitamos el último cambio y mantenemos lo que ya habías elegido.
 ? test.kept=no test.tried=yes
 en    any  That was the test. Nothing beat your first setup. | That was the test. Nothing beat your first setup, so that one stays. All your laps still count next time.
@@ -1295,7 +1332,7 @@ es-419 any  Prueba terminada. Nada fue mejor que la primera puesta a punto. | Pr
 en    any  The test is over. Your laps still count next time.
 pt-BR any  O teste acabou. As suas voltas contam da próxima vez.
 pt-PT any  O teste acabou. As tuas voltas contam da próxima vez.
-es    any  La prueba terminó. Tus vueltas cuentan la próxima vez.
+es    any  Prueba terminada. Tus vueltas cuentan la próxima vez.
 
 # What he keeps. When the last run was the way back, the old one is on the car.
 [test.save] 1
@@ -1445,7 +1482,8 @@ es    any  Recibido. Primero como siempre {trial.where}, luego te digo cuándo c
 
 [trial.where] 1
 en    any  In which corner?
-pt    any  Em qual curva?
+pt-BR any  Em qual curva?
+pt-PT any  Em que curva?
 es    any  ¿En qué curva?
 
 [trial.unknown] 1
@@ -1478,21 +1516,23 @@ pt-PT any  Não faz diferença {trial.where}. Fica com o que gostas mais.
 es    any  No hay diferencia {trial.where}. Quédate con lo que más te guste.
 ? trial.verdict=proven trial.better_by_s trial.where
 en    any  Proven: the new way is better {trial.where}, by {trial.better_by_s}.
-pt    any  Provado: o jeito novo é melhor {trial.where}, em {trial.better_by_s}.
+pt-BR any  Provado: o jeito novo é melhor {trial.where}, em {trial.better_by_s}.
+pt-PT any  Provado: a forma nova é melhor {trial.where}, em {trial.better_by_s}.
 es    any  Demostrado: la forma nueva es mejor {trial.where}, en {trial.better_by_s}.
 ? trial.verdict=proven trial.worse_by_s trial.where
 en    any  Proven: your usual way is better {trial.where}, by {trial.worse_by_s}.
 pt-BR any  Provado: o seu jeito de sempre é melhor {trial.where}, em {trial.worse_by_s}.
-pt-PT any  Provado: o teu jeito de sempre é melhor {trial.where}, em {trial.worse_by_s}.
+pt-PT any  Provado: a tua forma de sempre é melhor {trial.where}, em {trial.worse_by_s}.
 es    any  Demostrado: tu forma de siempre es mejor {trial.where}, en {trial.worse_by_s}.
 ? trial.better_by_s trial.where
 en    any  The new way looks better {trial.where}, maybe {trial.better_by_s}. | The new way looks better {trial.where}, maybe {trial.better_by_s}. Not proven yet.
-pt    any  O jeito novo parece melhor {trial.where}, talvez {trial.better_by_s}. | O jeito novo parece melhor {trial.where}, talvez {trial.better_by_s}. Ainda não está provado.
+pt-BR any  O jeito novo parece melhor {trial.where}, talvez {trial.better_by_s}. | O jeito novo parece melhor {trial.where}, talvez {trial.better_by_s}. Ainda não está provado.
+pt-PT any  A forma nova parece melhor {trial.where}, talvez {trial.better_by_s}. | A forma nova parece melhor {trial.where}, talvez {trial.better_by_s}. Ainda não está provado.
 es    any  La forma nueva parece mejor {trial.where}, quizás {trial.better_by_s}. | La forma nueva parece mejor {trial.where}, quizás {trial.better_by_s}. Aún no está demostrado.
 ? trial.worse_by_s trial.where
 en    any  Your usual way looks better {trial.where}, maybe {trial.worse_by_s}. | Your usual way looks better {trial.where}, maybe {trial.worse_by_s}. Not proven yet.
 pt-BR any  O seu jeito de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. | O seu jeito de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. Ainda não está provado.
-pt-PT any  O teu jeito de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. | O teu jeito de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. Ainda não está provado.
+pt-PT any  A tua forma de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. | A tua forma de sempre parece melhor {trial.where}, talvez {trial.worse_by_s}. Ainda não está provado.
 es    any  Tu forma de siempre parece mejor {trial.where}, quizás {trial.worse_by_s}. | Tu forma de siempre parece mejor {trial.where}, quizás {trial.worse_by_s}. Aún no está demostrado.
 
 # ---- "Did that help?"
@@ -1500,7 +1540,8 @@ es    any  Tu forma de siempre parece mejor {trial.where}, quizás {trial.worse_
 [click.result] 1
 ? click.verdict=none
 en    any  You haven't touched anything in the cockpit yet.
-pt    any  Ainda não vejo nenhuma mudança no cockpit.
+pt-BR any  Ainda não vejo nenhuma mudança no cockpit.
+pt-PT any  Ainda não vejo nenhuma alteração no cockpit.
 es    any  Aún no veo ningún cambio en el cockpit.
 ? click.verdict=early
 en    any  Too early to say. I need a few more clean laps. | Too early to say. I need a few clean laps before it, and a few after it.
@@ -1513,7 +1554,7 @@ pt    any  Parece melhor desde então, talvez {click.better_by_s_per_lap}. Isso 
 es    any  Parece mejor desde entonces, quizás {click.better_by_s_per_lap}. Eso no es una prueba.
 ? click.worse_by_s_per_lap
 en    any  It looks worse since then, maybe {click.worse_by_s_per_lap}. I'd go back.
-pt-BR any  Parece pior desde então, talvez {click.worse_by_s_per_lap}. Eu voltaria.
+pt-BR any  Parece pior desde então, talvez {click.worse_by_s_per_lap}. Eu voltaria atrás.
 pt-PT any  Parece pior desde então, talvez {click.worse_by_s_per_lap}. Eu voltava atrás.
 es    any  Parece peor desde entonces, quizás {click.worse_by_s_per_lap}. Yo volvería atrás.
 ?
@@ -1581,7 +1622,8 @@ es-419 any  No tengo el manual de este auto.
 en    any  How was it?
 pt-BR any  E aí, como foi?
 pt-PT any  Então, como correu?
-es    any  ¿Qué tal ha ido?
+es-ES any  ¿Qué tal ha ido?
+es-419 any  ¿Cómo te fue?
 
 [debrief.result] 1
 ? race.end=disqualified
@@ -1601,12 +1643,16 @@ pt-PT any  Saíste da corrida depois de {race.laps}.
 es    any  Dejaste la carrera después de {race.laps}.
 ? race.place race.gained
 en    any  {race.place}, {race.gained} gained since the start.
-pt    any  {race.place}, {race.gained} ganhas desde o início.
-es    any  {race.place}, {race.gained} ganadas desde la salida.
+pt-BR any  {race.place}, ganhou {race.gained} desde a largada.
+pt-PT any  {race.place}, ganhaste {race.gained} desde o arranque.
+es-ES any  {race.place}, has ganado {race.gained} desde la salida.
+es-419 any  {race.place}, ganaste {race.gained} desde el arranque.
 ? race.place race.lost
 en    any  {race.place}, {race.lost} lost since the start.
-pt    any  {race.place}, {race.lost} perdidas desde o início.
-es    any  {race.place}, {race.lost} perdidas desde la salida.
+pt-BR any  {race.place}, perdeu {race.lost} desde a largada.
+pt-PT any  {race.place}, perdeste {race.lost} desde o arranque.
+es-ES any  {race.place}, has perdido {race.lost} desde la salida.
+es-419 any  {race.place}, perdiste {race.lost} desde el arranque.
 ? race.place race.moved=no
 en    any  {race.place}, where you started.
 pt-BR any  {race.place}, onde você largou.
@@ -1618,7 +1664,7 @@ pt    any  {race.place} no final.
 es    any  {race.place} al final.
 ?
 en    any  I didn't see how it ended.
-pt    any  Não vi como ela terminou.
+pt    any  Não vi como a corrida terminou.
 es    any  No vi cómo terminó.
 
 [debrief.next] 1
@@ -1629,9 +1675,9 @@ pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: c
 es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí ya salió mal {spot_1.times} veces, y no es casualidad.
 ? corner_1.where corner_1.lost_s
 en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there to your own best.
-pt-BR any  Pra próxima vez: tem tempo {corner_1.where}. | Pra próxima vez: tem tempo {corner_1.where}. Numa volta normal [falta/faltam] {corner_1.lost_s} lá pro seu melhor.
-pt-PT any  Para a próxima vez: há tempo {corner_1.where}. | Para a próxima vez: há tempo {corner_1.where}. Numa volta normal [falta/faltam] {corner_1.lost_s} lá para o teu melhor.
-es    any  Para la próxima vez: hay tiempo {corner_1.where}. | Para la próxima vez: hay tiempo {corner_1.where}. Normalmente pierdes {corner_1.lost_s} frente a tu mejor paso.
+pt-BR any  Pra próxima vez: dá pra ganhar tempo {corner_1.where}. | Pra próxima vez: dá pra ganhar tempo {corner_1.where}. Ali você costuma perder {corner_1.lost_s} pro seu melhor.
+pt-PT any  Para a próxima vez: dá para ganhar tempo {corner_1.where}. | Para a próxima vez: dá para ganhar tempo {corner_1.where}. Ali costumas perder {corner_1.lost_s} para o teu melhor.
+es    any  Para la próxima vez: puedes ganar tiempo {corner_1.where}. | Para la próxima vez: {corner_1.where} sueles perder {corner_1.lost_s} frente a tu mejor paso.
 
 [debrief.old] 1 race.track
 en    any  Your last race was at {race.track}.
@@ -1649,8 +1695,9 @@ es    any  Aún no he visto ninguna carrera tuya.
 
 [sum.good-gained] 4 race.place race.start_place race.gained
 en    any  From {race.start_place} to {race.place}: {race.gained} gained.
-pt    any  De {race.start_place} para {race.place}: {race.gained} a mais.
-es    any  De {race.start_place} a {race.place}: {race.gained} ganadas.
+pt-BR any  De {race.start_place} para {race.place}: você ganhou {race.gained}.
+pt-PT any  De {race.start_place} para {race.place}: ganhaste {race.gained}.
+es    any  De {race.start_place} a {race.place}: ganaste {race.gained}.
 
 [sum.good-points] 4 race.laps
 en    any  Not a single incident point in {race.laps}.
@@ -1722,13 +1769,13 @@ pt-PT any  Já correu mal {spot_1.times} vezes {spot_1.where}. Isso não parece 
 es    any  Ya salió mal {spot_1.times} veces {spot_1.where}. No parece casualidad.
 ? spot_1.where spot_1.times spot_1.evenings=1
 en    any  It went wrong {spot_1.times} times {spot_1.where} this evening.
-pt-BR any  Deu errado {spot_1.times} vezes {spot_1.where} nesta sessão.
-pt-PT any  Correu mal {spot_1.times} vezes {spot_1.where} nesta sessão.
+pt-BR any  Foram {spot_1.times} problemas {spot_1.where} nesta sessão.
+pt-PT any  Foram {spot_1.times} problemas {spot_1.where} nesta sessão.
 es    any  Salió mal {spot_1.times} veces {spot_1.where} en esta sesión.
 ? spot_1.where spot_1.times
 en    any  It has gone wrong {spot_1.times} times {spot_1.where} by now. That may still be coincidence.
-pt-BR any  Já deu errado {spot_1.times} vezes {spot_1.where}. Ainda pode ser acaso.
-pt-PT any  Já correu mal {spot_1.times} vezes {spot_1.where}. Ainda pode ser acaso.
+pt-BR any  Já foram {spot_1.times} problemas {spot_1.where}. Ainda pode ser acaso.
+pt-PT any  Já foram {spot_1.times} problemas {spot_1.where}. Ainda pode ser acaso.
 es    any  Ya salió mal {spot_1.times} veces {spot_1.where}. Aún puede ser casualidad.
 
 [sum.next-corner] 4
@@ -1758,8 +1805,8 @@ es    any  Primero sin puntos de incidente, después más rápido.
 en    any  In practice, follow somebody quicker for a few laps and watch where he brakes.
 pt-BR any  Num treino, segue alguém mais rápido por algumas voltas e olha onde ele freia.
 pt-PT any  Num treino, segue alguém mais rápido durante algumas voltas e vê onde ele trava.
-es-ES any  En un entrenamiento, sigue a alguien veloz unas vueltas y mira dónde frena.
-es-419 any En una práctica, sigue a alguien veloz unas vueltas y mira dónde frena.
+es-ES any  En un entrenamiento, sigue unas vueltas a alguien rápido y mira dónde frena.
+es-419 any En una práctica, sigue unas vueltas a alguien rápido y mira dónde frena.
 
 [sum.next-go] 4 pit.late_go_s
 en    any  At the stop you stood {pit.late_go_s} longer than the work took. Watch the signal to go.
@@ -1788,20 +1835,28 @@ es    any  Una pasada por boxes dura {pit.in_the_lane_s}, de la entrada a la sal
 [sum.learned-test] 4
 ? test.change test.better_by_s_per_lap test.verdict=proven
 en    any  Setup, {test.change}: proven better, by {test.better_by_s_per_lap}.
-pt    any  Carro, {test.change}: melhor, e está provado, {test.better_by_s_per_lap}.
-es    any  Puesta a punto, {test.change}: mejor, y está demostrado, {test.better_by_s_per_lap}.
+pt-BR any  Acerto, {test.change}: melhor, e está provado, {test.better_by_s_per_lap}.
+pt-PT any  Afinação, {test.change}: melhor, e está provado, {test.better_by_s_per_lap}.
+es-ES any  Reglaje, {test.change}: mejor, y está demostrado, {test.better_by_s_per_lap}.
+es-419 any  Puesta a punto, {test.change}: mejor, y está demostrado, {test.better_by_s_per_lap}.
 ? test.change test.better_by_s_per_lap
 en    any  Setup, {test.change}: looks better, maybe {test.better_by_s_per_lap}. Not proven yet.
-pt    any  Carro, {test.change}: parece melhor, talvez {test.better_by_s_per_lap}. Ainda não está provado.
-es    any  Puesta a punto, {test.change}: parece mejor, quizás {test.better_by_s_per_lap}. Aún no está demostrado.
+pt-BR any  Acerto, {test.change}: parece melhor, talvez {test.better_by_s_per_lap}. Ainda não está provado.
+pt-PT any  Afinação, {test.change}: parece melhor, talvez {test.better_by_s_per_lap}. Ainda não está provado.
+es-ES any  Reglaje, {test.change}: parece mejor, quizás {test.better_by_s_per_lap}. Aún no está demostrado.
+es-419 any  Puesta a punto, {test.change}: parece mejor, quizás {test.better_by_s_per_lap}. Aún no está demostrado.
 ? test.change test.worse_by_s_per_lap
 en    any  Setup, {test.change}: looks worse, maybe {test.worse_by_s_per_lap}.
-pt    any  Carro, {test.change}: parece pior, talvez {test.worse_by_s_per_lap}.
-es    any  Puesta a punto, {test.change}: parece peor, quizás {test.worse_by_s_per_lap}.
+pt-BR any  Acerto, {test.change}: parece pior, talvez {test.worse_by_s_per_lap}.
+pt-PT any  Afinação, {test.change}: parece pior, talvez {test.worse_by_s_per_lap}.
+es-ES any  Reglaje, {test.change}: parece peor, quizás {test.worse_by_s_per_lap}.
+es-419 any  Puesta a punto, {test.change}: parece peor, quizás {test.worse_by_s_per_lap}.
 ? test.change test.verdict=same
 en    any  Setup, {test.change}: no real difference.
-pt    any  Carro, {test.change}: sem diferença real.
-es    any  Puesta a punto, {test.change}: sin diferencia real.
+pt-BR any  Acerto, {test.change}: sem diferença real.
+pt-PT any  Afinação, {test.change}: sem diferença real.
+es-ES any  Reglaje, {test.change}: sin diferencia real.
+es-419 any  Puesta a punto, {test.change}: sin diferencia real.
 
 [sum.learned-nothing] 4
 en    any  All laps of this session count for the next time here.

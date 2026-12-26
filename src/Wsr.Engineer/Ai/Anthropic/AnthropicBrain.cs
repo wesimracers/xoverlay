@@ -145,7 +145,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteStartArray("system");
         json.WriteStartObject();
         json.WriteString("type", "text");
-        json.WriteString("text", how is { Hurries: true } ? $"{request.Rules}\n\n{Legend}\n\n{AtOnce}" : $"{request.Rules}\n\n{Legend}");
+        json.WriteString("text", how is { Hurries: true } && request.IsWaitedFor ? $"{request.Rules}\n\n{Legend}\n\n{AtOnce}" : $"{request.Rules}\n\n{Legend}");
         WriteCacheMark(json);
         json.WriteEndObject();
         json.WriteEndArray();

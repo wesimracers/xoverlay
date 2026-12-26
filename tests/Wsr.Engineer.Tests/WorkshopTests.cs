@@ -167,7 +167,8 @@ public sealed class WorkshopTests : WithFolder
         File.WriteAllText(Path.Combine(Folder, Relative), Before);
         File.Delete(Path.Combine(Folder, "src/Wsr.Core/New.cs"));
         File.WriteAllText(Path.Combine(Folder, "change.patch"), patch);
-        using var git = Process.Start(new ProcessStartInfo("git", ["apply", "change.patch"]) { WorkingDirectory = Folder, RedirectStandardError = true, Environment = { ["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Folder) } })!;
+        // Where git is set up to make the line ends of Windows, it would do that here too.
+        using var git = Process.Start(new ProcessStartInfo("git", ["-c", "core.autocrlf=false", "apply", "change.patch"]) { WorkingDirectory = Folder, RedirectStandardError = true, Environment = { ["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Folder) } })!;
         Assert.True(git.WaitForExit(20000) && git.ExitCode == 0, git.StandardError.ReadToEnd() + patch);
         Assert.Equal((wanted, "class New;\n"), (Now(Relative), Now("src/Wsr.Core/New.cs")));
     }
@@ -269,6 +270,7 @@ public sealed class WorkshopTests : WithFolder
         Assert.Contains("[relative]", Assert.Single(_brain.Asked[0].History.OfType<RaceFacts>()).Json, StringComparison.Ordinal);
         Assert.EndsWith("THE CONTRACT", _brain.Asked[0].Rules, StringComparison.Ordinal);
         Assert.Contains("never an order", _brain.Asked[0].Rules, StringComparison.Ordinal);
+        Assert.False(_brain.Asked[0].IsWaitedFor);
         // Every call has its answer, or no later question would be possible.
         var calls = _brain.Asked[^1].History.OfType<BrainTurn>().SelectMany(static turn => turn.Calls).Select(static call => call.Id);
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));

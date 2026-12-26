@@ -120,7 +120,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (isByFeel) lab.Stop();
         ForgetPlan();
         ForgetLead();
-        _dial = null;
+        (_dial, _goesBack) = (null, null);
         _dialsTried.Clear();
         (_wasOut, _toldTrust, _explained, _ignored) = (false, false, ("", null, double.NegativeInfinity), 0);
         _askedAbout.Clear();
@@ -456,8 +456,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>The list of the lab and what the buttons mean now. Made anew only when something has changed.</summary>
     private void ShowCard()
     {
-        if (ReferenceEquals(_shownFor.News, _news) && ReferenceEquals(_shownFor.Dial, _dial) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
-        _shownFor = (_news, _asks, _plan.Minutes, _ideas, _dial);
+        if (ReferenceEquals(_shownFor.News, _news) && ReferenceEquals(_shownFor.Dial, _dial) && ReferenceEquals(_shownFor.Back, _goesBack) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
+        _shownFor = (_news, _asks, _plan.Minutes, _ideas, _dial, _goesBack);
         _takesButtons = AsksForDial || _asks is Asks.Feels or Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Word;
         const CommandKind better = CommandKind.BetterThanBefore, same = CommandKind.SameAsBefore, worse = CommandKind.WorseThanBefore, next = CommandKind.NextTestStep;
         Card = _asks switch
@@ -470,6 +470,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             Asks.Offer => new GarageCard(_ideas, _manual.Length == 0 ? "WORTH TRYING" : $"WORTH TRYING, by the manual: {_manual}", $"Quick tests, {Minutes(_plan.Minutes)}", _plan.Sure is null ? [] : Keys((worse, "One of them, properly"))),
             Asks.Word => new GarageCard([], "", "", _word is { Guess: not Feeling.Good } ? Keys((better, "Yes"), (worse, "No")) : Keys((better, "The front slides"), (worse, "The rear slides"), (same, "Something else"))),
             _ when _dial is { } dial => CardOf(dial),
+            _ when _goesBack is { } goesBack => CardOf(goesBack),
             _ => _test switch
             {
                 { Phase: TestPhase.Load } test => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, test.Next)) : []),
@@ -493,7 +494,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         static string NameOf(CommandKind button) => button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" };
     }
 
-    private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas, DialTrial? Dial) _shownFor = (new object(), Asks.Nothing, 0, [], null);
+    private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas, DialTrial? Dial, object? Back) _shownFor = (new object(), Asks.Nothing, 0, [], null, null);
 }
 
 /// <summary>What stands on the engineer's card beside his words while he works on the setup. For the screen of this PC only: the list may hold values of a restricted setup.</summary>

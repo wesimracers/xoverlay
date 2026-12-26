@@ -123,6 +123,8 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public bool IsOnCar { get; init; }
     /// <summary>By feel: the same that has just helped, one step more.</summary>
     public bool IsFurther { get; init; }
+    /// <summary>By feel: when he likes it, one step more of the same comes next.</summary>
+    public bool HasFurther { get; init; }
     /// <summary>What was tried last is what he goes on with.</summary>
     public bool IsLastKept { get; init; }
     /// <summary>The last lap was driven with another setup than the one that was asked for.</summary>

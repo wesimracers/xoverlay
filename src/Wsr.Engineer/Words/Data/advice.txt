@@ -205,7 +205,8 @@ es-419 any  El de atrás es tu rival por {fight.place}.
 en    any  Car ahead is your rival for {fight.place}.
 pt-BR any  O da frente briga com você por {fight.place}.
 pt-PT any  O da frente luta contigo por {fight.place}.
-es    any  El de delante es tu rival por {fight.place}.
+es-ES any  El de delante es tu rival por {fight.place}.
+es-419 any  El de adelante es tu rival por {fight.place}.
 
 [race.he-stops] 3
 ? fight.he_stops=yes fight.he_is=behind
@@ -265,8 +266,8 @@ pt-BR tough Economizar custa mais que uma parada. Acelera. | Economizar está cu
 pt-PT calm  Poupar custa mais do que uma paragem. Anda normal. | A poupar perdemos mais do que custa uma paragem. Anda normal.
 pt-PT warm  Poupar custa mais do que uma paragem. Anda à vontade. | Poupar está a custar mais do que uma paragem. Esquece isso e anda à vontade.
 pt-PT tough Poupar custa mais do que uma paragem. Ataca. | Poupar está a custar mais do que uma paragem. Chega disso. Ataca.
-es    calm  Ahorrar cuesta más que una parada. Ve normal. | Ahorrando perdemos más de lo que cuesta una parada. Ve normal.
-es    warm  Ahorrar cuesta más que una parada. Ve con soltura. | Ahorrar nos está costando más que una parada. Olvídalo y ve con soltura.
+es    calm  Ahorrar cuesta más que una parada. Rueda normal. | Ahorrando perdemos más de lo que cuesta una parada. Rueda normal.
+es    warm  Ahorrar cuesta más que una parada. Rueda a tu ritmo. | Ahorrar nos está costando más que una parada. Olvídalo y rueda a tu ritmo.
 es    tough Ahorrar cuesta más que una parada. Aprieta. | Ahorrar nos está costando más que una parada. Basta ya. Aprieta.
 
 [saving.unknown] 4 saving.is=unknown
@@ -316,7 +317,8 @@ es    any  Los slicks parecen más rápidos en algunas partes. Sin confirmar.
 en    any  Wets look quicker in places. Not proven yet.
 pt-BR any  Pneus de chuva parecem mais rápidos em alguns trechos. Ainda não está provado.
 pt-PT any  Os pneus de chuva parecem mais rápidos em alguns pontos. Ainda não está provado.
-es    any  Los de lluvia parecen más rápidos en algunas partes. Sin confirmar.
+es-ES any  Los de lluvia parecen más rápidos en algunas partes. Sin confirmar.
+es-419 any  Las llantas de lluvia parecen más rápidas en algunas partes. Sin confirmar.
 
 [stop.enough] 0 fuel.enough=yes
 en    any  Enough fuel. Go.
@@ -373,16 +375,19 @@ es    any  Los slicks solo compensan hasta la {door.last_lap}. Decide ahora.
 en    any  Wets pay only until {door.last_lap}. Decide now.
 pt-BR any  Pneus de chuva só compensam até a {door.last_lap}. Decide agora.
 pt-PT any  Os pneus de chuva só compensam até à {door.last_lap}. Decide agora.
-es    any  Los de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
+es-ES any  Los de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
+es-419 any  Las llantas de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
 
 [points.budget] 3
 ? limits.track_limit_left_points limits.gone_on_lap
 en    any  Track limits, gone by {limits.gone_on_lap} at this rate. | Track limits, {limits.track_limit_left_points} left, gone by {limits.gone_on_lap} at this rate.
-pt    any  Limites de pista. Nesse ritmo o limite chega na {limits.gone_on_lap}. | Limites de pista, [resta/restam] {limits.track_limit_left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
+pt-BR any  Limites de pista. Nesse ritmo o limite chega na {limits.gone_on_lap}. | Limites de pista, [resta/restam] {limits.track_limit_left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
+pt-PT any  Limites de pista. A este ritmo o limite chega na {limits.gone_on_lap}. | Limites de pista, [resta/restam] {limits.track_limit_left_points}. A este ritmo o limite chega na {limits.gone_on_lap}.
 es    any  Límites de pista. A este paso el límite llega en la {limits.gone_on_lap}. | Límites de pista, te [queda/quedan] {limits.track_limit_left_points}. A este paso el límite llega en la {limits.gone_on_lap}.
 ? limits.left_points limits.gone_on_lap
 en    any  {limits.left_points} left, gone by {limits.gone_on_lap} at this rate.
-pt    any  [Resta/Restam] {limits.left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
+pt-BR any  [Resta/Restam] {limits.left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
+pt-PT any  [Resta/Restam] {limits.left_points}. A este ritmo o limite chega na {limits.gone_on_lap}.
 es    any  Te [queda/quedan] {limits.left_points}. A este paso el límite llega en la {limits.gone_on_lap}.
 
 # ---- The track
@@ -415,12 +420,12 @@ es-419 any  {road_behind.class} atrás, a {road_behind.gap_s}.
 en    any  {road_behind.cars} coming, {road_behind.class}. | {road_behind.cars} coming, {road_behind.class}, {road_behind.gap_s}. Hold your line.
 pt-BR any  {road_behind.cars} chegando, {road_behind.class}. | {road_behind.cars} chegando, {road_behind.class}, a {road_behind.gap_s}. Mantém a linha.
 pt-PT any  {road_behind.cars} a chegar, {road_behind.class}. | {road_behind.cars} a chegar, {road_behind.class}, a {road_behind.gap_s}. Mantém a linha.
-es    any  {road_behind.cars} por detrás, {road_behind.class}. | {road_behind.cars} por detrás, {road_behind.class}, a {road_behind.gap_s}. Mantén la línea.
+es    any  [Viene/Vienen] {road_behind.cars} por detrás, {road_behind.class}. | [Viene/Vienen] {road_behind.cars} por detrás, {road_behind.class}, a {road_behind.gap_s}. Mantén la línea.
 ? road_behind.gap_trend=closing road_behind.gap_s road_behind.cars
 en    any  {road_behind.cars} coming. | {road_behind.cars} coming, {road_behind.gap_s}. Hold your line.
 pt-BR any  {road_behind.cars} chegando. | {road_behind.cars} chegando, a {road_behind.gap_s}. Mantém a linha.
 pt-PT any  {road_behind.cars} a chegar. | {road_behind.cars} a chegar, a {road_behind.gap_s}. Mantém a linha.
-es    any  {road_behind.cars} por detrás. | {road_behind.cars} por detrás, a {road_behind.gap_s}. Mantén la línea.
+es    any  [Viene/Vienen] {road_behind.cars} por detrás. | [Viene/Vienen] {road_behind.cars} por detrás, a {road_behind.gap_s}. Mantén la línea.
 ? road_behind.gap_trend=closing road_behind.gap_s road_behind.class
 en    any  {road_behind.class} coming, {road_behind.gap_s}. | {road_behind.class} coming, {road_behind.gap_s}. Hold your line.
 pt-BR any  {road_behind.class} chegando, a {road_behind.gap_s}. | {road_behind.class} chegando, a {road_behind.gap_s}. Mantém a linha.
@@ -466,7 +471,8 @@ es    any  Viento fuerte de cola {wind.where}. | Viento fuerte de cola {wind.whe
 en    any  I can't see the forecast. Read it to me. | I can't see the forecast. Read it to me and I'll plan with it.
 pt-BR any  Eu não vejo a previsão. Lê pra mim. | Eu não vejo a previsão. Lê pra mim que eu conto com ela no plano.
 pt-PT any  Não vejo a previsão. Lê-me o que diz. | Não vejo a previsão. Lê-me o que diz e eu conto com isso no plano.
-es    any  No veo la previsión. Léemela. | No veo la previsión. Léemela y la tengo en cuenta en el plan.
+es-ES any  No veo la previsión. Léemela. | No veo la previsión. Léemela y la tengo en cuenta en el plan.
+es-419 any  No veo el pronóstico. Léemelo. | No veo el pronóstico. Léemelo y lo tengo en cuenta en el plan.
 
 [drink.now] 2
 en    any  Drink now.
@@ -515,7 +521,7 @@ es    any  Tu regla: dejar espacio {rule.where}.
 en    any  Your rule: stop no later than {rule.until_lap}.
 pt-BR any  A sua regra: parar no máximo na {rule.until_lap}.
 pt-PT any  A tua regra: parar o mais tardar na {rule.until_lap}.
-es    any  Tu regla: parar como muy tarde en la {rule.until_lap}.
+es    any  Tu regla: parar a más tardar en la {rule.until_lap}.
 
 [cockpit.forgotten] 3
 ? cockpit.control=tc cockpit.set cockpit.usual
@@ -560,9 +566,9 @@ es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.lef
 # On the grid: how many of his last races, on any track, had a spin or a contact in the first lap.
 [check.first-lap] 3 habit.trouble habit.races
 en    any  Leave room on the opening lap. | Leave room on the opening lap. It went wrong there in {habit.trouble} of your last {habit.races} races.
-pt-BR any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Ali deu problema em {habit.trouble} das suas últimas {habit.races} corridas.
-pt-PT any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Aí correu mal em {habit.trouble} das tuas últimas {habit.races} corridas.
-es    any  Deja espacio en la vuelta inicial. | Deja espacio en la vuelta inicial. Ahí salió mal en {habit.trouble} de tus últimas {habit.races} carreras.
+pt-BR any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Já deu problema em {habit.trouble} das suas últimas {habit.races} corridas.
+pt-PT any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Já correu mal em {habit.trouble} das tuas últimas {habit.races} corridas.
+es    any  Deja espacio en la vuelta inicial. | Deja espacio en la vuelta inicial. Ahí te fue mal en {habit.trouble} de tus últimas {habit.races} carreras.
 
 [check.pit-rules] 3
 ? rules.pit=fuel_first
@@ -600,36 +606,36 @@ es-419 any  La pista está mojada. Esta puesta a punto no es para eso. | La pist
 ? setup.for=older
 en    any  Your setup is older than the last change to this car. | Your setup is older than the last change to this car. Load another one while you can.
 pt-BR any  O seu acerto é mais antigo que a última mudança neste carro. | O seu acerto é mais antigo que a última mudança neste carro. Carrega outro enquanto dá.
-pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro. | A tua afinação é mais antiga do que a última mudança neste carro. Carrega outra enquanto podes.
+pt-PT any  A tua afinação é mais antiga do que a última alteração neste carro. | A tua afinação é mais antiga do que a última alteração neste carro. Carrega outra enquanto podes.
 es-ES any  Tu reglaje es anterior al último cambio de este coche. | Tu reglaje es anterior al último cambio de este coche. Carga otro mientras puedas.
 es-419 any  Tu puesta a punto es anterior al último cambio de este auto. | Tu puesta a punto es anterior al último cambio de este auto. Carga otra mientras puedas.
 
 [need.first] 4
 ? need.first=pit_lane
 en    any  One drive through the pit lane would help me most.
-pt-BR any  O que mais me ajudaria: passar uma vez pelo pit lane.
-pt-PT any  O que mais me ajudaria: passar uma vez pelo pit lane.
-es    any  Lo que más me ayudaría: pasar una vez por la calle de boxes.
+pt-BR any  Primeiro eu preciso que você passe uma vez pelos boxes.
+pt-PT any  Primeiro preciso que passes uma vez pelas boxes.
+es    any  Primero necesito que pases una vez por boxes.
 ? need.first=fuel
 en    any  A few laps would help me most, for the fuel numbers.
-pt-BR any  O que mais me ajudaria: algumas voltas, pra medir o consumo.
-pt-PT any  O que mais me ajudaria: algumas voltas, para medir o consumo.
-es    any  Lo que más me ayudaría: algunas vueltas, para medir el consumo.
+pt-BR any  Primeiro eu preciso de umas voltas, pra medir o consumo.
+pt-PT any  Primeiro preciso de umas voltas, para medir o consumo.
+es    any  Primero necesito unas vueltas, para medir el consumo.
 ? need.first=pace
 en    any  A few clean laps would help me most, for your pace.
-pt-BR any  O que mais me ajudaria: algumas voltas limpas, pra saber o seu ritmo.
-pt-PT any  O que mais me ajudaria: algumas voltas limpas, para saber o teu ritmo.
-es    any  Lo que más me ayudaría: algunas vueltas limpias, para saber tu ritmo.
+pt-BR any  Primeiro eu preciso de umas voltas limpas, pra saber o seu ritmo.
+pt-PT any  Primeiro preciso de umas voltas limpas, para saber o teu ritmo.
+es    any  Primero necesito unas vueltas limpias, para saber tu ritmo.
 ? need.first=map
 en    any  A clean lap would help me most, for the map.
-pt-BR any  O que mais me ajudaria: uma volta limpa, pra desenhar a pista.
-pt-PT any  O que mais me ajudaria: uma volta limpa, para desenhar a pista.
-es    any  Lo que más me ayudaría: una vuelta limpia, para dibujar la pista.
+pt-BR any  Primeiro eu preciso de uma volta limpa, pra desenhar a pista.
+pt-PT any  Primeiro preciso de uma volta limpa, para desenhar a pista.
+es    any  Primero necesito una vuelta limpia, para dibujar la pista.
 ? need.first=stall
 en    any  A practice stop at your box would help me most.
-pt-BR any  O que mais me ajudaria: um treino de parada no seu box.
-pt-PT any  O que mais me ajudaria: um treino de paragem na tua box.
-es    any  Lo que más me ayudaría: una parada de práctica en tu box.
+pt-BR any  Primeiro eu preciso de um treino de parada no seu box.
+pt-PT any  Primeiro preciso de um treino de paragem na tua box.
+es    any  Primero necesito una parada de práctica en tu box.
 
 [trial.now] 2
 ? trial.gear trial.where
@@ -667,7 +673,8 @@ es    any  Marcaste algo {marked.where}. ¿Qué pasó? | Marcaste algo {marked.w
 en    any  Anything for next time? Hold the button and leave yourself a message.
 pt-BR any  Alguma coisa pra próxima vez? Segura o botão e deixa um recado pra você.
 pt-PT any  Algo para a próxima vez? Mantém o botão carregado e deixa um recado para ti.
-es    any  ¿Algo para la próxima vez? Mantén el botón y déjate un mensaje.
+es-ES any  ¿Algo para la próxima vez? Mantén pulsado el botón y déjate un mensaje.
+es-419 any  ¿Algo para la próxima vez? Mantén presionado el botón y déjate un mensaje.
 
 [note.play] 3
 en    any  A message from you, from last time here.
@@ -694,19 +701,20 @@ pt-PT any  {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais
 es    any  A {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó. | A {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó, {bill.lost_by_slow_laps_s}.
 ? bill.lost_in_pit_lane_s bill.behind_s
 en    any  {bill.behind_s} behind the winner. The pit lane cost the most. | {bill.behind_s} behind the winner. The pit lane cost you the most, {bill.lost_in_pit_lane_s}.
-pt-BR any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
-pt-PT any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
-es    any  A {bill.behind_s} del ganador. El pit lane fue lo que más costó. | A {bill.behind_s} del ganador. El pit lane fue lo que más costó, {bill.lost_in_pit_lane_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. A passagem pelos boxes foi o que mais custou. | {bill.behind_s} atrás do vencedor. A passagem pelos boxes foi o que mais custou, {bill.lost_in_pit_lane_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. A passagem pelas boxes foi o que mais custou. | {bill.behind_s} atrás do vencedor. A passagem pelas boxes foi o que mais custou, {bill.lost_in_pit_lane_s}.
+es    any  A {bill.behind_s} del ganador. El paso por boxes fue lo que más costó. | A {bill.behind_s} del ganador. El paso por boxes fue lo que más costó, {bill.lost_in_pit_lane_s}.
 ? bill.lost_on_in_and_out_laps_s bill.behind_s
 en    any  {bill.behind_s} behind the winner. In and out laps cost the most. | {bill.behind_s} behind the winner. In and out laps cost you the most, {bill.lost_on_in_and_out_laps_s}.
-pt-BR any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais, {bill.lost_on_in_and_out_laps_s}.
-pt-PT any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais, {bill.lost_on_in_and_out_laps_s}.
-es    any  A {bill.behind_s} del ganador. Entrada y salida costaron más. | A {bill.behind_s} del ganador. Entrada y salida costaron más, {bill.lost_on_in_and_out_laps_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. As voltas de entrada e saída foram o que mais custou. | {bill.behind_s} atrás do vencedor. As voltas de entrada e saída foram o que mais custou, {bill.lost_on_in_and_out_laps_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. As voltas de entrada e saída foram o que mais custou. | {bill.behind_s} atrás do vencedor. As voltas de entrada e saída foram o que mais custou, {bill.lost_on_in_and_out_laps_s}.
+es    any  A {bill.behind_s} del ganador. Las vueltas de entrada y salida fueron lo que más costó. | A {bill.behind_s} del ganador. Las vueltas de entrada y salida fueron lo que más costó, {bill.lost_on_in_and_out_laps_s}.
 ? bill.lost_on_the_first_lap_s bill.behind_s
 en    any  {bill.behind_s} behind the winner. The start cost the most. | {bill.behind_s} behind the winner. The start cost you the most, {bill.lost_on_the_first_lap_s}.
 pt-BR any  {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou. | {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou, {bill.lost_on_the_first_lap_s}.
 pt-PT any  {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou. | {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou, {bill.lost_on_the_first_lap_s}.
-es    any  A {bill.behind_s} del ganador. La salida fue lo que más costó. | A {bill.behind_s} del ganador. La salida fue lo que más costó, {bill.lost_on_the_first_lap_s}.
+es-ES any  A {bill.behind_s} del ganador. La salida fue lo que más costó. | A {bill.behind_s} del ganador. La salida fue lo que más costó, {bill.lost_on_the_first_lap_s}.
+es-419 any  A {bill.behind_s} del ganador. El arranque fue lo que más costó. | A {bill.behind_s} del ganador. El arranque fue lo que más costó, {bill.lost_on_the_first_lap_s}.
 
 [last-race] 4
 ? last_race.ahead_s

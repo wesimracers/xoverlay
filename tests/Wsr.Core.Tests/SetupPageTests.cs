@@ -48,7 +48,7 @@ public sealed class SetupPageTests
         evening.Drive(1);
         Assert.Contains("What feels better stays, everything else comes off again.", window.Wait().Sentences, StringComparison.Ordinal);
         Press(evening, window, Better);
-        Assert.Contains("It stays. One more thing, or is it good now?", window.Sentences, StringComparison.Ordinal);
+        Assert.Contains("It stays. One more step of it, or is it good now?", window.Sentences, StringComparison.Ordinal);
         foreach (var word in new[] { "faster", "Too early", "So far", "clean lap", "NaN" }) Assert.DoesNotContain(word, window.Text, StringComparison.OrdinalIgnoreCase);
         Press(evening, window, Same);
         Assert.StartsWith("Go on with", window.Text[window.Text.IndexOf("Go on with", StringComparison.Ordinal)..], StringComparison.Ordinal);

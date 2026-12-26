@@ -123,6 +123,37 @@ public sealed class SetupPlannerTests
         Assert.Contains(ideas, idea => idea is { SettingId: "rear-ride-height", Up: > 0 });
     }
 
+    /// <summary>What has helped goes one step further. The first step down is a guess that mostly holds; nobody makes a second one without the lowest height that the rules allow.</summary>
+    [Fact]
+    public void What_has_helped_goes_down_once_more_only_where_the_lowest_height_is_known()
+    {
+        var lower = Recipes.Make(Prototype(), "rear-ride-height", -1, null)!;
+        Assert.NotNull(Recipes.OnTopOf(lower, Prototype(), null));
+        Assert.Null(Recipes.OnTopOf(lower, Prototype(), null, isFurther: true));
+        Assert.NotNull(Recipes.OnTopOf(Recipes.Make(Prototype(), "rear-ride-height", 1, null)!, Prototype(), null, isFurther: true));
+        // The home-made GT3 may go down to sixty.
+        var (known, heights) = (Recipes.Make(Gt3(), "rear-ride-height", -1, Facts)!, new List<string>());
+        for (var next = known; next is not null; next = Recipes.OnTopOf(known, next.Sheet, Facts, isFurther: true)) heights.Add(next.Sheet.Values["Chassis/LeftRear/RideHeight"]);
+        Assert.Equal(["63.0 mm", "60.0 mm"], heights);
+    }
+
+    /// <summary>However often it helps: a wheel that leans outwards has no grip, and a rear axle that toes out steps out without a warning.</summary>
+    [Theory]
+    [InlineData("front-camber", "Chassis/LeftFront/Camber", -1)]
+    [InlineData("rear-camber", "Chassis/RightRear/Camber", -1)]
+    [InlineData("rear-toe", "Chassis/LeftRear/ToeIn", 1)]
+    [InlineData("front-camber", "FRONTLEFT/Camber", -1)]
+    public void No_step_goes_through_zero_where_the_other_side_is_wrong(string id, string path, int side)
+    {
+        var start = path.StartsWith("Chassis", StringComparison.Ordinal) ? Gt3() : Lmu();
+        foreach (var up in (int[])[1, -1])
+        {
+            var (sheet, steps) = (start, 0);
+            while (steps++ < 40 && Recipes.Make(sheet, id, up, Facts, _ => 0.1f) is { } next) sheet = next.Sheet;
+            Assert.True(sheet.Values[path] != start.Values[path] && SetupReader.Read(sheet)[path]!.Number * side >= 0, sheet.Values[path]);
+        }
+    }
+
     [Fact]
     public void Limits_that_the_car_does_not_keep_to_are_not_its_limits_any_more()
     {

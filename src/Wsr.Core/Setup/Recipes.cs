@@ -103,21 +103,22 @@ internal static class Recipes
         }
     }
 
-    /// <summary>The same change on another setup, or once more on top of itself. Null when it is at its end there, or would be too low.</summary>
-    public static Contender? OnTopOf(Contender change, SetupSheet sheet, CarFacts? car, Func<string, float>? learned = null) =>
-        MayGo(sheet, change.SettingId, change.Up, car) ? Make(sheet, change.SettingId, change.Up, car, learned) : null;
+    /// <summary>The same change on another setup. Null when it is at its end there, or would be too low.</summary>
+    /// <param name="isFurther">Once more on top of itself.</param>
+    public static Contender? OnTopOf(Contender change, SetupSheet sheet, CarFacts? car, Func<string, float>? learned = null, bool isFurther = false) =>
+        MayGo(sheet, change.SettingId, change.Up, car, isFurther) ? Make(sheet, change.SettingId, change.Up, car, learned) : null;
 
-    private static bool MayGo(SetupSheet sheet, string id, int up, CarFacts? car) => up > 0 || !id.EndsWith("-ride-height", StringComparison.Ordinal) || MayGoDown(sheet, EndOf(id), car);
+    private static bool MayGo(SetupSheet sheet, string id, int up, CarFacts? car, bool isFurther = false) => up > 0 || !id.EndsWith("-ride-height", StringComparison.Ordinal) || MayGoDown(sheet, EndOf(id), car, isFurther);
 
     /// <summary>
     /// A car that is lower than the rules allow does not leave the garage, and most setups have the front as low as it may be. So nobody is told to lower it where the
-    /// lowest height is not known, or where there is no room for a step that can be felt; at the rear there mostly is. LMU says by itself how far it goes.
+    /// lowest height is not known, or where there is no room for a step that can be felt; at the rear there mostly is room for one, and nobody knows about two. LMU says by itself how far it goes.
     /// </summary>
-    private static bool MayGoDown(SetupSheet sheet, string end, CarFacts? car)
+    private static bool MayGoDown(SetupSheet sheet, string end, CarFacts? car, bool isFurther)
     {
         var lines = SetupReader.Read(sheet).All;
         if (lines.FirstOrDefault(line => line.Meaning.Id == end + "-ride-height") is not { Position: < 0 } height) return true;
-        if (SetupDifference.FactsOf(height, car) is not { Min: var least } || float.IsNaN(least)) return end == "rear";
+        if (SetupDifference.FactsOf(height, car) is not { Min: var least } || float.IsNaN(least)) return end == "rear" && !isFurther;
         // The splitter hangs lower than the car.
         var lowest = end == "rear" ? height.Number : lines.Where(line => line.Path.EndsWith("FrontSplitterHeight", StringComparison.Ordinal) && line.Number > 0).Select(line => line.Number).Append(height.Number).Min();
         return lowest - least >= DropOf(end) * SetupReader.PerMillimetre(height.Unit);
@@ -181,6 +182,7 @@ internal static class Recipes
                 positions[line.Path] = new SettingPosition(position, line.Lowest, line.Highest);
                 // Steps are counted from one. What comes before is called otherwise, "Detached" for a bar.
                 var (next, apart) = (line.Number + (step * (position - line.Position) * way), Math.Abs(position - line.Position));
+                if (IsBeyondZero(line, next)) return null;
                 var isKnown = (line.Unit.Length > 0 ? !float.IsNaN(next) : next >= 1) && (line.Meaning.Area != Area.Dampers || facts is { Amount: not Direction.Unknown });
                 values[line.Path] = isKnown ? Written(line, next).Split(" (")[0] : $"{apart} {(apart == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}";
                 continue;
@@ -200,6 +202,7 @@ internal static class Recipes
             if (facts is not null && !(line.Number < facts.Min || line.Number > facts.Max)) number = Math.Clamp(number, float.IsNaN(facts.Min) ? float.MinValue : facts.Min, float.IsNaN(facts.Max) ? float.MaxValue : facts.Max);
             // Only lengths and angles have another side of zero. Most dials begin at one, so for them it is no end that can be reached.
             if (number < 0 && line.Number >= 0 && line.Unit is not ("mm" or "cm" or "in" or "deg")) number = line.Unit.Length == 0 ? line.Number : 0;
+            if (IsBeyondZero(line, number)) number = 0;
             // Without its driving aids it is another car, and that is not what is tested here.
             if (MathF.Abs(number - line.Number) < 0.0001f || number == facts?.Off) return null;
             // The garage shows the wing on two pages.
@@ -214,6 +217,10 @@ internal static class Recipes
         var isExact = lines[0].Position >= 0 || !float.IsNaN(SetupDifference.StepOf(lines[0], known, learned)) || SetupDifference.PlaceIn(known?.Choices ?? [], lines[0].Text) >= 0;
         return (changed, isExact ? change : change with { To = "about " + change.To }, lines[0]);
     }
+
+    /// <summary>No wheel shall lean outwards, and a rear axle that toes out steps out without a warning. Whoever drives like that already may go on.</summary>
+    private static bool IsBeyondZero(SetupLine line, float number) =>
+        line.Meaning.Id.EndsWith("-camber", StringComparison.Ordinal) ? line.Number <= 0 && number > 0 : line.Meaning.Id == "rear-toe" && line.Number >= 0 && number < 0;
 
     /// <summary>The text of the garage with another number in it: "+0.5 mm" becomes "+0.7 mm", "4 (TC B)" becomes "3 (TC B)".</summary>
     private static string Written(SetupLine line, float number)
