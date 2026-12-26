@@ -27,6 +27,9 @@ internal sealed class SessionWords
     /// <summary>The text is being read, or he is thinking: the page looks again soon.</summary>
     public bool Waits { get; private set; }
 
+    /// <summary>The page begins to draw. When it shows no session at all there is nothing to wait for.</summary>
+    public void Begin() => Waits = false;
+
     /// <summary>There is a text about it, or somebody to ask.</summary>
     public bool Has(IAppModel app, SessionRecord session)
     {

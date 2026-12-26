@@ -32,7 +32,7 @@ public sealed class ViewsPlaceTests
                 // In the garage overlays are larger, and only these are shown unless the driver wants more.
                 var places = AllOverlays.Create().Where(overlay => !garage || overlay.Spec.InGarageByDefault).Select((overlay, i) =>
                 {
-                    var settings = new OverlaySettings();
+                    var settings = new OverlaySettings { TextSize = overlay.Spec.HundredPercent };
                     Placement.PlaceNew(overlay.Spec.Id, settings, area, i);
                     var (wide, tall) = overlay.Measure(stage.Context, stage.Style(overlay, pixels, look, settings));
                     return (overlay.Spec.Id, Box: Placement.Resolve(settings, area, wide, tall));

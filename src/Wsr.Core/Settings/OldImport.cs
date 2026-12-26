@@ -107,7 +107,7 @@ public static class OldImport
         using var parsed = Parse(files.Overlay);
         if (parsed is { RootElement: { ValueKind: JsonValueKind.Object } old })
         {
-            TakeLook(old, into.Look, screens[0]);
+            TakeLook(old, into.Look);
             TakeOverlays(old, into, overlays, screens, taken, left);
             TakeRaceRules(old, into.Race, taken);
             TakeProtection(Child(old, "race_protection"), into.Shield, taken, left);
@@ -162,16 +162,14 @@ public static class OldImport
     /// <summary>The font size at which digits are as tall as they were in the old font, Consolas, at this many points.</summary>
     private static float PixelsOf(double points, Screen screen) => (float)points * (96 / 72f) * screen.Scale * (0.64f / 0.7f);
 
-    /// <summary>Text is at least as large as it was, and never smaller than what is easy to read from the driver's seat.</summary>
-    private static void TakeLook(JsonElement old, LookSettings look, Screen screen)
+    private static void TakeLook(JsonElement old, LookSettings look)
     {
         var ui = Child(old, "ui");
-        if (Number(ui, "font_size") is { } points and > 0 and < 100) look.TextSize = MathF.Round(Math.Clamp(PixelsOf(points, screen) / screen.ValuePixels(look), 1, 2) * 20) / 20;
         if (Text(ui, "font_family") is { Length: > 0 and < 64 } font && font != "Consolas") look.Font = font;
         // Rows follow the text by themselves now. Only somebody who had set them wanted them closer or wider.
         const double usual = 18 / 10.0;
         if (Number(ui, "row_height") is { } rows && rows != 18 && rows / (Number(ui, "font_size") ?? 10) / usual is var wider && Math.Abs(wider - 1) > 0.1) look.RowSpacing = Math.Clamp(MathF.Round((float)wider * 1.42f, 2), 1.1f, 2.2f);
-        if (Number(ui, "padding_x") is { } padding && padding != 3) look.Padding = Math.Clamp((float)padding / 3, 0.5f, 3);
+        if (Number(ui, "padding_x") is { } padding && padding != 3) look.Padding = Math.Clamp((float)padding / 3, 0.5f, 2);
     }
 
     // ---- overlays ----
@@ -184,6 +182,10 @@ public static class OldImport
         int count = 0, moved = 0;
         List<string> outside = [], columns = [];
         if (windows.ValueKind == JsonValueKind.Object) into.BeginWith(Sim.IRacing);
+        // Text is at least as large as it was, and never smaller than where an overlay starts.
+        var ordinary = screens[0].ValuePixels(into.Look);
+        var all = globalPoints < 100 ? MathF.Round(Math.Clamp(PixelsOf(globalPoints, screens[0]) / ordinary, 1, 2) * 20) / 20 : 1;
+        foreach (var overlay in overlays) into.EditOverlay(overlay).TextSize = Math.Max(overlay.HundredPercent, all);
         foreach (var known in Windows)
         {
             var window = Child(windows, known.Name);
@@ -195,7 +197,7 @@ public static class OldImport
             settings.ShowInGarage = Flag(window, "show_in_garage") ?? settings.ShowInGarage;
             // A smaller one stays smaller than the others. A larger one gets the size it had, unless that is reached already.
             if (Number(window, "font_size") is { } own and > 0)
-                settings.TextSize = Math.Clamp(MathF.Round(own < globalPoints ? (float)(own / globalPoints) : Math.Max(1, PixelsOf(own, screens[0]) / (screens[0].ValuePixels(into.Look) * into.Look.TextSize)), 2), 0.6f, 2);
+                settings.TextSize = Math.Clamp(MathF.Round(own < globalPoints ? settings.TextSize * (float)(own / globalPoints) : Math.Max(settings.TextSize, PixelsOf(own, screens[0]) / ordinary), 2), 0.6f, 4);
             switch (Place(window, known, rowHeight, spec, settings, screens))
             {
                 case true: moved++; break;

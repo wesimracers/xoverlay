@@ -6,6 +6,7 @@ namespace Wsr.Strangers;
 /// <summary>
 /// Plays other programs in tests on a real Windows desktop. Copied under another name it is a "game" that fills the
 /// screen, or a rude "popup" that opens a window over it and takes the keyboard.
+/// Under the name "claude" it plays Claude Code, see <see cref="PretendClaude"/>.
 /// Usage: game [seconds] [program to start after 1.5 s] | popup [seconds] [seconds until it opens] | starter program [its arguments]
 /// </summary>
 internal static unsafe partial class Program
@@ -14,6 +15,12 @@ internal static unsafe partial class Program
 
     private static int Main(string[] args)
     {
+        if (args is ["nap", var seconds])
+        {
+            Thread.Sleep(int.Parse(seconds) * 1000);
+            return 0;
+        }
+        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "claude") return PretendClaude.Run(args);
         if (args is ["starter", var program, .. var others])
         {
             Process.Start(program, others);

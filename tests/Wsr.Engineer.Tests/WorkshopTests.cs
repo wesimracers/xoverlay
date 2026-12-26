@@ -90,6 +90,8 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal([new ChangedFile("src/Wsr.Core/New.cs", 1, 0), new ChangedFile(Relative, 1, 1)], _source.Changed);
         var (first, second) = (Path.Combine(_folder, "1"), Path.Combine(_folder, "2"));
         _source.Keep(first);
+        // What comes next is another change.
+        Assert.Empty(_source.Changed);
         // The next order changes the same file once more, and then something breaks off.
         var next = SourceFolder.Lay(Folder, zip, [first]);
         Assert.Empty(next.Changed);

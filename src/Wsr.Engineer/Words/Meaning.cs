@@ -68,8 +68,8 @@ internal enum Claim : ulong
     /// <summary>One of the two is a lap down; a car is out of the race.</summary>
     LapApart = 0x200_0000_0000_0000, Retired = 0x400_0000_0000_0000,
     TakeTyres = 0x800_0000_0000_0000, KeepTyres = 0x1000_0000_0000_0000,
-    /// <summary>It will not rain: only a forecast shows that. And another car saves fuel.</summary>
-    StaysDry = 0x2000_0000_0000_0000, HeSaves = 0x4000_0000_0000_0000,
+    /// <summary>It will not rain: only a forecast shows that.</summary>
+    StaysDry = 0x2000_0000_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -129,13 +129,13 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "again", "rhythm", "even", "within", "first", "level",
+        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "briefly", "again", "rhythm", "even", "within", "first", "whole", "just", "before", "less", "more", "same", "level", "slip", "wide",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
     private static readonly FrozenDictionary<string, Claim> Proves = new Dictionary<string, Claim>
     {
-        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
+        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["gap since same"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
         ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
         ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining | Claim.RainsNow, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
@@ -149,7 +149,7 @@ internal static class Meaning
         ["flag black"] = Claim.BoxNow | Claim.HasPenalty, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow | Claim.Disqualified, ["status disqualified"] = Claim.Disqualified, ["end disqualified"] = Claim.Disqualified,
         ["status has a penalty"] = Claim.HasPenalty, ["what penalty given"] = Claim.HasPenalty, ["status must repair"] = Claim.Damaged, ["damaged yes"] = Claim.Damaged,
         ["phase finished"] = Claim.RaceOver, ["phase the first have finished"] = Claim.RaceOver, ["finished yes"] = Claim.RaceOver, ["what chequered flag"] = Claim.RaceOver, ["end finished"] = Claim.RaceOver,
-        ["same class a lap down"] = Claim.LapApart, ["same class a lap up"] = Claim.LapApart, ["laps down"] = Claim.LapApart, ["laps up"] = Claim.LapApart, ["saving fuel yes"] = Claim.HeSaves, ["status out of the race"] = Claim.Retired, ["what retired"] = Claim.Retired, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["not now wet"] = Claim.TrackWet, ["level yes"] = Claim.Equal,
+        ["same class a lap down"] = Claim.LapApart, ["same class a lap up"] = Claim.LapApart, ["laps down"] = Claim.LapApart, ["laps up"] = Claim.LapApart, ["status out of the race"] = Claim.Retired, ["what retired"] = Claim.Retired, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["not now wet"] = Claim.TrackWet, ["level yes"] = Claim.Equal,
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver | Claim.StaysDry, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,

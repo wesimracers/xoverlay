@@ -17,12 +17,13 @@ public sealed class DirectorSprintTests
 {
     private const string Table =
         """
-        0:51 P six after the start, one place up.
+        0:51 P six now, one place up.
+        1:51 Two tenths off your best.
         3:17 GTP coming, two point seven.
         4:45 Two laps to go, P six.
         5:14 Last lap. Bring it home.
         5:32 That's the flag. We finish P seven.
-        5:46 Four seconds behind the winner. Pace cost you the most, three seconds.
+        5:45 Four seconds behind the winner. Pace cost you the most, three seconds.
         """;
 
     /// <summary>When this table changes, read it like a driver: is every line worth hearing, right, short and said once?</summary>
@@ -95,12 +96,14 @@ public sealed class DirectorSprintTests
         Assert.InRange(race.Director.Calls.All.Count, 6, 14);
     }
 
-    /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said.</summary>
+    /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said but his place, on the lap after the start: nobody shall wait for minutes until he hears the first word.</summary>
     [Fact]
-    public void A_long_race_stays_as_it_was()
+    public void In_a_long_race_he_hears_his_place_after_the_start_and_nothing_else_of_this()
     {
-        var race = new DirectorRace(DirectorRace.Calm).Run(3000);
-        Assert.Empty(race.Said.Intersect(["start.place", "laps.left", "race.close", "traffic.first"]));
+        var race = new DirectorRace(DirectorRace.Calm, settings => settings.Engineer.SilentKinds.Remove("short-races")).Run(3000);
+        Assert.Equal(["start.place"], race.Said.Intersect(["start.place", "laps.left", "race.close", "traffic.first"]));
+        Assert.Equal(1, race.Times("start.place"));
+        Assert.InRange(race.Line.Heard.First(heard => heard.Call.Name == "start.place").From, DirectorRace.Calm.Formation + 60, DirectorRace.Calm.Formation + 300);
     }
 
     /// <summary>In an hour on the short oval he hears of the first two that come, and after that only of a whole group.</summary>
@@ -112,7 +115,7 @@ public sealed class DirectorSprintTests
         Assert.Equal("traffic.first", told[0].Call.Name);
         Assert.True(told.Count >= 2, race.Story());
         Assert.All(told.Skip(2), heard => Assert.Contains("cars", heard.Text, StringComparison.Ordinal));
-        Assert.Empty(race.Said.Intersect(["start.place", "laps.left", "race.close"]));
+        Assert.Empty(race.Said.Intersect(["laps.left", "race.close"]));
     }
 
     /// <summary>Whoever starts from the pits hears where he is when he drives out, and not "after the start".</summary>

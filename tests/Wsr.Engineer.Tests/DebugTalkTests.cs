@@ -44,20 +44,64 @@ public sealed class DebugTalkTests : WithFolder
         stage.Run(0.8).Up();
         stage.UntilSilent();
         stage.Ask("", held: 0.1).Run(2);
+        stage.Ask("The rear steps out in the slow corners.").UntilSilent();
 
         Assert.Equal(
         [
-            $"YOU        {Hard}  [not one of the sentences he knows, so the AI is asked; voice/001_180001.wav, 0.9 s]",
+            $"YOU        {Hard}  [not one of the sentences he knows, so the AI is asked; heard by stage; voice/001_180001.wav, 0.9 s]",
             $"HE         {Fuel}  [answer of the AI, began after 1.5 s]",
-            "YOU        And where are we?  [question position; voice/002_180006.wav, 0.9 s]",
+            "YOU        And where are we?  [question position; heard by stage; voice/002_180006.wav, 0.9 s]",
             $"HE         Fuel for ...  [answer of the AI, began after 1.5 s, cut off: \"{Fuel}\"]",
-            "YOU        Thanks.  [noted; voice/003_180009.wav, 0.7 s]",
+            "YOU        Thanks.  [noted; heard by stage; voice/003_180009.wav, 0.7 s]",
             "YOU        (a short tap)",
+            "YOU        The rear steps out in the slow corners.  [how his car feels; heard by stage; voice/004_180013.wav, 0.9 s]",
         ], Talk);
         // All that the microphone has heard, as a file that every program plays.
         var (sound, rate) = Wav.Read(File.ReadAllBytes(Path.Combine(Place, "voice", "001_180001.wav")));
         Assert.Equal(24_000, rate);
         Assert.InRange(sound.Length / 2.0 / rate, 0.9, 1.0);
+    }
+
+    /// <summary>"I asked him, and he said that he does not know": the AI knew something, and it was wrong.</summary>
+    [Fact]
+    public void What_the_check_did_not_let_through_is_there_with_the_reason()
+    {
+        var stage = Stage();
+        stage.Brain.Answers = _ => ["You are nineteen seconds behind him."];
+        stage.Ask(Hard).UntilSilent();
+        // A wrong number is put right.
+        Assert.Matches("^PUT RIGHT  You are nineteen seconds behind him\\.  \\[answer of the AI, spoken as \".*\": .*nineteen.*\\]$", Assert.Single(Talk, line => line.StartsWith("PUT RIGHT", StringComparison.Ordinal)));
+        // Everything else he gets one chance to say better.
+        stage.Brain.Answers = _ => ["You are leading the race."];
+        stage.Ask(Hard).UntilSilent();
+        var held = Talk.Where(line => line.StartsWith("HELD BACK", StringComparison.Ordinal)).ToArray();
+        Assert.True(held.Length == 2, string.Join('\n', Talk));
+        Assert.All(held, line => Assert.Matches("^HELD BACK  You are leading the race\\.  \\[answer of the AI, not let through: .*\\]$", line));
+        Assert.StartsWith("HE ", Talk[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>A live voice is given our words and may choose others. What the driver has heard is what it has said.</summary>
+    [Fact]
+    public void When_a_voice_uses_words_of_its_own_these_are_there_too()
+    {
+        var stage = Stage();
+        stage.Voice.OnSentence = () => Trouble.Lies;
+        stage.Ask(Hard).UntilSilent();
+        stage.Voice.OnSentence = () => Trouble.None;
+        stage.Ask(Hard).UntilSilent();
+        var his = Talk.Where(line => line.StartsWith("HE ", StringComparison.Ordinal)).ToArray();
+        Assert.EndsWith(", in the words of the voice: \"Fuel for twelve and a half laps.\"]", his[0], StringComparison.Ordinal);
+        Assert.EndsWith("s]", his[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever speaks as soon as he presses loses his first word when the microphone needs a moment, and then he looks for the fault in the ears.</summary>
+    [Fact]
+    public void How_much_was_lost_while_the_microphone_woke_up_is_there()
+    {
+        var stage = Stage();
+        stage.Microphone.WakesUpAfter = 0.4;
+        stage.Ask(Hard, held: 1.2).UntilSilent();
+        Assert.EndsWith(", 0.7 s, without the first 0.40 s, because the microphone had to wake up]", Talk[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -161,8 +205,8 @@ public sealed class DebugTalkTests : WithFolder
     public async Task What_an_AI_was_asked_and_answered_is_there_and_never_the_key()
     {
         const string address = "https://api.anthropic.com/v1/messages", secret = "sk-ant-secret-";
-        var web = new FakeWeb();
-        var book = On(new FakeTime());
+        var (web, clock) = (new FakeWeb(), new FakeTime());
+        var book = On(clock);
         var brain = new AiServices(web, new OtherAiKeys { Key = secret }, new FakeSpending(), new StageMouth(null!, "windows")) { Book = book }.Brain("anthropic")!;
         web.On(address, _ => Says("Eleven laps."));
         List<BrainItem> history = [new RaceFacts("""{"fuel":{"left_laps":"11.5"}}"""), new DriverSaid("How is my fuel?")];
@@ -189,6 +233,16 @@ public sealed class DebugTalkTests : WithFolder
         Assert.Contains("failed: BadKey, ", parts[3], StringComparison.Ordinal);
         foreach (var file in Directory.GetFiles(Place, "*", SearchOption.AllDirectories)) Assert.DoesNotContain(secret, File.ReadAllText(file), StringComparison.Ordinal);
         Assert.Contains(web.Calls, call => call.Headers.Any(header => header.Value.Contains(secret, StringComparison.Ordinal)));
+
+        // Whoever gets the next folder does not have this one.
+        clock.Advance(60);
+        book.Set(true, 5000);
+        web.On(address, _ => Says("Ten laps."));
+        await brain.RunAsync(OtherAi.Ask("claude-haiku-5-5", history));
+        book.Set(false, 5000);
+        var next = File.ReadAllText(Path.Combine(Directory.GetDirectories(Root).Order(StringComparer.Ordinal).Last(), "ai.txt"));
+        Assert.Contains("RULES: You are a calm race engineer.", next, StringComparison.Ordinal);
+        Assert.Contains("DRIVER: How is my fuel?", next, StringComparison.Ordinal);
 
         static Core.Net.WebAnswer Says(string text) => OtherAi.Stream(
             """{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}""",

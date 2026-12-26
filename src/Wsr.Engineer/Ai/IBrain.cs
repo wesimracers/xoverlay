@@ -28,10 +28,17 @@ public sealed record ToolAnswered(string CallId, string Name, string ResultJson,
 /// <param name="Rules">Never changes during a conversation, so the services can cache it.</param>
 /// <param name="Tools">Never changes either: one changed word makes Claude refuse the history. To stop look-ups use <paramref name="MayLookUp"/>.</param>
 /// <param name="MaxOutputTokens">Length of the visible answer. The brain adds room for hidden thinking.</param>
-/// <param name="CacheKey">Random per conversation. The quick and the deep brain have different rules, so each has its own.</param>
+/// <param name="CacheKey">Random per conversation.</param>
 /// <param name="MayLookUp">False in the last round: answer with what is there.</param>
-public sealed record BrainRequest(string Model, ThinkDepth Depth, string Rules, IReadOnlyList<ToolSpec> Tools, IReadOnlyList<BrainItem> History,
-    int MaxOutputTokens, string CacheKey, JsonElement? AnswerSchema = null, bool MayLookUp = true);
+public sealed record BrainRequest(string Model, Manner Manner, string Rules, IReadOnlyList<ToolSpec> Tools, IReadOnlyList<BrainItem> History,
+    int MaxOutputTokens, string CacheKey, JsonElement? AnswerSchema = null, bool MayLookUp = true)
+{
+    /// <summary>What seldom changes in the race, as JSON. It goes before the conversation, so the services keep it like the rules. Empty = nothing.</summary>
+    public string Background { get; init; } = "";
+
+    /// <summary>So many entries at the start of the history will come again with the next question: the services shall remember them. <see cref="int.MaxValue"/> = the talk only grows.</summary>
+    public int Lasting { get; init; }
+}
 
 public abstract record BrainEvent;
 
@@ -53,6 +60,8 @@ public interface IBrain
     /// <summary>The driver pays nothing more for it: his spending limit does not matter.</summary>
     bool CostsNothing => false;
 
+    /// <summary>The models we know, the best start first.</summary>
+    /// <param name="quick">For the other AI that answers while he drives.</param>
     IReadOnlyList<string> Recommended(bool quick);
 
     Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop);

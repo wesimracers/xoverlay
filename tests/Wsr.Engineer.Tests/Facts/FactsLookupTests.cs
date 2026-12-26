@@ -145,8 +145,8 @@ public sealed class FactsLookupTests
                 {
                     var (right, wrong) = isLost ? (forLost, forWon) : (forWon, forLost);
                     var path = "{" + part.Path + "}";
-                    Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(right, path)).Complaint);
-                    Assert.True(!new SentenceCheck(language, sheet).Check(string.Format(wrong, path)).Ok, $"{part.Path} is said as: {wrong}");
+                    Assert.Equal("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(right, path)).Complaint);
+                    Assert.True(!new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(wrong, path)).Ok, $"{part.Path} is said as: {wrong}");
                 }
             }
         }
@@ -286,9 +286,9 @@ public sealed class FactsLookupTests
         var gap = sheet.Value("field_1.to_first_gap_s");
         foreach (var (language, sentence) in new[] { (Language.English, "The leader is {0} ahead."), (Language.Brazil, "O líder está {0} à frente."), (Language.Spain, "El líder está a {0} por delante.") })
         {
-            Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(sentence, "{field_1.to_first_gap_s}")).Complaint);
-            if (MathF.Abs(gap - sheet.Value("leader.gap_s")) > 1) Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(sentence, Speaker.For(language).Say(sheet.Find("field_1.to_first_gap_s")!.Value))).Complaint);
-            Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(sentence, "{leader.gap_s}")).Complaint);
+            Assert.NotEqual("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(sentence, "{field_1.to_first_gap_s}")).Complaint);
+            if (MathF.Abs(gap - sheet.Value("leader.gap_s")) > 1) Assert.NotEqual("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(sentence, Speaker.For(language).Say(sheet.Find("field_1.to_first_gap_s")!.Value))).Complaint);
+            Assert.Equal("", new SentenceCheck(language, sheet, isOurs: true).Check(string.Format(sentence, "{leader.gap_s}")).Complaint);
         }
     }
 
