@@ -85,7 +85,7 @@ public sealed partial class Radio
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, ReadBack, patience.Token) { AsHeard = question.AsHeard, Other = question.Other, Certainty = question.Certainty, Changes = Changes });
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, ReadBack, patience.Token) { AsHeard = question.AsHeard, Other = question.Other, Certainty = question.Certainty, Changes = Changes, Judged = Judge });
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {

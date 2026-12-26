@@ -60,6 +60,18 @@ public sealed class DebugTalkTests : WithFolder
         Assert.InRange(sound.Length / 2.0 / rate, 0.9, 1.0);
     }
 
+    /// <summary>When an answer sounded wrong it must be possible to tell whether the AI wrote it or the check made it.</summary>
+    [Fact]
+    public void What_the_check_has_changed_or_stopped_is_there_with_the_reason()
+    {
+        var stage = Stage();
+        stage.Brain.Answers = _ => ["Keep going. We have fuel for 25 laps in the tank. Car 999 is right behind you."];
+        stage.Ask(Hard).UntilSilent();
+        Assert.Matches("^PUT RIGHT  the AI wrote: \"We have fuel for 25 laps in the tank.\"  \\[.*fuel.left_laps is 11.5.*\\]$", Talk[1]);
+        Assert.Matches("^HELD BACK  the AI wrote: \"Car 999 is right behind you.\"  \\[.*There is no such car in this session.*\\]$", Talk[2]);
+        Assert.StartsWith("HE         Keep going. We have fuel for eleven and a half laps in the tank.  [answer of the AI", Talk[3], StringComparison.Ordinal);
+    }
+
     /// <summary>Whoever speaks as soon as he presses loses his first word when the microphone needs a moment, and then he looks for the fault in the ears.</summary>
     [Fact]
     public void How_much_was_lost_while_the_microphone_woke_up_is_there()
