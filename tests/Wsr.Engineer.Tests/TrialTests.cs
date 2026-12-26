@@ -139,14 +139,16 @@ public sealed class TrialTests : WithFolder
         File.WriteAllText(Path.Combine(_folder, "3.wav"), "no sound");
         var ears = new Writers(("How many labs can I do with five litres?", "How many laps can I do with five litres?"), ("Quantas voltas faltam?", "Quantas voltas faltam?"));
 
-        Assert.True(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(ears, "", ""), static _ => { }, CancellationToken.None));
+        Assert.True(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(ears, "nano", ""), static _ => { }, CancellationToken.None));
 
         var heard = JsonElement.Parse(File.ReadAllBytes(Path.Combine(_folder, "heard.json"))).EnumerateArray().ToList();
         Assert.Equal((9, 1, 0), (heard[0].GetProperty("words").GetInt32(), heard[0].GetProperty("wrong").GetInt32(), heard[0].GetProperty("wrong_after_repair").GetInt32()));
         Assert.Equal("How many labs can I do with five litres?", heard[0].GetProperty("heard").GetString());
         Assert.Equal("question laps", heard[1].GetProperty("understood_by_the_pc").GetString());
         Assert.Equal("This is not a sound file.", heard[2].GetProperty("fault").GetString());
-        Assert.Contains("91.7 % of 12 words right, 100.0 % after our repair", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
+        var page = File.ReadAllText(Path.Combine(_folder, "heard.md"));
+        Assert.Contains("91.7 % of 12 words right, 100.0 % after our repair", page, StringComparison.Ordinal);
+        Assert.Contains(", ears: pc, nano\n", page, StringComparison.Ordinal);
     }
 
     [Fact]

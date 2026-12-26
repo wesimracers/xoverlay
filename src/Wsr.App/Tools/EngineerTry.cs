@@ -54,13 +54,13 @@ internal static class EngineerTry
         // Ears of a service cost a little.
         using var costs = new CostBook(folder, static () => new EngineerSettings { SessionLimit = 1 });
         var ears = SetUpHere.Services(web, ownFolder, costs, new Silence(), here).Make(engineer).Ears;
-        var isHeard = await HearTrial.RunAsync(folder, engineer, ears, tell, CancellationToken.None);
+        var isHeard = await HearTrial.RunAsync(folder, engineer, ears, tell, CancellationToken.None, who: ears.Part != here ? "" : store.IsReady ? "his free ears on this PC, the better ones" : "his free ears on this PC, the former ones");
         // Whoever has both can see which ones understand him better.
         if (!isHeard || ears.Part != here || !store.IsReady || !former.IsReady) return isHeard;
         here.Sleep();
         tell("And now the former ears.");
         using var before = new LocalEars(former, static files => new EarsProcess(files), static () => "", TimeProvider.System);
-        return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former");
+        return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former", "his free ears on this PC, the former ones");
     });
 
     /// <summary>How far it is stands in progress.txt, and in the console that this was started from.</summary>
