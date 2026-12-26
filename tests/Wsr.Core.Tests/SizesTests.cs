@@ -105,6 +105,27 @@ public sealed class SizesTests : WithFolder
         }
     }
 
+    /// <summary>
+    /// The builds before 0.1.0 wrote the stretch of these tables down as a width of his as soon as he touched their size: 1.2552 for Info at 105 percent. Then the columns would stay as far apart as he complained about.
+    /// One that he has pulled wide himself keeps its width, and from now on every width is his.
+    /// </summary>
+    [Fact]
+    public void A_table_that_was_stretched_by_an_earlier_build_is_as_wide_as_its_columns_need()
+    {
+        System.IO.File.WriteAllText(File, """
+            { "format": 2, "overlays": { "info": { "textSize": 1.155, "wide": 1.2552 }, "weather": { "textSize": 1.155, "wide": 1.0899 }, "fuel": { "textSize": 1, "wide": 2.5 }, "standings": { "textSize": 1, "wide": 0.9 }, "map": { "textSize": 1.6, "wide": 1.3 } },
+              "places": { "LeMansUltimate": { "info": { "textSize": 1.155, "wide": 1.2552 } } }, "layouts": [ { "name": "Night", "overlays": { "relative": { "textSize": 1, "wide": 1.04 } } } ] }
+            """);
+        var store = new SettingsStore(_folder);
+        var now = store.Current;
+        Assert.Equal((1f, 1f, 2.5f, 0.9f, 1.3f, 1f, 1f),
+            (now.Overlays["info"].Wide, now.Overlays["weather"].Wide, now.Overlays["fuel"].Wide, now.Overlays["standings"].Wide, now.Overlays["map"].Wide, now.Places[Sim.LeMansUltimate]["info"].Wide, now.Layouts[0].Overlays["relative"].Wide));
+        store.Master.Overlays["weather"].Wide = 1.2f;
+        store.Commit();
+        store.Flush();
+        Assert.Equal(1.2f, new SettingsStore(_folder).Current.Overlays["weather"].Wide);
+    }
+
     /// <summary>He has fitted them into his scene in OBS, which has a look of its own. The phone had his. What he does with the overlays on his screen changes nothing on either.</summary>
     [Fact]
     public void The_overlays_for_viewers_and_on_the_phone_keep_their_size_too()
@@ -588,6 +609,111 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(0.7f, app.Settings.Engineer.SpeakDelay, 0.001f);
 
         PageSetting Of(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}");
+    }
+
+    /// <summary>
+    /// He clicks into a number, types nothing and goes on to a bar. The box wrote its old number back then, although the bar had just made another one of it: the overlay jumped to a size that he had never chosen.
+    /// The same when he pulls the overlay on the screen while the box is open.
+    /// </summary>
+    [Fact]
+    public void A_box_that_he_has_only_looked_into_writes_nothing()
+    {
+        var app = new StandInApp();
+        app.Settings.General.FirstRunDone = true;
+        var spec = Take("weather").Overlay.Spec;
+        app.Settings.EditOverlay(spec).On = true;
+        var hands = new Hands([new OverlaysPage()], app);
+        var stage = new Stage(app, [new OverlaysPage()], height: 1400).Open("Overlays").Wait().Click("Weather");
+        var width = Of("Width");
+        stage.Click(width);
+        var bar = stage.Find("Space between columns")!.Value;
+        var box = stage.Find(Of("Space between columns"))!.Value;
+        stage.Click(box.X - 100, box.Y + (box.Height / 2));
+        Assert.Equal("100 %", Of("Size"));
+        Assert.NotEqual(width, Of("Width"));
+        Assert.True(bar.Y > 0);
+
+        // Pulled on the screen meanwhile, and then he leaves the box.
+        stage.Click(Of("Width"));
+        app.Settings.EditOverlay(spec).Wide = 2;
+        app.Save();
+        var pulled = Of("Width");
+        stage.Key(UiKey.Escape);
+        Assert.Equal(pulled, Of("Width"));
+        stage.Click(pulled);
+        app.Settings.EditOverlay(spec).Wide = 1.5f;
+        app.Save();
+        pulled = Of("Width");
+        stage.Click(20, 700);
+        Assert.Equal(pulled, Of("Width"));
+
+        string Of(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}").Value;
+    }
+
+    /// <summary>The bar ends where the value is when that is beyond the usual end. As long as he holds the ball that end stays, or it runs away from his hand.</summary>
+    [Fact]
+    public void A_bar_stays_as_it_is_while_he_holds_its_ball()
+    {
+        var app = new StandInApp();
+        app.Settings.General.FirstRunDone = true;
+        var spec = Take("weather").Overlay.Spec;
+        app.Settings.EditOverlay(spec).On = true;
+        app.Settings.EditOverlay(spec).Wide = 3;
+        var hands = new Hands([new OverlaysPage()], app);
+        var stage = new Stage(app, [new OverlaysPage()], height: 1400).Open("Overlays").Wait().Click("Weather");
+        var most = Of("Space between columns");
+        Assert.InRange(most, 100, 200);
+        // From its right end a tenth of the way back, in small steps as a hand does it.
+        stage.Ui.Nodes = [];
+        var bar = stage.Send(default).Ui.Nodes!.Single(static node => node is { Name: "Space between columns", Role: UiRole.Slider }).Box;
+        var (left, right, y) = (bar.X, bar.Right - 20, bar.Y + (bar.Height / 2));
+        stage.Move(right, y).Press();
+        for (var x = right; x >= left + ((right - left) * 9 / 10); x -= 2) stage.Move(x, y);
+        stage.Release();
+        Assert.InRange(Of("Space between columns"), most * 0.82f, most * 0.95f);
+
+        int Of(string setting) => int.Parse(hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}").Value.Split(' ')[0], CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>What he types is what he gets, also between two steps of the bar: half a dollar is no "never".</summary>
+    [Theory]
+    [InlineData("0.75", 0.75f, "0.75 s")]
+    [InlineData("1,25", 1.25f, "1.25 s")]
+    [InlineData("1.5", 1.5f, "1.5 s")]
+    [InlineData("2", 2, "2.0 s")]
+    [InlineData("1.234", 1.23f, "1.23 s")]
+    public void A_number_between_two_steps_stays_as_he_has_typed_it(string typed, float now, string shown)
+    {
+        var page = new Numbers();
+        var stage = new Stage(new StandInApp { Settings = { General = { FirstRunDone = true } } }, [page]).Open("Numbers");
+        stage.Click("1.0 s").Type(typed).Key(UiKey.Enter);
+        Assert.Equal((now, true), (page.Seconds, stage.Shows(shown)));
+    }
+
+    [Theory]
+    [InlineData("0.5", 0.5f)]
+    [InlineData("0,50", 0.5f)]
+    [InlineData("$3", 3)]
+    [InlineData("3$", 3)]
+    [InlineData("2.5 $", 2.5f)]
+    public void Half_a_dollar_is_half_a_dollar(string typed, float now)
+    {
+        var page = new Numbers();
+        new Stage(new StandInApp { Settings = { General = { FirstRunDone = true } } }, [page]).Open("Numbers").Click("5 $").Type(typed).Key(UiKey.Enter);
+        Assert.Equal(now, page.Dollars);
+    }
+
+    private sealed class Numbers : Page
+    {
+        public float Seconds = 1, Dollars = 5;
+        public override string Title => "Numbers";
+        public override int Icon => Shapes.Check;
+
+        public override void Draw(Core.Ui.Ui ui, IAppModel app)
+        {
+            ui.Slider("Full bar at", ref Seconds, 0.25f, 5, 0.25f, "s");
+            ui.Slider("Ask me after", ref Dollars, 0, 20, 1, "$");
+        }
     }
 
     /// <summary>A monitor on which 100 % is hardly larger than what can be read: below that nothing would get smaller, so the page does not offer it.</summary>

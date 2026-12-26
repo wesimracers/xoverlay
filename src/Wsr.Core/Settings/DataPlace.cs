@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Wsr.Core.Update;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Settings;
@@ -69,8 +70,8 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
             if (UsersOf(shared).Count == 0) Copy(own, shared);
             SafeFile.Patiently(() => File.WriteAllText(MarkOf(shared, user), version.ToString()));
             if (!wasIn) Now(shares: true, isIn: true);
-            var newest = UsersOf(shared).Max(one => Version.TryParse(SafeFile.Read(MarkOf(shared, one), Encoding.ASCII.GetString), out var known) ? known : null);
-            return new(own, shared, Ahead: newest > version ? newest : null);
+            var newer = UsersOf(shared).Select(one => Version.TryParse(SafeFile.Read(MarkOf(shared, one), Encoding.ASCII.GetString), out var known) ? known : null).OfType<Version>().Where(version.IsOlderThan);
+            return new(own, shared, Ahead: newer.Max());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

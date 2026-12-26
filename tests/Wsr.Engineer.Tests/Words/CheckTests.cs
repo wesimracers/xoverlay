@@ -52,6 +52,28 @@ public sealed class CheckTests
         Assert.Empty(wrong);
     }
 
+    /// <summary>He loses time to the target, and the second half of a sentence does not say who is slower there. Held back, the same question went to the AI twice, and he paid for both.</summary>
+    [Theory]
+    [InlineData("en", true, "You brake like the target, just a bit slower through the corner.")]
+    [InlineData("en", true, "You brake where the target does, only a touch slower in the middle.")]
+    [InlineData("en", true, "Your line is that of the target, but slower at the exit.")]
+    [InlineData("en", true, "The target brakes where you do and is a bit quicker through the middle.")]
+    [InlineData("pt-BR", true, "Você freia no mesmo ponto da referência, só que mais lento no meio da curva.")]
+    [InlineData("pt-BR", true, "Você freia igual à referência, mas mais lento na saída.")]
+    [InlineData("pt-BR", true, "A referência freia igual a você, só que mais rápida no meio.")]
+    [InlineData("es-ES", true, "Frenas como la referencia, solo que un poco más lento en el centro.")]
+    [InlineData("es-ES", true, "Frenas donde la referencia, pero más lento a la salida.")]
+    // Where it is said of the target itself it has to be true.
+    [InlineData("en", false, "You're quicker than the target.")]
+    [InlineData("pt-BR", false, "Você tá mais rápido que a referência.")]
+    [InlineData("es-ES", false, "La referencia es más lenta que tú.")]
+    public void What_an_ai_adds_about_the_target_lap_is_not_taken_for_the_opposite(string language, bool isRight, string sentence)
+    {
+        var sheet = Picture.Fixed().Block("against_target").Word("is", "another_lap").Add("lap_time", 93.8f, FactKind.LapTime).Add("lost", 3, FactKind.Seconds, 1).Word("most", "everywhere");
+        var result = new SentenceCheck(Languages.Parse(language), sheet).Check(sentence);
+        Assert.True(result.Ok == isRight, result.Complaint);
+    }
+
     /// <summary>The words that say the opposite of what a sentence relies on.</summary>
     private static readonly Dictionary<string, string> Opposites = new()
     {

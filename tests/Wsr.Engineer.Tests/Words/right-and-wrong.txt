@@ -735,3 +735,8 @@ pt-BR | no | O Ruiz tá atrás e vem baixando a diferença.
 pt-BR | yes | Na 1 a referência freia no mesmo ponto que você e só passa 2 km/h mais rápido, então eu não correria atrás disso.
 en | yes | The target brakes where you do and goes 9 km/h quicker through the middle.
 es-ES | yes | La referencia frena donde tú y pasa 2 km/h más rápido por el medio.
+# A speed right beside the word is one through a corner. One further away is that of the wind, and hides no wrong word about who is quicker.
+en | no | With 14 km/h of wind the car ahead is quicker than you now.
+pt-BR | no | Com 14 km/h de vento o de trás é mais rápido que você.
+es-ES | no | Con 14 km/h de viento el de delante es más rápido que tú.
+en | yes | With 14 km/h of wind you're still quicker than the car ahead.

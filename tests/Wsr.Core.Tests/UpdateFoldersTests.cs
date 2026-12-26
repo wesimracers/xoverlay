@@ -1,4 +1,5 @@
 using Wsr.Core.Settings;
+using Wsr.Core.Update;
 
 namespace Wsr.Core.Tests;
 
@@ -229,6 +230,32 @@ public sealed class UpdateFoldersTests : IDisposable
         Assert.Equal((false, false), (anna.Current.Look.MetricUnits, anna.Current.General.CheckForUpdates));
         Assert.Equal((false, false), (ben.Current.Look.MetricUnits, ben.Current.General.CheckForUpdates));
     }
+
+    /// <summary>The builds before 0.1.0 all called themselves 1.0.0. The other one still has such a build, and that is the older of the two.</summary>
+    [Fact]
+    public void A_trial_build_of_the_other_one_is_no_newer_version()
+    {
+        var (anna, ben) = (User("anna"), User("ben"));
+        Wish(anna, true);
+        Start(anna, "1.0.0");
+        Wish(ben, true);
+        Assert.Null(Start(ben, "0.1.0").Ahead);
+        Assert.Equal(new Version(0, 1, 0), Start(anna, "1.0.0").Ahead);
+        Start(ben, "0.2.0");
+        Assert.Equal(new Version(0, 2, 0), Start(anna, "0.1.0").Ahead);
+    }
+
+    [Theory]
+    [InlineData("1.0.0", "0.1.0", true)]
+    [InlineData("1.0.0.3", "0.1.0", true)]
+    [InlineData("1.0.0", "1.0.0.1", true)]
+    [InlineData("0.1.0", "1.0.0", false)]
+    [InlineData("0.1.0", "0.1.0", false)]
+    [InlineData("0.1.0", "0.1.0.1", true)]
+    [InlineData("0.1.0", "0.2.0", true)]
+    [InlineData("0.9.0", "1.0.1", true)]
+    [InlineData("1.0.1", "0.9.0", false)]
+    public void Everybody_agrees_which_version_is_the_older_one(string one, string other, bool isOlder) => Assert.Equal(isOlder, new Version(one).IsOlderThan(new Version(other)));
 
     /// <summary>Everybody can put a folder into ProgramData, with a mark for somebody else in it and settings that start a program of his.</summary>
     [Fact]

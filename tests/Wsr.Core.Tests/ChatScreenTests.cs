@@ -102,7 +102,9 @@ public sealed class ChatScreenTests
         var settings = new OverlaySettings { Options = { ["look"] = "box", ["highest"] = "150" } };
         foreach (var pixels in (float[])[11, 14.11f, 20, 40])
         {
-            var (style, beside) = (Dress(heart, settings, pixels), Dress(wind, new() { Options = { ["number"] = "on" } }, pixels));
+            // Both at 100 %.
+            settings.TextSize = heart.Spec.HundredPercent;
+            var (style, beside) = (Dress(heart, settings, pixels), Dress(wind, new() { TextSize = wind.Spec.HundredPercent, Options = { ["number"] = "on" } }, pixels));
             Assert.Equal(wind.Measure(_context, beside).Height, heart.Measure(_context, style).Height);
             Assert.InRange(heart.Measure(_context, style).Width, wind.Measure(_context, beside).Width, wind.Measure(_context, beside).Width * 1.1f);
             foreach (var (beats, text, color) in ((int, string, Rgba)[])[(142, "142", style.Theme.Loss), (100, "100", style.Theme.Key), (0, "--", style.Theme.Off)])

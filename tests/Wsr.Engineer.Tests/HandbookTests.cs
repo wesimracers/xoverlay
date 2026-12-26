@@ -66,6 +66,19 @@ public sealed partial class HandbookTests
         Assert.Equal("Good so far, just keep your rhythm.", stage.Speaker.Said[^1]);
     }
 
+    /// <summary>He is set to English and is asked in Portuguese. The rules are the same in every language, so the service is still at the same ones.</summary>
+    [Fact]
+    public void Also_when_he_is_asked_in_another_language()
+    {
+        var stage = new TalkStage();
+        stage.Brain.Reads = 2.5;
+        stage.Brain.Script.Enqueue(["Tá tranquilo."]);
+        var down = stage.Now;
+        stage.Ask("O que você acha da corrida até agora, sinceramente?").Until(() => stage.Brain.Requests.Count == 1, "the question", most: 10);
+        Assert.InRange(stage.Now - down, 2.4, 3.2);
+        Assert.StartsWith("The language\nFale sempre português do Brasil", stage.Brain.Requests[0].Ending, StringComparison.Ordinal);
+    }
+
     /// <summary>His own wish: they hardly matter in these simulators now.</summary>
     [Fact]
     public void It_says_nothing_about_tyre_pressures() => Assert.DoesNotContain("pressure", EngineerHandbook.Text.Replace("brake pressure", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);

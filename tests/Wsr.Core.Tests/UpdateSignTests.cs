@@ -70,5 +70,7 @@ public sealed class UpdateSignTests : WithFolder
         const string changes = "# What is new\n- not this\n\n## 1.4.0\nSome words.\n- New: one.\r\n- Fixed: two.\n\n## 1.3.4\n- old";
         Assert.Equal(["New: one.", "Fixed: two."], Release.Notes(changes, Next));
         Assert.Contains("says nothing about 1.4", Assert.Throws<ReleaseException>(() => Release.Notes(changes, new Version(1, 4, 1))).Message);
+        // Every app out there would take it for the oldest of all.
+        Assert.Contains("1.0.1", Assert.Throws<ReleaseException>(() => Release.Notes("## 1.0.0\n- Done.", new Version(1, 0, 0))).Message);
     }
 }

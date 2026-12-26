@@ -17,7 +17,7 @@ internal sealed unsafe class TextEditor : IDisposable
     private const uint GetSelection = 0xB0, SetSelection = 0xB1, ReplaceSelection = 0xC2;
     private static TextEditor? _open;
     private readonly nint _parent, _windowsOwn, _fontData, _back;
-    private readonly bool _secret;
+    private readonly bool _secret, _isNumber;
     private bool _named;
     private readonly int _most;
     private readonly Action<UiEvent> _key;
@@ -34,7 +34,7 @@ internal sealed unsafe class TextEditor : IDisposable
     public TextEditor(nint parent, in EditBox box, SizedFont font, Action<UiEvent> key, Action<string, bool> pasted)
     {
         const uint scrollsSideways = 0x80, password = 0x20, setPasswordChar = 0xCC, setMost = 0xC5, setCueBanner = 0x1501;
-        (Id, _parent, _secret, _most, _key, _pasted) = (box.Id, parent, box.Secret, box.Most, key, pasted);
+        (Id, _parent, _secret, _isNumber, _most, _key, _pasted) = (box.Id, parent, box.Secret, box.IsNumber, box.Most, key, pasted);
         _fontData = LoadFont();
         _back = Gdi32.CreateSolidBrush(ColorRef(UiTheme.Input));
         // Fields of Windows may paint anywhere on their parent. Only one that respects its neighbours respects its own shape too, see Follow.
@@ -100,10 +100,10 @@ internal sealed unsafe class TextEditor : IDisposable
         if (selectAll) SelectAll();
     }
 
-    /// <summary>The click that opened the box also puts the cursor between the right letters.</summary>
+    /// <summary>The click that opened the box also puts the cursor between the right letters. In a number it has chosen all of it, and a second one puts the cursor there.</summary>
     public void Click(int x)
     {
-        User32.SendMessage(Handle, User32.WM_LBUTTONDOWN, 1, (_fontHeight / 2 << 16) | Math.Clamp(x - _place.X, 0, 0xFFFF));
+        if (!_isNumber) User32.SendMessage(Handle, User32.WM_LBUTTONDOWN, 1, (_fontHeight / 2 << 16) | Math.Clamp(x - _place.X, 0, 0xFFFF));
         _clicked = Environment.TickCount64;
     }
 
@@ -161,7 +161,8 @@ internal sealed unsafe class TextEditor : IDisposable
             case User32.WM_LBUTTONDOWN when Environment.TickCount64 - _clicked < DoubleClickMs:
                 // The first click went to the window below, so Windows does not see that this is the second one.
                 _clicked = -DoubleClickMs;
-                User32.SendMessage(Handle, User32.WM_LBUTTONDBLCLK, w, l);
+                if (_isNumber) SelectAll();
+                else User32.SendMessage(Handle, User32.WM_LBUTTONDBLCLK, w, l);
                 return true;
             case User32.WM_MOUSEWHEEL:
                 User32.SendMessage(_parent, message, w, l);

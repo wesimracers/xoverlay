@@ -1,6 +1,7 @@
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Update;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -205,20 +206,21 @@ public sealed class InstallPage : Page
     {
         var desk = app.Service<IHelpDesk>();
         var older = desk.InstalledVersion;
+        var itsName = Version.TryParse(older, out var installed) && installed.IsTrial() ? "the trial build" : $"version {older}";
         var width = Math.Min(ui.Px(900), ui.List.Width - ui.Px(72));
         var left = (ui.List.Width - width) / 2;
         Logo.Draw(ui.List, new Box(left, ui.Px(24), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
         ui.List.Text(new Box(left + ui.Px(40), ui.Px(5), ui.Px(200), ui.Px(76)), "wesimracers", ui.Heading, UiTheme.Strong);
         using (ui.Column(new Box(left, ui.Px(130), width, ui.List.Height)))
         {
-            if (older.Length > 0) ui.PageTitle(older == desk.Version ? $"Replace the installed {older} with this build?" : $"Replace version {older} with {desk.Version}?", "Your overlays, buttons and laps stay as they are.");
+            if (older.Length > 0) ui.PageTitle(older == desk.Version ? $"Replace the installed {older} with this build?" : $"Replace {itsName} with {desk.Version}?", "Your overlays, buttons and laps stay as they are.");
             else ui.PageTitle("Install wesimracers?", "It is one small file. No administrator rights are needed.");
             var row = ui.Take(ui.Px(168));
             var half = (row.Width - ui.Px(16)) / 2;
             if (ui.AnswerAt(row with { Width = half }, older.Length > 0 ? "Replace it" : "Install",
                 "For your Windows account only: in your program folder and in the Start menu. You can remove it like every other program.", Shapes.Check, _install)) _install = true;
             if (ui.AnswerAt(new Box(row.Right - half, row.Y, half, row.Height), "Only run it",
-                $"It stays where it is now, and nothing is added to Windows.{(older.Length > 0 ? $" {older} stays installed." : "")}", Shapes.Play, !_install)) _install = false;
+                $"It stays where it is now, and nothing is added to Windows.{(older.Length > 0 ? $" {Format.Capital(itsName)} stays installed." : "")}", Shapes.Play, !_install)) _install = false;
             ui.Space();
             using (ui.Card())
                 if (ui.Toggle(UpdatesPage.LookTitle, ref app.Settings.General.CheckForUpdates, UpdatesPage.LookHelp)) app.Save();

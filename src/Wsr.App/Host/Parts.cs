@@ -4,7 +4,6 @@ using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
 using Wsr.App.Workshop;
-using Wsr.Core.Backup;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Doctor;
@@ -156,14 +155,6 @@ internal sealed class Parts : IDisposable
             Brain = () => engineer.Thinker, Spent = () => engineer.SpentUsd, MaySpend = () => engineer.MaySpend, Limit = () => app.Settings.Engineer.WorkshopLimit, Drives = () => Loop.Status.Driving,
             Take = updates.TakeOwn, Post = app.Post, Changed = static () => MainWindow.Current?.Refresh(), Report = wish => WorkshopReport(app, updates, wish),
         }, tools, workplace, Program.Commit, Math.Max(0, Program.Version.Revision), TimeProvider.System);
-        var (test, home) = (Program.IsTest ? ownFolder : "", app.Folders);
-        var backupPlaces = new BackupPlaces(places, home, test);
-        var backup = new BackupDesk(new BackupSurroundings
-        {
-            Own = ownFolder, Places = backupPlaces, Secrets = secrets, GameRuns = () => updates.GameRuns, Running = static names => [.. Native.Programs.Running(names)], Web = _web,
-            OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)), GoogleClient = Program.GoogleClient, Clouds = backupPlaces.Clouds, Pc = $"{Environment.MachineName} ({Environment.UserName})", Version = Program.Version.ToString(3), Changed = () => app.Post(static () => MainWindow.Current?.Refresh()),
-        });
-        Backup = new BackupService(backup, () => updates.GameRuns, (title, words) => app.Tell(title, words, BackupPage.Name));
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
@@ -175,7 +166,7 @@ internal sealed class Parts : IDisposable
             if (MainWindow.IsInFront) return;
             app.Tell(title, words, page);
             engineer.Read(words);
-        }), Backup, updates];
+        }), updates];
 
         // What the settings pages ask for.
         app.Offer(cars);
@@ -202,13 +193,12 @@ internal sealed class Parts : IDisposable
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
         app.Offer<IWorkshopDesk>(workshop);
-        app.Offer<IBackupDesk>(backup);
         app.Offer<IOldTelemetry>(learning);
         app.Offer<IOldApps>(oldApps);
         Pages =
         [
             new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
-            new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
+            new GeneralPage(), new WorkshopPage(), new UpdatesPage(),
         ];
     }
 
@@ -229,7 +219,6 @@ internal sealed class Parts : IDisposable
     public ManualShelf Manuals { get; }
     public EarsService Ears { get; }
     public DebugBook Debug { get; }
-    public BackupService Backup { get; }
     /// <summary>In the order of the menu.</summary>
     public IReadOnlyList<Page> Pages { get; }
     public IReadOnlyList<IAppService> Services { get; }

@@ -71,8 +71,9 @@ public sealed partial class Radio
         var voices = _setup.Parts.Mouth.Part?.Voices ?? [];
         // The voices of a service speak everything, and those of Windows only their own language: they also say whether he means the Portuguese of Brazil.
         if (SpokenLanguage.Of(said, _language).FirstOrDefault(spoken => voices.Count == 0 || voices.Any(voice => AiServices.Speaks(voice, spoken.Code())), _language) is var next && next == _language) return;
-        var settings = _setup.Settings.In(next.Code());
+        var (settings, thinker) = (_setup.Settings.In(next.Code()), _thinker);
         (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(_setup with { Settings = settings, Parts = _setup.Parts with { VoiceName = voices.Count == 0 ? _setup.Parts.VoiceName : AiServices.VoiceNameFor(voices, settings) } });
+        _thinker.GoesOnFrom(thinker);
         (_moment, _hasChangedOver) = (null, true);
     }
 

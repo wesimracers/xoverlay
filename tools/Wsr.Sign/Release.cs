@@ -46,6 +46,7 @@ internal static class Release
     /// <summary>The lines about one version in docs/CHANGES.md: "## 1.4.0" and then "- " for each.</summary>
     public static IReadOnlyList<string> Notes(string changes, Version version)
     {
+        if (version.IsTrial()) throw new ReleaseException("All trial builds before 0.1.0 were called 1.0.0, so every app takes this number for the oldest of all. Take 1.0.1.");
         var part = changes.ReplaceLineEndings("\n").Split('\n').SkipWhile(line => line.Trim() != $"## {version}").Skip(1).TakeWhile(line => !line.StartsWith('#'));
         string[] notes = [.. part.Where(line => line.StartsWith("- ", StringComparison.Ordinal)).Select(line => line[2..].Trim())];
         return notes.Length > 0 ? notes : throw new ReleaseException($"docs/CHANGES.md says nothing about {version}. Write \"## {version}\" there, and below it a line with \"- \" for everything that is new.");
