@@ -53,9 +53,10 @@ public sealed class Preview
     }
 
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
-    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels)
+    /// <param name="others">See <see cref="OverlayStyle"/>.</param>
+    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)
     {
-        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels);
+        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels, others);
         var list = new DisplayList();
         try
         {
@@ -74,16 +75,16 @@ public sealed class Preview
     /// As above, made smaller when it is wider or higher than the room: as the overlay itself in a smaller size, as long as its letters get smaller too, and what is still too large then as a smaller copy of that. So
     /// it never needs more than the room.
     /// </summary>
-    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height)
+    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height, Func<OverlaySpec, OverlaySettings>? others = null)
     {
-        var real = Compose(ui, race, overlay, settings, look, valuePixels);
+        var real = Compose(ui, race, overlay, settings, look, valuePixels, others);
         var (picture, scale, least) = (real, 1f, (float)OverlayStyle.SmallestText / OverlayStyle.SizeOf(valuePixels, settings.TextSize));
         for (var pass = 0; pass < 3 && scale > least && Fits(picture) is < 1 and var fits; pass++)
         {
             scale = Math.Max(least, scale * fits * 0.995f);
             var smaller = settings.Copy();
             (smaller.Width, smaller.Height) = ((int)(settings.Width * scale), (int)(settings.Height * scale));
-            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale);
+            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale, others);
         }
         if (Fits(picture) is < 1 and var rest)
         {

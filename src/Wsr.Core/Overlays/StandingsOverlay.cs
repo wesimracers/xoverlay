@@ -10,7 +10,7 @@ namespace Wsr.Core.Overlays;
 /// under a heading of their own. It is the same table in the car and out of it, and in a race it moves only when he comes over the line, see
 /// <see cref="StandingsBoard.Shown"/>. The leader of a class has no gap, so his lap stands in that place.
 /// </summary>
-public sealed class StandingsOverlay : Overlay
+public sealed class StandingsOverlay : TableOverlay
 {
     private const int MostClasses = 16;
     /// <summary>Seconds. Who has won or lost a place has a small arrow for so long.</summary>
@@ -39,6 +39,7 @@ public sealed class StandingsOverlay : Overlay
             CarColumns.AverageLaps,
             new SwitchOption("best-laps", "Fastest last laps", "The three best last laps of your class above the table.", false),
             new SwitchOption("headers", "Column headers", "", true),
+            .. Strips,
         ],
     };
 
@@ -48,7 +49,7 @@ public sealed class StandingsOverlay : Overlay
     private static int OwnRows(OverlayStyle style) => (int)(style.Number("top") + style.Number("ahead") + style.Number("behind")) + 1;
 
     /// <summary>Above the rows stand the name of the class, the headings and the three fastest last laps.</summary>
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
+    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style) =>
         (style.TableWidth, style.HeightOf(1 + RowsOf(context.Race, style), (style.Switch("headers") ? 1 : 0) + (style.Switch("best-laps") ? 1 : 0)));
 
     /// <summary>Counted from the list of entries: that is complete from the start, the order on track comes later.</summary>
@@ -75,7 +76,7 @@ public sealed class StandingsOverlay : Overlay
 
     // ---- picture ----
 
-    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
         var own = Own(race.Standings);

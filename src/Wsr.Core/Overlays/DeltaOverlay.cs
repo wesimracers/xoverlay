@@ -15,7 +15,7 @@ public sealed class DeltaOverlay : Overlay
         Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24), Least = (0.5f, 0.85f),
         Options =
         [
-            new ChoiceOption("against", "Compare with", "With ~ no lap counts yet, so it is the fastest one that does not.", "session",
+            new ChoiceOption("against", "Compare with", "With ~ no lap counts yet, so it is the fastest one that does not, or the one on which you came out of the pits.", "session",
                 [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class"), ("target", "The target lap")]),
             new NumberOption("range", "Full bar at", "", 1, 0.25f, 5, 0.25f, "s"),
             new SwitchOption("lap", "The lap time it will be", "If you drive the rest like the lap you compare with.", false),
@@ -33,7 +33,7 @@ public sealed class DeltaOverlay : Overlay
         // Whoever knows how far he is behind it at every place of the road knows the whole lap: a bought one is not for viewers.
         if (against == DeltaAgainst.Target && context.ForViewers && race.Target.Lap is { Bought: true }) against = DeltaAgainst.SessionBest;
         var bar = new Box(0, 0, list.Width, style.Size.Height);
-        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
+        if (style is { SeeThrough: true, IsGuest: false }) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         if (race.FeelsFirst)
         {
             const string first = "FIRST SAY HOW IT FEELS";
@@ -64,7 +64,9 @@ public sealed class DeltaOverlay : Overlay
         middle = Math.Min(middle + ((bar.Width - middle) % 2), bar.Width);
         var side = (bar.Width - middle) / 2;
         var room = bar.Inset(0, style.Unit);
-        var (left, right) = (room with { X = style.Unit, Width = side - style.Unit }, room with { X = bar.Width - side, Width = side - style.Unit });
+        // Inside of another overlay that one has the air around it.
+        var edge = style.IsGuest ? 0 : style.Unit;
+        var (left, right) = (room with { X = edge, Width = side - edge }, room with { X = bar.Width - side, Width = side - edge });
         list.Fill(left, theme.PanelAlt);
         list.Fill(right, theme.PanelAlt);
         var color = theme.ForDelta(delta, Step / 2);

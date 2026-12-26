@@ -197,13 +197,15 @@ public sealed partial class TargetPage : Page
     {
         var overlay = app.Overlays.First(one => one.Spec.Id == InputsOverlay.Id);
         var now = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim);
-        var on = now.On && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;
+        // Another one that shows Inputs in itself will do.
+        var isThere = now.On || app.Overlays.Any(one => app.Settings.Overlay(one.Spec, null, app.Status.Sim) is { On: true } its && one.Holds(its).Contains(InputsOverlay.Id));
+        var on = isThere && now.Options.GetValueOrDefault(InputsOverlay.Compare) != InputsOverlay.Nothing;
         if (!ui.Toggle("In the overlay Inputs", ref on, "Beside your own lines what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;
         var options = app.Settings.EditOverlay(overlay.Spec).Options;
         if (on)
         {
             options.Remove(InputsOverlay.Compare);
-            app.Settings.Switch(overlay.Spec, true);
+            if (!isThere) app.Settings.Switch(overlay.Spec, true);
         }
         else options[InputsOverlay.Compare] = InputsOverlay.Nothing;
         app.Save();

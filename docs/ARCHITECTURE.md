@@ -214,7 +214,8 @@ The driver says what is wrong or what he would like, an AI changes the source of
 - On the screen everything goes with the game, also what does not come from it (`WorksWithoutGame`, the chat). Pages for a phone keep that. The last word counts: a switch in the settings also ends what a button has shown.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
-- All overlays share one clock of 30 steps per second; each paints on a divisor of it. What would take a step above a millisecond waits for the next one; what has to run smoothly never waits. Only Inputs goes with every picture of the game (`Overlay.WithTheGame`), and rests while nothing moves in it (`Overlay.Moves`).
+- All overlays share one clock of 30 steps per second; each paints on a divisor of it. What would take a step above a millisecond waits for the next one; what has to run smoothly never waits. Only Inputs and Dashboard go with every picture of the game (`Overlay.WithTheGame`), and rest while nothing moves in them (`Overlay.Moves`).
+- An overlay can show others in itself (`OverlayStyle.ForGuest`, `TableOverlay`, `DashboardOverlay`). Those are the same classes with a style of their own: the choices of the driver for that overlay, the letters of the host. The host measures them once with its window and draws the panel.
 - Tables hold still while the driver brakes or turns hard.
 
 ## The target lap

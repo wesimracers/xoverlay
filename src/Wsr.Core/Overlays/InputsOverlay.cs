@@ -148,6 +148,7 @@ public sealed class InputsOverlay : Overlay
     /// <summary>With the wheel at its end the panel goes round it.</summary>
     private static void DrawPanel(OverlayStyle style, DisplayList list, in Parts parts)
     {
+        if (style.IsGuest) return;
         var (whole, corner) = (new Box(0, 0, list.Width, list.Height), parts.Edge * 0.8f);
         var isPill = !parts.Wheel.IsEmpty && parts.Size == list.Height;
         var middle = list.Width / 2;

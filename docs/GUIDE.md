@@ -86,8 +86,9 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Now | The one thing that matters in this minute |
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
+| Dashboard | RPM, Inputs and Delta in one piece, to place and to size at once |
 | RPM | When to shift, from the corner of your eye |
-| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
+| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, so it is the one on which you came out of the pits, or you drove it before the app was there |
 | Inputs | Your pedals and your steering wheel as lines, beside your best lap or a lap file, with gear, speed and the wheel itself |
 | Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
@@ -95,6 +96,8 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
 **The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line, on an oval from 1 to 4 as everybody does, and at the Nordschleife only every fifth turn has one. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
+
+**One overlay in another.** *Dashboard* shows RPM above your pedals and the delta below them, or as you like it. *Standings* and *Relative* can have *Weather*, *Info* and *Fuel* above or below their rows, as wide as the table: choose it on their pages. What such a guest shows is set on its own page and counts in both places. Its own window goes then, because you do not need it twice.
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags, RPM and the map never wait.
 

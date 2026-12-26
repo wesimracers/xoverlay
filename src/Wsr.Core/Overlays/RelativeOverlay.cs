@@ -5,7 +5,7 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>Cars around the player on the road. The question it answers: who is near me, and do I fight or let go?</summary>
-public sealed class RelativeOverlay : Overlay
+public sealed class RelativeOverlay : TableOverlay
 {
     public override OverlaySpec Spec { get; } = new()
     {
@@ -24,12 +24,13 @@ public sealed class RelativeOverlay : Overlay
             new NumberOption("behind", "Cars behind", "", 2, 1, 20, 1),
             CarColumns.AverageLaps,
             new SwitchOption("headers", "Column headers", "", true),
+            .. Strips,
         ],
     };
 
     public override bool WantsClicks(OverlayStyle style) => HasColumn(style, "report");
 
-    public override AppCommand Click(OverlayContext context, OverlayStyle style, int x, int y)
+    protected override AppCommand ClickRows(OverlayContext context, OverlayStyle style, int x, int y)
     {
         foreach (var column in style.Columns)
         {
@@ -52,13 +53,13 @@ public sealed class RelativeOverlay : Overlay
         return false;
     }
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
+    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
         return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
-    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
         var y = 0;

@@ -111,10 +111,17 @@ public sealed class DisplayList
     /// <summary>Puts another picture into this one.</summary>
     public void Include(DisplayList other, int x, int y)
     {
-        var frame = new Box(x, y, other.Width, other.Height);
-        Fill(frame, other.Background);
+        Fill(new Box(x, y, other.Width, other.Height), other.Background);
+        Include(other, x, y, 0, other.Count);
+    }
+
+    /// <summary>Only what stands still in the other one, or only what moves over that: then all of it can be the ground or the rest of this one too, see <see cref="StandStill"/>.</summary>
+    public void Include(DisplayList other, int x, int y, bool still) => Include(other, x, y, still ? 0 : other.Still, still ? other.Still : other.Count);
+
+    private void Include(DisplayList other, int x, int y, int from, int to)
+    {
         var clip = Clip;
-        foreach (ref readonly var command in other.Commands)
+        foreach (ref readonly var command in other.Commands[from..to])
         {
             Clip = clip.Intersect(command.Clip.Offset(x, y));
             Shift = command.IsShifted ? (command.X0, command.Y0) : default;

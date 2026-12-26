@@ -35,7 +35,7 @@ public sealed class RpmOverlay : Overlay
         var (race, theme) = (context.Race, style.Theme);
         var player = race.Frame.Player;
         var whole = new Box(0, 0, list.Width, list.Height);
-        if (style.SeeThrough) list.Fill(whole, theme.Glass);
+        if (style is { SeeThrough: true, IsGuest: false }) list.Fill(whole, theme.Glass);
         var inLane = race.Me >= 0 && race.Pits[race.Me].InLane;
         if (inLane || player.PitLimiter)
         {
@@ -54,10 +54,12 @@ public sealed class RpmOverlay : Overlay
         if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
         var gap = Math.Max(1, style.Unit * 2 / 3);
         var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
+        // Inside of another overlay it goes from edge to edge.
+        var (edge, room) = style.IsGuest ? (0, list.Width + gap) : (1, list.Width - 2);
         for (var i = 0; i < Blocks; i++)
         {
-            var left = 1 + (i * (list.Width - 2) / Blocks);
-            var right = 1 + ((i + 1) * (list.Width - 2) / Blocks) - gap;
+            var left = edge + (i * room / Blocks);
+            var right = edge + ((i + 1) * room / Blocks) - gap;
             var place = i / (float)Blocks;
             var color = i >= _lit ? theme.PanelAlt : place >= RedFrom ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;
             list.Fill(Box.FromEdges(left, top, right, bottom), color);

@@ -7,6 +7,9 @@ namespace Wsr.Core.Overlays;
 /// <summary>A column with its place in the overlay.</summary>
 public readonly record struct ColumnPlace(ColumnSpec Spec, string Header, int X, int Width);
 
+/// <summary>An overlay that another one shows in itself, and its size there.</summary>
+internal sealed record OverlayGuest(OverlayStyle Style, int Width, int Height);
+
 /// <summary>
 /// Fonts, colours, sizes and choices of one overlay, worked out once when a setting changes. Four text sizes only:
 /// label, value, key number (one per overlay) and hero (alerts, laps left).
@@ -23,6 +26,7 @@ public sealed class OverlayStyle
     private readonly OverlaySpec _spec;
     private readonly OverlaySettings _settings;
     private readonly float _valuePixels;
+    private readonly Func<OverlaySpec, OverlaySettings>? _others;
     private (float Times, OverlayStyle Style) _scaled;
     /// <summary>Space between two columns, in heights of a value.</summary>
     private const float Designed = 0.38f;
@@ -37,8 +41,10 @@ public sealed class OverlayStyle
 
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
-    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
+    /// <param name="others">How the driver has set another overlay, for one that shows others in itself. Null = as they start.</param>
+    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)
     {
+        _others = others;
         (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
         (_spec, _settings, _valuePixels) = (spec, settings, valuePixels);
         Units = new Units(look.MetricUnits, look.Celsius);
@@ -91,8 +97,25 @@ public sealed class OverlayStyle
         if (_scaled.Times == times) return _scaled.Style;
         var settings = _settings.Copy();
         settings.TextSize *= times;
-        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels));
+        _scaled = (times, new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels, _others));
         return _scaled.Style;
+    }
+
+    /// <summary>It belongs to an overlay that another one shows in itself: the panel behind it is that of the other one.</summary>
+    public bool IsGuest { get; private init; }
+
+    /// <summary>What it shows in itself, by the ids of those overlays. Found when its size is measured.</summary>
+    internal Dictionary<string, OverlayGuest> Guests { get; } = [];
+
+    /// <summary>The style of another overlay inside of this one: with everything that he has chosen for that one, and with the letters of this one.</summary>
+    /// <param name="shape">Gives it its room.</param>
+    internal OverlayStyle ForGuest(OverlaySpec spec, Action<OverlaySettings> shape)
+    {
+        var settings = (_others?.Invoke(spec) ?? new OverlaySettings()).Copy();
+        settings.ForgetShape();
+        (settings.TextSize, settings.SeeThrough) = (_settings.TextSize, SeeThrough);
+        shape(settings);
+        return new OverlayStyle(spec, settings, Look, Info, _fonts, _valuePixels) { IsGuest = true };
     }
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>

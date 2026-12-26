@@ -46,6 +46,25 @@ public sealed class OverlaysPage : Page
         public OverlaySpec Spec => spec;
         public Sim Game => game;
         public OverlaySettings Now { get; } = app.Settings.Overlay(overlay.Spec, layout, game);
+        /// <summary>How the others are set here, for an overlay that shows some of them in itself.</summary>
+        public OverlaySettings Others(OverlaySpec other) => app.Settings.Overlay(other, layout, game);
+
+        /// <summary>
+        /// Changes it, and what it shows in itself from now on goes from its own place on the screen: nobody needs it twice. All of that is one step.
+        /// </summary>
+        /// <returns>Their names, empty when there is nothing to tell.</returns>
+        public string TakeIn(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
+        {
+            var before = Now.On ? overlay.Holds(Now) : [];
+            Change(change, sameStep, isShape);
+            var after = app.Settings.Overlay(spec, layout, game);
+            if (!after.On) return "";
+            var twice = app.Overlays.Where(other => overlay.Holds(after).Except(before).Contains(other.Spec.Id) && Others(other.Spec).On).Select(static other => other.Spec).ToList();
+            foreach (var other in twice) app.Settings.Change(other, game, static now => now.On = false, layout);
+            if (twice.Count > 0) app.Save(sameStep: true);
+            return string.Join(", ", twice.Select(static other => other.Title));
+        }
+
         /// <summary>The layout has its own version of it.</summary>
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
 
@@ -169,7 +188,7 @@ public sealed class OverlaysPage : Page
         if (layout?.When.Game is Sim.None or null) DrawGames(ui, app, game);
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
         using (ui.OneStop("overlays"))
-            foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
+            foreach (var overlay in app.Overlays) DrawEntry(ui, app, new Edited(app, layout, game, overlay), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
         ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
@@ -179,13 +198,18 @@ public sealed class OverlaysPage : Page
         ui.ScrollTo = 0;
     }
 
-    private void DrawEntry(Ui ui, Edited it, bool chosen)
+    private void DrawEntry(Ui ui, IAppModel app, Edited it, bool chosen)
     {
         var (title, line, on) = (it.Spec.Title, ui.Take(ui.Px(36)), it.Now.On);
         if (ui.SurfaceAt(line, title, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (it.Spec.Id, "", false);
         ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), title, chosen ? ui.BodyBold : ui.Body, on ? UiTheme.Strong : UiTheme.Soft);
         if (it.Own) ui.List.Fill(new Box(line.X + ui.Px(3), line.Y + ui.Px(15), ui.Px(5), ui.Px(5)), UiTheme.Accent, ui.Px(3));
-        if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
+        if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) TellTaken(ui, app, it, it.TakeIn(now => now.On = on));
+    }
+
+    private static void TellTaken(Ui ui, IAppModel app, Edited it, string names)
+    {
+        if (names.Length > 0) ui.Toast($"{names}: now in {it.Spec.Title}, so no more beside it", "Undo", app.Undo);
     }
 
     private const string OwnLayout = "Own layout for a car or session";
@@ -255,7 +279,7 @@ public sealed class OverlaysPage : Page
         var only = it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Only ?? Sim.None;
         var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : it.Game != Sim.None ? it.Game : Sim.IRacing);
         var look = app.Settings.Look;
-        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin));
+        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, ScreenOf(app, it.Now).ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin), it.Others);
         var stage = ui.Take(Math.Clamp((picture?.List.Height ?? 0) + (2 * margin), ui.Px(120), Math.Max(ui.Px(120), most)));
         Preview.Scenery(ui.List, stage);
         var line = ui.Take(ui.Px(it.Spec.Columns.Count > 0 ? 44 : 12));
@@ -439,12 +463,15 @@ public sealed class OverlaysPage : Page
             var start = StartOf(option);
             var text = now.Options.GetValueOrDefault(option.Id, start);
             if (!DrawOption(ui, option, ref text)) continue;
-            it.Change(changed =>
+            TellTaken(ui, app, it, it.TakeIn(changed =>
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
-            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
+            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option));
         }
+        var held = it.Overlay.Holds(now);
+        foreach (var other in app.Overlays)
+            if (held.Contains(other.Spec.Id) && ui.RowButton($"What {other.Spec.Title} shows", "Its own page says it, also for here.", "Open")) (_chosen, _column) = (other.Spec.Id, "");
         var clear = now.SeeThrough ?? spec.SeeThrough;
         if (ui.Toggle("See-through", ref clear, "The game stays visible behind it.")) it.Change(changed => changed.SeeThrough = clear == spec.SeeThrough ? null : clear);
         var garage = now.ShowInGarage;
@@ -459,7 +486,7 @@ public sealed class OverlaysPage : Page
     private void DrawSize(Ui ui, IAppModel app, Edited it)
     {
         var (spec, now, screen) = (it.Spec, it.Now, ScreenOf(app, it.Now));
-        var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));
+        var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look), it.Others);
         var smallest = Math.Max(50, sizing.LeastPercent);
         var percent = Math.Max(smallest, now.PercentOf(spec));
         if (ui.Slider("Size", ref percent, smallest, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));

@@ -168,7 +168,7 @@ internal sealed class OverlayHost : IDisposable
     {
         var target = Context.Race.Target;
         var hasBought = target.Lap is { Bought: true } || target.ByName.File is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay or DashboardOverlay)))
             .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
@@ -224,11 +224,14 @@ internal sealed class OverlayHost : IDisposable
         if (_pull is not null) _pull.IsNews = true;
     }
 
+    /// <summary>For an overlay that shows others in itself.</summary>
+    private OverlaySettings Others(OverlaySpec spec) => _settings.Overlay(spec, Layout, Game);
+
     /// <summary>The style for its settings. Returns how large the window is with it: Windows gives nobody one of any size, and a file with settings can be written by hand.</summary>
     private (int Width, int Height) Dress(Item item, Box screen)
     {
         var context = Drawn(item.Overlay);
-        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels);
+        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels, Others);
         var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
         return (Math.Clamp(width, 8, screen.Width), Math.Clamp(height, 4, screen.Height));
     }
@@ -427,7 +430,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>He pulls edges of an overlay, and the mouse is so far from where he has taken them. The overlay follows with the next step: a mouse can say a thousand times per second where it is.</summary>
     private void PullTo(Item item, Edges held, int dx, int dy)
     {
-        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));
+        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels, Others));
         (_pull.X, _pull.Y, _pull.IsNews) = (dx, dy, true);
     }
 

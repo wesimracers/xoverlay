@@ -91,6 +91,68 @@ public sealed class TimingDeltaTests
         void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
     }
 
+    /// <summary>"Delta should show from lap 1, that means lap 0 on which I left the pits counts."</summary>
+    /// <param name="box">Behind the line or before it: then he crosses it in the pits.</param>
+    [Theory]
+    [InlineData(0.02)]
+    [InlineData(-0.03)]
+    public void On_the_first_lap_he_is_compared_with_the_way_out_of_the_pits(double box)
+    {
+        var stage = new LapsStage(1, SessionKind.Practice, at: box, phase: SessionPhase.Racing);
+        var (car, delta) = (stage.Cars[0], stage.Race.Delta);
+        (car.Spot, car.OnPitRoad, car.Stands) = (TrackSpot.PitStall, true, true);
+        stage.Run(20, Nothing);
+        (car.Spot, car.Stands, car.Slower) = (TrackSpot.PitLane, false, 3);
+        stage.RunTo(0.05);
+        // Twelve seconds slower than he will be, on cold tyres.
+        (car.Spot, car.OnPitRoad, car.Slower) = (TrackSpot.OnTrack, false, 1.2);
+        for (var place = 0.1; place < 1; place += 0.1)
+        {
+            stage.RunTo(place);
+            Nothing();
+        }
+        stage.RunTo(1);
+        car.Slower = 1;
+        // Before the place where he came out there is nothing to compare with.
+        stage.RunTo(1.03);
+        Nothing();
+        foreach (var reference in (DeltaAgainst[])[DeltaAgainst.SessionBest, DeltaAgainst.LastLap])
+        {
+            stage.RunTo(Math.Max(1.07, car.Distance));
+            Assert.True(delta.IsStandIn(reference));
+        }
+        Assert.Equal(-0.24, delta.Against(DeltaAgainst.SessionBest), 0.05);
+        stage.RunTo(1.5);
+        Assert.Equal(-5.4, delta.Against(DeltaAgainst.SessionBest), 0.06);
+        Assert.Equal(-5.4, delta.Against(DeltaAgainst.LastLap), 0.06);
+        Assert.Equal(66, delta.Predicted(DeltaAgainst.SessionBest), 0.1);
+        Assert.True(float.IsNaN(delta.Against(DeltaAgainst.AllTimeBest)), "it is no best lap of all times");
+        // From the second lap on it is his real one.
+        stage.RunTo(2.5);
+        Assert.False(delta.IsStandIn(DeltaAgainst.SessionBest) || delta.IsStandIn(DeltaAgainst.LastLap));
+        Assert.Equal(0, delta.Against(DeltaAgainst.SessionBest), 0.05);
+        Assert.Equal(60, delta.Predicted(DeltaAgainst.SessionBest), 0.05);
+
+        void Nothing() => Assert.True(float.IsNaN(delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(delta.Predicted(DeltaAgainst.SessionBest)) && !delta.IsStandIn(DeltaAgainst.LastLap) | car.Distance > 1);
+    }
+
+    /// <summary>He goes out and comes in again: a lap that ends in the pits says nothing.</summary>
+    [Fact]
+    public void A_lap_out_of_the_pits_and_into_them_again_does_not_help_out()
+    {
+        var stage = new LapsStage(1, SessionKind.Practice, at: 0.02, phase: SessionPhase.Racing);
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad) = (TrackSpot.PitLane, true);
+        stage.RunTo(0.05);
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad) = (TrackSpot.OnTrack, false);
+        stage.Stop(0, 10);
+        stage.RunTo(1.5);
+        Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)));
+        // The way from there to the line does.
+        stage.RunTo(2.5);
+        Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
+        Assert.True(stage.Race.Delta.IsStandIn(DeltaAgainst.SessionBest));
+    }
+
     /// <summary>In one recorded race every lap had a point, and the bar stayed empty for 45 minutes.</summary>
     [Fact]
     public void Until_a_lap_counts_the_fastest_one_that_does_not_helps_out_and_is_never_kept()
@@ -160,7 +222,10 @@ public sealed class TimingDeltaTests
             {
                 stage.RunTo(0.5);
                 Assert.Equal(1, stage.Race.Delta.Against(DeltaAgainst.AllTimeBest), 0.05);
-                Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)));
+                // Nothing of this session is there yet on the first lap of a race, so it does for that too, and says so.
+                Assert.Equal(1, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
+                Assert.True(stage.Race.Delta.IsStandIn(DeltaAgainst.SessionBest));
+                Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.LastLap)));
             }
             stage.RunTo(4.2);
             stage.Race.End();
