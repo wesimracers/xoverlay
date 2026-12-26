@@ -84,6 +84,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// <summary>Metres between the axles of a car we have no manual for: then angles are estimates.</summary>
     private const float UsualWheelbase = 2.75f;
     private const int MostSlides = 200, MostPasses = 100, FewestPasses = 3;
+    /// <summary>Seconds: what is less nobody has felt.</summary>
+    private const float AnotherTime = 0.05f;
     /// <summary>Seconds between two looks at the other cars, and after which the last corner of a lap is no longer waited for.</summary>
     private const double LookEvery = 0.1, LongestWait = 25;
     /// <summary>Seconds after a slide in which a slow car may still be a spinning one.</summary>
@@ -129,6 +131,10 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// some seconds after the line: LapAnalysed is raised then.
     /// </summary>
     public IReadOnlyList<CornerPass> LastPasses { get; private set; } = [];
+    /// <summary>
+    /// The corners of the last lap in which it was quicker or slower than the lap right before it, the largest difference first: what somebody means who asks to compare his last two laps.
+    /// </summary>
+    public IReadOnlyList<(CornerPass Now, CornerPass Before)> AgainstTheLapBefore { get; private set; } = [];
     /// <summary>Every corner of the track seen over the session, in conditions like now.</summary>
     public IReadOnlyList<CornerSummary> Corners { get; private set; } = [];
     /// <summary>Slides of the session, oldest first, at most the last 200.</summary>
@@ -175,7 +181,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         _slideTimes.Clear();
         _drives.Clear();
         (_rearSlip, _dry, _wet) = (new int[3 * DrivingReview.SlipSteps], new DrivingTyreCurve(), new DrivingTyreCurve());
-        (LastLap, BestLap, LastPasses, Corners) = (null, null, [], []);
+        (LastLap, BestLap, LastPasses, AgainstTheLapBefore, Corners) = (null, null, [], [], []);
         (_waiting, _version, _seen, _setup, _steeringSet) = (null, -1, Race.Events.LastNumber, null, "");
         (_nextLook, _takenAt, _kerbAt, _slidAt, _lowest, _deepest, _weight) = (0, double.NaN, double.NaN, double.NaN, float.PositiveInfinity, float.NegativeInfinity, float.NaN);
         Rest();
@@ -357,7 +363,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     {
         _version = Race.Track.Version;
         _drives.Clear();
-        (LastPasses, Corners) = ([], []);
+        (LastPasses, AgainstTheLapBefore, Corners) = ([], [], []);
         _cuts = Race.Track.Cuts();
         for (var i = 0; i < _slides.Count; i++) _slides[i] = _slides[i] with { Corner = CornerOf(_slides[i].Fraction) };
         // A little before the usual braking point, where he still has his foot down on every lap.
@@ -418,16 +424,19 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         // On cold tyres, on the way to the box, behind the safety car or rolling home nobody shows what he can do.
         const LapMarks easy = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.First | LapMarks.Slow;
         var now = _now = DrivingConditions.Of(lap);
+        var both = new List<(CornerPass Now, CornerPass Before)>();
         for (var i = 0; i < passes.Length; i++)
         {
             var pass = passes[i];
             if (!_drives.TryGetValue(pass.Corner, out var drives)) _drives[pass.Corner] = drives = [];
+            if (drives is [.., { Pass: var before }] && before.Lap == lap.Number - 1 && MathF.Abs(pass.Time - before.Time) >= AnotherTime) both.Add((pass, before));
             if (drives.Count == MostPasses) drives.RemoveAt(0);
             drives.Add(new Drive(pass, now, !pass.Traffic && !(pass.SlideSeconds > 0.5f) && (lap.Marks & easy) == 0));
             var clean = drives.FindAll(drive => drive.IsClean && drive.On.AreLike(now));
             if (clean.Count >= FewestPasses && (lap.Marks & LapMarks.Neutralised) == 0) passes[i] = pass with { Lost = pass.Time - clean.Min(drive => drive.Pass.Time) };
         }
         LastPasses = passes;
+        AgainstTheLapBefore = [.. both.OrderByDescending(two => MathF.Abs(two.Now.Time - two.Before.Time))];
         Corners = [.. Race.Track.Corners.Select(corner => Summary(corner.Number, now)).OfType<CornerSummary>()];
     }
 

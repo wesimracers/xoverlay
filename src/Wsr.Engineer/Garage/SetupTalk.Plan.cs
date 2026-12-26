@@ -34,6 +34,8 @@ internal sealed partial class SetupTalk
         public Feeling? Complaint;
         public FeelingPhase Where = FeelingPhase.Everywhere;
         public CornerSpeed? Speed;
+        /// <summary>What a brain has told him to change first.</summary>
+        public (string Setting, int More)? Chosen;
         /// <summary>He was asked where it is, and that is all he can say.</summary>
         public bool KnowsWhere, KnowsOrigin;
         /// <summary>He has heard that his time is too short.</summary>
@@ -77,7 +79,7 @@ internal sealed partial class SetupTalk
         else if (_lab.IsFixed && _plan is not { IsLed: true, Complaint: not null }) Say("setup.fixed");
         else if (_plan is { IsLed: true, Complaint: { } bothers })
         {
-            if (!_plan.KnowsWhere && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));
+            if (!_plan.KnowsWhere && _plan.Chosen is null && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));
             else WorkOnIt(race);
         }
         else if (_plan is { IsLed: true, Minutes: > 0 }) TakeTime(race);
@@ -88,7 +90,7 @@ internal sealed partial class SetupTalk
             else Ask(race, Asks.Time, "setup.time");
         }
         else if (!_plan.Setups && _plan.Complaint is null) Ask(race, Asks.Complaint, "setup.complaint");
-        else if (!_plan.Setups && !_plan.KnowsWhere && EitherOr.For(_plan.Complaint!.Value, _plan.Where) is { } either) Ask(race, Asks.Where, "test.when", SplitBy(either));
+        else if (!_plan.Setups && !_plan.KnowsWhere && _plan.Chosen is null && EitherOr.For(_plan.Complaint!.Value, _plan.Where) is { } either) Ask(race, Asks.Where, "test.when", SplitBy(either));
         else if (!_plan.KnowsOrigin && _lab.OnCar is { Origin: SetupOrigin.Unknown, Label: var asked })
         {
             _plan.AskedAbout = asked;
@@ -103,13 +105,13 @@ internal sealed partial class SetupTalk
         Close();
         _isPlanning = true;
         var plan = _plan;
-        var (minutes, complaint, where, speed) = (plan.Minutes, plan.Complaint ?? Feeling.Good, plan.Where, plan.Speed);
+        var (minutes, complaint, where, speed, chosen) = (plan.Minutes, plan.Complaint ?? Feeling.Good, plan.Where, plan.Speed, plan.Chosen);
         race.InBackground(() =>
         {
-            var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where, speed: speed);
-            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where, most: 1, speed: speed);
+            var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where, speed: speed, chosen: chosen);
+            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where, most: 1, speed: speed, chosen: chosen);
             // The list on the card holds more than fits into the evening.
-            var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where, speed: speed);
+            var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where, speed: speed, chosen: chosen);
             return (quick, sure, Ideas: most is null ? [] : (IReadOnlyList<CardStep>)[.. SetupLab.StepsOf(most).Take(MostIdeas)]);
         }, found =>
         {

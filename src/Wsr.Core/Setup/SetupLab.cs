@@ -93,6 +93,9 @@ public sealed class SetupLab : ITestBench
     /// <summary>Another one whenever something has changed in here: cheap to compare after every frame.</summary>
     public object News => _view;
 
+    /// <summary>Which setup is on the car, as a number that says nothing about it but is another one after every change. 0 = nobody knows. Fuel does not count. Any thread.</summary>
+    public long OnTheCar => _view.OnCar;
+
     /// <summary>One sentence for the start page.</summary>
     public (Health Health, string Text) State
     {
@@ -289,15 +292,17 @@ public sealed class SetupLab : ITestBench
     /// <param name="most">So many of them at most, the most promising first: one alone gets all the time, and that proves the most.</param>
     /// <param name="byFeel">One after the other for some laps each, with no way back in between: see <see cref="TestForAi.IsByFeel"/>.</param>
     /// <param name="speed">How fast the corners are in which it bothers him, null when he has not said it.</param>
-    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue, bool byFeel = false, CornerSpeed? speed = null)
+    /// <param name="chosen">What his engineer has told him to change first, more of it or less: then the voice that leads through it says nothing else.</param>
+    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue, bool byFeel = false, CornerSpeed? speed = null, (string Setting, int More)? chosen = null)
     {
         var view = _view;
         if (view.IsFixed || Proposals.First(view) is not { } first) return null;
         var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where, speed);
         // By feel one thing from every part of the car comes first: three kinds of wing are one and the same try, and after them nobody can say that it is not the car.
         if (byFeel) others = [.. others.GroupBy(other => other.Changes[0].Area).SelectMany(part => part.Index()).Where(one => !view.Refused.Contains((complaint, one.Item.SettingId, one.Item.Up))).OrderBy(one => one.Index).Select(one => one.Item)];
-        IReadOnlyList<Contender> chosen = [.. others.Take(most)];
-        var route = byFeel ? new Route(Proposals.Whole(first), chosen, LapsToFeel, float.NaN, float.NaN, minutes) { ByFeel = true } : Proposals.Plan(view, Proposals.Whole(first), chosen, minutes, thorough);
+        if (!setups && chosen is var (setting, more) && Proposals.Change(view, first.Setup.Sheet, setting, more, isAmount: true) is { } told) others = [told, .. others.Where(other => other.SettingId != setting)];
+        IReadOnlyList<Contender> tried = [.. others.Take(most)];
+        var route = byFeel ? new Route(Proposals.Whole(first), tried, LapsToFeel, float.NaN, float.NaN, minutes) { ByFeel = true } : Proposals.Plan(view, Proposals.Whole(first), tried, minutes, thorough);
         if (route.Turns.Count == 0) return null;
         var plan = route.Plan;
         return new PlanForAi(plan with { Steps = [.. plan.Steps.Zip(route.Runs, ForAi)] }, route, minutes, complaint, where);
@@ -316,11 +321,14 @@ public sealed class SetupLab : ITestBench
     {
         // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
         var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
-        return WithoutValues(complaint, where, (car, setting) => car.InCockpit.Contains(setting) && !(isShown && car.DialOf(setting) is { } dial && float.IsNaN(shown[(int)dial])));
+        return WithoutValues(complaint, where, null, (car, setting) => isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting));
     }
 
     /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
-    public IReadOnlyList<SettingChange> AtTheStop(Feeling complaint, FeelingPhase where) => WithoutValues(complaint, where, static (car, setting) => car.InPits.Contains(setting));
+    public IReadOnlyList<SettingChange> AtTheStop(Feeling complaint, FeelingPhase where, CornerSpeed? speed = null) => WithoutValues(complaint, where, speed, static (car, setting) => car.InPits.Contains(setting));
+
+    /// <summary>Which way a setting helps against a complaint on every car: 1 = more of it, -1 = less, 0 = nobody can say. Whether more is a higher number is another question.</summary>
+    public static int Helps(string setting, Feeling complaint, FeelingPhase where) => Recipes.Helps(setting, complaint, where) * (setting.EndsWith("-camber", StringComparison.Ordinal) ? -1 : 1);
 
     /// <summary>What is asked for now, the main thing first, also on top of a restricted setup: only what, which way and how many clicks, never a value. On a restricted one no more than the voice of this PC may say it.</summary>
     public IReadOnlyList<SettingChange> Asked => _view.Test is { Phase: TestPhase.Load } test ? [.. test.Now.Changes.Select(WithoutValues)] : [];
@@ -342,11 +350,11 @@ public sealed class SetupLab : ITestBench
         }).Where(turn => car.Settings.FirstOrDefault(setting => setting.Id == turn.Change.SettingId) is var facts && !(turn.To <= 0 || turn.To < facts?.Min || turn.To > facts?.Max || turn.To == facts?.Off))];
     }
 
-    private IReadOnlyList<SettingChange> WithoutValues(Feeling complaint, FeelingPhase where, Func<CarFacts, string, bool> isAllowed)
+    private IReadOnlyList<SettingChange> WithoutValues(Feeling complaint, FeelingPhase where, CornerSpeed? speed, Func<CarFacts, string, bool> isAllowed)
     {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => WithoutValues(idea.Changes[0]) with { Steps = float.NaN })];
+        return [.. Proposals.Changes(view, onCar, complaint, where, speed).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => WithoutValues(idea.Changes[0]) with { Steps = float.NaN })];
     }
 
     /// <summary>Which height a screw is turned for is no value, and without it nobody could say which way.</summary>

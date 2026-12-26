@@ -15,7 +15,7 @@ internal sealed record TalkMoment(string Name, double At, IReadOnlyList<TalkQues
 
 /// <summary>A real car, so that the engineer has its sheet in front of him.</summary>
 /// <param name="Path">As the game calls it.</param>
-/// <param name="Setup">Invented, in the words of its garage: "Chassis/Rear/ArbBlades=3|...".</param>
+/// <param name="Setup">Invented, in the words of its garage: "Chassis/Rear/ArbBlades=3|...". Empty = the game shows none.</param>
 internal sealed record TalkCar(string Path, string Name, string Setup);
 
 /// <param name="Language">The one he has chosen. In between he may speak another one.</param>

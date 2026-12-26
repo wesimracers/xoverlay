@@ -167,6 +167,7 @@ internal sealed partial class Blocks
         Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber);
         ToSet(stop);
         Word("tyres", TyresOf(stop));
+        Put("standing", race.Strategy.StandOf(stop), FactKind.Seconds, 0, Trust.Estimated);
     }
 
     private void ToSet(in PlannedStop stop)

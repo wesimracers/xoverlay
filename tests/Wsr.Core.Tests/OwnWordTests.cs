@@ -121,6 +121,39 @@ public sealed class OwnWordTests : WithFolder
         static bool IsAir(string id) => id.EndsWith("-wing", StringComparison.Ordinal) || id.EndsWith("ride-height", StringComparison.Ordinal);
     }
 
+    /// <summary>The bias is what he can turn himself, at once, and back again.</summary>
+    [Theory]
+    [InlineData(FeelingPhase.Braking, true)]
+    [InlineData(FeelingPhase.Entry, true)]
+    [InlineData(FeelingPhase.Middle, false)]
+    [InlineData(FeelingPhase.Exit, false)]
+    public void While_he_brakes_the_bias_comes_first(FeelingPhase phase, bool isFirst)
+    {
+        Assert.Equal(isFirst, Recipes.Propose(Gt3(), Facts, Feeling.Oversteer, phase)[0].SettingId == "brake-bias");
+        Assert.Equal(isFirst, Recipes.Propose(Gt3(), Facts, Feeling.Understeer, phase, speed: CornerSpeed.Fast)[0].SettingId == "brake-bias");
+    }
+
+    /// <summary>On the straight the air sucks the car down and lets go of it again: height and stiffness. On bumps the same made it worse.</summary>
+    [Fact]
+    public void Against_bouncing_the_springs_get_stiffer_on_the_straight_and_softer_on_bumps()
+    {
+        Assert.Equal((-1, 1), (Recipes.Helps("front-heave-spring", Feeling.Bouncy, FeelingPhase.Everywhere), Recipes.Helps("front-heave-spring", Feeling.Bouncy, FeelingPhase.Straight)));
+        Assert.Equal((0, 1), (Recipes.Helps("rear-ride-height", Feeling.Bouncy, FeelingPhase.Everywhere), Recipes.Helps("rear-ride-height", Feeling.Bouncy, FeelingPhase.Straight)));
+    }
+
+    [Fact]
+    public void With_front_wheel_drive_traction_comes_from_a_softer_front_and_a_stiffer_rear()
+    {
+        foreach (var (kind, front, rear) in new[] { ("GT3", 0, -1), ("TCR", -1, 1) })
+        {
+            var ideas = Recipes.Propose(Gt3(), Facts with { Class = kind }, Feeling.NoTraction, FeelingPhase.Exit);
+            Assert.Equal((front, rear), (More("front-bar"), More("rear-bar")));
+
+            // More of it, whichever way the numbers of this car count.
+            int More(string id) => (ideas.FirstOrDefault(idea => idea.SettingId == id)?.Up ?? 0) * Recipes.WayOf(Gt3(), id, Facts);
+        }
+    }
+
     // ---- the page ----
 
     [Theory]

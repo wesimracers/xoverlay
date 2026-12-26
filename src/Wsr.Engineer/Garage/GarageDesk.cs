@@ -123,6 +123,9 @@ public sealed class GarageDesk
         return true;
     }
 
+    /// <summary>He has said how his car feels, and a brain answers him.</summary>
+    internal void HasTold(GarageWords words, RaceState race) => _setup.HasTold(words, race);
+
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>
     internal bool TakeAnything(Heard heard, RaceState race, bool canThink)
     {

@@ -55,13 +55,15 @@ internal sealed partial class SetupTalk
     private double _saidLast = double.NegativeInfinity;
     /// <summary>What they work on, or have worked on last.</summary>
     private (Feeling What, FeelingPhase Where, CornerSpeed? Speed) _against = Nothing;
+    /// <summary>What was on the car when a brain has answered him about it, and his clean laps when he has changed it, -1 = he has not yet. Null when that is over.</summary>
+    private (long Setup, int Laps)? _advised;
     /// <summary>The event and the car for which he has said that the setup is fixed: not again in qualifying and in the race.</summary>
     private (string Event, string Car, string Track) _fixedFor = ("", "", "");
 
     private void ForgetLead()
     {
         (_asked, _lapsSeen, _cleanLaps, _leftAlone, _askAfter, _hasSpoken, _inSince, _seen, _against, _comesOff) = (0, 0, 0, 0, 0, false, double.NaN, NoComplaint, Nothing, false);
-        (_opened, _until) = (false, double.NaN);
+        (_opened, _until, _advised) = (false, double.NaN, null);
     }
 
     /// <summary>The car stands, and he has had a moment to look up.</summary>
@@ -82,6 +84,17 @@ internal sealed partial class SetupTalk
         }
         // Where nothing can be turned either, or nobody knows what is on the car, the question would lead to nothing.
         if (_lab.IsFixed && (_lab.OnCar is null || !HasDials(player))) return;
+        // He has listened to advice, changed something and driven with it.
+        if (_advised is { Laps: < 0 } advice)
+        {
+            if (lab.OnTheCar is not 0 and var now && now != advice.Setup) _advised = (now, CleanLaps(race));
+        }
+        else if (_advised is { } changed && IsIn(race) && !isReading() && CleanLaps(race) - changed.Laps is >= SetupLab.LapsToFeel and var laps)
+        {
+            _advised = null;
+            Say(("lead.how", Sheet().Add("run", laps, FactKind.Laps)));
+            return;
+        }
         // Whoever reads the manual is left alone.
         if (_hasSpoken || isReading() || !(Hears || HasButtons(settings()))) return;
         // How much time there is he asks before the first lap, in the garage or in the car, and never when the driver comes back: he may be about to leave.
@@ -189,7 +202,7 @@ internal sealed partial class SetupTalk
     /// <param name="said">In his words, null when he has only pressed or said yes.</param>
     private void Take(Feeling complaint, FeelingPhase where, RaceState race, GarageWords? said = null, CornerSpeed? speed = null)
     {
-        _plan = new Plan { IsLed = true, Complaint = complaint, Where = where, Speed = said is null ? speed : SpeedIn(said, race) };
+        _plan = new Plan { IsLed = true, Complaint = complaint, Where = where, Speed = said is null ? speed : SpeedIn(said, race), Chosen = said?.Chosen };
         lab.Feel(NoteOf(complaint, said ?? new GarageWords { Where = where }, race));
         GoOn(race);
     }
@@ -197,7 +210,7 @@ internal sealed partial class SetupTalk
     /// <summary>The driver wants quiet: then nobody asks him how the car feels, and what he was led to try stays as it is without another word. Only a test that he has planned himself goes on.</summary>
     public void LeaveAlone()
     {
-        _hasSpoken = true;
+        (_hasSpoken, _advised) = (true, null);
         var isTrying = _test is { IsByFeel: true, Phase: not TestPhase.Done };
         if (!_plan.IsLed && _dial is null && !isTrying) return;
         if (isTrying) lab.Stop();
@@ -226,7 +239,7 @@ internal sealed partial class SetupTalk
     {
         Close();
         ForgetPlan();
-        _hasSpoken = true;
+        (_hasSpoken, _advised) = (true, null);
         Say(("lead.fine", isLater ? Sheet("lead").Word("why", "later") : Sheet("lead")));
     }
 
@@ -248,7 +261,7 @@ internal sealed partial class SetupTalk
         var plan = _plan;
         var (complaint, where, speed) = _against = (plan.Complaint!.Value, plan.Where, plan.Speed);
         var most = ThingsThatFit(race);
-        race.InBackground(() => lab.Propose(setups: false, MostMinutes, thorough: false, complaint, where, most, byFeel: true, speed), ideas =>
+        race.InBackground(() => lab.Propose(setups: false, MostMinutes, thorough: false, complaint, where, most, byFeel: true, speed, plan.Chosen), ideas =>
         {
             _isPlanning = false;
             if (plan != _plan) return;

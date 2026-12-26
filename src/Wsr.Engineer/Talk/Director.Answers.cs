@@ -143,6 +143,7 @@ public sealed partial class Director
             Reply(race);
             return true;
         }
+        if (CanThink && heard.Car is { HasComplaint: true } told) _desk?.HasTold(told, race);
         if (heard.Kind == HeardKind.Reply)
         {
             if (TakeReply(race, heard.Topic)) return true;

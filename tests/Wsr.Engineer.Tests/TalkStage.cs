@@ -83,6 +83,8 @@ internal sealed class TalkStage
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public List<OwnWord> OwnWords { get; } = [];
+    /// <summary>What is known about his car in general.</summary>
+    public string CarSheet { get; set; } = "";
     /// <summary>For the program itself. Null = nobody can change it.</summary>
     public IAppHands? Hands { get; set; }
     public Func<ToolCall, FactSheet> LookUp { get; set; } = _ => new FactSheet(new Units(true, true), true).Block("car_63").Word("car", "63").Add("gap", 9.4f, FactKind.Seconds, 1);
@@ -110,7 +112,7 @@ internal sealed class TalkStage
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasOther ? Other : null, "other-model", ""), new(HasBrain ? Brain : null, "brain-model", HasBrain ? "" : "No key yet."),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
-            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords };
+            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords, CarSheet = _ => CarSheet };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
@@ -650,14 +652,15 @@ internal sealed class StageBrain(TalkStage stage, string provider) : IBrain
     public StopReason Ends { get; set; } = StopReason.Finished;
     public double FirstWord { get; set; } = 0.6;
     public List<BrainRequest> Requests { get; } = [];
-    public int WarmedUp { get; private set; }
+    /// <summary>What was read into the memory of the service while he still talked, the newest one.</summary>
+    public BrainRequest? WarmedUp { get; private set; }
     /// <summary>Runs that were begun, and those that were paid for: a run that is given up is paid for too.</summary>
     public int Started { get; private set; }
     public int Paid { get; private set; }
 
     public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop)
     {
-        WarmedUp++;
+        WarmedUp = stablePart;
         return default;
     }
 

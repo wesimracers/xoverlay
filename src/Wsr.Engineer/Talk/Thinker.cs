@@ -145,7 +145,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         {
             try
             {
-                return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ForTalk() ?? "", known, driving);
+                return await RunAsync(brains[turn], watched, history, earlier.Count, AsText(background, carSheet), known, driving);
             }
             catch (AiException error) when (!said && error.Error.NoModel && !isReplaced)
             {

@@ -216,13 +216,70 @@ public sealed class GarageBrainTests
     // ---- questions about the setup ----
 
     [Fact]
-    public async Task He_explains_why_with_the_numbers_of_the_car_and_the_words_of_the_car_library()
+    public async Task He_explains_why_with_the_numbers_of_the_car_as_the_garage_shows_them()
     {
         var stage = Garage();
         stage.IsOwn();
         var (_, said, brain) = await Ask(stage, "Why would you take off wing?", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", "It goes from {change_1.from} to {change_1.to}. Less wing moves the balance forward.");
-        Assert.Equal("It goes from seven to six. Less wing moves the balance forward.", said);
-        Assert.Contains("\"does\"", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Equal("It goes from seven degrees to six degrees. Less wing moves the balance forward.", said);
+        Assert.Contains("\"rear-wing: lower\"", brain.LastRequest, StringComparison.Ordinal);
+        // Which way the bars of this car count nobody knows. The app never proposes them, but whoever can think may say what they shall do.
+        Assert.Contains("softer front_bar", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("stiffer rear_bar", brain.LastRequest, StringComparison.Ordinal);
+    }
+
+    // ---- his advice and the app that leads ----
+
+    /// <summary>"Then a stiffer rear spring." "Okay, let's try it." The app would have begun with the wing: the driver would hear two engineers.</summary>
+    [Fact]
+    public async Task What_the_brain_has_told_him_to_change_is_what_the_app_leads_him_through()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.IsOwn();
+        var (outcome, _, _) = await Ask(stage, "Okay, let's try that", """tool:setup_work {"says":"yes","minutes":0,"complaint":"understeer","where":"middle","setting":"rear_spring","way":"more","turn":0,"gear":0,"brake_later_m":0}""");
+        Assert.Equal(Outcome.Noted, outcome);
+        stage.Live(20);
+        Assert.Equal(["lead.try", "lead.why"], stage.Said.TakeLast(2));
+        Assert.Equal(("rear-spring", TestPhase.Load), (stage.Lab.Asked[0].SettingId, stage.Lab.ForAi().Test!.Phase));
+        Assert.Contains("stiffen the rear springs", stage.Line.Heard[^2].Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>"It pushes in the slow corners, what do we change?" He was answered, and heard right after it: "How does the car feel? Does it push?"</summary>
+    [Fact]
+    public void Whoever_has_said_how_the_car_feels_is_not_asked_for_it_but_after_his_change_how_it_is_now()
+    {
+        foreach (var hasTold in new[] { false, true })
+        {
+            var stage = Garage(SessionKind.Practice);
+            stage.Director.CanThink = true;
+            stage.IsOwn();
+            stage.GoOut();
+            stage.Live(1.5 * stage.UsualLap);
+            // A brain answers it.
+            if (hasTold) Assert.False(stage.Tell("It pushes in the slow corners, what do we change?"));
+            stage.Live(5 * stage.UsualLap);
+            stage.ComeIn();
+            stage.Live(60);
+            Assert.Equal(!hasTold, stage.Said.Contains("lead.ask"));
+            if (!hasTold) continue;
+            var from = stage.Line.Heard.Count;
+            // Without a change there is nothing to ask for.
+            stage.GoOut();
+            stage.Live(4.5 * stage.UsualLap);
+            stage.ComeIn();
+            stage.Live(30);
+            Assert.DoesNotContain("lead.how", stage.Said.Skip(from));
+            stage.Change(("Chassis/FrontBrakes/ArbBlades", "3"));
+            stage.Live(30);
+            Assert.DoesNotContain("lead.how", stage.Said.Skip(from));
+            stage.GoOut();
+            stage.Live(4.5 * stage.UsualLap);
+            stage.ComeIn();
+            stage.Live(30);
+            Assert.Single(stage.Said.Skip(from), "lead.how");
+            // His answer is for the brain that has given the advice.
+            Assert.False(stage.Tell("Better, but now the rear is loose in turn three."));
+        }
     }
 
     /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>

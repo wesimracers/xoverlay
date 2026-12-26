@@ -48,7 +48,7 @@ internal sealed class PlayedRace : IRaceAccess, IDisposable
         _info = _truth.Info with
         {
             Sessions = isPractice ? [new SessionItem(0, SessionKind.Practice, "Practice", script.RaceSeconds, -1)] : _truth.Info.Sessions,
-            PlayerCar = car with { SetupName = "my_race.sto" }, Setup = new SetupSheet(car.Path, "my_race", 1, (real?.Setup ?? Setup).Split('|').Select(line => line.Split('=')).ToDictionary(line => line[0], line => line[1])),
+            PlayerCar = car with { SetupName = "my_race.sto" }, Setup = real?.Setup is "" ? null : new SetupSheet(car.Path, "my_race", 1, (real?.Setup ?? Setup).Split('|').Select(line => line.Split('=')).ToDictionary(line => line[0], line => line[1])),
         };
         _thread = new Thread(Run) { Name = "played race", IsBackground = true };
         _thread.Start();

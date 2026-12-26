@@ -77,16 +77,20 @@ internal static class Forms
         ("quick_tests", Says.Quick), ("one_change_properly", Says.Thorough), ("it_is_on_the_car", Says.Done), ("enough_laps", Says.Enough), ("leave_this_one_out", Says.Skip), ("leave_the_car_as_it_is_now", Says.Stay), ("one_moment", Says.Wait),
     ];
 
-    public static ToolSpec Setup { get; } = Form(SetupName, "Only when the driver tells how his car feels, wants a setup test, or answers what the app has asked him about one. The app plans the test, leads through it and says the next step itself.", json =>
+    private static readonly (string Name, int More)[] Ways = [("not_said", 0), ("more", 1), ("less", -1)];
+
+    public static ToolSpec Setup { get; } = Form(SetupName, "Only when the driver wants to test his setup, agrees to try what you have told him to change, or answers what the app has asked him about a test. The app leads through it, asks him afterwards how it feels and remembers what has come of it. When he only tells how the car feels or asks what to change, answer him yourself.", json =>
     {
         Choice(json, "says", "What he wants or answers.", Wishes.Select(wish => wish.Name));
         Value(json, "minutes", "integer", "How long he has for testing, 0 = he has not said so.");
         Choice(json, "complaint", "What bothers him about the car.", GarageLookups.FeelingNames);
         Choice(json, "where", "In which part of the corner.", GarageLookups.PhaseNames);
+        Value(json, "setting", "string", "The one thing that you have told him to change and that he wants to try, by its name in car_sheet or values: front_bar. Empty = the app chooses.");
+        Choice(json, "way", "What shall become of that setting. More is stiffer, higher, more wing, more camber, more help, more to the front.", Ways.Select(way => way.Name));
         Value(json, "turn", "integer", "Number of the turn, 0 = he has not said so.");
         Value(json, "gear", "integer", "The gear he wants to try there, 0 = none.");
         Value(json, "brake_later_m", "integer", "Metres he wants to brake later there, below 0 = earlier, 0 = none.");
-    }, "says", "minutes", "complaint", "where", "turn", "gear", "brake_later_m");
+    }, "says", "minutes", "complaint", "where", "setting", "way", "turn", "gear", "brake_later_m");
 
     private static readonly (string Name, StopFuel Fuel, StopUnit Unit)[] Fuels =
     [
@@ -153,6 +157,7 @@ internal static class Forms
         var words = new GarageWords
         {
             Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? (float)minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
+            Chosen = Array.Find(Ways, way => Same(way.Name, root.Text("way"))).More is not 0 and var more && root.Text("setting").Trim() is { Length: > 0 and < 40 } setting ? (setting.Replace('_', '-').Replace(' ', '-').ToLowerInvariant(), more) : null,
             Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN, FromBrain = true,
         };
         var heard = GarageWords.Read(said, language, own);

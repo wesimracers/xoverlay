@@ -132,6 +132,8 @@ internal sealed partial class SetupTalk
             GoOn(race, isNew: true);
             return true;
         }
+        // "Okay, let's try it": what it is against he has said before.
+        if (words is { Chosen: not null, HasComplaint: false } && _against.What != Feeling.Good) words = words with { Complaint = _against.What, Where = _against.Where, Speed = _against.Speed, Denies = false };
         return words.HasComplaint && Hear(words, race, canThink);
     }
 
@@ -164,7 +166,7 @@ internal sealed partial class SetupTalk
         var hasTold = minutes > 0;
         if (hasTold) _plan.Minutes = (int)Math.Clamp(MathF.Round(minutes), 1, MostMinutes);
         if (!words.HasComplaint) return hasTold;
-        (_plan.Complaint, _plan.Where, _plan.Speed, _plan.KnowsWhere) = (words.Complaint, words.Where, SpeedIn(words, race), false);
+        (_plan.Complaint, _plan.Where, _plan.Speed, _plan.Chosen, _plan.KnowsWhere) = (words.Complaint, words.Where, SpeedIn(words, race), words.Chosen, false);
         lab.Feel(NoteOf(words.Complaint, words, race));
         return true;
     }
@@ -393,7 +395,7 @@ internal sealed partial class SetupTalk
             var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);
             if (turns is [var first, ..]) facts.Block("feel").Change("change", first);
             if (turns is [_, var second, ..]) facts.Change("second", second);
-            if (isRacing && !_lab.IsFixed && lab.AtTheStop(words.Complaint, words.Where) is [var stop, ..]) facts.Block("feel").Change("at_stop", stop);
+            if (isRacing && !_lab.IsFixed && lab.AtTheStop(words.Complaint, words.Where, SpeedIn(words, race)) is [var stop, ..]) facts.Block("feel").Change("at_stop", stop);
             if (isRacing) facts.Block("feel").Word("racing", "yes");
             Say(("feel.cockpit", facts));
         }
@@ -402,10 +404,21 @@ internal sealed partial class SetupTalk
         {
             // "I have half an hour, and it pushes on exit" asks for a test. Who only says how it feels gets one thing to try.
             var hasTime = !float.IsNaN(words.Minutes);
-            _plan = new Plan { IsLed = !hasTime || _lab.IsFixed, Complaint = words.Complaint, Where = words.Where, Speed = SpeedIn(words, race), Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
+            _plan = new Plan { IsLed = !hasTime || _lab.IsFixed, Complaint = words.Complaint, Where = words.Where, Speed = SpeedIn(words, race), Chosen = words.Chosen, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
             GoOn(race, isNew: true);
         }
         return true;
+    }
+
+    /// <summary>
+    /// A brain answers him what he has said about his car: nobody asks him for it a moment later as if he had not spoken. And when he has changed something then, he is asked after the next run
+    /// whether it has helped, as everybody does who gives advice.
+    /// </summary>
+    public void HasTold(GarageWords words, RaceState race)
+    {
+        if (race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing)) return;
+        lab.Feel(NoteOf(words.Complaint, words, race));
+        (_hasSpoken, _against, _advised) = (true, (words.Complaint, words.Where, SpeedIn(words, race)), (lab.OnTheCar, -1));
     }
 
     /// <summary>The corner he has named, or the one he has just driven, as he hears it.</summary>

@@ -228,6 +228,8 @@ public sealed class FactsLookupTests
         Assert.Equal((visit.Lap, true), (stops.Value("me_stops.stop_1_lap"), Math.Abs(visit.Stood - stops.Value("me_stops.stop_1_standing_s")) < 1));
         Assert.InRange(stops.Value("me_stops.stop_1_fuel_added_l"), visit.Fuel - 1, visit.Fuel + 1);
         Assert.Equal("pit", Ask("list_laps", """{"car":"me","count":12}""").Text($"me_laps.lap_{visit.Lap}_does_not_count"));
+        // Each lap has its own sectors, numbered as in the picture, and they make up its time.
+        foreach (var lap in new[] { newest - 1, newest }) Assert.Equal(laps.Value($"me_laps.lap_{lap}_time"), Enumerable.Range(1, 3).Sum(sector => laps.Value($"me_laps.lap_{lap}_sector_{sector}_s")), 0.16);
     }
 
     /// <summary>Models write 3, 3.0 and "3". Of "2,5" nobody knows what is meant, and it must not become 25: then the usual number counts.</summary>

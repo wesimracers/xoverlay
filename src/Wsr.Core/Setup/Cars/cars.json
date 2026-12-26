@@ -166,6 +166,7 @@
         "{}-camber {}-toe": { "step": 0.1 }, "abs traction-control": { "step": 1 }
       },
       "cockpit": ["brake-bias", "abs", "traction-control"],
+      "pits": ["rear-wing", "front-bar", "rear-bar"],
       "notes": [
         "Since June 2026 the range of the traction control depends on the tyre: dry and wet tyres each have their own numbers, and the garage shows which ones are there.",
         "Since December 2025 the ride height stays the same when a spring is changed.",
@@ -197,7 +198,7 @@
       "settings": {
         "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound diff-preload": {}, "{}-spring": { "unit": "" },
         "front-toe": { "unit": "degrees", "higher": "unknown" }, "rear-toe": { "unit": "degrees" },
-        "traction-control": { "step": 1, "effect": "How much slip it allows before it steps in. The highest settings cost top speed." },
+        "traction-control": { "step": 1, "effect": "How early it steps in: a higher number allows less slip. The highest settings cost top speed." },
         "traction-control-gain": { "name": "Power cut", "step": 1, "higher": "unknown", "effect": "How much power it takes away once it steps in." },
         "{}-brake-duct oil-radiator water-radiator": { "unit": "%" },
         "traction-control-slip": { "name": "Slip angle", "step": 1, "higher": "unknown", "effect": "How far the car may slide sideways before it steps in." },
@@ -611,6 +612,7 @@
         "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
       },
       "cockpit": ["abs", "traction-control", "throttle-shape"],
+      "pits": ["front-bar", "rear-bar"],
       "notes": ["The rear wing and the anti-roll bars can be changed at a pit stop."]
     },
     "Porsche 911 GT3 Cup (992.1)": {

@@ -25,7 +25,8 @@ internal sealed partial class StrategyBrain
             var until = isLast ? _worlds[0].Laps : idea.Likely[i + 1].After;
             stops[i] = new PlannedStop(_in.Lap + stop.After, litres.Add, percent.Add, stop.Tyres == 0 && WillBeDry(stop.After, until) ? _in.Dry : MarkOf(stop.Tyres)) { FuelAfter = litres.After, EnergyAfter = percent.After };
         }
-        return new StopOption { Stops = stops, Save = idea.Save * (EnergyIsScarcer ? _in.Energy.PerLap : _in.Fuel.PerLap) };
+        var (tyres, weight) = idea.Worlds[0].Problem.OldTyresAndWeight(idea.Likely, idea.Worlds[0].Laps);
+        return new StopOption { Stops = stops, Save = idea.Save * (EnergyIsScarcer ? _in.Energy.PerLap : _in.Fuel.PerLap), InPits = SecondsOf(idea).Sum(), OnOldTyres = tyres, ByWeight = weight, BySaving = SavingSeconds(idea.Save, idea.Worlds[0].Laps) };
     }
 
     /// <summary>Laps the car can do after a stop with the amount the driver has named, null when he leaves it to us.</summary>

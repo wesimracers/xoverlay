@@ -37,7 +37,7 @@ public sealed partial class HandbookTests
         ["steps out in the middle of fast corners"] = (Feeling.Oversteer, FeelingPhase.Middle), ["steps out on the throttle"] = (Feeling.Oversteer, FeelingPhase.Exit),
         ["no traction"] = (Feeling.NoTraction, FeelingPhase.Exit), ["moves around under braking"] = (Feeling.UnstableBraking, FeelingPhase.Braking), ["locks the front"] = (Feeling.LocksFront, FeelingPhase.Braking),
         ["locks the rear"] = (Feeling.LocksRear, FeelingPhase.Braking), ["slow to react"] = (Feeling.SlowToReact, FeelingPhase.Entry), ["jumps on kerbs"] = (Feeling.Snappy, FeelingPhase.Kerbs),
-        ["hits the ground"] = (Feeling.Bottoms, FeelingPhase.Everywhere), ["bounces on bumps or on the straight"] = (Feeling.Bouncy, FeelingPhase.Everywhere),
+        ["hits the ground"] = (Feeling.Bottoms, FeelingPhase.Everywhere), ["bounces on bumps"] = (Feeling.Bouncy, FeelingPhase.Everywhere), ["bounces on the straight"] = (Feeling.Bouncy, FeelingPhase.Straight),
     };
 
     [Fact]
@@ -77,6 +77,7 @@ public sealed partial class HandbookTests
     {
         if (change.StartsWith("brake bias to the ", StringComparison.Ordinal)) return [("brake-bias", change.EndsWith("front", StringComparison.Ordinal) ? 1 : -1)];
         if (change == "higher at that end") return [("front-ride-height", 1), ("rear-ride-height", 1)];
+        if (change == "smaller bump rubber gap") return [("front-bump-gap", -1), ("rear-bump-gap", -1)];
         var (how, what) = change.Split(' ', 2) is [var first, var rest] ? (first, rest) : ("", "");
         var more = how switch { "more" or "stiffer" or "higher" => 1, "less" or "softer" or "lower" => -1, _ => 0 };
         if (more == 0) return [];
@@ -86,7 +87,7 @@ public sealed partial class HandbookTests
         {
             "" => [($"{ends[0]}-ride-height", more)], "wing" => [("rear-wing", more)], "differential preload" => [("diff-preload", more)], "traction control" => [("traction-control", more)], "brake pressure" => [("brake-pressure", more)],
             "camber" => [($"{ends[0]}-camber", -more)], "toe-in" => [($"{ends[0]}-toe", more)],
-            "bar" or "springs" or "slow bump" or "slow rebound" or "fast bump" or "heave springs" => [.. ends.Select(end => ($"{end}-{part.TrimEnd('s').Replace(' ', '-')}", more))],
+            "bar" or "springs" or "slow bump" or "slow rebound" or "fast bump" or "heave springs" or "packers" => [.. ends.Select(end => ($"{end}-{part.TrimEnd('s').Replace(' ', '-')}", more))],
             _ => [],
         };
     }
@@ -95,6 +96,21 @@ public sealed partial class HandbookTests
     private static partial Regex TableRow();
 
     // ---- the sheet of his car ----
+
+    /// <summary>What is read into the memory of the service while he still talks has to be what comes with his question, or he pays for it twice and waits longer.</summary>
+    [Fact]
+    public void The_sheet_goes_along_with_every_question_and_nobody_checks_his_words_by_it()
+    {
+        const string sheet = """{"car_sheet":{"car":"Test","rows":[["front_bar","more"]]}}""";
+        var stage = new TalkStage { CarSheet = sheet };
+        stage.Brain.Script.Enqueue(["A softer front bar would help, from four to three."]);
+        stage.Ask("Why does the car push so much in the middle of the corner?").UntilSilent();
+        var request = Assert.Single(stage.Brain.Requests);
+        Assert.EndsWith(sheet, request.Background, StringComparison.Ordinal);
+        Assert.Equal(request.Background, stage.Brain.WarmedUp?.Background);
+        Assert.Equal(request.Rules, stage.Brain.WarmedUp?.Rules);
+        Assert.Equal("A softer front bar would help, from four to three.", Assert.Single(stage.Speaker.Said));
+    }
 
     [Fact]
     public void Every_car_has_a_sheet_that_is_whole_and_says_which_way_a_number_goes_only_where_that_is_known()

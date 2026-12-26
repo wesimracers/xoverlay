@@ -77,6 +77,8 @@ public sealed partial record GarageWords
     internal FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
     /// <summary>"In the slow corners", "in the fast stuff". Null when he has not said it, or both.</summary>
     internal CornerSpeed? Speed { get; init; }
+    /// <summary>What a brain has told him to change and he wants to try, more of it or less.</summary>
+    internal (string Setting, int More)? Chosen { get; init; }
     /// <summary>1 a little, 2, 3 a lot.</summary>
     internal int Strength { get; init; } = 2;
     /// <summary>He says that something is not so, or not any more: "it does not push there".</summary>
