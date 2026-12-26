@@ -69,7 +69,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public TalkNow Talk { get; set; } = new();
     public IReadOnlyList<BrainModel> Models(string service, bool quick) => service switch
     {
-        "anthropic" => [.. new BrainModel[] { new("claude-sonnet-5-6", "Sonnet 5.6", Effort.Max, null, 0), new("claude-opus-5-5", "Opus 5.5", Effort.Max, null, 2), new("claude-haiku-5-5", "Haiku 5.5", Effort.Max, Effort.High, 0) }.OrderBy(model => quick && model.StillUpTo is null)],
+        "anthropic" => [.. new BrainModel[] { new("claude-sonnet-5-6", "Sonnet 5.6", Effort.Max, null, 0, Hurries: true), new("claude-opus-5-5", "Opus 5.5", Effort.Max, null, 2, Hurries: true), new("claude-haiku-5-5", "Haiku 5.5", Effort.Max, Effort.High, 0) }.OrderBy(model => quick && model.StillUpTo is null)],
         "openai" => [new("gpt-6.2-sol", "GPT-6.2 Sol", Effort.High, null, 2)],
         _ => [],
     };

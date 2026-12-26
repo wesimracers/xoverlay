@@ -7,7 +7,8 @@ namespace Wsr.Engineer.Ai;
 /// <param name="Most">The highest effort it knows. The lowest is always low.</param>
 /// <param name="StillUpTo">The highest effort at which its thinking can be switched off, null when it always thinks.</param>
 /// <param name="FastTimes">How many times the price is when it runs on faster machines, 0 when there are none for it.</param>
-public sealed record ModelTraits(string Name, Effort Most, Effort? StillUpTo, float FastTimes)
+/// <param name="Hurries">It always thinks, but keeps it short when it is asked to.</param>
+public sealed record ModelTraits(string Name, Effort Most, Effort? StillUpTo, float FastTimes, bool Hurries)
 {
     /// <summary>By the start of their names, the longer ones first. Read from the pages of the services in December 2026.</summary>
     private static readonly (string Provider, string Model, Effort Most, Effort? StillUpTo, float FastTimes)[] Known =
@@ -30,14 +31,14 @@ public sealed record ModelTraits(string Name, Effort Most, Effort? StillUpTo, fl
     public Manner Fitting(Manner wanted)
     {
         var effort = wanted.Effort > Most ? Most : wanted.Effort;
-        return new Manner(effort, wanted.Still && CanBeStill(effort), wanted.Fast && FastTimes > 0);
+        return new Manner(effort, wanted.Still && CanBeStill(effort), wanted.Fast && FastTimes > 0) { Hurries = wanted.Still && Hurries };
     }
 
     /// <summary>One we have never heard of can be asked for everything up to high.</summary>
     public static ModelTraits Of(string provider, string model)
     {
         var known = Array.Find(Known, known => known.Provider == provider && model.StartsWith(known.Model, StringComparison.Ordinal));
-        return known.Provider is null ? new(NameOf(model), Effort.High, null, 0) : new(NameOf(model), known.Most, known.StillUpTo, known.FastTimes);
+        return known.Provider is null ? new(NameOf(model), Effort.High, null, 0, false) : new(NameOf(model), known.Most, known.StillUpTo, known.FastTimes, provider == "anthropic" && known.StillUpTo is null);
     }
 
     /// <summary>"claude-sonnet-5-6" is "Sonnet 5.6", "gpt-6.2-sol" is "GPT-6.2 Sol".</summary>

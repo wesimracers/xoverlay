@@ -7,7 +7,8 @@ namespace Wsr.Core.Ui.Pages;
 /// <param name="Most">The highest effort it knows.</param>
 /// <param name="StillUpTo">The highest effort at which its thinking can be switched off, null when it always thinks.</param>
 /// <param name="FastTimes">How many times the price is when it runs faster, 0 when it cannot.</param>
-public sealed record BrainModel(string Id, string Name, Effort Most, Effort? StillUpTo, float FastTimes);
+/// <param name="Hurries">It always thinks, but keeps it short when it is asked to.</param>
+public sealed record BrainModel(string Id, string Name, Effort Most, Effort? StillUpTo, float FastTimes, bool Hurries = false);
 
 /// <summary>Who thinks with the present choices and keys.</summary>
 /// <param name="Seconds">From letting go of the button to his first word, measured. 0 = he has not answered yet.</param>
@@ -58,6 +59,7 @@ internal static class BrainPicker
             changed = true;
         }
         if (chosen.StillUpTo >= at.Effort) changed |= ui.Segments("Thinking", ref at.Still, [(false, "Automatic"), (true, "Off")], "Off: it answers at once, and overlooks more.");
+        else if (chosen.Hurries) changed |= ui.Segments("Thinking", ref at.Still, [(false, "Automatic"), (true, "Little")], $"{chosen.Name} always thinks. Little: it answers sooner, and overlooks more.");
         else ui.Value("Thinking", "Always on");
         if (chosen.FastTimes > 0) changed |= ui.Segments("Speed", ref at.Fast, [(false, "Normal"), (true, "Fast")], $"Fast: the same answers sooner, for {chosen.FastTimes:0.#} times the price.");
         // Whoever looks for it shall find out where it is.
@@ -67,13 +69,16 @@ internal static class BrainPicker
 
     /// <summary>The start of another AI while he drives: the quickest model of this company, and it answers without thinking first where it can.</summary>
     public static BrainChoice ForTheCar(IAppModel app, string service) => service is not ("" or Nobody) && app.Service<IEngineerDesk>().Models(service, quick: true) is [var first, ..]
-        ? new BrainChoice { Provider = service, Model = first.Id, Effort = Effort.Low, Still = first.StillUpTo >= Effort.Low } : new BrainChoice { Provider = service };
+        ? new BrainChoice { Provider = service, Model = first.Id, Effort = Effort.Low, Still = first.StillUpTo >= Effort.Low || first.Hurries } : new BrainChoice { Provider = service };
 
     /// <summary>What it really takes, or how to find out.</summary>
     public static void DrawMeasured(Ui ui, BrainNow now)
     {
+        // Seconds: whoever drives has forgotten his question by then.
+        const float tooLong = 4;
         if (now.Service.Length == 0 || ui.Filter.Length > 0) return;
         ui.Paragraph(now.Seconds > 0 ? $"About {now.Seconds:0.0} s and {(now.Cents >= 0.05f ? now.Cents.ToString("0.0") : "less than 0.1")} cents an answer, measured." : "Ask him something, and it says here how long an answer takes and what it costs.", UiTheme.Soft, ui.Small);
+        if (now.Seconds > tooLong) ui.Paragraph("Too long at the wheel? Less effort and less thinking make him quicker, or another AI while you drive.", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>Those he can use come first.</summary>

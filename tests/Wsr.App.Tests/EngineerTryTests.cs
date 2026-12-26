@@ -38,11 +38,33 @@ public sealed class EngineerTryTests : WithFolder
         foreach (var file in Directory.GetFiles(Result, "*", SearchOption.AllDirectories)) Assert.DoesNotContain("0123456789", File.ReadAllText(file), StringComparison.Ordinal);
     }
 
+    /// <summary>The same questions with less thinking show what is quick enough and still good. Nothing of it stays in his settings.</summary>
+    [Theory]
+    [InlineData("effort=low thinking=little", "claude-sonnet-5-6, effort low, with little thinking", true)]
+    [InlineData("thinking=automatic effort=High", "claude-sonnet-5-6, effort high", false)]
+    public void He_can_be_asked_with_less_thinking_than_is_set(string how, string shown, bool hurries)
+    {
+        Directory.CreateDirectory(Own);
+        var saved = Path.Combine(Own, "settings.json");
+        File.WriteAllText(saved, """{"engineer":{"on":true,"deepBrain":{"provider":"anthropic","model":"claude-sonnet-5-6"}}}""");
+        var before = File.ReadAllText(saved);
+        new SecretStore(Own).Write("anthropic", "sk-invented-0123456789");
+
+        EngineerTry.Talk(Result, Own, ["cents=2,5", .. how.Split(' '), "--data", Own], () => new Line());
+
+        var page = File.ReadAllText(Path.Combine(Result, "result.md"));
+        Assert.Contains(shown, page, StringComparison.Ordinal);
+        Assert.Equal(hurries, page.Contains("little thinking", StringComparison.Ordinal));
+        Assert.Equal(before, File.ReadAllText(saved));
+    }
+
     [Theory]
     [InlineData("cents=abc")]
     [InlineData("cents=-5")]
     [InlineData("cent=50")]
     [InlineData("50")]
+    [InlineData("effort=2")]
+    [InlineData("thinking=lots")]
     public void Whoever_names_a_limit_that_nobody_understands_is_asked_nothing_and_pays_nothing(string limit)
     {
         var line = new Line();

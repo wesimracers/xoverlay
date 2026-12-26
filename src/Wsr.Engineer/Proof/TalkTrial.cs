@@ -299,7 +299,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         {
             // What the model does not know is left out when it is asked.
             var manner = ModelTraits.Of(Provider, request.Model).Fitting(request.Manner);
-            var run = new BrainRun($"{Provider}, {request.Model}, effort {manner.Effort.ToString().ToLowerInvariant()}{(manner.Still ? ", without thinking first" : "")}{(manner.Fast ? ", fast" : "")}")
+            var run = new BrainRun($"{Provider}, {request.Model}, effort {manner.Effort.ToString().ToLowerInvariant()}{(manner.Still ? ", without thinking first" : manner.Hurries ? ", with little thinking" : "")}{(manner.Fast ? ", fast" : "")}")
             {
                 Because = request.History.TakeLast(2).OfType<RaceFacts>().Select(facts => AiJson.TryParse(Encoding.UTF8.GetBytes(facts.Json), out var json) ? json.Text("because") : "").LastOrDefault(""),
             };

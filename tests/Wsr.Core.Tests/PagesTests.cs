@@ -692,8 +692,8 @@ public sealed class PagesTests
 
     /// <summary>He asked for "the model, effort, speed, thinking": each of them stands there with every model, also when there is nothing to choose.</summary>
     [Theory]
-    [InlineData("claude-sonnet-5-6", "Always on", "Only Opus 5.5 can run faster, for more money.")]
-    [InlineData("claude-opus-5-5", "Always on", "Fast: the same answers sooner, for 2 times the price.")]
+    [InlineData("claude-sonnet-5-6", "Sonnet 5.6 always thinks. Little: it answers sooner, and overlooks more.", "Only Opus 5.5 can run faster, for more money.")]
+    [InlineData("claude-opus-5-5", "Opus 5.5 always thinks. Little: it answers sooner, and overlooks more.", "Fast: the same answers sooner, for 2 times the price.")]
     [InlineData("claude-haiku-5-5", "Automatic", "Only Opus 5.5 can run faster, for more money.")]
     public void Model_effort_thinking_and_speed_are_always_there(string model, string thinking, string speed)
     {
