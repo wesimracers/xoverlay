@@ -18,6 +18,8 @@ public sealed class WheelRuler
     /// <summary>Degrees: whoever turns farther than that is spinning.</summary>
     private const float Farthest = 360;
     private Sums _seen, _usual;
+    /// <summary>What comes out of them.</summary>
+    private float _bend, _slip;
 
     /// <summary>For the two unknowns of a straight line through all readings.</summary>
     private struct Sums
@@ -43,6 +45,14 @@ public sealed class WheelRuler
         (_seen, _usual) = (default, default);
         // As if he had driven for some moments through a slow, a medium, a quick and a very quick bend: enough for the beginning, and soon outvoted.
         foreach (var (yaw, speed) in (ReadOnlySpan<(float, float)>)[(0.7f, 20), (0.5f, 35), (0.35f, 50), (0.25f, 70)]) _usual.Add(yaw / speed, yaw * speed, (UsualBend * yaw / speed) + (UsualSlip * yaw * speed), 8);
+        Solve();
+    }
+
+    private void Solve()
+    {
+        var (a, b, c) = (_seen.BendBend + _usual.BendBend, _seen.BendSlip + _usual.BendSlip, _seen.SlipSlip + _usual.SlipSlip);
+        var (d, e, all) = (_seen.BendWheel + _usual.BendWheel, _seen.SlipWheel + _usual.SlipWheel, (a * c) - (b * b));
+        (_bend, _slip) = ((float)(((d * c) - (e * b)) / all), (float)(((e * a) - (d * b)) / all));
     }
 
     /// <summary>One moment. Whatever says nothing about bends is left out: slow, straight on, or turned against the slide.</summary>
@@ -53,6 +63,7 @@ public sealed class WheelRuler
         if (!(speed > Slowest && MathF.Abs(yaw) > Straight && yaw * wheel > 0 && float.RadiansToDegrees(MathF.Abs(wheel)) <= Farthest)) return;
         _seen.Fade();
         _seen.Add(yaw / speed, yaw * speed, wheel, 1);
+        Solve();
     }
 
     /// <summary>A lap that he has driven here himself: from it everything is known before the first bend of today.</summary>
@@ -66,9 +77,7 @@ public sealed class WheelRuler
     public float DegreesFor(float yaw, float speed)
     {
         if (!(speed > 1)) return float.IsNaN(yaw + speed) ? float.NaN : 0;
-        var (a, b, c) = (_seen.BendBend + _usual.BendBend, _seen.BendSlip + _usual.BendSlip, _seen.SlipSlip + _usual.SlipSlip);
-        var (d, e, all) = (_seen.BendWheel + _usual.BendWheel, _seen.SlipWheel + _usual.SlipWheel, (a * c) - (b * b));
-        return float.RadiansToDegrees((float)((((d * c) - (e * b)) / all * yaw / speed) + (((e * a) - (d * b)) / all * yaw * speed)));
+        return float.RadiansToDegrees((_bend * yaw / speed) + (_slip * yaw * speed));
     }
 
     /// <summary>Where the wheel was on this lap, or would have been in his hands.</summary>

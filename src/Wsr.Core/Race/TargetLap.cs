@@ -103,14 +103,12 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         byte Between(byte[] pedal) => (byte)MathF.Round(pedal[step] + ((at - step) * (pedal[step + 1] - pedal[step])));
     }
 
-    /// <summary>The same for a curve that is drawn: 0 to 1, and without corners where a step of the road is wide on the screen.</summary>
-    public (float Throttle, float Brake) SmoothPedalsAt(float place)
+    /// <summary>One of the two pedals for a curve that is drawn: 0 to 1, and without corners where a step of the road is wide on the screen.</summary>
+    public float SmoothAt(ReadOnlySpan<byte> pedal, float place)
     {
         var at = Math.Clamp(place, 0, 1) * Steps;
         var step = Math.Min((int)at, Steps - 1);
-        return (Between(throttle), Between(brake));
-
-        float Between(byte[] pedal) => SmoothCurve.Between(pedal[Math.Max(0, step - 1)], pedal[step], pedal[step + 1], pedal[Math.Min(Steps, step + 2)], at - step) / byte.MaxValue;
+        return SmoothCurve.Between(pedal[Math.Max(0, step - 1)], pedal[step], pedal[step + 1], pedal[Math.Min(Steps, step + 2)], at - step) / byte.MaxValue;
     }
 
     /// <summary>rad/s, NaN when nobody knows.</summary>

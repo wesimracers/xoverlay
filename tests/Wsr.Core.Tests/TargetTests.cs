@@ -435,15 +435,15 @@ public sealed class TargetTests
         var lap = new TargetLap(20, [.. Enumerable.Range(0, 11).Select(step => step / 10f)], [0, 0, 0, 100, 200, 255, 255, 255, 40, 0, 0], [255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0], new sbyte[11]) { Speed = new float[11] };
         for (var place = 0f; place <= 1; place += 0.001f)
         {
-            var (throttle, brake) = lap.SmoothPedalsAt(place);
+            var (throttle, brake) = (lap.SmoothAt(lap.Throttle, place), lap.SmoothAt(lap.Brake, place));
             Assert.InRange(throttle, 0, 1);
             Assert.InRange(brake, 0, 1);
             var (rough, _, _) = lap.PedalsAt(place);
             Assert.Equal(rough / 255f, throttle, 0.12f);
         }
-        Assert.All((int[])[2, 3, 5, 8], step => Assert.Equal(lap.Throttle[step] / 255f, lap.SmoothPedalsAt(step / 10f).Throttle, 0.001f));
+        Assert.All((int[])[2, 3, 5, 8], step => Assert.Equal(lap.Throttle[step] / 255f, lap.SmoothAt(lap.Throttle, step / 10f), 0.001f));
         // Up to the step it is level, and behind it.
-        Assert.Equal((0, 1), (lap.SmoothPedalsAt(0.15f).Throttle, lap.SmoothPedalsAt(0.6f).Throttle));
+        Assert.Equal((0, 1), (lap.SmoothAt(lap.Throttle, 0.15f), lap.SmoothAt(lap.Throttle, 0.6f)));
     }
 
     // ---- his own best lap ----

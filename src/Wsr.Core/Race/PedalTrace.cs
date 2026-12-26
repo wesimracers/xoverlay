@@ -9,12 +9,13 @@ namespace Wsr.Core.Race;
 public readonly record struct PedalSample(float Throttle, float Brake, float Wheel, bool Abs);
 
 /// <summary>
-/// The pedals and the steering wheel of the last minute, sixty samples per second by our own clock, so a trace never stretches or shrinks. What the game has said comes at uneven moments: a sample is what
+/// The pedals and the steering wheel of a little more than the last minute, sixty samples per second by our own clock, so a trace never stretches or shrinks. What the game has said comes at uneven moments: a sample is what
 /// was true exactly then, worked out from the picture before and the one after it.
 /// </summary>
 public sealed class PedalTrace(RaceState race) : RaceModule(race)
 {
-    public const int PerSecond = 60, Length = 60 * PerSecond;
+    /// <summary>A power of two: a curve asks for thousands of samples in every picture, and dividing is slow.</summary>
+    public const int PerSecond = 60, Length = 1 << 12;
     private readonly PedalSample[] _ring = new PedalSample[Length];
     private PedalSample _before;
     private double _beforeAt;
@@ -29,7 +30,7 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
     public WheelRuler Ruler { get; } = new();
 
     /// <param name="back">0 = the newest sample. Older than known gives a foot beside the pedals.</param>
-    public PedalSample At(long back) => back >= 0 && back < Math.Min(Taken, Length) ? _ring[(int)((Taken - 1 - back) % Length)] : new PedalSample(0, 0, float.NaN, false);
+    public PedalSample At(long back) => back >= 0 && back < Math.Min(Taken, Length) ? _ring[(Taken - 1 - back) & (Length - 1)] : new PedalSample(0, 0, float.NaN, false);
 
     public override void Reset()
     {
@@ -46,7 +47,7 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
         for (; NextAt <= Race.Now; NextAt += 1.0 / PerSecond)
         {
             var share = Race.Now > _beforeAt ? (float)Math.Clamp((NextAt - _beforeAt) / (Race.Now - _beforeAt), 0, 1) : 1;
-            _ring[(int)(Taken++ % Length)] = new PedalSample(Mix(_before.Throttle, now.Throttle), Mix(_before.Brake, now.Brake), float.IsNaN(_before.Wheel) ? now.Wheel : Mix(_before.Wheel, now.Wheel), now.Abs);
+            _ring[Taken++ & (Length - 1)] = new PedalSample(Mix(_before.Throttle, now.Throttle), Mix(_before.Brake, now.Brake), float.IsNaN(_before.Wheel) ? now.Wheel : Mix(_before.Wheel, now.Wheel), now.Abs);
 
             float Mix(float older, float newer) => older + ((newer - older) * share);
         }

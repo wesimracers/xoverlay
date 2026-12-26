@@ -156,7 +156,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         var (from, to) = (Place(back), Place(Math.Max(0, back - 1)));
         return LapPlace.Within(from + (LapPlace.Way(from, to) * share));
 
-        float Place(long back) => _places[(int)((_taken - 1 - back) % PedalTrace.Length)];
+        float Place(long back) => _places[(_taken - 1 - back) & (PedalTrace.Length - 1)];
     }
 
     public override void Reset()
@@ -191,7 +191,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         for (var i = fresh; i > 0; i--, _taken++)
         {
             var share = Race.Now > _placeAt ? (float)Math.Clamp((Race.Pedals.NextAt - ((double)i / PedalTrace.PerSecond) - _placeAt) / (Race.Now - _placeAt), 0, 1) : 1;
-            _places[(int)(_taken % PedalTrace.Length)] = float.IsNaN(way) ? place : LapPlace.Within(_place + (way * share));
+            _places[_taken & (PedalTrace.Length - 1)] = float.IsNaN(way) ? place : LapPlace.Within(_place + (way * share));
         }
         (_place, _placeAt) = (place, Race.Now);
     }

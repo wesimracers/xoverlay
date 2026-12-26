@@ -81,13 +81,15 @@ public sealed class OverlayHostTests
         host.Apply(settings);
         simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
         var costs = new List<IReadOnlyList<OverlayCost>>();
-        for (var i = 0; i < 60 * 5; i++)
+        for (var (i, late) = (0, 0.0); i < 60 * 5; i++)
         {
-            var clock = 300 + (i / 60.0) + (0.004 * luck.NextDouble());
-            simulator.RunUntil(clock, 1, frame, now => race.Update(now, simulator.Info));
+            var next = 0.004 * luck.NextDouble();
+            simulator.Step((1 / 60.0) + next - late, frame);
+            late = next;
+            race.Update(frame, simulator.Info);
             // The loop comes round more often than the game has news: with a key, or a message of Windows.
-            host.Step(clock);
-            host.Step(clock + 0.001);
+            host.Step(frame.Clock);
+            host.Step(frame.Clock + 0.001);
             if (costs.Count == 0 || !ReferenceEquals(costs[^1], host.Costs)) costs.Add(host.Costs);
         }
         // The first second is not a whole one.

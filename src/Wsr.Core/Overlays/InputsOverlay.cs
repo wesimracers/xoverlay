@@ -21,6 +21,8 @@ public sealed class InputsOverlay : Overlay
     /// <summary>Degrees of the steering wheel at the upper and lower end of the graph, and up to where its line is almost straight. Behind that it gets flatter, so that a quick bend and an oval are seen as well as a hairpin.</summary>
     private const float Farthest = 270, Quick = 30;
     private static readonly float Ends = MathF.Asinh(Farthest / Quick);
+    /// <summary>Seconds between two lines of the grid.</summary>
+    private static readonly float[] Paces = [1, 2, 5, 10];
     /// <summary>The rim with its hole and the three spokes; the red mark at its top; the round end of a line.</summary>
     private static readonly int Wheel = Shapes.Add("M12 0.6 C18.296 0.6 23.4 5.704 23.4 12 C23.4 18.296 18.296 23.4 12 23.4 C5.704 23.4 0.6 18.296 0.6 12 C0.6 5.704 5.704 0.6 12 0.6 Z M12 3.2 C7.14 3.2 3.2 7.14 3.2 12 C3.2 16.86 7.14 20.8 12 20.8 C16.86 20.8 20.8 16.86 20.8 12 C20.8 7.14 16.86 3.2 12 3.2 Z "
             + "M2.6 11 Q12 9.4 21.4 11 L21.1 13.7 Q15 14.1 13.9 17.4 L13.7 21.6 L10.3 21.6 L10.1 17.4 Q9 14.1 2.9 13.7 Z"),
@@ -218,7 +220,7 @@ public sealed class InputsOverlay : Overlay
     {
         var (graph, color, every) = (parts.Graph, Lighter(style, 0.13f), 0f);
         list.Fill(graph, Lighter(style, 0.05f), parts.Edge / 3f);
-        foreach (var seconds in (ReadOnlySpan<float>)[1, 2, 5, 10])
+        foreach (var seconds in Paces)
             if ((every = seconds / clock.PerColumn) >= 4 * style.Unit) break;
         for (var line = -(int)(clock.Now / every); ; line++)
         {
@@ -251,12 +253,16 @@ public sealed class InputsOverlay : Overlay
         list.Shape(new Box((int)MathF.Floor(left), (int)MathF.Floor(top), side, side), Tip, color);
         list.Shift = default;
 
-        float ValueAt((long Back, float Share) at) => SmoothCurve.Between(Of(at.Back + 1), Of(at.Back), Of(at.Back - 1), Of(at.Back - 2), at.Share);
+        float ValueAt((long Back, float Share) at)
+        {
+            var value = SmoothCurve.Between(Of(at.Back + 1), Of(at.Back), Of(at.Back - 1), Of(at.Back - 2), at.Share);
+            return line == Line.Steering ? InGraph(value) : value;
+        }
 
         float Of(long back)
         {
             var sample = pedals.At(Math.Max(0, back));
-            return line switch { Line.Throttle => sample.Throttle, Line.Brake => sample.Brake, _ => InGraph(sample.Wheel) };
+            return line switch { Line.Throttle => sample.Throttle, Line.Brake => sample.Brake, _ => sample.Wheel };
         }
     }
 
@@ -298,13 +304,8 @@ public sealed class InputsOverlay : Overlay
             }
         }
 
-        float ValueAt(Line line, float place)
-        {
-            if (float.IsNaN(place)) return float.NaN;
-            if (line == Line.Steering) return InGraph(ruler.On(lap, place));
-            var (throttle, brake) = lap.SmoothPedalsAt(place);
-            return line == Line.Throttle ? throttle : brake;
-        }
+        float ValueAt(Line line, float place) =>
+            float.IsNaN(place) ? float.NaN : line == Line.Steering ? InGraph(ruler.On(lap, place)) : lap.SmoothAt(line == Line.Throttle ? lap.Throttle : lap.Brake, place);
     }
 
     /// <summary>Straight on is the middle, up is to the left.</summary>
