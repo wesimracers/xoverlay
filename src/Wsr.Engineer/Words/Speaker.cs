@@ -93,8 +93,8 @@ public abstract class Speaker
     /// <summary>The name of a corner in a language that has another article: "Carousel" for "The Carousel". And "the 90" of the one is "curva 90" to the other.</summary>
     private protected static string WithoutThe(string name)
     {
-        var own = name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
-        return char.IsAsciiDigit(own[0]) ? "curva " + own : own;
+        var own = name.Length > 4 && name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
+        return own is [>= '0' and <= '9', ..] ? "curva " + own : own;
     }
 
     /// <summary>For the end of a sentence with an old value.</summary>
