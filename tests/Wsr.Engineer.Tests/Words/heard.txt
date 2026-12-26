@@ -297,6 +297,9 @@ en | my incident count | incidents
 en | come again please | SayAgain
 en | say that one more time | SayAgain
 en | be quiet for a while | Quiet
+en | talk less | Quiet
+es-ES | habla menos | Quiet
+es-ES | habla | Talk
 en | you can speak again | Talk
 en | radio check one two | RadioCheck
 en | remind me in five laps | Order InLaps 5 Unsaid

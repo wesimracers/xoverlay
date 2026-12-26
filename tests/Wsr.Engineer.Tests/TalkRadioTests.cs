@@ -264,7 +264,7 @@ public sealed class TalkRadioTests
             stage.Radio.Say(new Call("answer.fuel", stage.Facts));
             return true;
         };
-        stage.Ask("Is our fuel use normal for this kind of car?").UntilSilent();
+        stage.Ask("Is that a normal amount of fuel for this kind of car?").UntilSilent();
 
         Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[0]);
         Assert.StartsWith("Fuel for eleven", stage.Speaker.Said[1], StringComparison.Ordinal);

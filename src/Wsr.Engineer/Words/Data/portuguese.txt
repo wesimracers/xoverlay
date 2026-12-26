@@ -577,7 +577,9 @@ hear.behind = atras | tras | de tras | carro de tras | o de tras | atras de mim 
   | estamos na frente | estamos a frente
   | ele esta chegando | ele esta a chegar | ele esta me alcancando | ele esta a alcancar me | ele esta me pegando | ele esta a apanhar me | o de tras esta chegando | o de tras esta a chegar | estou abrindo | estou abrindo dele | estou a fugir | estou a fugir dele
 hear.leader = lider | primeiro | primeiro colocado | ponteiro
+  | quantas voltas estou atras | quantas voltas eu estou atras | quantas voltas atras do lider | quantas voltas atras | levei volta | tomei volta
 hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | combustivel no tanque
+  | quantas voltas eu consigo fazer | quantas voltas consigo fazer | quantas voltas ainda consigo fazer | quantas voltas ainda posso fazer | quantas voltas posso fazer
 hear.energy = energia | energia virtual
 hear.battery = bateria | carga da bateria | nivel da bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
@@ -586,6 +588,8 @@ hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | r
 hear.to-go = falta | faltam | faltarem | faltar | faltando | resta | restam | restarem | restar | restando | fim | final
 hear.tyres = pneus | nesses pneus | nestes pneus | com esses pneus | com estes pneus | desgaste | borracha | desgaste dos pneus | jogo de pneus
 hear.position = posicao | lugar | onde estou | onde eu estou | que lugar | qual posicao | em que posicao | em que lugar | onde estamos | que posicao | colocacao
+  | quantos carros na frente | quantos carros na minha frente | quantos carros tem na frente | quantos carros tem na minha frente | quantos carros tenho na frente | quantos carros tenho a minha frente
+  | quantos carros a minha frente
 hear.last = ultima volta | boa volta | bela volta | volta boa | otima volta | grande volta | tempo da volta | ultima | volta anterior | tempo da ultima volta | tempo de volta | meu ultimo tempo | meu tempo | quanto fiz | quanto eu fiz
   | qual é a ultima volta | qual é a ultima | essa volta | quanto eu virei | quanto virei | virei quanto | fiz quanto | tempos de volta | tempos por volta
   | que tempo eu fiz | que tempo fiz | qual foi meu tempo | qual foi o meu tempo | volta foi boa | a volta foi boa | foi boa a volta | foi boa essa volta | foi boa esta volta | boa a volta
@@ -594,6 +598,7 @@ hear.weather = chovendo | esta chovendo | tempo na pista | clima | pista | tempe
 hear.rain = chuva | chover | previsao | vai chover | comecar chovendo | comeca chovendo | previsao do tempo | comecar a chuva | vem chuva | chovendo | para de chover | parar de chover | deixa de chover | deixar de chover | chuva para
   | chuva parar | parar a chuva | para a chuva $ | vai parar de chover | vai deixar de chover | chuva vai parar | vai parar a chuva
 hear.damage = inteiro | dano | danificado | quebrado | quebrou | estragado | partido | avaria
+  | carro esta bem | o carro esta bem | meu carro esta bem | esta tudo bem com o carro | tudo bem com o carro | ha de errado com o carro | tem de errado com o carro | se passa com o carro
 hear.pit = quando é minha parada | quando é a minha parada | quando é que paramos | quando é que paro | quando é que entro | quando vou parar | que volta eu paro | que volta paro | em que volta eu paro | em que volta paro | em que volta a gente para | box | boxes | parada | paragem | pit | pit stop | janela | estrategia | plano | parar | paro | paramos | entro | quando paro | quando eu paro | quando a gente para | quando entro | quando paramos | quando é a parada | quando é a paragem | troca | paradas | paragens | entrar no box | entrar nos boxes
   | entrar nas boxes | parar nos boxes | paro em que volta | paramos em que volta | em que volta paramos | é nessa volta | é nesta volta | é essa volta | é esta volta | quanto falta para a parada | quanto falta para a paragem
   | quantas voltas para a parada | quantas voltas para a paragem | quantas voltas ate a parada | quantas voltas ate a paragem | quantas voltas faltam para a parada | quantas voltas faltam para a paragem | quando vou entrar
@@ -601,6 +606,8 @@ hear.pit = quando é minha parada | quando é a minha parada | quando é que par
   | ^ nessa $ | ^ nesta $ | é nessa $ | é nesta $ | ^ é essa $ | ^ é esta $ | nessa ou na proxima | nesta ou na proxima | nessa volta ou na proxima | nesta volta ou na proxima
   | quanto falta para parada | quanto falta para parar | falta quanto para parada | falta quanto para parar | quantas voltas para parada | quantas voltas para parar | quantas voltas faltam para parada | quantas voltas faltam para parar | faltam quantas voltas para parada | faltam quantas voltas para parar | faltam quantas para parar | falta quantas para parar
   | quanto falta para o pit | quanto falta para o box | quantas voltas para o pit | quantas voltas para o box | faltam quantas voltas para o pit | faltam quantas voltas para o box | quando a gente entra | quando entramos
+  | qual volta eu paro | qual volta paro | em qual volta eu paro | em qual volta paro | qual volta eu entro | em qual volta eu entro | quantas paradas | quantas paradas faltam | quantas paradas ainda faltam
+  | quantas paragens faltam | quantas paragens ainda faltam
 hear.now = box nessa volta | box nesta volta | box essa volta | box esta volta | box agora | paro nessa volta | paro nesta volta | paro nessa | paro nesta | paro agora | paro ja | paramos nessa volta | paramos nesta volta
   | paramos agora | entro nessa volta | entro nesta volta | entro nessa | entro nesta | entro agora | entro ja | entramos nessa volta | entramos nesta volta | entramos agora | é para entrar | é para entrar agora | é para parar
   | é para parar agora | a gente para nessa volta | a gente para nesta volta | a gente para nessa | a gente para agora | a gente entra nessa volta | a gente entra nesta volta | a gente entra nessa | a gente entra agora | tem que parar | tem que parar agora | tem que entrar | tem que entrar agora
@@ -611,6 +618,8 @@ hear.coming = estou entrando | estou a entrar | estou parando | estou a parar | 
   | ^ entrando | entrando agora | entrando nessa volta | entrando nesta volta | entrando no box | entrando nos boxes | parando agora | parando nessa volta
 hear.rejoin = onde eu saio | se eu parar agora | se parar agora | se paro agora | volto em | saio em | se eu entrar agora | se entrar agora | volto onde | se eu parar | saio onde | onde eu volto | onde volto | onde saio
   | onde é que saio se parar agora | onde é que saio | onde é que volto
+  | em que posicao eu volto | em que posicao volto | em que posicao eu saio | em que posicao saio | em que lugar eu volto | em que lugar volto | em que lugar eu saio | em que lugar saio | volto em que posicao
+  | saio em que posicao | volto em que lugar | saio em que lugar
 hear.incidents = incidentes | pontos de incidente | pontos | limites de pista | incidente | punicoes | x
 hear.again = repete | repete isso | de novo | fala de novo | o que voce disse | o que disseste | como é | nao entendi | nao ouvi | outra vez | repete por favor | diz outra vez | nao percebi | pode repetir | podes repetir | repetir
   | ^ como $ | ^ que $ | ^ o que $ | ^ ha $ | nao escutei | nao te escutei | nao te ouvi | nao te entendi | nao te percebi | diz de novo | o que é que disseste | o que foi que voce disse
@@ -620,29 +629,35 @@ hear.missed = o que eu perdi | o que perdi | perdi alguma coisa | o que mudou | 
 hear.drink = beber | posso beber | der para beber | puder beber | tomar agua
 hear.losing = onde estou perdendo | onde eu estou perdendo | onde estamos perdendo | onde estou a perder | onde é que estou a perder | onde estamos a perder | onde estou lento | onde eu estou lento | onde estou mais lento | onde eu estou mais lento | onde sou mais lento | onde eu sou mais lento | perdendo tempo | perco tempo | perder tempo | a perder tempo | perdendo mais tempo | perco mais tempo | a perder mais tempo | perco | perdendo | perder | a perder | tempo perdido | fazendo de errado | a fazer mal
   | coaching
+  | onde posso melhorar | onde eu posso melhorar | onde melhoro | onde é que posso melhorar | onde é que melhoro | onde posso ganhar tempo | onde eu posso ganhar tempo | onde é que posso ganhar tempo | onde da para melhorar
+  | como eu fico mais rapido | como fico mais rapido | como é que fico mais rapido | como posso ser mais rapido | como eu vou mais rapido | como vou mais rapido | minha pior curva | pior curva
+  | onde eu melhoro
 hear.target = alvo | volta alvo | referencia | a referencia | volta de referencia | a volta de referencia | compara | compare | comparar | comparado | comparando | compara me | em relacao | contra
 hear.takes = faz | fazer | freia | freiar | freando | freio | trava | travar | travo | usa | usar | marcha | que marcha | em que marcha | mudanca | que mudanca | em que mudanca | contorna | aborda | pega | faco
 hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | cala essa boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | me deixa pilotar | deixa me conduzir | cala | sossego | deixa eu dirigir | deixa eu pilotar | cala boca
   | nao fala mais nada | nao fales mais nada | nao digas mais nada | nao diga mais nada | nao me fala mais nada | nao me digas mais nada | nao me avisa mais nada | fala menos | me deixa dirigir | me deixa guiar | deixa me guiar
 hear.talk = ja podes falar | podes falar outra vez | pode falar outra vez | pode falar de novo | pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta falando | pode voltar falando | fala ai | me mantem informado | mantem me informado | podes voltar falando
+  | fala mais | pode falar mais
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas ouvindo | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi
 hear.noted = copiado | entendido | valeu | obrigado | beleza | ok | certo | perfeito | show | boa | sim | fechado | tranquilo | combinado | blz | obrigada | otimo | bom | legal | recebido | fixe | esta bem | joia | tudo certo
   | positivo | afirmativo | entendi | percebi | percebido | fechou | okey
 hear.staying = vou ficar na pista | vou ficar em pista | fico na pista | fico em pista | fica na pista | fica em pista | ficar na pista | ficar em pista | continuo na pista | continuo em pista | vou continuar na pista | vou continuar em pista | sigo na pista | vou seguir na pista | vou ficar fora | fico fora
   | mais #laps | mais uma $ | nao mais #laps | nao mais uma $ | da mais #laps | me da mais #laps | da me mais #laps | fazer mais #laps | dar mais #laps | outra volta | dou outra volta | vou dar outra volta
   | na proxima | na proxima volta | paro na proxima | paro na proxima volta | entro na proxima | entro na proxima volta | vou parar na proxima | vou parar na proxima volta | vou entrar na proxima | vou entrar na proxima volta | nessa nao | nesta nao | ainda nao | nao vou parar | nao vou entrar | nao vou parar agora | nao vou entrar agora | nao paro | nao entro | nao paro agora | nao entro agora
-hear.catch = pegar | pego | apanhar | apanho | alcancar | alcanco
 hear.later = agora nao | nao agora | mais tarde | daqui a pouco
 hear.no = nao | nao nao | nao nao nao | negativo | nem pensar | nao obrigado
 hear.confirm = confirma | confirmo | confirmado | confirmar | confirme | pode confirmar | podes confirmar | faz isso $ | manda ver
 hear.both = ambos | os dois | dos dois | para os dois | ^ os gaps $ | ^ as diferencas $ | ^ a diferenca $ | qual a diferenca $ | qual é a diferenca $ | qual o gap $ | qual é o gap $ | quanto é o gap $ | quais as diferencas $ | quais sao as diferencas $
+  | diz a diferenca $ | fala a diferenca $ | me diz a diferenca $ | me fala a diferenca $
 hear.home = chego ao fim | chego no fim | chegamos ao fim | chegamos no fim | chega ao fim | chega no fim | chego ate o fim | chego ate ao fim | chega ate o fim | chega ate ao fim | chego ao final | chegamos ao final | chega ao final | chega ate o final | vai ate o fim | vai ate ao fim | vou ate o fim | vou ate ao fim | ir ate o fim | ir ate ao fim
   | da para terminar | da para acabar | da para chegar | da para chegar ao fim | da para chegar no fim | da para chegar ate o fim | da para ir ate o fim | da para ir ate ao fim | da ate o fim | da ate ao fim | da ate o final | vai dar para terminar | vai dar para chegar | vai dar ate o fim | chega para acabar | chega para terminar
+  | consigo terminar | consigo acabar | consigo chegar | consigo chegar ao fim | consigo chegar no fim | consigo ir ate o fim | consigo ir ate ao fim | da para ir ate o final
 hear.start = de onde eu larguei | de onde larguei | onde eu larguei | onde larguei | larguei de onde | larguei onde | larguei em que posicao | larguei em que lugar | em que posicao eu larguei | em que posicao larguei | em que lugar eu larguei | em que lugar larguei | qual foi minha posicao de largada
   | posicao de largada | lugar de largada | de onde arranquei | de onde é que arranquei | em que lugar arranquei | em que posicao arranquei | de que lugar arranquei | de que posicao arranquei | de onde parti | de que lugar parti | em que lugar parti | posicao de partida | lugar de partida | lugar na grelha | posicao na grelha | posicao no grid
   | quantas posicao eu ganhei | quantas posicao ganhei | quantas posicao ja ganhei | quantos lugares ganhei | quantos lugares ja ganhei | ganhei quantas posicao | ganhei quantos lugares | quantas posicao eu perdi | quantas posicao perdi | quantos lugares perdi | perdi quantas posicao | perdi quantos lugares
 hear.lapnow = em que volta estamos | em que volta estou | em que volta eu estou | em que volta a gente esta | que volta é essa | que volta é esta | qual volta é essa | quantas voltas eu fiz | quantas voltas ja fiz | quantas voltas eu ja fiz | quantas voltas fizemos | quantas voltas ja demos
 hear.wholeads = quem esta liderando | quem lidera | quem é o lider | quem esta na lideranca | quem esta em primeiro | quem vai em primeiro
+  | quem esta ganhando | quem esta a ganhar | quem vai ganhando | quem ganha
 hear.theirtyres = quem esta de slicks | quem esta de slick | quem esta com slicks | quem ta de slick | quem ta de slicks | quem esta com pneus de chuva | quem esta de pneus de chuva | quem ta de pneu de chuva | quem esta com pneus de seco | quem ja trocou para slicks | quem ja esta de slicks | alguem de slicks | alguem de slick | alguem com slicks | alguem ja esta de slicks | alguem com pneus de chuva
   | que pneus estao os outros usando | que pneus os outros estao usando | com que pneus estao os outros | de que pneus estao os outros | que pneus tem os outros | que pneu os outros estao usando
 hear.others = outros | todos | alguem | rivais | adversarios
@@ -650,6 +665,8 @@ hear.fastrepair = fast repair | fast repairs | reparo rapido | reparos rapidos |
 hear.refill = quanto eu coloco | quanto coloco | quanto a gente coloca | quanto eu boto | quanto boto | quanto a gente bota | quanto eu abasteco | quanto abasteco | quanto abastecemos | quanto meto | quanto metemos | quanto ponho | quanto pomos | quanto combustivel eu coloco | quanto combustivel coloco | quanto combustivel meto | quanto combustivel metemos
   | quanto de combustivel eu coloco | quanto de combustivel coloco | quanto de combustivel eu boto | quanta energia eu coloco | quanta energia coloco | quanta energia meto | quanto de energia eu coloco | quanto de energia coloco | o que eu coloco na parada | o que coloco na parada | o que eu ajusto na parada | o que ajusto na parada
   | o que ponho na paragem | o que meto na paragem | o que ajusto na paragem | fuel ratio | abastecer | reabastecer | abastecimento | reabastecimento
+  | quanto combustivel preciso | quanto combustivel eu preciso | quanto combustivel preciso colocar | quanto combustivel eu preciso colocar | quanto combustivel preciso de por | quanto combustivel tenho que colocar
+  | quanto combustivel eu tenho que colocar | quanto preciso colocar | quanto eu preciso colocar | quantos litros | quantos litros eu coloco | quantos litros coloco
 hear.tell = digas | avisa | me avisa | avise | me avise | me fala | fala | me diz | diz | me lembra | lembra | me lembre | me informa | avisa me | lembra me | diz me | me passa | passa | informa | falar | avisar | dizer | lembrar | me da | da me | me manda | manda
   | me conta | conta | me dar | dizer me | dar me
 hear.when = quando | se | assim que | na hora que
@@ -670,23 +687,67 @@ hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | p
   | assim que parar de chover | tem que parar | tem de parar | vai parar | vai entrar | o da frente para $ | o de tras para $ | da frente ainda para $ | de tras ainda para $ | o lider para $ | ele para $ | frente do carro
   | frente do meu carro | foi a parada | foi a paragem | o da frente ainda para $ | o de tras ainda para $ | por que | vista | falha | garagem | dinheiro | brigando | esqueci | esquenta | ligar | passei
   | carro na pista | carro em pista | estou na pista | estou em pista | tempo do lider | tempo dele | ritmo do lider
+  | atras dele | atras deles | atras do lider | na frente dele | na frente deles | a frente dele | a frente deles | na frente do lider | a frente do lider | me dar #laps | dar me #laps | esta no box | esta nos boxes
+  | esta na box | esta nas boxes | ainda esta no box | ainda esta nos boxes | ainda esta nas boxes | melhor * classe | melhor * corrida | melhor * sessao | volta mais rapida da
+  | meu box | minha box | onde é o box | onde fica o box | foi minha parada | foi a minha parada | foi a minha paragem | foi nossa parada
 hear.asks = sera
 
 # ---- What he asks in ordinary words, for when no AI can be asked: then the nearest thing that is known by heart helps him more than "I didn't get that". "asks" begins a question that has
-# no question mark; "stopped" and "faster" need another car, and "him" is one that is not named. The first list that fits counts, in the order of Hearing.InOtherWords.
+# no question mark. "unknown" is what nobody knows by heart: that comes before everything else. "stopped" and "faster" need another car, and "him" is one that is not named; "chaser" is always
+# the one behind, and "catch" never. A question that names another car is about the driver only with a word of "mine". The first list that fits counts, in the order of Hearing.Nearest.
 near.asks = quanto | quantos | quanta | quantas | quando | qual | quais | que | onde | como | quem | sera | posso | devo | da | tem | tenho | temos | estou | estamos | esta | vou | vamos | vai | preciso | me | diz | diga | fala | ja | alguem | é
+  | situacao | resumo | status | info | atualiza | cade
+near.unknown = foi a parada | foi a paragem | foi minha parada | foi a minha parada | foi a minha paragem | foi nossa parada | antes da parada | antes da paragem | meu box | minha box | onde fica | onde é o box | onde é a box
+  | entrada do box | entrada das boxes | saida do box | saida das boxes | atras dele | atras deles | atras do lider | na frente dele | na frente deles | a frente dele | a frente deles | entre eles | entre o lider e o
+  | entre ele e o
+  | onde ** passo | onde ** passar | onde ** ultrapasso | onde ** ultrapassar | com amarela | na amarela | sob amarela | bandeira amarela | pressao | pressoes | temperatura dos pneus | velocidade final | perdi na parada
+  | perdi na paragem | perdi no box | perdi nos boxes | perdi nas boxes
+  | onde ele é mais | onde é que ele é mais | onde eles sao mais
+near.mine = eu | meu | minha | meus | minhas | nos | nosso | nossa | me | mim | posso | devo | tenho | preciso | consigo | estou | estamos | vou | vamos | a gente
+near.pit-lane = limite de velocidade | velocidade maxima | velocidade no box | velocidade nos boxes | velocidade na box | velocidade nas boxes | velocidade no pit | velocidade do pit | velocidade do box | limite no box
+  | limite nos boxes | limite nas boxes | limite no pit | limite do pit | limite do box | box * abert~ | boxes * abert~ | pit * abert~ | box * fechad~ | boxes * fechad~ | pit * fechad~
+near.pit-cost = perco no box | perco nos boxes | perco na box | perco nas boxes | perco no pit | perco na parada | perco na paragem | perco parando | perco se parar | custa * parada | custa * paragem | custa parar | dura * parada
+  | dura * paragem | demora * parada | demora * paragem | parada demora | parada dura | paragem demora | paragem dura | tempo * parada demora
+near.which-tyre = para slick~ | precisa de slick~ | preciso de slick~ | precisa de pneus de chuva | preciso de pneus de chuva | para pneus de chuva | para os pneus de chuva | colocar slick~ | coloco slick~ | ponho slick~
+  | colocar pneus de chuva | coloco pneus de chuva | ponho pneus de chuva | trocar para chuva | troco para chuva | hora de slick~ | hora dos slick~ | slick~ ou | seco o bastante
+near.refill = trocar os pneus | trocar pneus | trocar de pneus | troco os pneus | troco pneus | troco de pneus | mudar os pneus | mudar de pneus | mudo os pneus | preciso de pneus | preciso trocar | pneus novos | jogo novo
+  | que pneus devo | que pneus eu coloco | que pneus coloco | que pneus ponho | que pneus eu uso | quais pneus | qual pneus
+near.fuel-use = gasto por volta | gasta por volta | gastando por volta | a gastar por volta | consumo | combustivel por volta | consome por volta | consumindo por volta
 near.him = que eu $ | do que eu | me alcanca | me pega | me apanha | me passa
+  | ^ ja parou | ^ parou ja | ^ ja entrou | ^ ja fez | ^ ja trocou | ^ quando para | ^ quando entra | ^ vai parar | ^ ainda vai parar | ^ ainda para | ^ ainda tem que parar | ^ ainda tem de parar | ^ esta no box
+  | ^ esta nos boxes | ^ esta na box | ^ esta nas boxes | ^ ainda esta no box | ^ ainda esta nos boxes | ^ ainda esta nas boxes | ^ é mais rapido $ | ^ é mais lento $ | ^ esta mais rapido $ | ^ esta mais lento $
+  | ^ vem mais rapido $ | ^ vem rapido $ | ^ esta chegando $ | ^ esta a chegar $ | ^ esta fugindo $ | ^ esta a fugir $
+  | ^ esta perto $ | ^ esta longe $ | por que é mais rapido
 near.stopped = ja ** parou | ja ** pararam | parou ja | ja ** entrou | ja fez a parada | ja fez a paragem | ja fez parada | parou | pararam | vai parar | vai ter que parar | vai ter de parar | tem que parar | tem de parar | ainda para | falta parar | precisa parar | precisa de parar | quantas paradas ele | quantas paragens ele | nos boxes | nas boxes | no box | na box | na pista ainda
+  | quando para | quando ** para | quando entra | quando ** entra | esta no box | esta nos boxes | esta na box | esta nas boxes | ja trocou
+  | vai entrar
 near.rejoin = depois da parada | depois da paragem | depois da minha parada | depois da minha paragem | depois do box | depois de parar | apos a parada | apos a paragem | quando eu sair do box | quando sair do box | quando sair das boxes | vou sair em | vou voltar em | volto em que
+  | se eu parar | se parar | se paro | se eu entrar | se entrar
+  | vou voltar | volto na frente | volto no trafego | saio no trafego | vou sair | volto atras
 near.goal = devo acelerar | devo atacar | devo forcar | devo puxar | devo poupar | devo economizar | devo defender | devo apertar | posso acelerar | posso atacar | posso forcar | posso puxar | posso apertar | acelero | ataco | forco | puxo | poupo | economizo | aperto | defendo | que acelerar | que atacar | que forcar | que puxar | que poupar
   | que economizar | de acelerar | de atacar | de forcar | de puxar | de poupar | preciso acelerar | preciso economizar | preciso poupar | preciso forcar | que eu faco | que faco | que devo fazer | que eu devo fazer | que é que faco | o que fazer | e agora
+  | devo segurar | devo administrar | devo manter | devo diminuir | seguro o ritmo | mantenho o ritmo | administro
+  | ^ atacar $ | ^ defender $ | ^ economizar $ | ^ poupar $ | que defender
 near.update = como estou | como eu estou | como estamos | como é que estou | como é que estamos | como vou | como vamos | como é que vou | como estou indo | como estou a ir | como estamos indo | como esta a corrida | como esta a minha corrida | como vai a corrida | como vai a minha corrida | como estao as coisas | me atualiza | atualizacao | resumo
   | a situacao | ponto da situacao | que esta acontecendo | que esta a acontecer | que se passa | status
+  | como é que esta | como esta a coisa | como estao indo | como esta indo | estou bem | estou indo bem | estou a ir bem | estamos bem | vou bem | tudo bem | como esta $
+  | ^ situacao $ | ^ resumo $ | ^ info $ | tamo bem | tamos bem | a gente esta bem | como a gente esta | como que esta | ^ e ai $
 near.pace = meu ritmo | nosso ritmo | o ritmo | estou rapido | eu estou rapido | estou lento | eu estou lento | meus tempos | os meus tempos | minha velocidade | minhas voltas | as minhas voltas
+  | que ritmo estou | que ritmo tenho
 near.traffic = classe mais rapida | classe rapida | classes mais rapidas | carros mais rapidos | trafego | transito | vem alguem | vem gente | alguem vindo | alguem chegando | alguem a chegar | prototipo | prototipos | hypercar | hypercars
 near.pit = devo parar | devo entrar | que parar | de parar | que entrar | de entrar | preciso parar | paro agora | paro ou | paro depois | paramos agora | entro agora | entro ou | fico na pista | fico mais | fico fora | continuo na pista | parar agora | parar ou | parar antes | parar depois | parar mais tarde | minha parada | minha paragem | proxima parada
   | proxima paragem
-near.faster = mais rapido | mais rapidos | mais lento | mais lentos | alcanco | alcancar | alcanca | pego | pegar | pega | apanho | apanhar | apanha | passo | passar | ultrapasso | ultrapassar | chegando | a chegar | aproximando | a aproximar | encostando | fugindo | a fugir | abrindo | a abrir
+  | para a parada | para a paragem | ate a parada | ate a paragem
+near.chaser = deixo ele passar | deixar ele passar | deixo o passar | deixa lo passar | deixo passar | deixar passar | deixo ele | me pega | me pegar | me pegando | me passa | me passar | me passando | me alcanca | me alcancar
+  | me alcancando | me apanha | me apanhar | me ultrapassa | me ultrapassar | apanhar me | passar me | alcancar me | ultrapassar me | chega em mim | chegar em mim | chega a mim | chegar a mim | é perigo | é uma ameaca
+near.catch = alcanco | alcancar | alcanca | alcancarei | pego | pegar | pega | apanho | apanhar | apanha | passo | passar | ultrapasso | ultrapassar | chego nele | chegar nele | chego a ele | chegar a ele
+near.faster = mais rapido | mais rapidos | mais rapida | mais lento | mais lentos | chegando | a chegar | aproximando | a aproximar | encostando | fugindo | a fugir | abrindo | a abrir | vem rapido | ritmo dele
+ 
+near.gap = diferenca * aumentando | diferenca * a aumentar | diferenca * caindo | diferenca * a cair | diferenca * diminuindo | diferenca * a diminuir | diferenca * aumenta | diferenca * diminui | diferenca * mesma
+  | gap * aumentando | gap * caindo | gap * diminuindo | quanto tempo eu tenho | quanto tempo tenho
+  | onde ele esta | onde esta ele | onde é que ele esta | ^ e ele $
+  | alguem atras | alguem atras de mim
+  | quanto tempo para | cade ele | quantos segundos
 near.laps = ate o fim | ate ao fim | ate o final | ate ao final | ate acabar | ate a bandeirada | para acabar | para o fim | quando acaba | quando termina | acaba quando | termina quando | falta muito
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may

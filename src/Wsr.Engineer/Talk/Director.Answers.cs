@@ -266,7 +266,7 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>Whom he means with "he": the car that was spoken of last, "ahead", "behind" or "leader". Empty when there was none.</summary>
+    /// <summary>Whom he means with "he": the car that was spoken of last, "ahead", "behind" or "leader". Empty when there was none, or more than one.</summary>
     private string Him
     {
         get
@@ -274,7 +274,7 @@ public sealed partial class Director
             if (JustHeard is not { Length: > 0 } heard) return "";
             string[] sides = ["ahead", "behind", "leader"];
             return sides.FirstOrDefault(side => heard.Contains(side, StringComparison.Ordinal))
-                ?? sides.FirstOrDefault(side => _last!.Facts.Any(fact => fact.Path.StartsWith(side + ".", StringComparison.Ordinal))) ?? "";
+                ?? (sides.Where(side => _last!.Facts.Any(fact => fact.Path.StartsWith(side + ".", StringComparison.Ordinal))).ToList() is [var one] ? one : "");
         }
     }
 
