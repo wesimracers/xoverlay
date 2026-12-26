@@ -66,7 +66,8 @@ public sealed class GeneralPage : Page
         var desk = app.Service<IHelpDesk>();
         if (desk.StartsWithWindows is { } starts)
             using (ui.Card())
-                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);
+                // if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);  // 261226-110601 CLA
+                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);  // 261226-110601 CLA
         changed |= _debug.Draw(ui, app);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))
@@ -86,7 +87,8 @@ public sealed class GeneralPage : Page
         using (ui.Card("About"))
         {
             ui.Paragraph("Free for everybody and open source (MIT licence). With a key the engineer is an AI, and his voice may be one too.");
-            if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/overlay");
+            // if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");  // 261226-224151 CLA
+            if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/overlay");  // 261226-224151 CLA
             if (ui.More())
             {
                 if (ui.RowButton("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", "Ask again"))

@@ -264,14 +264,17 @@ internal sealed partial class Blocks
             Put($"lap_{lap.Number}_time", lap.Time, FactKind.LapTime);
             Word($"lap_{lap.Number}_does_not_count", WhyNot(lap.Marks));
             if (car == race.Me && i < 5) Put($"lap_{lap.Number}_fuel_used", lap.FuelUsed, FactKind.Litres, 2);
-            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 2);
+            // foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index()) Put($"lap_{lap.Number}_sector_{number + 1}", race.Sectors.OfLap(car, lap.Number, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
         }
         if (race.Info.Driver(car) is not { } driver) return;
         // Numbered as in the picture and on his screen: of more than three the three longest.
         foreach (var (number, sector) in race.Sectors.Shown.ToArray().Index())
         {
-            Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 2);
-            Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 2);
+            // Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put($"sector_{number + 1}_best", race.Sectors.Best(car, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
+            // Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 1);  // 261226-201731 CLA
+            Put($"sector_{number + 1}_class_best", race.Sectors.ClassBest(driver.ClassId, sector), FactKind.Seconds, 2);  // 261226-201731 CLA
         }
     }
 
