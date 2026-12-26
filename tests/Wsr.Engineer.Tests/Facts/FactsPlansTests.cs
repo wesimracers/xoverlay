@@ -442,7 +442,7 @@ public sealed class FactsPlansTests : IDisposable
         var toGo = Race.Finish.LapsToGo;
         void Save(float litres) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 35.2f, 52.8f, litres / toGo, Lap));
         Save(0.5f);
-        Assert.Equal("Save about zero point five litres to the flag. Then we need no other stop.", Say("goal.save"));
+        Assert.Equal("Save about half a litre to the flag. Then we need no other stop.", Say("goal.save"));
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
@@ -489,7 +489,7 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Null(Say("saving.too-dear"));
         Assert.Null(Say("saving.where"));
         Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, float.NaN, [], Trust.Unknown));
-        Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
+        Assert.Equal("You're saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
     }
 
     [Fact]
@@ -552,9 +552,9 @@ public sealed class FactsPlansTests : IDisposable
     public void Ahead_of_and_behind_the_last_race_are_not_mixed_up()
     {
         Plant(Race.Delta, "AgainstLastRace", Reading.Measured(14.2f));
-        Assert.Equal("You are fourteen seconds ahead of your last race here.", Say("last-race"));
+        Assert.Equal("You're fourteen seconds ahead of your last race here.", Say("last-race"));
         Plant(Race.Delta, "AgainstLastRace", Reading.Measured(-8.6f));
-        Assert.Equal("You are nine seconds behind your last race here.", Say("last-race"));
+        Assert.Equal("You're nine seconds behind your last race here.", Say("last-race"));
     }
 
     [Fact]
