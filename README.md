@@ -24,10 +24,6 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
-**The last 30 seconds.** Something happens, you press a button or say "save the clip", and the film is on your disk. The graphics card makes it, and no other program is needed.
-
-**A new PC in one evening.** Once a day, when the PC shuts down, the settings of your games, your wheel, your tools and this app go into a backup: a folder, or your own Google Drive. On a new PC it brings them back. Your own scripts have their place too, on a button or when a game starts.
-
 **For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.
 
 ## What it costs your PC
@@ -38,7 +34,6 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Memory | 30 to 40 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
 | Program | one file, 33 MB |
-| Clip of the last 30 seconds, only if you switch it on | about 115 MB more on a screen of 3440 x 1440, and the part of the graphics card that makes films |
 | Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
@@ -62,7 +57,7 @@ It only reads the games. It never touches pedals, steering or the memory of a ga
 
 ## Your data
 
-Everything stays on your PC, unless you set up a backup in a cloud of yours. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+Everything stays on your PC. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
 
 ## Build it yourself
 

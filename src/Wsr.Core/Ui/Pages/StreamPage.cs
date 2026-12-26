@@ -39,7 +39,6 @@ public interface IStreamPages
 public sealed class StreamPage : Page
 {
     private readonly Dictionary<string, QrCode> _codes = [];
-    private readonly ClipCard _clip = new();
     private string _opened = "";
 
     public override string Title => "Stream and phone";
@@ -50,8 +49,7 @@ public sealed class StreamPage : Page
     {
         var stream = app.Settings.Stream;
         var pages = app.Service<IStreamPages>();
-        ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
-        _clip.Draw(ui, app);
+        ui.PageTitle("Stream and phone", "Pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
         if (pages.Problem.Length > 0) ui.Notice(pages.Problem, UiTheme.Warn, Shapes.Warning);
         using (ui.Card("Garage cover")) DrawCover(ui, app, stream, pages);
         using (ui.Card("Overlays for viewers")) DrawViewers(ui, app, stream, pages);

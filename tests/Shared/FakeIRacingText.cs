@@ -48,7 +48,8 @@ internal sealed partial class FakeIRacing
             Line(1, "- SessionNum", item.Index);
             Line(3, "SessionLaps", Limit(item.LapLimit));
             Line(3, "SessionTime", double.IsNaN(item.TimeLimit) ? "unlimited" : $"{item.TimeLimit:F4} sec");
-            Line(3, "SessionType", item.Kind switch { SessionKind.Race => "Race", SessionKind.Qualifying => "Lone Qualify", SessionKind.Testing => "Offline Testing", _ => "Practice" });
+            // Line(3, "SessionType", item.Kind switch { SessionKind.Race => "Race", SessionKind.Qualifying => "Lone Qualify", SessionKind.Testing => "Offline Testing", _ => "Practice" });  // 261226-111726 CLA
+            Line(3, "SessionType", item.Kind switch { SessionKind.Race => "Race", SessionKind.Qualifying => item.Alone ? "Lone Qualify" : "Open Qualify", SessionKind.Testing => "Offline Testing", _ => "Practice" });  // 261226-111726 CLA
             Line(3, "SessionTrackRubberState", "moderate usage");
             Line(3, "SessionName", Quote(item.Name));
             Line(3, "ResultsPositions");

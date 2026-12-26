@@ -35,7 +35,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     private Task _work = Task.CompletedTask;
     private CancellationTokenSource _stop = new();
     private double _nextLook = FirstLookAfterSeconds, _gameAskedAt = double.NegativeInfinity;
-    private bool _wanted, _proven, _gameRuns, _hasLookedAtStart;
+    private bool _wanted, _proven, _gameRuns;
 
     public UpdateService(AppHost app, RaceLoop loop, DoctorService doctor, IWeb web)
     {
@@ -50,7 +50,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         Home = Program.IsPortable ? ProgramHome.Portable : place.Is(_program.Path) ? ProgramHome.Installed : ProgramHome.Loose;
         if (Home == ProgramHome.Installed && place.Version != Program.Version) Works(() => place.Register(Program.Version));
         // The program may lie somewhere else since the user has switched this on.
-        if (StartsWithWindows == true) Works(() => Installation.Usual.StartWithWindows(true, _program.Path));
+        if (StartsWithWindows == true) StartWithWindows(true);
         if (Home != ProgramHome.Loose || Program.IsTest) return;
         // An installed one that is newer would have taken over by now.
         InstalledVersion = place.Version?.ToString() ?? "";
@@ -91,11 +91,6 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         {
             _proven = true;
             Works(() => _memory.Proven(Program.Version));
-        }
-        if (!_hasLookedAtStart && Home == ProgramHome.Installed && _app.Settings.General.FirstRunDone)
-        {
-            _hasLookedAtStart = true;
-            StartsByItself();
         }
         if (!_wanted || !CanUpdate || Uptime < _nextLook) return;
         _nextLook = Uptime + LookAgainAfterSeconds;
@@ -219,65 +214,27 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     public bool AsksWhereToLive { get; private set; }
     public string InstalledVersion { get; } = "";
 
-    public void Install(bool starts)
+    public void Install()
     {
         if (GameRuns) Note = "A game is running. Do this after the race.";
         else if (!Works(() => Installation.Usual.Put(_program.Path, Program.Version))) Note = "wesimracers could not be copied into your program folder. It goes on running from here.";
-        else
-        {
-            StartWithWindows(starts);
-            if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";
-        }
+        else if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";
     }
 
     public void StayHere()
     {
         AsksWhereToLive = false;
-        Keep(place => place.RunsLoose = Version);
-    }
-
-    /// <summary>Writes down what this Windows user has said about the program.</summary>
-    private void Keep(Action<DataPlace> answer) => Works(() =>
-    {
         var place = DataPlace.Load(_app.Folders.Own);
-        answer(place);
-        place.Save(_app.Folders.Own);
-    });
+        place.RunsLoose = Version;
+        Works(() => place.Save(_app.Folders.Own));
+    }
 
     public void Remove() => Works(() => Process.Start(_program.Path, "--uninstall").Dispose());
 
     /// <summary>A program that was started for a test, or from a stick, leaves no traces in Windows.</summary>
     public bool? StartsWithWindows => Program.StaysInItsFolder ? null : Installation.Usual.StartsWithWindows;
 
-    /// <summary>His own wish: after that nobody has to tell him.</summary>
-    public void StartWithWindows(bool on)
-    {
-        TellsOfStart = false;
-        if (Works(() => Installation.Usual.StartWithWindows(on, _program.Path))) Keep(static place => place.KnowsOfStart = true);
-    }
-
-    public bool WillStart => StartsWithWindows == true || !DataPlace.Load(_app.Folders.Own).KnowsOfStart;
-    public bool TellsOfStart { get; private set; }
-    public void TakeStart(bool on) => StartWithWindows(on);
-
-    /// <summary>A program that is installed starts with Windows, unless he has said no. Whoever had it before this was so hears of it on Home.</summary>
-    private void StartsByItself()
-    {
-        var place = DataPlace.Load(_app.Folders.Own);
-        if (place.KnowsOfStart) return;
-        if (!place.StartsByItself)
-        {
-            // He has switched it on himself long ago.
-            if (StartsWithWindows == true)
-            {
-                Keep(static known => known.KnowsOfStart = true);
-                return;
-            }
-            if (!Works(() => Installation.Usual.StartWithWindows(true, _program.Path))) return;
-            Keep(static known => known.StartsByItself = true);
-        }
-        TellsOfStart = true;
-    }
+    public void StartWithWindows(bool on) => Works(() => Installation.Usual.StartWithWindows(on, _program.Path));
 
     /// <summary>For everything with files and with Windows' own lists, which may always fail. The reason goes into the log.</summary>
     private static bool Works(Action work)
@@ -313,7 +270,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     {
         Version = Program.FullVersion, Place = Home switch { ProgramHome.Installed => "installed", ProgramHome.Portable => "portable", _ => "not installed" },
         Windows = Environment.OSVersion.Version, Cores = Environment.ProcessorCount, MemoryGb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (float)(1 << 30),
-        Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb, EarsMb = _app.Status.EarsMb, ClipMb = _app.Status.ClipMb,
+        Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb, EarsMb = _app.Status.EarsMb,
         Overlays = [.. _app.Overlays.Select(overlay => overlay.Spec).Where(spec => _app.Settings.Overlay(spec, null, _app.Status.Sim).On).Select(spec => spec.Id)],
         Parts = _app.Status.Parts, Costs = _app.Costs, Errors = [.. _errors], Crash = Program.Crash.Last,
     }.Write();

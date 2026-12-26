@@ -34,6 +34,27 @@ public sealed class IRacingSessionTests
         Assert.Equal(SessionKind.Race, evening.Race.Info.Session(evening.Frame.SessionIndex)!.Kind);
     }
 
+    /// <summary>All qualify at the same time, and each of them has the track for himself. iRacing tells the place of every car all the same, so Relative, map and warnings had shown cars that nobody could see.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void In_a_lone_qualifying_nobody_else_is_on_his_road(bool alone)
+    {
+        var evening = new IRacingEvening();
+        evening.Info = evening.Info with { Sessions = [new SessionItem(0, SessionKind.Qualifying, alone ? "LONE QUALIFY" : "OPEN QUALIFY", 900, -1) { Alone = alone }] };
+        evening.StartAt(100);
+        var (others, met) = (0, 0);
+        evening.Until(220, 0.1, () =>
+        {
+            for (var car = 0; car < evening.Frame.CarCount; car++) others += car != evening.Race.Me && evening.Frame.Cars[car].InWorld ? 1 : 0;
+            met += evening.Race.Relative.Ahead.Length + evening.Race.Relative.Behind.Length + evening.Race.Traffic.FasterBehind.Length + evening.Race.Traffic.Hazards.Length;
+        });
+        Assert.Equal((alone, true, SessionKind.Qualifying), (evening.Race.Session.Alone, evening.Frame.PlayerCar.InWorld, evening.Race.Session.Kind));
+        Assert.Equal((alone, alone), (others == 0, met == 0));
+        // In the timing they all are, from the first second on.
+        Assert.Equal(evening.Info.Drivers.Count(static driver => driver is { IsPaceCar: false, IsSpectator: false }), evening.Race.Standings.Classes.ToArray().Sum(static table => table.Count));
+    }
+
     [Fact]
     public void A_text_that_never_comes_does_not_hold_the_race_up_for_ever()
     {

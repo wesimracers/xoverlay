@@ -39,13 +39,6 @@ internal static unsafe partial class User32
     [LibraryImport("user32")]
     public static partial int GetLastInputInfo(ref LastInput info);
 
-    /// <summary>Tells the driver why his PC does not go off at once.</summary>
-    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial int ShutdownBlockReasonCreate(nint window, string reason);
-
-    [LibraryImport("user32")]
-    public static partial int ShutdownBlockReasonDestroy(nint window);
-
     [LibraryImport("user32", EntryPoint = "SystemParametersInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SystemParametersInfo(uint action, uint number, nint value, uint flags);
@@ -74,10 +67,6 @@ internal static unsafe partial class Kernel32
     [LibraryImport("kernel32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GlobalMemoryStatusEx(ref MemoryStatus status);
-
-    /// <summary>When Windows goes off it ends the programs one after the other, those with the higher number first. Usual is 0x280.</summary>
-    [LibraryImport("kernel32")]
-    public static partial int SetProcessShutdownParameters(uint number, uint flags);
 }
 
 /// <summary>Load is the share of the whole memory that is in use, percent.</summary>

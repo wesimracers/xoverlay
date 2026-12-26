@@ -3,12 +3,9 @@ using System.Diagnostics;
 using System.Net;
 using System.Text;
 using Microsoft.Win32;
-using Wsr.App.Clips;
 using Wsr.App.Native;
 using Wsr.App.Net;
-using Wsr.App.Sound;
 using Wsr.App.Windows;
-using Wsr.Core.Clips;
 using Wsr.Core.Drawing;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
@@ -71,32 +68,9 @@ internal sealed class SelfCheck
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
-        Note("Film", Film);
         MainWindow.Current?.Dispose();
         Note("Memory", Memory);
         Note("Errors", () => _errors.IsEmpty ? "none happened unseen" : throw new InvalidOperationException(string.Join(" | ", _errors)));
-    }
-
-    /// <summary>Two seconds as the graphics card makes a real clip, but of invented pictures: nobody looks at the screen for it.</summary>
-    private string Film()
-    {
-        const int width = 640, height = 360;
-        var (said, path) = (new ConcurrentQueue<string>(), Path.Combine(_folder, "film.mp4"));
-        File.Delete(path);
-        using var recorder = new ClipRecorder(new ClipOrder(5, 30, ClipQuality.Normal, Sound: true, Microphone: false, ""), (word, what) => said.Enqueue($"{word} {what}"), (width, height));
-        var picture = new uint[width * height];
-        for (var i = 0; i < 150 && !said.Any(line => line.StartsWith(ClipOrder.Saved, StringComparison.Ordinal) || line.StartsWith(ClipOrder.Failed, StringComparison.Ordinal)); i++)
-        {
-            // Four fields of plain colour, and a white bar that walks over them.
-            for (var y = 0; y < height; y++)
-                for (var x = 0; x < width; x++) picture[(y * width) + x] = Math.Abs(x - (i * 8 % width)) < 12 ? 0xFFFFFFFF : (x < width / 2, y < height / 2) switch { (true, true) => 0xFFFF0000, (false, true) => 0xFF00FF00, (true, false) => 0xFF0000FF, _ => 0xFF808080 };
-            recorder.Camera.Paint(picture);
-            Thread.Sleep((int)Math.Max(0, (recorder.Due - CoreAudio.SoundTap.Now) / 10_000));
-            recorder.Step();
-            if (i == 60) recorder.Save(path);
-        }
-        Expect(File.Exists(path), $"no film came: {string.Join(" | ", said)}");
-        return $"{string.Join(", ", said)}, {new FileInfo(path).Length / 1000} KB, {recorder.Missed} pictures missing";
     }
 
     /// <summary>Whoever starts the check may lay a copy of them beside its answers.</summary>

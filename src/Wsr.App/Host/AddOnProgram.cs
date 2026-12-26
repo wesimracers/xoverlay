@@ -118,7 +118,7 @@ internal sealed class AddOnProgram : IAddOnRunner
     }
 
     /// <summary>With which program a file is started. Null when that is not installed. Never looked for in the present folder: something else could lie there.</summary>
-    internal static (string Program, string[] Arguments)? Command(string runs, string file)
+    private static (string Program, string[] Arguments)? Command(string runs, string file)
     {
         const string stores = @"\WindowsApps";
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);

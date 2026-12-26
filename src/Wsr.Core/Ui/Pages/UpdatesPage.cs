@@ -44,16 +44,7 @@ public interface IHelpDesk
     /// <summary>The version that is installed while another copy runs, empty = none.</summary>
     string InstalledVersion { get; }
     /// <summary>Copies the program into its place and goes on from there.</summary>
-    /// <param name="starts">With Windows.</param>
-    void Install(bool starts);
-    /// <summary>What the question about it begins with.</summary>
-    bool WillStart => true;
-    /// <summary>It starts with Windows since this version, and he does not know it yet.</summary>
-    bool TellsOfStart => false;
-    /// <summary>His answer to that.</summary>
-    void TakeStart(bool on)
-    {
-    }
+    void Install();
     void StayHere();
     /// <summary>Starts the removal, which asks its own question about the data.</summary>
     void Remove();
@@ -165,7 +156,7 @@ public sealed class UpdatesPage : Page
         };
         if (pressed == 0) ui.Host.OpenLink(desk.DataFolder);
         else if (pressed == 1 && desk.Home == ProgramHome.Installed) desk.Remove();
-        else if (pressed == 1) desk.Install(desk.WillStart);
+        else if (pressed == 1) desk.Install();
     }
 
     private void DrawReport(Ui ui, IAppModel app, IHelpDesk desk)
@@ -205,7 +196,6 @@ public sealed class UpdatesPage : Page
 public sealed class InstallPage : Page
 {
     private bool _install = true;
-    private bool? _starts;
 
     public override string Title => "Welcome";
     public override int Icon => -1;
@@ -233,19 +223,12 @@ public sealed class InstallPage : Page
                 $"It stays where it is now, and nothing is added to Windows.{(older.Length > 0 ? $" {Format.Capital(itsName)} stays installed." : "")}", Shapes.Play, !_install)) _install = false;
             ui.Space();
             using (ui.Card())
-            {
-                if (_install)
-                {
-                    var starts = _starts ??= desk.WillStart;
-                    if (ui.Toggle(GeneralPage.StartTitle, ref starts, GeneralPage.StartHelp)) _starts = starts;
-                }
                 if (ui.Toggle(UpdatesPage.LookTitle, ref app.Settings.General.CheckForUpdates, UpdatesPage.LookHelp)) app.Save();
-            }
             if (desk.Note.Length > 0) ui.Notice(desk.Note, UiTheme.Warn, Shapes.Warning);
         }
         var next = ui.ButtonWidth("Next", -1) + ui.Px(16);
         if (!ui.ButtonAt(new Box(left + width - next, ui.List.Height - ui.Px(60), next, ui.Px(40)), "Next", ButtonLook.Primary)) return;
-        if (_install) desk.Install(_starts ?? true);
+        if (_install) desk.Install();
         else desk.StayHere();
         ui.Changed();
     }

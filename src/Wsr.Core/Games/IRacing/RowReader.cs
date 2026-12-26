@@ -102,7 +102,9 @@ internal sealed class RowReader
         frame.SessionIndex = row.Whole("SessionNum");
         frame.TimeOfDay = row.Single("SessionTimeOfDay");
         frame.PitsOpen = !row.Has("PitsOpen") || row.Yes("PitsOpen");
-        var isRace = info.Session(frame.SessionIndex)?.Kind == SessionKind.Race;
+        var session = info.Session(frame.SessionIndex);
+        // var isRace = info.Session(frame.SessionIndex)?.Kind == SessionKind.Race;  // 261226-111726 CLA
+        var isRace = session?.Kind == SessionKind.Race;  // 261226-111726 CLA
         FillPhase(frame, row, time, isRace);
         var me = row.Whole("PlayerCarIdx");
         if (info.Driver(me) is { IsSpectator: false }) frame.PlayerIndex = me;
@@ -124,7 +126,8 @@ internal sealed class RowReader
         player.TeamIncidents = row.Whole("PlayerCarTeamIncidentCount");
         player.TowSeconds = row.Single("PlayerCarTowTime");
         _incidents.Follow(frame, me, time, player.Incidents, row.Whole("PlayerIncidents", 0));
-        FillSpotter(frame, row, FillCars(frame, row, info, facts, isRace));
+        // FillSpotter(frame, row, FillCars(frame, row, info, facts, isRace));  // 261226-111726 CLA
+        FillSpotter(frame, row, FillCars(frame, row, info, facts, isRace, session is { Alone: true }));  // 261226-111726 CLA
         FillSurroundings(frame, row);
     }
 
@@ -222,7 +225,8 @@ internal sealed class RowReader
         if (info.Driver(me) is { IsPaceCar: false }) frame.PlayerIndex = me;
         // Where a car was a moment ago says nothing when the picture has been wound back since.
         Array.Clear(_places);
-        FillCars(frame, row, info, facts, isRace, row.Whole("ReplayFrameNum") / PicturesPerSecond);
+        // FillCars(frame, row, info, facts, isRace, row.Whole("ReplayFrameNum") / PicturesPerSecond);  // 261226-111726 CLA
+        FillCars(frame, row, info, facts, isRace, clock: row.Whole("ReplayFrameNum") / PicturesPerSecond);  // 261226-111726 CLA
         var goesOn = frame.SessionTime - _picturedAt is >= 0 and < 0.5;
         _picturedAt = frame.SessionTime;
         // Nobody has come farther than this since the green flag, in metres.
@@ -388,7 +392,9 @@ internal sealed class RowReader
 
     /// <summary>All cars. Gives back how many metres of the lap lie between the player and the nearest one.</summary>
     /// <param name="clock">What the speeds are worked out by, 0 = the clock of the session.</param>
-    private double FillCars(Frame frame, in Row row, RaceInfo info, SessionFacts facts, bool isRace, double clock = 0)
+    /// <param name="alone">See <see cref="SessionItem.Alone"/>.</param>
+    // private double FillCars(Frame frame, in Row row, RaceInfo info, SessionFacts facts, bool isRace, double clock = 0)  // 261226-111726 CLA
+    private double FillCars(Frame frame, in Row row, RaceInfo info, SessionFacts facts, bool isRace, bool alone = false, double clock = 0)  // 261226-111726 CLA
     {
         Channel place = row["CarIdxLapDistPct"], surface = row["CarIdxTrackSurface"], pitRoad = row["CarIdxOnPitRoad"], lap = row["CarIdxLap"], done = row["CarIdxLapCompleted"];
         Channel position = row["CarIdxPosition"], classPosition = row["CarIdxClassPosition"], last = row["CarIdxLastLapTime"], best = row["CarIdxBestLapTime"], behind = row["CarIdxF2Time"];
@@ -404,7 +410,9 @@ internal sealed class RowReader
         {
             ref var car = ref frame.Cars[i];
             // One car in twenty is a hair before 0 when it crosses the line. Only -1 means that it is not there.
-            var isThere = place[i] > -0.5 && surface.Whole(i) is >= 0 and <= 3;
+            // And in a lone qualifying the others are on roads of their own: nobody can meet them, and he does not see them.
+            // var isThere = place[i] > -0.5 && surface.Whole(i) is >= 0 and <= 3;  // 261226-111726 CLA
+            var isThere = place[i] > -0.5 && surface.Whole(i) is >= 0 and <= 3 && (!alone || i == me);  // 261226-111726 CLA
             var fraction = Math.Clamp(place.Single(i), 0, LineAhead);
             var result = facts.Results[i];
             // While the driver watches a replay the game forgets all places: then the list of results has them.

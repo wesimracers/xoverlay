@@ -36,10 +36,6 @@ public enum CommandKind : byte
     SaveEvidence, StartRecording, StopRecording, Quit,
     /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>
     StartAgain,
-    /// <summary>Argument: <see cref="Scripts.ScriptEntry.Id"/>.</summary>
-    RunScript,
-    /// <summary>Saves the film of the last seconds, see <see cref="Settings.ClipSettings"/>.</summary>
-    SaveClip,
 }
 
 /// <param name="Released">The button of a held command was let go.</param>
