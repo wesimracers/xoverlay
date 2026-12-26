@@ -111,6 +111,19 @@ internal sealed class CockpitStage
 
     public DisplayList Draw(Overlay overlay, OverlayStyle style, DisplayList list) => Draw(Context, overlay, style, list);
 
+    /// <summary>How high a curve is in the middle of each pixel column of its box, 0 to 65535.</summary>
+    public static ushort[] Columns(DisplayList list, in DrawCommand command)
+    {
+        var (points, heights, at) = (list.CurveOf(command).ToArray(), new ushort[command.Box.Width], 0);
+        for (var x = 0; x < heights.Length; x++)
+        {
+            while (at + 2 < points.Length && points[at + 1].X < x + 0.5f) at++;
+            var (from, to) = (points[at], points[at + 1]);
+            heights[x] = (ushort)((from.Y + ((to.Y - from.Y) * Math.Clamp((x + 0.5f - from.X) / Math.Max(0.001f, to.X - from.X), 0, 1))) * ushort.MaxValue);
+        }
+        return heights;
+    }
+
     public static DisplayList Draw(OverlayContext context, Overlay overlay, OverlayStyle style, DisplayList list)
     {
         var (width, height) = overlay.Measure(context, style);

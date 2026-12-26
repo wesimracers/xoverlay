@@ -176,6 +176,22 @@ public sealed class WebPagesTests
         Assert.NotNull(PictureIn(await stage.LetterFor(stage.Open("/overlay/relative"))));
     }
 
+    /// <summary>He drives in our own recording of that moment, but he only looks at it.</summary>
+    [Fact]
+    public async Task A_replay_is_like_the_garage_for_viewers_too()
+    {
+        var (then, now) = (new RaceState(NoKnowledge.Instance) { IsPast = true }, WebStage.Race().Race);
+        then.Update(now.Frame, now.Info);
+        Assert.True(now.IsAtTheWheel && then.Frame.Player.Driving && !then.IsAtTheWheel);
+        var page = Showing(new RelativeOverlay());
+        page.Overlays["relative"].ShowInGarage = false;
+        using var stage = new WebStage(new StreamSettings { Page = page }, new OverlayContext(then));
+        Assert.Null(PictureIn(await stage.LetterFor(stage.Open("/overlay/relative"))));
+        page.Overlays["relative"].ShowInGarage = true;
+        stage.Pages.Apply(new StreamSettings { Page = page }, new LookSettings());
+        Assert.NotNull(PictureIn(await stage.LetterFor(stage.Open("/overlay/relative"))));
+    }
+
     // ---- who may come in ----
 
     [Fact]

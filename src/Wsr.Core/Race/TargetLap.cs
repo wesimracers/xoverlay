@@ -78,21 +78,6 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         return (next - 1 + (passed > 0 ? (time - seconds[next - 1]) / passed : 1)) / Steps;
     }
 
-    /// <summary>The same for many moments, one after the other and equally far apart.</summary>
-    public void PlacesFrom(float time, float every, Span<float> places)
-    {
-        for (var (i, next) = (0, Steps); i < places.Length; i++)
-        {
-            var at = time + (i * every);
-            at -= MathF.Floor(at / Time) * Time;
-            // The first one, and behind the line.
-            if (at < seconds[next - 1] || i == 0) next = Math.Clamp(Array.BinarySearch(seconds, at) is var found && found < 0 ? ~found : found, 1, Steps);
-            while (next < Steps && seconds[next] < at) next++;
-            var passed = seconds[next] - seconds[next - 1];
-            places[i] = (next - 1 + (passed > 0 ? Math.Clamp((at - seconds[next - 1]) / passed, 0, 1) : 1)) / Steps;
-        }
-    }
-
     /// <summary>m/s. Without <see cref="Speed"/> the way over ten metres by the clock.</summary>
     public float SpeedAt(float place)
     {

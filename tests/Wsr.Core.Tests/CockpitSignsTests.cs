@@ -490,7 +490,7 @@ public sealed class CockpitSignsTests
         Assert.InRange(off.Max(), 0, 0.1);
 
         // static byte[] Throttle(DisplayList list) => list.ValuesOf(list.Commands.ToArray().Last(command => command.Kind == DrawKind.Trace)).ToArray();  // 261226-134130 CLA
-        static double[] Throttle(DisplayList list) => [.. list.ValuesOf(list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).ToArray().Select(value => value / (double)ushort.MaxValue)];  // 261226-134130 CLA
+        static double[] Throttle(DisplayList list) => [.. CockpitStage.Columns(list, list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).Select(value => value / (double)ushort.MaxValue)];  // 261226-153942 CLA
     }
 
     /// <summary>At 300 % a sample of the pedals is several pixels wide, and a pedal that he presses slowly was a staircase.</summary>
@@ -508,7 +508,7 @@ public sealed class CockpitSignsTests
         // removed  261226-134130 CLA
         foreach (var color in (Rgba[])[Theme.Standard.Throttle, Theme.Standard.Brake])
         {
-            var curve = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Color == color).Select(command => list.ValuesOf(command).ToArray()).Last();
+            var curve = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Color == color).Select(command => CockpitStage.Columns(list, command)).Last();
             // var from = Array.FindIndex(curve, value => value > 5);  // 261226-134130 CLA
             var from = Array.FindIndex(curve, value => value > 1300);  // 261226-134130 CLA
             // var rising = curve[from..].TakeWhile(value => value < 250).ToArray();  // 261226-134130 CLA
@@ -539,7 +539,8 @@ public sealed class CockpitSignsTests
         // Two seconds of six.
         // Assert.InRange(abs.Box.Width / (double)list.Width, 0.15, 0.18);  // 261226-134130 CLA
         // removed  261226-134130 CLA
-        Assert.Equal(2 / 6.0, abs.Box.Width / (double)InputsOverlay.PartsOf(CockpitStage.Dress(overlay, stage.Info, 15, settings), 900, 120).Graph.Width, 0.01);
+        var worked = list.CurveOf(abs);
+        Assert.Equal(2 / 6.0, (worked[^1].X - worked[0].X) / (double)InputsOverlay.PartsOf(CockpitStage.Dress(overlay, stage.Info, 15, settings), 900, 120).Graph.Width, 0.01);
         // The brake comes up from the ground within a sample or two, and goes back there. The edge lies under its line, thicker and with the same middle.
         // Assert.Equal(2, brakes.Count);  // 261226-134130 CLA
         // removed  261226-134130 CLA

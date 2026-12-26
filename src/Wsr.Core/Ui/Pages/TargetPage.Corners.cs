@@ -209,19 +209,22 @@ public sealed partial class TargetPage
         }
 
         // Span<byte> values = stackalloc byte[Math.Min(plot.Width, 4096)];  // 261226-134130 CLA
-        Span<ushort> values = stackalloc ushort[Math.Min(plot.Width, 4096)];  // 261226-134130 CLA
+        Span<CurvePoint> points = stackalloc CurvePoint[Math.Min(plot.Width, CurvePoint.Widest) + 1];  // 261226-153942 CLA
         foreach (var (one, color) in (ReadOnlySpan<(TargetLap?, Rgba)>)[(lap, Target), (mine, You)])
         {
             if (one is null) continue;
             // for (var x = 0; x < values.Length; x++) values[x] = (byte)Math.Clamp((units.Speed(one.SpeedAt(PlaceOf(x))) - low) / (high - low) * 255, 0, 255);  // 261226-134130 CLA
-            for (var x = 0; x < values.Length; x++) values[x] = (ushort)Math.Clamp((units.Speed(one.SpeedAt(PlaceOf(x))) - low) / (high - low) * ushort.MaxValue, 0, ushort.MaxValue);  // 261226-134130 CLA
-            ui.List.Trace(speed with { Width = values.Length }, values, ui.Px(2), color);
+            for (var x = 0; x < points.Length; x++) points[x] = new CurvePoint(x, (units.Speed(one.SpeedAt(PlaceOf(x))) - low) / (high - low));  // 261226-153942 CLA
+            // ui.List.Trace(speed with { Width = values.Length }, values, ui.Px(2), color);  // 261226-153942 CLA
+            ui.List.Trace(speed, points, ui.Px(2), color);  // 261226-153942 CLA
             // for (var x = 0; x < values.Length; x++) values[x] = one.PedalsAt(PlaceOf(x)).Throttle;  // 261226-134130 CLA
-            for (var x = 0; x < values.Length; x++) values[x] = (ushort)(one.PedalsAt(PlaceOf(x)).Throttle * 257);  // 261226-134130 CLA
-            ui.List.Trace(throttle with { Width = values.Length }, values, ui.Px(2), color);
+            for (var x = 0; x < points.Length; x++) points[x] = new CurvePoint(x, one.PedalsAt(PlaceOf(x)).Throttle / 255f);  // 261226-153942 CLA
+            // ui.List.Trace(throttle with { Width = values.Length }, values, ui.Px(2), color);  // 261226-153942 CLA
+            ui.List.Trace(throttle, points, ui.Px(2), color);  // 261226-153942 CLA
             // for (var x = 0; x < values.Length; x++) values[x] = one.PedalsAt(PlaceOf(x)).Brake;  // 261226-134130 CLA
-            for (var x = 0; x < values.Length; x++) values[x] = (ushort)(one.PedalsAt(PlaceOf(x)).Brake * 257);  // 261226-134130 CLA
-            ui.List.Trace(brake with { Width = values.Length }, values, ui.Px(2), color);
+            for (var x = 0; x < points.Length; x++) points[x] = new CurvePoint(x, one.PedalsAt(PlaceOf(x)).Brake / 255f);  // 261226-153942 CLA
+            // ui.List.Trace(brake with { Width = values.Length }, values, ui.Px(2), color);  // 261226-153942 CLA
+            ui.List.Trace(brake, points, ui.Px(2), color);  // 261226-153942 CLA
         }
 
         // Without the mouse the numbers are those of the slowest point.

@@ -22,20 +22,26 @@ public static class SampleRace
         var (coach, best) = (Later(lap, 10), Later(lap, -6));
         race.Target.Choose(coach);
         race.Target.Name(best, coach);
-        var (foot, brake) = (0f, 0f);
+        var feet = new Feet();
         // simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));  // 261226-134130 CLA
         simulator.RunUntil(seconds, 1 / 20.0, frame, _ =>  // 261226-134130 CLA
         {
-            // The invented driver has switches for pedals. Feet need a moment.
-            var player = frame.Player;
-            (player.Throttle, player.Brake) = (foot += (player.Throttle - foot) * 0.4f, brake += (player.Brake - brake) * 0.4f);
+            feet.Press(frame.Player);
             race.Update(frame, simulator.Info);
         });
         return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now), Chat = Chat };
     }
 
+    /// <summary>The invented driver has switches for pedals. Feet need a moment, here with twenty pictures a second.</summary>
+    public sealed class Feet
+    {
+        private float _throttle, _brake;
+
+        public void Press(PlayerSample player) => (player.Throttle, player.Brake) = (_throttle += (player.Throttle - _throttle) * 0.4f, _brake += (player.Brake - _brake) * 0.4f);
+    }
+
     /// <summary>The same lap by somebody whose feet do everything so many steps of the road later.</summary>
-    private static TargetLap Later(TargetLap lap, int steps)
+    public static TargetLap Later(TargetLap lap, int steps)
     {
         return new TargetLap(lap.Length, lap.Seconds.ToArray(), Pressed(lap.Throttle.ToArray()), Pressed(lap.Brake.ToArray()), Moved(lap.Gear.ToArray())) { Speed = lap.Speed, Yaw = Moved(lap.Yaw), Source = lap.Source };
 

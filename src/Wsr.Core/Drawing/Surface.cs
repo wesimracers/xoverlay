@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Wsr.Core.Drawing;
 
@@ -11,7 +12,9 @@ public sealed unsafe class Surface : IDisposable
 {
     private readonly Rasterizer _rasterizer = new();
     private byte[] _mask = new byte[1024];
-    private float[] _heights = [];
+    // private float[] _heights = [];  // 261226-153942 CLA
+    private Pen.Way[] _way = [];  // 261226-153942 CLA
+    private const int MostShapes = 2000;
     /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers. What glides has one for every part of a pixel by which it is moved.</summary>
     private readonly Dictionary<(Shape Shape, int Width, int Height, float ShiftX, float ShiftY), byte[]> _shapes = [];
     /// <summary>The last few that are turned: a steering wheel stands still on every straight, and is painted with everything that moves around it.</summary>
@@ -221,62 +224,279 @@ public sealed unsafe class Surface : IDisposable
     }
 
     /// <summary>
-    /// A curve with one value per pixel column, 0 at the bottom and 65535 at the top of the box, newest value at the right, as a round pen would draw it: as thick where it is steep as where it is flat.
-    /// With a thickness of 0 everything below it is filled. No pixel is blended twice.
+    /// A curve through points from left to right as a round pen would draw it, as thick where it is steep as where it is flat. With a thickness of 0 everything below it is filled. No pixel is blended twice.
     /// </summary>
+    /// <remarks>
+    /// Above and below each place the pen reaches as far as the nearest points and lines allow: that is exact, and all that is guessed is a straight edge from one border of a column to the next. Where the curve is steep
+    /// that would be seen while it glides, so there a column is looked at in four parts.
+    /// </remarks>
     // public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
-    public void Trace(Box box, ReadOnlySpan<ushort> values, float thickness, Rgba color)  // 261226-134130 CLA
+    public void Trace(Box box, ReadOnlySpan<CurvePoint> points, float thickness, Rgba color)  // 261226-153942 CLA
     {
-        var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);
-        var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));
-        if (from >= until) return;
+        // var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);  // 261226-153942 CLA
+        var (source, isArea) = (Premultiply(color), thickness <= 0);  // 261226-153942 CLA
+        // var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));  // 261226-153942 CLA
+        var (x, until) = (Math.Max(box.X, _clip.X), Math.Min(box.Right, _clip.Right));  // 261226-153942 CLA
+        // if (from >= until) return;  // 261226-153942 CLA
+        if (x >= until || points.Length < 2) return;  // 261226-153942 CLA
         thickness = isArea ? 0 : Math.Clamp(thickness, 1, box.Height);
-        var half = thickness * 0.5f;
-        // How far the pen reaches up and down while its middle is half a pixel away, one and a half, and so on.
-        Span<float> reach = stackalloc float[Math.Min(32, (int)(half + 0.5f))];
-        for (var i = 0; i < reach.Length; i++) reach[i] = MathF.Sqrt(Math.Max(0, (half * half) - ((i + 0.5f) * (i + 0.5f))));
-        var beside = reach.Length + 1;
-        var needed = until - from + (2 * beside);
-        if (_heights.Length < needed) _heights = new float[needed];
-        var heights = _heights.AsSpan(0, needed);
+        // var half = thickness * 0.5f;  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // Span<float> reach = stackalloc float[Math.Min(32, (int)(half + 0.5f))];  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // for (var i = 0; i < reach.Length; i++) reach[i] = MathF.Sqrt(Math.Max(0, (half * half) - ((i + 0.5f) * (i + 0.5f))));  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // var beside = reach.Length + 1;  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // var needed = until - from + (2 * beside);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // if (_heights.Length < needed) _heights = new float[needed];  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // var heights = _heights.AsSpan(0, needed);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
         // for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);  // 261226-134130 CLA
-        for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / ushort.MaxValue);  // 261226-134130 CLA
+        // removed  261226-140050 CLA
+        var pen = new Pen(this, box, points, thickness);
+        (x, until) = (Math.Max(x, (int)MathF.Floor(pen.Left)), Math.Min(until, (int)MathF.Ceiling(pen.Right)));
 
-        // Between two columns the pen reaches from here to there, and within one both edges are straight lines.
-        var (top, bottom) = Between(heights, beside, half, reach);
-        for (var i = 0; i < until - from; i++)
+        // var (top, bottom) = Between(heights, beside, half, reach);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        Span<float> tops = stackalloc float[Slices + 1], bottoms = stackalloc float[Slices + 1];
+        (tops[0], bottoms[0]) = pen.At(x);
+        // for (var i = 0; i < until - from; i++)  // 261226-153942 CLA
+        for (; x < until; x++)  // 261226-153942 CLA
         {
-            var x = box.X + from + i;
+            // var x = box.X + from + i;  // 261226-153942 CLA
+            // removed  261226-140050 CLA
             // A foot on the ground does not move for seconds. Whole rows are many times quicker than one column after the other.
-            var same = i + 1;
-            while (same < needed && heights[same] == heights[i]) same++;
-            if (same - i - (2 * beside) is > 0 and var level)
+            // var same = i + 1;  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // while (same < needed && heights[same] == heights[i]) same++;  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // if (same - i - (2 * beside) is > 0 and var level)  // 261226-153942 CLA
+            if (Math.Min(until - x, pen.Level(x)) is > 0 and var level)  // 261226-153942 CLA
             {
-                Level(x, level, heights[i] - half, isArea ? box.Bottom : heights[i] + half, source);
-                i += level - 1;
-                (top, bottom) = Between(heights, beside + i + 1, half, reach);
+                // Level(x, level, heights[i] - half, isArea ? box.Bottom : heights[i] + half, source);  // 261226-153942 CLA
+                Level(x, level, tops[0], isArea ? box.Bottom : bottoms[0], source);  // 261226-153942 CLA
+                // i += level - 1;  // 261226-153942 CLA
+                x += level - 1;  // 261226-153942 CLA
+                // (top, bottom) = Between(heights, beside + i + 1, half, reach);  // 261226-153942 CLA
+                // removed  261226-140050 CLA
+                (tops[0], bottoms[0]) = pen.At(x + 1);
                 continue;
             }
-            var (nextTop, nextBottom) = Between(heights, beside + i + 1, half, reach);
-            if (isArea) nextBottom = bottom = box.Bottom;
-            var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));
-            // Only the edges are smooth. What lies between them is much in a filled area, and whole pixels are quick.
-            var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));
-            if (end > solid) Column(x, solid, end, source);
-            else solid = end = last;
-            Smooth(first, solid);
-            Smooth(end, last);
-            (top, bottom) = (nextTop, nextBottom);
-
-            void Smooth(int from, int to)
+            // var (nextTop, nextBottom) = Between(heights, beside + i + 1, half, reach);  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // if (isArea) nextBottom = bottom = box.Bottom;  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // if (end > solid) Column(x, solid, end, source);  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // else solid = end = last;  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // Smooth(first, solid);  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // Smooth(end, last);  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            var before = pen;
+            // (top, bottom) = (nextTop, nextBottom);  // 261226-153942 CLA
+            var (top, bottom) = pen.At(x + 1);  // 261226-153942 CLA
+            // void Smooth(int from, int to)  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            if (before.IsFlat(x + 1)) Smooth(x, tops[0], top, isArea ? box.Bottom : bottoms[0], isArea ? box.Bottom : bottom, source);
+            else
             {
-                to = Math.Min(to, _clip.Bottom);
-                for (var y = Math.Max(from, _clip.Y); y < to; y++)
-                {
-                    var coverage = Coverage(Below(top, nextTop, y) - Below(bottom, nextBottom, y));
-                    if (coverage != 0) Plot(x, y, source, coverage);
-                }
+                // to = Math.Min(to, _clip.Bottom);  // 261226-153942 CLA
+                // removed  261226-140050 CLA
+                // for (var y = Math.Max(from, _clip.Y); y < to; y++)  // 261226-153942 CLA
+                // removed  261226-140050 CLA
+                // {  // 261226-153942 CLA
+                // removed  261226-140050 CLA
+                    // var coverage = Coverage(Below(top, nextTop, y) - Below(bottom, nextBottom, y));  // 261226-153942 CLA
+                    // removed  261226-153942 CLA
+                    // if (coverage != 0) Plot(x, y, source, coverage);  // 261226-153942 CLA
+                    // removed  261226-153942 CLA
+                // }  // 261226-153942 CLA
+                // removed  261226-140050 CLA
+                for (var slice = 1; slice < Slices; slice++) (tops[slice], bottoms[slice]) = before.At(x + (slice / (float)Slices));
+                (tops[Slices], bottoms[Slices]) = (top, bottom);
+                if (isArea) bottoms.Fill(box.Bottom);
+                Steep(x, tops, bottoms, source);
             }
+            (tops[0], bottoms[0]) = (top, bottom);
+        }
+    }
+
+    private const int Slices = 4;
+
+    /// <summary>How far a round pen reaches up and down that goes along a curve. It is asked from left to right.</summary>
+    private ref struct Pen
+    {
+        private readonly ReadOnlySpan<Way> _way;
+        private readonly float _half, _square;
+        private int _first;
+
+        /// <summary>A point, and the straight line from it to the next one.</summary>
+        /// <param name="Rise">Pixels down for each to the right.</param>
+        /// <param name="Beside">So far beside it the pen touches this line at its upper edge, and as far on the other side at its lower one.</param>
+        /// <param name="Above">So far above the line that is, and below.</param>
+        internal readonly record struct Way(float X, float Y, float Rise, float Beside, float Above);
+
+        public Pen(Surface surface, Box box, ReadOnlySpan<CurvePoint> points, float thickness)
+        {
+            (_half, _square) = (thickness / 2, thickness * thickness / 4);
+            if (surface._way.Length < points.Length) surface._way = new Way[points.Length * 2];
+            var way = surface._way.AsSpan(0, points.Length);
+            var (count, high) = (0, (box.Height - thickness) / ushort.MaxValue);
+            foreach (var point in points)
+            {
+                var (x, y) = (box.X + point.X, box.Bottom - _half - (point.Height * high));
+                if (count > 0)
+                {
+                    ref var last = ref way[count - 1];
+                    // Two at one place are a step. A line that goes straight up has no slope.
+                    var across = Math.Max(x - last.X, 0.001f);
+                    var rise = (y - last.Y) / across;
+                    var longer = MathF.Sqrt(1 + (rise * rise));
+                    last = last with { Rise = rise, Beside = rise * _half / longer, Above = _half * longer };
+                }
+                way[count++] = new Way(x, y, 0, 0, _half);
+            }
+            _way = way;
+        }
+
+        public readonly float Left => _way[0].X - _half;
+        public readonly float Right => _way[^1].X + _half;
+
+        /// <summary>Its upper and its lower edge at this place. Where it does not get to, the upper one lies below the lower one.</summary>
+        public (float Top, float Bottom) At(float x)
+        {
+            var (from, to) = (x - _half, x + _half);
+            while (_first + 1 < _way.Length && _way[_first + 1].X < from) _first++;
+            var (top, bottom) = (float.MaxValue, float.MinValue);
+            for (var i = _first; i < _way.Length; i++)
+            {
+                ref readonly var way = ref _way[i];
+                if (way.X > to) break;
+                if (way.X >= from)
+                {
+                    // Its round end.
+                    var beside = way.X - x;
+                    var reach = MathF.Sqrt(Math.Max(0, _square - (beside * beside)));
+                    (top, bottom) = (Math.Min(top, way.Y - reach), Math.Max(bottom, way.Y + reach));
+                }
+                if (i + 1 == _way.Length) break;
+                var (next, line) = (_way[i + 1].X, way.Y + ((x - way.X) * way.Rise));
+                if (x - way.Beside is var high && high >= way.X && high <= next) top = Math.Min(top, line - way.Above);
+                if (x + way.Beside is var low && low >= way.X && low <= next) bottom = Math.Max(bottom, line + way.Above);
+            }
+            return (top, bottom);
+        }
+
+        /// <summary>From the place that was asked for last up to this one nothing is steep: then the edges are as good as straight.</summary>
+        public readonly bool IsFlat(float until)
+        {
+            const float steep = 1.5f;
+            if (_first == 0 && _way[0].X > until - 1 - _half) return false;
+            for (var i = _first; i + 1 < _way.Length && _way[i].X <= until + _half; i++)
+                if (Math.Abs(_way[i].Rise) > steep) return false;
+            return _way[^1].X >= until + _half;
+        }
+
+        /// <summary>For so many columns from here on nothing changes.</summary>
+        public readonly int Level(int x)
+        {
+            var i = _first;
+            if (_way[i].X > x - _half) return 0;
+            while (i + 1 < _way.Length && _way[i + 1].Y == _way[i].Y) i++;
+            return i == _first ? 0 : (int)MathF.Floor(_way[i].X - _half) - x;
+        }
+    }
+
+    /// <summary>A column in which both edges are straight lines.</summary>
+    private void Smooth(int x, float top, float nextTop, float bottom, float nextBottom, uint premultiplied)
+    {
+        if (top > bottom || nextTop > nextBottom) return;
+        var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));
+        // Only the edges are smooth. What lies between them is much in a filled area, and whole pixels are quick.
+        var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));
+        if (end > solid) Column(x, solid, end, premultiplied);
+        else solid = end = last;
+        Edge(first, solid);
+        Edge(end, last);
+
+        void Edge(int from, int to)
+        {
+            to = Math.Min(to, _clip.Bottom);
+            for (var y = Math.Max(from, _clip.Y); y < to; y++)
+            {
+                var coverage = Coverage(Below(top, nextTop, y) - Below(bottom, nextBottom, y));
+                if (coverage != 0) Plot(x, y, premultiplied, coverage);
+            }
+        }
+    }
+
+    /// <summary>A column in four parts, each with straight edges.</summary>
+    private void Steep(int x, ReadOnlySpan<float> tops, ReadOnlySpan<float> bottoms, uint premultiplied)
+    {
+        var (upper, lower, isThere) = (Edges.Of(tops), Edges.Of(bottoms), Vector128<float>.AllBitsSet);
+        var (first, last, solid, end) = (float.MaxValue, float.MinValue, float.MinValue, float.MaxValue);
+        for (var slice = 0; slice < Slices; slice++)
+        {
+            // The pen does not get to there.
+            if (tops[slice] > bottoms[slice] || tops[slice + 1] > bottoms[slice + 1])
+            {
+                isThere = isThere.WithElement(slice, 0);
+                (solid, end) = (float.MaxValue, float.MinValue);
+                continue;
+            }
+            (first, last) = (Math.Min(first, upper.High[slice]), Math.Max(last, lower.Low[slice]));
+            (solid, end) = (Math.Max(solid, upper.Low[slice]), Math.Min(end, lower.High[slice]));
+        }
+        if (first > last) return;
+        var (from, to) = ((int)MathF.Floor(first), (int)MathF.Ceiling(last));
+        var (full, open) = solid < end ? ((int)MathF.Ceiling(solid), (int)MathF.Floor(end)) : (to, to);
+        if (open > full) Column(x, full, open, premultiplied);
+        else full = open = to;
+        Edge(from, full);
+        Edge(open, to);
+
+        void Edge(int from, int to)
+        {
+            (from, to) = (Math.Max(from, _clip.Y), Math.Min(to, _clip.Bottom));
+            if (from >= to) return;
+            var before = Vector128.Sum((upper.Above(from) - lower.Above(from)) & isThere);
+            for (var y = from; y < to; y++)
+            {
+                var here = Vector128.Sum((upper.Above(y + 1) - lower.Above(y + 1)) & isThere);
+                var coverage = Coverage((here - before) / Slices);
+                if (coverage != 0) Plot(x, y, premultiplied, coverage);
+                before = here;
+            }
+        }
+    }
+
+    /// <summary>The straight edges of the four parts of a column.</summary>
+    /// <param name="High">Where each comes to its highest point, and to its lowest.</param>
+    private readonly record struct Edges(Vector128<float> High, Vector128<float> Low, Vector128<float> Way, Vector128<float> Share)
+    {
+        public static Edges Of(ReadOnlySpan<float> edge)
+        {
+            var (left, right) = (Vector128.Create(edge[0], edge[1], edge[2], edge[3]), Vector128.Create(edge[1], edge[2], edge[3], edge[4]));
+            var (high, low) = (Vector128.Min(left, right), Vector128.Max(left, right));
+            var way = low - high;
+            return new Edges(high, low, way, Vector128.Create(0.5f) / Vector128.Max(way, Vector128.Create(1e-6f)));
+        }
+
+        /// <summary>How much lies between the edge and this line below it.</summary>
+        public Vector128<float> Above(int line)
+        {
+            var y = Vector128.Create((float)line);
+            var inside = Vector128.Min(Vector128.Max(y - High, Vector128<float>.Zero), Way);
+            return (inside * inside * Share) + Vector128.Max(y - Low, Vector128<float>.Zero);
         }
     }
 
@@ -295,24 +515,36 @@ public sealed unsafe class Surface : IDisposable
         }
     }
 
-    /// <summary>The highest and the lowest point that a round pen reaches between this column and the one before it.</summary>
-    private static (float Top, float Bottom) Between(ReadOnlySpan<float> heights, int column, float half, ReadOnlySpan<float> reach)
-    {
-        float left = heights[column - 1], right = heights[column], middle = (left + right) / 2;
-        var (top, bottom) = (middle - half, middle + half);
-        if (half == 0) return (top, bottom);
-        for (var i = 0; i < reach.Length; i++)
-        {
-            (left, right) = (heights[column - 1 - i], heights[column + i]);
-            (top, bottom) = (Math.Min(top, Math.Min(left, right) - reach[i]), Math.Max(bottom, Math.Max(left, right) + reach[i]));
-        }
-        // Its two ends lie between the last one of these columns and the next.
-        var rest = Math.Min(1, half + 0.5f - reach.Length);
-        left += (heights[column - 1 - reach.Length] - left) * rest;
-        right += (heights[column + reach.Length] - right) * rest;
-        return (Math.Min(top, Math.Min(left, right)), Math.Max(bottom, Math.Max(left, right)));
-    }
-
+    // private static (float Top, float Bottom) Between(ReadOnlySpan<float> heights, int column, float half, ReadOnlySpan<float> reach)  // 261226-153942 CLA
+    // removed  261226-153942 CLA
+    // {  // 261226-153942 CLA
+    // removed  261226-153942 CLA
+        // float left = heights[column - 1], right = heights[column], middle = (left + right) / 2;  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // var (top, bottom) = (middle - half, middle + half);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // if (half == 0) return (top, bottom);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // for (var i = 0; i < reach.Length; i++)  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // {  // 261226-140050 CLA
+        // removed  261226-140050 CLA
+            // (left, right) = (heights[column - 1 - i], heights[column + i]);  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+            // (top, bottom) = (Math.Min(top, Math.Min(left, right) - reach[i]), Math.Max(bottom, Math.Max(left, right) + reach[i]));  // 261226-153942 CLA
+            // removed  261226-140050 CLA
+        // }  // 261226-140050 CLA
+        // removed  261226-140050 CLA
+        // var rest = Math.Min(1, half + 0.5f - reach.Length);  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // left += (heights[column - 1 - reach.Length] - left) * rest;  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // right += (heights[column + reach.Length] - right) * rest;  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+        // return (Math.Min(top, Math.Min(left, right)), Math.Max(bottom, Math.Max(left, right)));  // 261226-153942 CLA
+        // removed  261226-140050 CLA
+    // }  // 261226-153942 CLA
+    // removed  261226-153942 CLA
     /// <summary>How much of a pixel lies below an edge that comes in at this height at its left side and goes out at that one at its right side.</summary>
     private static float Below(float left, float right, int y)
     {
@@ -322,10 +554,11 @@ public sealed unsafe class Surface : IDisposable
         float Above(float line) => line <= high ? 0 : line >= low ? line - ((high + low) / 2) : (line - high) * (line - high) / (2 * (low - high));
     }
 
-    /// <param name="shiftX">Moves it by a part of a pixel to the right, and below.</param>
+    /// <param name="shiftX">Moves it by a part of a pixel to the right, and below. Eighths: what lies between them nobody sees, and each place has a mask that is kept.</param>
     public void DrawShape(Box box, Shape shape, Rgba color, float turn, float shiftX = 0, float shiftY = 0)
     {
         var (width, height) = (box.Width, box.Height);
+        (shiftX, shiftY) = (MathF.Round(shiftX * 8) / 8, MathF.Round(shiftY * 8) / 8);
         if (shiftX + shiftY > 0) box = box with { Width = width + 1, Height = height + 1 };
         if (width <= 0 || height <= 0 || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;
@@ -357,7 +590,10 @@ public sealed unsafe class Surface : IDisposable
         byte[] Straight()
         {
             var key = (shape, width, height, shiftX, shiftY);
-            if (!_shapes.TryGetValue(key, out var ready)) Render(_shapes[key] = ready = new byte[needed]);
+            if (_shapes.TryGetValue(key, out var ready)) return ready;
+            // Never so many in a window that stays as it is.
+            if (_shapes.Count >= MostShapes) _shapes.Clear();
+            Render(_shapes[key] = ready = new byte[needed]);
             return ready;
         }
 

@@ -123,17 +123,14 @@ public sealed class Preview
                 case DrawKind.Stroke: to.Stroke(box, command.Color, 1, command.Size * scale); break;
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace:
-                    var values = from.ValuesOf(command);
+                    // var values = from.ValuesOf(command);  // 261226-153942 CLA
+                    var closer = from.CurveOf(command).ToArray();  // 261226-153942 CLA
                     // var fewer = new byte[box.Width];  // 261226-134130 CLA
-                    var fewer = new ushort[box.Width];  // 261226-134130 CLA
+                    // removed  261226-153942 CLA
                     // for (var i = 0; i < fewer.Length; i++) fewer[i] = values[i * values.Length / fewer.Length];  // 261226-134130 CLA
-                    for (var i = 0; i < fewer.Length; i++)  // 261226-134130 CLA
-                    {
-                        var at = Math.Clamp(((i + 0.5f) * values.Length / fewer.Length) - 0.5f, 0, values.Length - 1);
-                        var (left, right) = ((int)at, Math.Min((int)at + 1, values.Length - 1));
-                        fewer[i] = (ushort)(values[left] + ((values[right] - values[left]) * (at - left)));
-                    }
-                    to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
+                    for (var i = 0; i < closer.Length; i++) closer[i] = new CurvePoint(closer[i].X * scale, closer[i].Y);  // 261226-153942 CLA
+                    // to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);  // 261226-153942 CLA
+                    to.Trace(box, closer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);  // 261226-153942 CLA
                     break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
                 case DrawKind.Path:

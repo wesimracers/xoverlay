@@ -180,6 +180,18 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>Until 0.1.0 no seconds ahead in Inputs meant: without the other lap. Now that has a choice of its own, and whoever had switched it off does not get it back.</summary>
+    internal void TakeEarlierInputs()
+    {
+        const string inputs = "inputs", ahead = "ahead";
+        foreach (var overlays in Layouts.Select(static layout => layout.Overlays).Append(Overlays))
+            if (overlays.GetValueOrDefault(inputs) is { } graph && float.TryParse(graph.Options.GetValueOrDefault(ahead), out var seconds) && seconds <= 0)
+            {
+                graph.Options.Remove(ahead);
+                graph.Options["compare"] = "none";
+            }
+    }
+
     /// <summary>
     /// The builds before 0.1.0 kept these tables as wide as even earlier ones had drawn them, and wrote that down as a width of his as soon as he touched their size. Their columns stood far apart then, and he did not
     /// like it. More than this it never was, so one that he has pulled wider himself keeps its width.

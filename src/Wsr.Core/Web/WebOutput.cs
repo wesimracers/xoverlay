@@ -96,8 +96,10 @@ internal sealed class WebOutput
 
     private bool Shows(WebPicture picture, OverlayContext context)
     {
-        var (race, player) = (context.Race, context.Race.Frame.Player);
-        var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay));
+        // var (race, player) = (context.Race, context.Race.Frame.Player);  // 261226-153942 CLA
+        var race = context.Race;  // 261226-153942 CLA
+        // var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay));  // 261226-153942 CLA
+        var hisTurn = race.Live && race.Me >= 0 && (!_viewers || picture.Settings.ShowInGarage || race.IsAtTheWheel);  // 261226-153942 CLA
         return picture.On && (hisTurn || picture.Overlay.Spec.WorksWithoutGame) && picture.Overlay.HasData(context);
     }
 

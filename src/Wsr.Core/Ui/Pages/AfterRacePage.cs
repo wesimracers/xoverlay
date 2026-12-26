@@ -257,7 +257,8 @@ public sealed class AfterRacePage : Page
             OnLap(ui, mark.Lap, $"Session time {Format.Clock(buffer, mark.SessionTime)}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $", {place}" : "")}", UiTheme.Text);
         if (race.Sim != Sim.IRacing || !isRecorded) return;
         ui.Space(4);
-        ui.Paragraph("Go to this time in iRacing's replay: the overlays then show your pedals, fuel and gaps of that moment, and you can ask the engineer about it.", UiTheme.Soft, ui.Small);
+        // ui.Paragraph("Go to this time in iRacing's replay: the overlays then show your pedals, fuel and gaps of that moment, and you can ask the engineer about it.", UiTheme.Soft, ui.Small);  // 261226-153942 CLA
+        ui.Paragraph("Go to this time in iRacing's replay and ask the engineer about it: he knows your pedals, fuel and gaps of that moment.", UiTheme.Soft, ui.Small);  // 261226-153942 CLA
     }
 
     // ---- the engineer ----

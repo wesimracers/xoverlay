@@ -92,6 +92,23 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
     private static (uint Version, long Bytes, int Values) HeadOf(ReadOnlySpan<byte> file) => file.Length < 64 ? default
         : (BinaryPrimitives.ReadUInt32LittleEndian(file), BinaryPrimitives.ReadUInt32LittleEndian(file[4..]), (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(file[8..]), int.MaxValue / 2));
 
+    /// <summary>
+    /// The same setup without what somebody has written into its notes. They stand behind the values as text and are the only part that goes: the values stay encrypted and untouched, and so does the mark of
+    /// the shop at the end. One whose head and notes do not fit together stays as it is.
+    /// </summary>
+    public static byte[] WithoutNotes(byte[] setup)
+    {
+        const int nothing = 2;      // only the 0 that ends a text
+        if (HeadOf(setup) is not { Version: 3, Values: >= 16 } head || !IsWholeSetup(setup)) return setup;
+        var (from, end) = (head.Values + 48, (int)head.Bytes + 8);
+        var length = end - from;
+        if (length <= nothing || length % 2 != 0 || length != BinaryPrimitives.ReadUInt32LittleEndian(setup.AsSpan(12)) || setup[end - 1] != 0 || setup[end - 2] != 0) return setup;
+        byte[] bare = [.. setup.AsSpan(0, from), 0, 0, .. setup.AsSpan(end)];
+        BinaryPrimitives.WriteUInt32LittleEndian(bare.AsSpan(4), (uint)(from + nothing - 8));
+        BinaryPrimitives.WriteUInt32LittleEndian(bare.AsSpan(12), nothing);
+        return bare;
+    }
+
     /// <summary>A page that says "please sign in", saved under the name of a setup, is none; neither is a download that broke off.</summary>
     private static bool IsWholeSetup(ReadOnlySpan<byte> file)
     {

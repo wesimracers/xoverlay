@@ -335,6 +335,34 @@ public sealed class ScriptTests : WithFolder
         Assert.Single(desk.Links);
     }
 
+    /// <summary>It stands on his disk as before, so every look finds it again.</summary>
+    [Fact]
+    public async Task A_link_that_he_has_taken_off_the_list_stays_off_until_he_wants_it_back()
+    {
+        var (place, target) = (Path.Combine(_folder, "pc", "documents", "iRacing", "paint"), Path.Combine(_folder, "disk", "paint"));
+        Directory.CreateDirectory(target);
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        Directory.CreateSymbolicLink(place, target);
+        using (var desk = Desk())
+        {
+            desk.LookAtLinks();
+            await desk.Done();
+            desk.Forget(Assert.Single(desk.Links).Link);
+            desk.LookAtLinks();
+            await desk.Done();
+            Assert.Empty(desk.Links);
+        }
+        using var next = Desk();
+        next.LookAtLinks();
+        await next.Done();
+        Assert.Empty(next.Links);
+        Assert.Equal(target, new DirectoryInfo(place).LinkTarget);
+        next.PutBack(new FolderLink("{documents}/iRacing/paint", target));
+        await next.Done();
+        Assert.Equal(LinkHealth.Good, Assert.Single(next.Links).Health);
+        Assert.Empty(ScriptBook.Load(Own).Unwanted);
+    }
+
     [Fact]
     public async Task A_link_of_his_own_is_made_and_remembered()
     {

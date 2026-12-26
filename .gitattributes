@@ -6,6 +6,9 @@
 *.ttf binary
 *.otf binary
 *.wav binary
+# The old app stays where links lead to. Whoever fetches the source of this one does not need its 48 MB.
+releases/** -text
+releases export-ignore
 # Lists to which every part adds a line of its own: both sides stay.
 tools/Wsr.Lab/Program.cs merge=union
 src/Wsr.Core/Overlays/AllOverlays.cs merge=union

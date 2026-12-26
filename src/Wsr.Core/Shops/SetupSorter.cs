@@ -30,6 +30,7 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
 
     /// <summary>Names in the driver's own short way instead of those of the shop.</summary>
     public bool ShortNames { get; set; }
+    public bool WithoutNotes { get; set; }
 
     private DateTimeOffset Now => time.GetUtcNow();
     private DateOnly Today => DateOnly.FromDateTime(Now.UtcDateTime);
@@ -248,12 +249,15 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
         // Our short name has the week in it, and a newer version a date behind its name: so the same setup may be there under another name.
         if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{parcel.Ending}").Any(other => (own is not null || IsNamed(Path.GetFileNameWithoutExtension(other), stem)) && PrintAt(folder, other) == print)) return null;
-        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(parcel.Content) };
+        var content = WithoutNotes && parcel.Ending == ".sto" ? Parcel.WithoutNotes(parcel.Content) : parcel.Content;
+        // var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(parcel.Content) };  // 261226-153942 CLA
+        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(content) };  // 261226-153942 CLA
         // A short name has a date already.
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
             file.Name = own is not null ? $"{stem}_{number + 1}{parcel.Ending}" : $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";
         Directory.CreateDirectory(folder);
-        SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written);
+        // SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written);  // 261226-153942 CLA
+        SetupPlaces.Write(Path.Combine(folder, file.Name), content, parcel.Written);  // 261226-153942 CLA
         return file;
     }
 

@@ -84,8 +84,8 @@ public sealed record OverlaySpec
     private readonly (float Wide, float High)? _least;
     /// <summary>Another start size while an option has this value: a strip needs another room than a map.</summary>
     public (string Option, string Value, int Width, int Height) OtherSize { get; init; }
-    /// <summary>It draws its panel itself, with round corners. So its window is never a plain box, also when the panel is solid.</summary>
-    public bool IsRound { get; init; }
+    /// <summary>It draws its panel itself, because that is not a whole box: it has round corners, or ends where nothing more is to be said. So its window is never a plain one, also when the panel is solid.</summary>
+    public bool DrawsPanel { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>

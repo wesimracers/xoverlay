@@ -73,12 +73,16 @@ public sealed class DayOneHostTests : WithFolder
         loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } }));
         Wait(() => !IsThere(overlay), "and goes when he does not want it");
 
-        // The same race from a file: there is nothing beside it, and everything follows.
+        // The same race from a file: there is nothing beside it, and what he wants in the garage follows.
         game.PlaysFile = true;
+        Wait(() => loop.Status.Note.StartsWith("The overlays with", StringComparison.Ordinal), "the file is found");
+        Assert.False(IsThere(overlay));
+        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } }));
         Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5, Said: "" }, "the replay is followed");
         Say("There you braked too late.");
         Wait(() => overlay.Last is { IsPast: true, Said: "There you braked too late." }, "his answer stands beside the replay");
-        Wait(() => loop.Status is { Problem: "", Note: "The overlays show the moment in the replay, from your own recording." }, "Home says it");
+        // Wait(() => loop.Status is { Problem: "", Note: "The overlays show the moment in the replay, from your own recording." }, "Home says it");  // 261226-153942 CLA
+        Wait(() => loop.Status is { Problem: "", Note: "The overlays with \"Show in the garage\" show the moment in the replay, from your own recording." }, "Home says it");  // 261226-153942 CLA
         game.Replay = new ReplayMoment(game.Info.EventKey, 60, 1);
         Wait(() => overlay.Last is { IsPast: true, Time: > 59.8 and < 60.1, Pointed: 1 }, "it goes back");
         game.Replay = new ReplayMoment("iracing-9-0", 60, 1);
@@ -145,9 +149,11 @@ public sealed class DayOneHostTests : WithFolder
         var (race, then) = (Driven(300), Driven(100, isPast: true));
         race.Frame.Player.InReplay = true;
         host.Attach(race);
-        host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } });
+        // host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } });  // 261226-153942 CLA
+        host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } });  // 261226-153942 CLA
         var clock = 100.0;
-        Assert.Equal((0, false), Run());
+        // Assert.Equal((0, false), Run());  // 261226-153942 CLA
+        // removed  261226-153942 CLA
         host.Follow(then, late: false, watched: -1);
         var (painted, isThere) = Run();
         Assert.True(painted > 10 && isThere);
@@ -157,13 +163,43 @@ public sealed class DayOneHostTests : WithFolder
         then.Update(then.Frame, then.Info);
         host.Follow(then, late: false, watched: -1);
         Assert.True(Run().Painted > painted + 10);
-        host.Follow(race, late: false, watched: -1);
-        Assert.False(Run().IsThere);
+        // host.Follow(race, late: false, watched: -1);  // 261226-153942 CLA
+        // removed  261226-153942 CLA
+        // Assert.False(Run().IsThere);  // 261226-153942 CLA
+        // removed  261226-153942 CLA
 
         (int Painted, bool IsThere) Run()
         {
             for (var end = clock + 0.5; clock < end; clock += 1 / 30.0) host.Step(clock);
             return (overlay.Painted, IsThere(overlay));
+        }
+    }
+
+    /// <summary>"Input, heart, all showing": he had opened one from a file. In our own recording of that moment he drives, and he still only looks at it.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void In_every_replay_only_what_he_wants_in_the_garage_is_on_the_screen(bool isFile, bool wasDriving)
+    {
+        var overlay = new Watching();
+        using var host = new OverlayHost([overlay]);
+        var (race, then) = (Driven(300), Driven(100, isPast: true));
+        (then.Frame.Player.Driving, then.Frame.Player.InReplay) = (wasDriving, !wasDriving);
+        host.Attach(race);
+        var clock = 100.0;
+        Assert.True(IsOnScreen(garage: false));
+        race.Frame.Player.InReplay = true;
+        host.Follow(isFile ? then : race, late: false, watched: -1);
+        Assert.False(IsOnScreen(garage: false));
+        Assert.True(IsOnScreen(garage: true));
+        Assert.False(IsOnScreen(garage: false));
+
+        bool IsOnScreen(bool garage)
+        {
+            host.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = garage } } });
+            for (var end = clock + 0.5; clock < end; clock += 1 / 30.0) host.Step(clock);
+            return IsThere(overlay);
         }
     }
 

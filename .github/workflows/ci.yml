@@ -3,6 +3,8 @@ name: build and test
 on:
   push:
     branches: [main, wesimracers-v1]
+  # Also what somebody else would like to add. GitHub gives such a run no secret.
+  pull_request:
   workflow_dispatch:
   workflow_call:
     secrets:

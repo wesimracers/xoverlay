@@ -81,7 +81,8 @@ public sealed partial class ShopDesk : IDisposable
     {
         var isStart = _view == ShopView.Empty;
         _settings = settings;
-        _sorter.ShortNames = settings.ShortNames;
+        // _sorter.ShortNames = settings.ShortNames;  // 261226-153942 CLA
+        (_sorter.ShortNames, _sorter.WithoutNotes) = (settings.ShortNames, settings.WithoutNotes);  // 261226-153942 CLA
         // What has arrived while the app was closed.
         if (isStart) _lookAt = Clock;
         Do(isStart ? ReadAddOns : () => { });

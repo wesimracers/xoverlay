@@ -48,6 +48,7 @@ internal sealed class StandInScripts : IScriptDesk
         return Trouble;
     }
     public void Forget(FolderLink link) => Asked.Add($"forget {link.At}");
+    public void PutBack(FolderLink link) => Asked.Add($"put back {link.At}");
 
     /// <summary>What somebody with a rig, a camera and a second disk may have there.</summary>
     public static StandInScripts Rig()

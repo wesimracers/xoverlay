@@ -90,8 +90,11 @@ public sealed class ScriptPageTests
     {
         var stage = Open();
         Assert.Contains("that folder is gone. What is written there gets lost.", stage.Read(), StringComparison.Ordinal);
-        stage.Click("Make the folder").Click("Forget it");
+        stage.Click("Make the folder").ClickIcon("Remove documents/iRacing/telemetry");
         Assert.Equal(["make {documents}/iRacing/telemetry", "forget {documents}/iRacing/telemetry"], _desk.Asked[^2..]);
+        // One in good order can go as well, and come back.
+        stage.ClickIcon("Remove documents/iRacing/paint").Click("Undo");
+        Assert.Equal(["forget {documents}/iRacing/paint", "put back {documents}/iRacing/paint"], _desk.Asked[^2..]);
         stage.Folder = Path.Combine(Path.GetTempPath(), "replay");
         stage.Click("Make a new link");
         Assert.Equal($"link {Path.Combine(stage.Folder, "replay")} to {stage.Folder}", _desk.Asked[^1]);

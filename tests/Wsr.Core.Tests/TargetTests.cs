@@ -428,18 +428,6 @@ public sealed class TargetTests
         Assert.True(float.IsNaN(pedals.At(-1).Wheel));
     }
 
-    /// <summary>For a curve many moments are asked one after the other. That is quicker, and never something else.</summary>
-    [Theory]
-    [InlineData(0.01f, 0.013f)]
-    [InlineData(-3, 0.05f)]
-    [InlineData(70, 0.21f)]
-    public void Many_places_at_once_are_the_same_as_one_after_the_other(float from, float every)
-    {
-        var places = new float[900];
-        Coach.PlacesFrom(from, every, places);
-        for (var i = 0; i < places.Length; i++) Assert.Equal(0, LapPlace.Way(Coach.PlaceAt(from + (i * every)), places[i]), 2e-6f);
-    }
-
     /// <summary>The road is known every two metres. In a slow corner that is many pixels on the screen, and straight lines between them would be seen.</summary>
     [Fact]
     public void Between_two_steps_a_pedal_is_a_smooth_curve_that_never_goes_too_far()

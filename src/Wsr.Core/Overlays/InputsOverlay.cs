@@ -16,14 +16,17 @@ public sealed class InputsOverlay : Overlay
     /// <summary>The option that says what his lines are compared with, and its value for nothing at all.</summary>
     public const string Compare = "compare", Nothing = "none";
     private const string Yours = "lines", Its = "its-lines", Throttle = "throttle", Brake = "brake", Steering = "steering";
-    private const int MostColumns = 4096;
+    // private const int MostColumns = 4096;  // 261226-153942 CLA
+    private const int MostColumns = CurvePoint.Widest;  // 261226-153942 CLA
     // private TargetLap? _lap;  // 261226-140050 CLA
     // removed  261226-134130 CLA
-    // private TargetBraking[] _brakings = [];  // 261226-140050 CLA
-    // removed  261226-134130 CLA
     private const float MostBehind = 40;
+    /// <summary>Samples before the left edge, from where a thick pen still reaches in.</summary>
+    private const int Beside = 64;
     /// <summary>A foot that is lighter than this is beside the pedal.</summary>
     private const float Touch = 0.01f;
+    /// <summary>The valves of an ABS open and close many times a second. So many samples between two of them, a fifteenth of a second, still belong to it.</summary>
+    private const int Pulse = 4;
     /// <summary>Degrees of the steering wheel at the upper and lower end of the graph, and up to where its line is almost straight. Behind that it gets flatter, so that a quick bend and an oval are seen as well as a hairpin.</summary>
     private const float Farthest = 270, Quick = 30;
     private static readonly float Ends = MathF.Asinh(Farthest / Quick);
@@ -34,17 +37,21 @@ public sealed class InputsOverlay : Overlay
             + "M2.6 11 Q12 9.4 21.4 11 L21.1 13.7 Q15 14.1 13.9 17.4 L13.7 21.6 L10.3 21.6 L10.1 17.4 Q9 14.1 2.9 13.7 Z"),
         Mark = Shapes.Add("M10.09 0.61 Q12 0.28 13.91 0.61 L13.43 3.47 Q12 3.22 10.57 3.47 Z"), Tip = Shapes.Add("M12 0.5 C18.35 0.5 23.5 5.65 23.5 12 C23.5 18.35 18.35 23.5 12 23.5 C5.65 23.5 0.5 18.35 0.5 12 C0.5 5.65 5.65 0.5 12 0.5 Z");
     private static readonly IReadOnlyList<(string, string)> Lines = [(Throttle, "Throttle"), (Brake, "Brake"), (Steering, "Steering")];
-    /// <summary>One line after the other is worked out in these: its height in every column, and whether there is anything.</summary>
-    private readonly ushort[] _heights = new ushort[MostColumns];
-    private readonly bool[] _shown = new bool[MostColumns];
-    /// <summary>Of the driver, for every sample of the graph and some more at both ends; and where the other lap is looked at, for every column and every part of it.</summary>
-    private readonly float[] _samples = new float[(int)(MostBehind * PedalTrace.PerSecond) + 16], _places = new float[MostColumns];
+    /// <summary>Of the driver, one for each sample of the graph, and some more beside it.</summary>
+    private readonly float[] _samples = new float[(int)(MostBehind * PedalTrace.PerSecond) + Beside + 16];
+    /// <summary>
+    /// The points of the line that is being worked out, from left to right: pixels from the left end of the graph, height from 0 to 1, and for those up to now their moment, counted in samples, and the place on the
+    /// road. Each belongs to a moment that never changes. So all of a line glides and nothing in it trembles; with one value for each pixel column the height of a short press was another one in every picture.
+    /// </summary>
+    private float[] _at = [], _values = [], _when = [], _places = [];
+    // private TargetBraking[] _brakings = [];  // 261226-140050 CLA
+    private CurvePoint[] _points = [];  // 261226-153942 CLA
     private readonly LapLines _line = new(), _area = new();
 
     public override OverlaySpec Spec { get; } = new()
     {
         // Id = "inputs", Title = "Inputs", Purpose = "Throttle and brake of the last seconds, and what your target lap does next.", Rate = 30, FreeSize = (420, 76), HoldsWhenBusy = false,  // 261226-134130 CLA
-        Id = Id, Title = "Inputs", Purpose = "Your pedals and your steering wheel, beside your best lap or a lap file.", Rate = WithTheGame, FreeSize = (420, 76), HoldsWhenBusy = false, IsRound = true,  // 261226-134130 CLA
+        Id = Id, Title = "Inputs", Purpose = "Your pedals and your steering wheel, beside your best lap or a lap file.", Rate = WithTheGame, FreeSize = (420, 76), HoldsWhenBusy = false, DrawsPanel = true,  // 261226-153942 CLA
         Options =
         [
             new TicksOption(Yours, "Your lines", "While the ABS works the line of the brake has a yellow edge.", Lines),
@@ -124,7 +131,8 @@ public sealed class InputsOverlay : Overlay
         // removed  261226-134130 CLA
         var clock = ClockFor(context, style, parts.Graph, (line ?? area) is not null);
         DrawPanel(style, list, parts);
-        if (!parts.Graph.IsEmpty) DrawGrid(style, list, parts, clock);
+        if (!parts.Graph.IsEmpty) list.Fill(parts.Graph, Lighter(style, 0.05f), parts.Edge / 3f);
+        if (!parts.Graph.IsEmpty && (line ?? area) is null) DrawSeconds(style, list, parts.Graph, clock);
         if (!parts.Gear.IsEmpty) list.Fill(parts.Gear, Lighter(style, 0.06f), parts.Edge / 3f);
         // Everything from here on moves, and is painted alone over what stands still.
         list.StandStill();
@@ -332,17 +340,15 @@ public sealed class InputsOverlay : Overlay
     /// <param name="Columns">Of the whole graph; the past ends before <paramref name="Now"/>.</param>
     /// <param name="PerColumn">Seconds.</param>
     /// <param name="Behind">How many samples the moment of this picture is older than the newest one.</param>
-    /// <param name="Fine">So many times each column is looked at: with many seconds in little room a short press would come and go while it moves.</param>
-    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, float Behind, int Fine)
+    private readonly record struct Clockwork(RaceState Race, Box Field, int Columns, int Now, float PerColumn, float Behind)
     {
         // for (var from = 0; Next(values, ref from, out var to); from = to)  // 261226-134130 CLA
         // removed  261226-134130 CLA
-        /// <summary>Samples on the way from one part of a column to the next.</summary>
-        public float Step => PerColumn / Fine * PedalTrace.PerSecond;
-        /// <summary>So many samples back lies the oldest one that is needed: a curve looks at one more to both sides.</summary>
-        public int Oldest => (int)MathF.Ceiling(Behind + (Now * PerColumn * PedalTrace.PerSecond)) + 2;
-        /// <summary>The middle of the first part of the first column, counted from the oldest sample. And the "now".</summary>
-        public float First => Oldest - Behind - (Now * PerColumn * PedalTrace.PerSecond) + (Step / 2);
+        /// <summary>Pixels from one sample to the next.</summary>
+        public float Step => 1 / (PerColumn * PedalTrace.PerSecond);
+        /// <summary>So many samples back lies the oldest one that is needed.</summary>
+        public int Oldest => (int)MathF.Ceiling(Behind + (Now / Step) + Math.Min(CurvePoint.Beside / Step, Beside)) + 1;
+        /// <summary>The "now", counted from the oldest sample.</summary>
         public float Last => Oldest - Behind;
     }
 
@@ -352,28 +358,28 @@ public sealed class InputsOverlay : Overlay
         var (behind, ahead) = (style.Number("seconds"), compares ? style.Number("ahead") : 0);
         var now = Math.Max(1, (int)MathF.Round(columns * behind / (behind + ahead)));
         // One sample late: so it lies between two that are known, and nothing has to be guessed. When the game has no news the newest one counts.
-        return new Clockwork(race, graph.Inset(0, 1), columns, now, behind / now, Math.Max(0, (float)((race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond)),
-            Math.Clamp((int)MathF.Ceiling(behind / now * PedalTrace.PerSecond), 1, Math.Max(1, MostColumns / columns)));
+        return new Clockwork(race, graph.Inset(0, 1), columns, now, behind / now, Math.Clamp((float)((race.Pedals.NextAt - race.Now - context.Late) * PedalTrace.PerSecond), 0, 2));
     }
 
     private void DrawGraph(TargetLap? line, TargetLap? area, in Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
     {
-        var (theme, goesOn) = (style.Theme, clock.Now < clock.Columns);
+        var (theme, goesOn, room) = (style.Theme, clock.Now < clock.Columns, clock.Oldest + (2 * clock.Columns) + 1200);
+        if (_at.Length < room) (_at, _values, _when, _places, _points) = (new float[room], new float[room], new float[room], new float[room], new CurvePoint[room]);
+        var past = Moments(clock);
         if ((line ?? area) is { } lap)
         {
             // var (first, end) = (Math.Max(0, from - 1), Math.Min(values.Length, to + 1));  // 261226-134130 CLA
             // removed  261226-134130 CLA
             // list.Trace(field with { X = field.X + first, Width = end - first }, values[first..end], thickness, color);  // 261226-134130 CLA
             // removed  261226-134130 CLA
-            var here = Places(clock);
-            if (area is not null) DrawOther(_area.Of(area, clock.Race), isArea: true, here, clock, style, list);
-            if (line is not null) DrawOther(_line.Of(line, clock.Race), isArea: false, here, clock, style, list);
+            var here = Places(clock, past);
+            DrawLaps(line, area, here, past, clock, style, list, graph);
             if (goesOn && !float.IsNaN(here)) DrawBrakings(line is null ? _area : _line, lap, here, clock, style, list, graph);
         }
         var pen = Pen(style, "line", clock);
-        if (style.Ticked(Yours, Steering)) DrawYours(Line.Steering, pen * 0.75f, theme.Key, goesOn, clock, theme, list);
-        if (style.Ticked(Yours, Throttle)) DrawYours(Line.Throttle, pen, theme.Throttle, goesOn, clock, theme, list);
-        if (style.Ticked(Yours, Brake)) DrawYours(Line.Brake, pen, theme.Brake, goesOn, clock, theme, list);
+        if (style.Ticked(Yours, Steering)) DrawYours(Line.Steering, pen * 0.75f, theme.Key, goesOn, clock, past, theme, list);
+        if (style.Ticked(Yours, Throttle)) DrawYours(Line.Throttle, pen, theme.Throttle, goesOn, clock, past, theme, list);
+        if (style.Ticked(Yours, Brake)) DrawYours(Line.Brake, pen, theme.Brake, goesOn, clock, past, theme, list);
     }
 
     private static float Pen(OverlayStyle style, string option, in Clockwork clock) => Math.Min(style.Number(option), clock.Field.Height / 5f);
@@ -392,10 +398,9 @@ public sealed class InputsOverlay : Overlay
     }
 
     /// <summary>One line for every second, or for as many as there is room for. They stand still: against them it is easy to see how far away a braking point is.</summary>
-    private static void DrawGrid(OverlayStyle style, DisplayList list, in Parts parts, in Clockwork clock)
+    private static void DrawSeconds(OverlayStyle style, DisplayList list, Box graph, in Clockwork clock)
     {
-        var (graph, color, every) = (parts.Graph, Lighter(style, 0.13f), 0f);
-        list.Fill(graph, Lighter(style, 0.05f), parts.Edge / 3f);
+        var (color, every) = (Lighter(style, 0.13f), 0f);
         foreach (var seconds in Paces)
             if ((every = seconds / clock.PerColumn) >= 4 * style.Unit) break;
         for (var line = -(int)(clock.Now / every); ; line++)
@@ -408,9 +413,19 @@ public sealed class InputsOverlay : Overlay
         if (clock.Now < clock.Columns) list.Fill(new Box(graph.X + clock.Now - (style.Hair / 2), graph.Y, style.Hair, graph.Height), Quiet(style, style.Theme.Key, 0.6f));
     }
 
+    /// <summary>The moments up to now at which a line has a point: the samples, and some between them where two are more than a pixel apart. Returns how many.</summary>
+    private int Moments(in Clockwork clock)
+    {
+        var (step, last, count) = (clock.Step, clock.Last, 0);
+        var parts = Math.Max(1, (int)MathF.Ceiling(step));
+        for (; count < _at.Length - 1 && count / (float)parts is var when && when < last; count++) (_when[count], _at[count]) = (when, clock.Now - ((last - when) * step));
+        (_when[count], _at[count]) = (last, clock.Now);
+        return count + 1;
+    }
+
     /// <summary>His own line up to now.</summary>
     /// <param name="hasTip">A round end, because the graph goes on behind it.</param>
-    private void DrawYours(Line line, float pen, Rgba color, bool hasTip, in Clockwork clock, Theme theme, DisplayList list)
+    private void DrawYours(Line line, float pen, Rgba color, bool hasTip, in Clockwork clock, int past, Theme theme, DisplayList list)
     {
         var (pedals, oldest) = (clock.Race.Pedals, clock.Oldest);
         var samples = _samples.AsSpan(0, oldest + 1);
@@ -419,103 +434,120 @@ public sealed class InputsOverlay : Overlay
             var sample = pedals.At(oldest - i);
             samples[i] = line switch { Line.Throttle => sample.Throttle, Line.Brake => sample.Brake, _ => InGraph(sample.Wheel) };
         }
-        var (at, step, fine) = (clock.First, clock.Step, clock.Fine);
-        for (var x = 0; x < clock.Now; x++)
-        {
-            var sum = 0f;
-            for (var part = 0; part < fine; part++) sum += SmoothCurve.At(samples, at + (((x * fine) + part) * step));
-            Put(x, line, sum / fine);
-        }
-        if (line == Line.Brake) DrawAbs(pen, clock, theme.Caution, list);
-        DrawShown(list, clock.Field, 0, clock.Now, line, pen, color);
-        var tip = SmoothCurve.At(samples, clock.Last);
+        for (var i = 0; i < past; i++) _values[i] = SmoothCurve.At(samples, _when[i]);
+        if (line == Line.Brake) DrawAbs(pen, clock, past, theme.Caution, list);
+        DrawShown(list, clock.Field, past, 0, clock.Now, line, pen, color);
+        var tip = _values[past - 1];
         if (!hasTip || !Shows(line, tip)) return;
-        var size = pen * 2.4f;
-        var (left, top, side) = (clock.Field.X + clock.Now - (size / 2), clock.Field.Bottom - (pen / 2) - (tip * (clock.Field.Height - pen)) - (size / 2), (int)MathF.Ceiling(size));
+        var side = (int)MathF.Ceiling(pen * 2.4f);
+        var (left, top) = (clock.Field.X + clock.Now - (side / 2f), clock.Field.Bottom - (pen / 2) - (tip * (clock.Field.Height - pen)) - (side / 2f));
         list.Shift = (left - MathF.Floor(left), top - MathF.Floor(top));
         list.Shape(new Box((int)MathF.Floor(left), (int)MathF.Floor(top), side, side), Tip, color);
         list.Shift = default;
     }
 
-    /// <summary>Where he was in every part of every column up to now, as lap fractions, NaN in the pits and older than known. Returns where he is now.</summary>
-    private float Places(in Clockwork clock)
+    /// <summary>Where he was at each of these moments, as lap fractions, NaN in the pits and older than known. Returns where he is now.</summary>
+    private float Places(in Clockwork clock, int past)
     {
         var (target, oldest) = (clock.Race.Target, clock.Oldest);
-        var samples = _samples.AsSpan(0, oldest + 1);
         // Across the line it goes on counting: between two samples lies the short way.
-        for (var i = 0; i < samples.Length; i++)
+        for (var i = 0; i <= oldest; i++)
         {
             var place = target.PlaceThen(oldest - i);
-            samples[i] = i > 0 && !float.IsNaN(samples[i - 1]) ? samples[i - 1] + LapPlace.Way(samples[i - 1], place) : place;
+            _samples[i] = i > 0 && !float.IsNaN(_samples[i - 1]) ? _samples[i - 1] + LapPlace.Way(_samples[i - 1], place) : place;
         }
         // Right at the newest one its neighbour is asked for too.
         _samples[oldest + 1] = _samples[oldest];
-        var (at, step) = (clock.First, clock.Step);
-        for (var i = 0; i < clock.Now * clock.Fine; i++) _places[i] = Between(at + (i * step), _samples);
-        return Between(clock.Last, _samples);
-
-        static float Between(float at, float[] samples)
+        for (var i = 0; i < past; i++)
         {
-            var from = (int)at;
-            return LapPlace.Within(samples[from] + ((samples[from + 1] - samples[from]) * (at - from)));
+            var from = (int)_when[i];
+            _places[i] = LapPlace.Within(_samples[from] + ((_samples[from + 1] - _samples[from]) * (_when[i] - from)));
+        }
+        return _places[past - 1];
+    }
+
+    /// <summary>Behind "now" the points are the steps of the lap itself, and some between them where two are more than a pixel apart. Returns how many there are with those of the past.</summary>
+    private int Coming(TargetLap lap, float here, in Clockwork clock, int past)
+    {
+        if (float.IsNaN(here)) return past;
+        var (count, steps, begins) = (past, lap.Steps, lap.SecondsAt(here));
+        var seconds = lap.Seconds;
+        for (var (step, passed) = (Math.Min((int)(here * steps), steps - 1), 0); passed < 3 * steps; passed++)
+        {
+            var (from, to) = ((seconds[step] - begins) / clock.PerColumn, (seconds[step + 1] - begins) / clock.PerColumn);
+            var parts = Math.Clamp((int)MathF.Ceiling(to - from), 1, 256);
+            for (var part = 0; part < parts; part++)
+            {
+                var share = part / (float)parts;
+                var x = clock.Now + from + ((to - from) * share);
+                if (x <= clock.Now) continue;
+                if (count == _at.Length) return count;
+                (_at[count], _places[count]) = (x, (step + share) / steps);
+                count++;
+                if (x > clock.Columns + CurvePoint.Beside) return count;
+            }
+            if (++step == steps) (step, begins) = (0, begins - lap.Time);
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// What the other laps did where he was, and what they do next. Behind the line it is quiet, because his own lines lie over it; what comes is what he has to see. First all areas: the seconds, the "now" and every
+    /// line lie over them.
+    /// </summary>
+    /// <param name="here">Where he is now, NaN in the pits: then nothing comes.</param>
+    private void DrawLaps(TargetLap? line, TargetLap? area, float here, int past, Clockwork clock, OverlayStyle style, DisplayList list, Box graph)
+    {
+        var (theme, pen, count) = (style.Theme, Pen(style, "its-line", clock), 0);
+        if (area is not null)
+        {
+            var lines = _area.Of(area, clock.Race);
+            count = Coming(area, here, clock, past);
+            if (Has(lines, Line.Throttle)) Both(Line.Throttle, 0, theme.Throttle, 0.1f, 0.16f);
+            if (Has(lines, Line.Brake)) Both(Line.Brake, 0, theme.Brake, 0.25f, 0.4f);
+            DrawSeconds(style, list, graph, clock);
+            if (Has(lines, Line.Steering)) Both(Line.Steering, pen * 0.75f, theme.Key, 0.2f, 0.3f);
+        }
+        if (line is not null)
+        {
+            var lines = _line.Of(line, clock.Race);
+            count = Coming(line, here, clock, past);
+            var brakes = Has(lines, Line.Brake);
+            if (area is null)
+            {
+                // A braking zone is seen from the corner of the eye when it is red to the ground. With two laps that belongs to the other one.
+                if (brakes) Both(Line.Brake, 0, theme.Brake, 0.12f, 0.3f);
+                DrawSeconds(style, list, graph, clock);
+            }
+            if (brakes) Both(Line.Brake, pen, theme.Brake, 0.5f, 0.85f);
+            if (Has(lines, Line.Throttle)) Both(Line.Throttle, pen, theme.Throttle, 0.5f, 0.85f);
+            if (Has(lines, Line.Steering)) Both(Line.Steering, pen * 0.75f, theme.Key, 0.35f, 0.55f);
+        }
+
+        // Works the line out when he wants to see it.
+        bool Has(LapLines lines, Line line)
+        {
+            if (!style.Ticked(Its, line switch { Line.Throttle => Throttle, Line.Brake => Brake, _ => Steering })) return false;
+            var (steps, heights) = (lines.Lap!.Steps, lines.Of(line));
+            for (var i = 0; i < count; i++) _values[i] = float.IsNaN(_places[i]) ? float.NaN : SmoothCurve.At(heights, _places[i] * steps);
+            return true;
+        }
+
+        void Both(Line line, float pen, Rgba color, float before, float after)
+        {
+            DrawShown(list, clock.Field, count, 0, clock.Now, line, pen, Quiet(style, color, before));
+            DrawShown(list, clock.Field, count, clock.Now, clock.Columns, line, pen, Quiet(style, color, after));
         }
     }
 
     // private static bool Next(ReadOnlySpan<byte> values, ref int from, out int to)  // 261226-134130 CLA
     // removed  261226-134130 CLA
-    /// <summary>What the other lap did where he was, and what it does next. Behind the line it is quiet, because his own lines lie over it; what comes is what he has to see.</summary>
-    /// <param name="here">Where he is now, NaN in the pits: then nothing comes.</param>
-    private void DrawOther(LapLines lines, bool isArea, float here, Clockwork clock, OverlayStyle style, DisplayList list)
+    /// <summary>One lap as it stands in the graph, at every step of the road. It is worked out once, because it is asked for thousands of times in every picture.</summary>
+    private sealed class LapLines
     {
         // const byte nothing = 2;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         // for (to = from; ; from = to)  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        var (lap, past, every) = (lines.Lap!, clock.Now * clock.Fine, clock.PerColumn / clock.Fine);
-        var coming = _places.AsSpan(past, (clock.Columns * clock.Fine) - past);
-        if (float.IsNaN(here)) coming.Fill(float.NaN);
-        else lap.PlacesFrom(lap.SecondsAt(here) + (every / 2), every, coming);
-
-        var (theme, pen, steps) = (style.Theme, Pen(style, "its-line", clock), lap.Steps);
-        for (var line = Line.Throttle; line <= Line.Steering; line++)
-        {
-            // while (from < values.Length && values[from] <= nothing) from++;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // to = from;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // while (to < values.Length && values[to] > nothing) to++;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            // if (to - from != 1) return from < to;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
-            if (!style.Ticked(Its, line switch { Line.Throttle => Throttle, Line.Brake => Brake, _ => Steering })) continue;
-            var heights = lines.Heights(line);
-            for (var x = 0; x < clock.Columns; x++)
-            {
-                var sum = 0f;
-                for (var part = 0; part < clock.Fine; part++) sum += _places[(x * clock.Fine) + part] is var place && float.IsNaN(place) ? float.NaN : SmoothCurve.At(heights, place * steps);
-                Put(x, line, sum / clock.Fine);
-            }
-            var color = line switch { Line.Throttle => theme.Throttle, Line.Brake => theme.Brake, _ => theme.Key };
-            // A braking zone is seen from the corner of the eye when it is red to the ground.
-            if (line == Line.Brake) Both(0, isArea ? (0.25f, 0.4f) : (0.12f, 0.3f));
-            else if (line == Line.Throttle && isArea) Both(0, (0.1f, 0.16f));
-            if (line == Line.Steering) Both(pen * 0.75f, isArea ? (0.2f, 0.3f) : (0.35f, 0.55f));
-            else if (!isArea) Both(pen, (0.5f, 0.85f));
-
-            void Both(float pen, (float Behind, float Ahead) share)
-            {
-                DrawShown(list, clock.Field, 0, clock.Now, line, pen, Quiet(style, color, share.Behind));
-                DrawShown(list, clock.Field, clock.Now, clock.Columns, line, pen, Quiet(style, color, share.Ahead));
-            }
-        }
-    }
-
-    // private static bool Next(ReadOnlySpan<bool> columns, ref int from, out int to)  // 261226-134130 CLA
-    // removed  261226-134130 CLA
-    /// <summary>One lap as it stands in the graph, at every step of the road. It is worked out once, because it is asked for thousands of times in every picture.</summary>
-    private sealed class LapLines
-    {
-        // while (from < columns.Length && !columns[from]) from++;  // 261226-134130 CLA
         // removed  261226-134130 CLA
         /// <summary>Seconds after which the steering is worked out anew: meanwhile the app has learned more about his wheel.</summary>
         private const double Every = 5;
@@ -525,10 +557,12 @@ public sealed class InputsOverlay : Overlay
         public TargetLap? Lap { get; private set; }
         public TargetBraking[] Brakings { get; private set; } = [];
 
-        public ReadOnlySpan<float> Heights(Line line) => _heights[(int)line];
+        public float[] Of(Line line) => _heights[(int)line];
 
         public LapLines Of(TargetLap lap, RaceState race)
         {
+            // while (from < values.Length && values[from] <= nothing) from++;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             var isNew = !ReferenceEquals(lap, Lap);
             if (isNew)
             {
@@ -537,56 +571,82 @@ public sealed class InputsOverlay : Overlay
                 for (var step = 0; step <= lap.Steps; step++) (_heights[(int)Line.Throttle][step], _heights[(int)Line.Brake][step]) = (lap.Throttle[step] / 255f, lap.Brake[step] / 255f);
             }
             if (!isNew && race.Now - _at is >= 0 and < Every) return this;
-        // to = from;  // 261226-134130 CLA
+            // to = from;  // 261226-134130 CLA
             _at = race.Now;  // 261226-140050 CLA
+            // while (to < values.Length && values[to] > nothing) to++;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
+            // if (to - from != 1) return from < to;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             var steering = _heights[(int)Line.Steering];
             for (var step = 0; step < steering.Length; step++) steering[step] = InGraph(race.Pedals.Ruler.On(lap, step / (float)lap.Steps));
             return this;
         }
     }
 
+    // private static bool Next(ReadOnlySpan<bool> columns, ref int from, out int to)  // 261226-134130 CLA
+    // removed  261226-134130 CLA
     /// <summary>Straight on is the middle, up is to the left.</summary>
     private static float InGraph(float degrees) => Math.Clamp(0.5f + (MathF.Asinh(degrees / Quick) / Ends / 2), 0, 1);
 
     /// <summary>The brake is only there where it is pressed, or it would run along the ground with the throttle.</summary>
     private static bool Shows(Line line, float value) => line == Line.Brake ? value > Touch : !float.IsNaN(value);
 
-    private void Put(int column, Line line, float value)
+    /// <summary>The line between two columns, wherever there is one. That of the brake has one point more at both ends, so that it comes from the ground and goes back there.</summary>
+    private void DrawShown(DisplayList list, Box field, int count, int from, int to, Line line, float pen, Rgba color)
     {
-        _shown[column] = Shows(line, value);
-        _heights[column] = float.IsNaN(value) ? (ushort)0 : (ushort)((value * ushort.MaxValue) + 0.5f);
-    }
-
-    /// <summary>The line between two columns, wherever there is one. That of the brake has one column more at both ends, so that it comes from the ground and goes back there.</summary>
-    private void DrawShown(DisplayList list, Box field, int from, int to, Line line, float pen, Rgba color)
-    {
+        // while (from < columns.Length && !columns[from]) from++;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // to = from;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         var more = line == Line.Brake ? 1 : 0;
-        for (var first = from; first < to; first++)
+        for (var first = 0; first < count; first++)
         {
-            if (!_shown[first]) continue;
+            if (!Shows(line, _values[first])) continue;
             var end = first + 1;
         // while (to < columns.Length && columns[to]) to++;  // 261226-134130 CLA
-            while (end < to && _shown[end]) end++;  // 261226-140050 CLA
-            var (left, right) = (Math.Max(from, first - more), Math.Min(to, end + more));
-            list.Trace(field with { X = field.X + left, Width = right - left }, _heights.AsSpan(left, right - left), pen, color);
+            while (end < count && Shows(line, _values[end])) end++;  // 261226-153942 CLA
+        // return from < to;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+            DrawPiece(list, field, from, to, Math.Max(0, first - more), Math.Min(count, end + more), pen, color);
             first = end;
         }
     }
 
+    /// <summary>The points from this one until before that one, as far as they are seen between two columns.</summary>
+    private void DrawPiece(DisplayList list, Box field, int from, int to, int first, int end, float pen, Rgba color)
+    {
+        // So far the pen reaches, and one pixel more has a soft edge.
+        var reach = (pen / 2) + 1;
+        while (first + 1 < end && _at[first + 1] < from - reach) first++;
+        while (end - 2 > first && _at[end - 2] > to + reach) end--;
+        if (end - first < 2) return;
+        var (left, right) = (Math.Max(from, (int)MathF.Floor(_at[first] - reach)), Math.Min(to, (int)MathF.Ceiling(_at[end - 1] + reach)));
+        if (left >= right) return;
+        for (var i = first; i < end; i++) _points[i - first] = new CurvePoint(_at[i] - left, _values[i]);
+        list.Trace(field with { X = field.X + left, Width = right - left }, _points.AsSpan(0, end - first), pen, color);
+    }
+
     /// <summary>An edge around the line of the brake that has just been worked out, where the ABS has worked: also without its colour the line is another one there.</summary>
-    private void DrawAbs(float pen, in Clockwork clock, Rgba color, DisplayList list)
+    private void DrawAbs(float pen, in Clockwork clock, int past, Rgba color, DisplayList list)
     {
         // As much more room above and below as the pen is thicker, so that both lines have the same middle.
         var edge = Math.Max(1, (int)MathF.Round(pen / 2));
         var field = Box.FromEdges(clock.Field.X, clock.Field.Y - edge, clock.Field.Right, clock.Field.Bottom + edge);
-        for (var from = 0; from < clock.Now; from++)
+        var (from, last) = (-1, -1);
+        for (var i = 0; i <= past; i++)
         {
-            var to = from;
-            while (to < clock.Now && _shown[to] && clock.Race.Pedals.At(clock.Oldest - (long)(clock.First + (to * clock.Fine * clock.Step))).Abs) to++;
-            if (to == from) continue;
-            list.Trace(field with { X = field.X + from, Width = to - from }, _heights.AsSpan(from, to - from), pen + (2 * edge), color);
-        // return from < to;  // 261226-134130 CLA
-            from = to;  // 261226-140050 CLA
+            var isThere = i < past && Shows(Line.Brake, _values[i]);
+            if (isThere && clock.Race.Pedals.At(clock.Oldest - (int)_when[i]).Abs)
+            {
+                if (from < 0) from = i;
+                last = i;
+            }
+            else if (from >= 0 && (!isThere || _when[i] - _when[last] > Pulse))
+            {
+                // Until the next sample it has worked.
+                DrawPiece(list, field, 0, clock.Now, from, Math.Min(past, last + 2), pen + (2 * edge), color);
+                from = -1;
+            }
         }
     }
 
