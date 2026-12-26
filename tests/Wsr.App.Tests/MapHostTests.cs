@@ -12,6 +12,7 @@ using Wsr.Core.Settings;
 namespace Wsr.App.Tests;
 
 /// <summary>The map in its own window, as it runs beside the game: thirty steps a second, and LMU has news of the cars five times in that second.</summary>
+[Collection(Alone.Name)]
 public sealed class MapHostTests
 {
     /// <summary>The map, and what it has written last.</summary>

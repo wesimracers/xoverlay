@@ -59,8 +59,9 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         InTurn(_ =>
         {
             if (Directory.Exists(folder)) SafeFile.Patiently(() => Directory.Delete(folder, recursive: true));
-            // What was going on may have ended with the last file in its place.
+            // What was going on may have ended with the last file in its place, or has told how far it is when he had ended it already.
             _isReady = false;
+            if (!_isWanted) Tell(EarsStep.Missing, "");
             return Task.CompletedTask;
         });
     }
