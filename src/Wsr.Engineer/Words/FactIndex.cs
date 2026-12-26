@@ -38,7 +38,7 @@ internal sealed class FactIndex
             // In a list of cars the driver's own may be one of them.
             if (Text(owner + ".is") == "me" || (mine is not null && fact.Text == mine)) known[owner] = Subject.None;
             // The next car has a block of its own, and its row tells more of it: the best lap.
-            else if (owner.StartsWith(Rows, StringComparison.Ordinal) && Blocks.FirstOrDefault(block => Text(block + ".car") == fact.Text) is { } block) known[owner] = _rows[owner] = known[block];
+            else if (owner.StartsWith(Rows, StringComparison.Ordinal) && OwnBlocks.FirstOrDefault(block => Text(block + ".car") == fact.Text) is { } block) known[owner] = _rows[owner] = known[block];
             else if (others.TryDequeue(out var other))
             {
                 known[owner] = other;
@@ -114,7 +114,7 @@ internal sealed class FactIndex
     }
 
     private const string Rows = "field_";
-    private static readonly string[] Blocks = ["ahead", "behind", "leader"];
+    private static readonly string[] OwnBlocks = ["ahead", "behind", "leader"];
 
     /// <summary>"field_3" of "field_3.gap_s", null when it is no row of a class.</summary>
     private static string? RowOf(string path) => path.StartsWith(Rows, StringComparison.Ordinal) && path.IndexOf('.', StringComparison.Ordinal) is > 0 and var dot ? path[..dot] : null;
