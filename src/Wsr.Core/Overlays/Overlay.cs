@@ -108,6 +108,9 @@ public abstract class Overlay
     /// <summary>The one clock of all overlays. Each paints on a part of its steps, see <see cref="OverlaySpec.Rate"/>.</summary>
     public const int StepsPerSecond = 30;
 
+    /// <summary>A rate beyond that clock: a new picture with every one of the game, sixty times per second at most. For the few where a movement has to be as smooth as in the game itself.</summary>
+    public const int WithTheGame = 60;
+
     public abstract OverlaySpec Spec { get; }
 
     /// <summary>The size it needs. Asked again when a setting, the session (game, classes) or <see cref="OverlayContext.Garage"/> changed, and now and then in the garage. Never while driving.</summary>

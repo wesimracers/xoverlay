@@ -61,10 +61,13 @@ public sealed class DisplayList
 
     public ReadOnlySpan<char> TextOf(in DrawCommand command) => _text.AsSpan(command.Start, command.Length);
 
-    public ReadOnlySpan<byte> ValuesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);
+    /// <summary>One for each column of a curve.</summary>
+    public ReadOnlySpan<ushort> ValuesOf(in DrawCommand command) => MemoryMarshal.Cast<byte, ushort>(BytesOf(command));
 
     /// <summary>x and y in turn, counted from X0 and Y0 of the command.</summary>
-    public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(ValuesOf(command));
+    public ReadOnlySpan<float> PointsOf(in DrawCommand command) => MemoryMarshal.Cast<byte, float>(BytesOf(command));
+
+    private ReadOnlySpan<byte> BytesOf(in DrawCommand command) => _values.AsSpan(command.Start, command.Length);
 
     public void Begin(int width, int height, Rgba background)
     {
@@ -201,15 +204,16 @@ public sealed class DisplayList
         Seal(ref command, bytes);
     }
 
-    /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 255 the top.</summary>
+    /// <summary>A curve with one value per pixel column: 0 is the bottom of the box, 65535 the top. So fine that nobody sees a step in it, however large it is.</summary>
     /// <param name="thickness">0 = no line, but everything below it.</param>
-    public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
+    public void Trace(Box box, ReadOnlySpan<ushort> values, float thickness, Rgba color)
     {
         if (box.IsEmpty || values.IsEmpty) return;
         ref var command = ref Add(DrawKind.Trace, box, color);
         command.Size = thickness;
-        Keep(ref command, values);
-        Seal(ref command, values);
+        var bytes = MemoryMarshal.AsBytes(values);
+        Keep(ref command, bytes);
+        Seal(ref command, bytes);
     }
 
     private void Keep(ref DrawCommand command, ReadOnlySpan<byte> values)

@@ -70,19 +70,31 @@ public sealed class Preview
         return new OverlayPicture(style, list);
     }
 
-    /// <summary>As above, made smaller when it is wider or higher than the room.</summary>
+    /// <summary>
+    /// As above, made smaller when it is wider or higher than the room: as the overlay itself in a smaller size, as long as its letters get smaller too, and what is still too large then as a smaller copy of that. So
+    /// it never needs more than the room.
+    /// </summary>
     public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height)
     {
-        var picture = Compose(ui, race, overlay, settings, look, valuePixels);
-        var scale = 1f;
-        for (var pass = 0; pass < 3 && (picture.List.Width > width || picture.List.Height > height); pass++)
+        var real = Compose(ui, race, overlay, settings, look, valuePixels);
+        var (picture, scale, least) = (real, 1f, (float)OverlayStyle.SmallestText / OverlayStyle.SizeOf(valuePixels, settings.TextSize));
+        for (var pass = 0; pass < 3 && scale > least && Fits(picture) is < 1 and var fits; pass++)
         {
-            scale *= Math.Min((float)width / picture.List.Width, (float)height / picture.List.Height) * 0.995f;
+            scale = Math.Max(least, scale * fits * 0.995f);
             var smaller = settings.Copy();
             (smaller.Width, smaller.Height) = ((int)(settings.Width * scale), (int)(settings.Height * scale));
-            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale) with { Scale = scale };
+            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale);
         }
-        return picture;
+        if (Fits(picture) is < 1 and var rest)
+        {
+            var copy = new DisplayList();
+            copy.Begin(Math.Max(1, (int)(picture.List.Width * rest)), Math.Max(1, (int)(picture.List.Height * rest)), Rgba.Transparent);
+            Shrink(ui, picture.List, copy, 0, 0, rest);
+            picture = picture with { List = copy, Shrunk = rest };
+        }
+        return picture with { Scale = (float)picture.List.Width / real.List.Width };
+
+        float Fits(OverlayPicture picture) => Math.Min((float)width / picture.List.Width, (float)height / picture.List.Height);
     }
 
     /// <summary>Puts a much smaller copy into a list. Text that would be too small to read becomes a bar of the same length.</summary>
@@ -102,8 +114,13 @@ public sealed class Preview
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace:
                     var values = from.ValuesOf(command);
-                    var fewer = new byte[box.Width];
-                    for (var i = 0; i < fewer.Length; i++) fewer[i] = values[i * values.Length / fewer.Length];
+                    var fewer = new ushort[box.Width];
+                    for (var i = 0; i < fewer.Length; i++)
+                    {
+                        var at = Math.Clamp(((i + 0.5f) * values.Length / fewer.Length) - 0.5f, 0, values.Length - 1);
+                        var (left, right) = ((int)at, Math.Min((int)at + 1, values.Length - 1));
+                        fewer[i] = (ushort)(values[left] + ((values[right] - values[left]) * (at - left)));
+                    }
                     to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
                     break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
@@ -172,6 +189,9 @@ public sealed class Preview
 /// <param name="Scale">1 = as on the driver's screen.</param>
 public sealed record OverlayPicture(OverlayStyle Style, DisplayList List, float Scale = 1)
 {
+    /// <summary>It is a smaller copy: a pixel of the style is so many pixels of the picture.</summary>
+    public float Shrunk { get; init; } = 1;
+
     /// <summary>It draws nothing at this moment, for example an alert.</summary>
     public bool Empty => List.Count == 0;
 }
