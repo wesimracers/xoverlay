@@ -337,6 +337,7 @@ public sealed partial class Director
     private void BeQuiet(RaceState race, bool quiet)
     {
         (_quiet, _quietUntil) = (quiet, double.NegativeInfinity);
+        if (quiet) _desk?.LeaveAlone();
         Answer(race, quiet ? "radio.quiet" : "radio.talk");
     }
 

@@ -61,6 +61,7 @@ internal sealed partial class SetupTalk
             case Asks.Offer when Pressed(command) is { } way: return Agree(isSure: way < 0, race);
             case Asks.Word when Pressed(command) is { } way: PressWord(way, race); return true;
         }
+        if (_dial is { } dial) return PressDial(dial, command, race);
         if (_test is not { } test) return false;
         return (command, test.Phase) switch
         {
@@ -114,6 +115,7 @@ internal sealed partial class SetupTalk
             return true;
         }
         if (AnswerLate(words, race) || (_asks != Asks.Nothing && Answer(words, race))) return true;
+        if (_dial is { } dial && AnswerDial(dial, words, race)) return true;
         // "I have 45 minutes for the setup": he wants a proof now, and what is on trial by feel is over.
         if (_test is { IsByFeel: true } && (words.Any(Says.Compare) || (words.Any(Says.Test) && !float.IsNaN(words.Minutes)))) lab.Stop();
         else if (_test is { Phase: not TestPhase.Done } test && Answer(test, words, race)) return true;
@@ -370,7 +372,8 @@ internal sealed partial class SetupTalk
         if (!isForBrain || !words.FromBrain) lab.Feel(note);
         if (isForBrain) return false;
         var facts = Where(Sheet().Feel(words.Complaint, words.Where), words, race);
-        if (isRacing || _lab.IsFixed)
+        var isPractice = race.Session.Kind is SessionKind.Practice or SessionKind.Testing;
+        if (isRacing || (_lab.IsFixed && !(isPractice && _lab.IsReady)))
         {
             var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);
             if (turns is [var first, ..]) facts.Block("feel").Change("change", first);
@@ -379,12 +382,12 @@ internal sealed partial class SetupTalk
             if (isRacing) facts.Block("feel").Word("racing", "yes");
             Say(("feel.cockpit", facts));
         }
-        else if (race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing)) Say(("feel.noted", facts));
+        else if (!isPractice) Say(("feel.noted", facts));
         else
         {
             // "I have half an hour, and it pushes on exit" asks for a test. Who only says how it feels gets one thing to try.
             var hasTime = !float.IsNaN(words.Minutes);
-            _plan = new Plan { IsLed = !hasTime, Complaint = words.Complaint, Where = words.Where, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
+            _plan = new Plan { IsLed = !hasTime || _lab.IsFixed, Complaint = words.Complaint, Where = words.Where, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
             GoOn(race, isNew: true);
         }
         return true;

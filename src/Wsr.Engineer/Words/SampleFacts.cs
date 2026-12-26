@@ -35,10 +35,12 @@ public static class SampleFacts
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_grip", "bouncy", "locks_front"]), ("feel.helps", ["against_understeer", "against_oversteer", "against_snappy", "against_no_grip", "against_bouncy", "against_locks_front"]), ("lead.corners", ["slow_corners", "medium_corners", "fast_corners", "slow_corners", "medium_corners", "fast_corners"]), ("word.said", ["sleepy", "boba", "nerviosa", "sleepy", "boba", "nerviosa"]),
-        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.about", ["69", "48", "207", "51.5", "63", "1.2"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.fuel_ratio", ["0.97", "1.02", "0.90", "1", "0.88", "1.1"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]), (".row", ["twenty litres, no tyres", "no fuel, new tyres", "a full tank", "thirty litres, left side tyres only", "clean windscreen", "no fast repair"]),
+        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.about", ["69", "48", "207", "51.5", "63", "1.2"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("lead.back_to", ["54", "4", "52.5", "7", "3", "56.25"]), ("pit.fuel_ratio", ["0.97", "1.02", "0.90", "1", "0.88", "1.1"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]), (".row", ["twenty litres, no tyres", "no fuel, new tyres", "a full tank", "thirty litres, left side tyres only", "clean windscreen", "no fast repair"]),
     ];
 
     private static readonly (string Setting, string Way)[] Changes = [("front-bar", "soften"), ("rear-wing", "lower"), ("front-ride-height", "raise"), ("diff-preload", "increase"), ("brake-bias", "rearward"), ("rear-spring", "stiffen")];
+
+    private static readonly string[] Screws = ["rear-pushrod", "front-pushrod", "rear-perch", "front-torsion-turns"];
 
     private static readonly string[] Dials = ["brake-bias", "traction-control", "abs", "front-bar", "rear-bar", "diff-preload", "engine-map"];
 
@@ -72,10 +74,11 @@ public static class SampleFacts
             }
             else if (key.EndsWith("where", StringComparison.Ordinal)) sheet.Where(key, Places[set % Sets]);
             else if (key is "change" or "second" or "at_stop") sheet.Change(key, Changes[(set + key.Length) % Sets].Setting, Changes[(set + key.Length) % Sets].Way);
+            else if (key is "with") sheet.Change(key, Screws[set % Screws.Length], "");
             else if (key.StartsWith("dial_", StringComparison.Ordinal)) sheet.Change(key, Dials[(set + key[^1]) % Dials.Length], "");
             else if (key is "name") sheet.Name(key, Text());
             else if (key is "class" or "track" or "said" or "row" && text is null && name != "weather.track") sheet.Outside(key, Text(), 24);
-            else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.about" or "test.shows" or "pit.fuel_ratio")) sheet.Setting(key, Text());
+            else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.about" or "test.shows" or "lead.back_to" or "pit.fuel_ratio")) sheet.Setting(key, Text());
             else sheet.Word(key, Text());
 
             string Text() => text ?? Texts.First(known => name.EndsWith(known.Ending, StringComparison.Ordinal)).Values[set % Sets];

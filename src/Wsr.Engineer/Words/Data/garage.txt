@@ -165,23 +165,41 @@ es    any  Prueba esto: {test.change}, {test.clicks} clics.
 es    any  Una sola cosa: {test.change}, {test.clicks} clics.
 es    any  Vamos a {test.change}. {test.clicks} clics.
 es    any  Ahora toca {test.change}, {test.clicks} clics.
-? test.change test.shows
-en    any  Try this: {test.change}, until it shows {test.shows}.
-en    any  One thing: {test.change}, until you read {test.shows}.
-en    any  I'd {test.change}, until you see {test.shows}.
-en    any  Let's {test.change}. Stop when it shows {test.shows}.
-pt-BR any  Testa isso: {test.change}, até mostrar {test.shows}.
-pt-BR any  Uma coisa só: {test.change}, até marcar {test.shows}.
-pt-BR any  Vamos {test.change}, até você ler {test.shows}.
-pt-BR any  Agora é {test.change}. Para quando mostrar {test.shows}.
-pt-PT any  Testa isto: {test.change}, até mostrar {test.shows}.
-pt-PT any  Uma coisa só: {test.change}, até marcar {test.shows}.
-pt-PT any  Vamos {test.change}, até leres {test.shows}.
-pt-PT any  Agora é {test.change}. Para quando mostrar {test.shows}.
-es    any  Prueba esto: {test.change}, hasta que marque {test.shows}.
-es    any  Una sola cosa: {test.change}, hasta leer {test.shows}.
-es    any  Vamos a {test.change}, hasta que veas {test.shows}.
-es    any  Ahora toca {test.change}. Para cuando marque {test.shows}.
+# The garage of this car only shows the height: he turns the screw that carries it.
+? test.change test.with test.shows
+en    any  Try this: {test.change} with {test.with}. | Try this: {test.change} with {test.with}, until it shows {test.shows}.
+en    any  One thing: {test.change} with {test.with}. | One thing: {test.change} with {test.with}, until you read {test.shows}.
+en    any  I'd {test.change} with {test.with}. | I'd {test.change} with {test.with}, until you see {test.shows}.
+en    any  Let's {test.change} with {test.with}. | Let's {test.change} with {test.with}. Stop when it shows {test.shows}.
+pt-BR any  Testa isso: {test.change} com {test.with}. | Testa isso: {test.change} com {test.with}, até mostrar {test.shows}.
+pt-BR any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
+pt-BR any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até você ler {test.shows}.
+pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+pt-PT any  Testa isto: {test.change} com {test.with}. | Testa isto: {test.change} com {test.with}, até mostrar {test.shows}.
+pt-PT any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}, até marcar {test.shows}.
+pt-PT any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}, até leres {test.shows}.
+pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. Para quando mostrar {test.shows}.
+es    any  Prueba esto: {test.change} con {test.with}. | Prueba esto: {test.change} con {test.with}, hasta que marque {test.shows}.
+es    any  Una sola cosa: {test.change} con {test.with}. | Una sola cosa: {test.change} con {test.with}, hasta leer {test.shows}.
+es    any  Vamos a {test.change} con {test.with}. | Vamos a {test.change} con {test.with}, hasta que veas {test.shows}.
+es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Para cuando marque {test.shows}.
+? test.change test.with
+en    any  Try this: {test.change} with {test.with}. | Try this: {test.change} with {test.with}. The number is on your screen.
+en    any  One thing: {test.change} with {test.with}. | One thing: {test.change} with {test.with}. You see the number on your screen.
+en    any  I'd {test.change} with {test.with}. | I'd {test.change} with {test.with}. How far, you see on your screen.
+en    any  Let's {test.change} with {test.with}. | Let's {test.change} with {test.with}. Your screen shows how far.
+pt-BR any  Testa isso: {test.change} com {test.with}. | Testa isso: {test.change} com {test.with}. O número está na sua tela.
+pt-BR any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}. O número tá na sua tela.
+pt-BR any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}. Quanto, você vê na sua tela.
+pt-BR any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. A sua tela mostra quanto.
+pt-PT any  Testa isto: {test.change} com {test.with}. | Testa isto: {test.change} com {test.with}. O número está no teu ecrã.
+pt-PT any  Uma coisa só: {test.change} com {test.with}. | Uma coisa só: {test.change} com {test.with}. Vês o número no teu ecrã.
+pt-PT any  Vamos {test.change} com {test.with}. | Vamos {test.change} com {test.with}. Quanto, vês no teu ecrã.
+pt-PT any  Agora é {test.change} com {test.with}. | Agora é {test.change} com {test.with}. O teu ecrã mostra quanto.
+es    any  Prueba esto: {test.change} con {test.with}. | Prueba esto: {test.change} con {test.with}. El número está en tu pantalla.
+es    any  Una sola cosa: {test.change} con {test.with}. | Una sola cosa: {test.change} con {test.with}. Ves el número en tu pantalla.
+es    any  Vamos a {test.change} con {test.with}. | Vamos a {test.change} con {test.with}. Cuánto, lo ves en tu pantalla.
+es    any  Ahora toca {test.change} con {test.with}. | Ahora toca {test.change} con {test.with}. Tu pantalla muestra cuánto.
 ? test.change test.from test.about
 en    any  Try this: {test.change}, from {test.from} to about {test.about}.
 en    any  One thing: {test.change}. It's {test.from} now, make it about {test.about}.
@@ -245,6 +263,24 @@ es    any  Una sola cosa. La ves en tu pantalla.
 
 # What it is good for, in half a sentence, and what comes then.
 [lead.why] 1
+# The one before was no better: it goes back at the same time, and that is all there is beside it.
+? feel.helps test.run_laps test.rest=back
+en    any  The last one comes off too. {test.run_laps}, then tell me. | That's for {feel.helps}. The last one comes off too, it's on your screen. {test.run_laps}, then tell me.
+en    any  The one before goes back. {test.run_laps}, then tell me. | It brings {feel.helps}. The one before goes back as well. {test.run_laps}, then tell me.
+en    any  And take the last one off. Give me {test.run_laps}, then tell me. | You get {feel.helps}. And take the last one off. Give me {test.run_laps}, then tell me.
+en    any  The last change goes back. {test.run_laps}, then tell me. | For {feel.helps}. The last change goes back, see your screen. {test.run_laps}, then tell me.
+pt-BR any  O último ajuste sai também. {test.run_laps}, depois me conta. | Isso é pra ter {feel.helps}. O último ajuste sai também, tá na sua tela. {test.run_laps}, depois me conta.
+pt-BR any  O de antes volta. {test.run_laps}, depois me fala. | Traz {feel.helps}. O de antes volta como era. {test.run_laps}, depois me fala.
+pt-BR any  E tira o último. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. E tira o último. Dá {test.run_laps} e me conta.
+pt-BR any  A última mudança volta. {test.run_laps} e me diz como ficou. | É pra ter {feel.helps}. A última mudança volta, olha na sua tela. {test.run_laps} e me diz como ficou.
+pt-PT any  O último ajuste sai também. {test.run_laps}, depois diz-me. | Isso é para ter {feel.helps}. O último ajuste sai também, está no teu ecrã. {test.run_laps}, depois diz-me.
+pt-PT any  O de antes volta atrás. {test.run_laps}, depois conta-me. | Traz {feel.helps}. O de antes volta atrás. {test.run_laps}, depois conta-me.
+pt-PT any  E tira o último. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. E tira o último. Dá {test.run_laps} e diz-me.
+pt-PT any  A última mudança volta atrás. {test.run_laps} e diz-me como ficou. | É para ter {feel.helps}. A última mudança volta atrás, vê no teu ecrã. {test.run_laps} e diz-me como ficou.
+es    any  El último cambio se quita. {test.run_laps}, y me cuentas. | Eso es para tener {feel.helps}. El último cambio se quita, está en tu pantalla. {test.run_laps}, y me cuentas.
+es    any  El de antes vuelve como estaba. {test.run_laps}, y luego me dices. | Te da {feel.helps}. El de antes vuelve como estaba. {test.run_laps}, y luego me dices.
+es    any  Y quita el último. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. Y quita el último. Da {test.run_laps} y me cuentas.
+es    any  El último cambio se deshace. {test.run_laps} y me dices cómo va. | Es para tener {feel.helps}. El último cambio se deshace, míralo en tu pantalla. {test.run_laps} y me dices cómo va.
 ? feel.helps test.run_laps test.rest=yes
 en    any  The rest is on your screen. {test.run_laps}, then tell me. | That's for {feel.helps}. The rest of it is on your screen. {test.run_laps}, then tell me.
 en    any  You see the rest on your screen. {test.run_laps}, then tell me. | It brings {feel.helps}. What goes with it is on your screen. {test.run_laps}, then tell me.
@@ -282,6 +318,33 @@ es    any  Es para tener {feel.helps}. {test.run_laps} y me dices cómo va.
 
 # It was no better.
 [lead.off] 1
+# A dial in the cockpit: with a fixed setup.
+? lead.on=dial lead.back_to
+en    any  Then turn that back to {lead.back_to}.
+en    any  Alright, back to {lead.back_to} with that.
+en    any  Copy, that wasn't it. Back to {lead.back_to}.
+en    any  Fine, that one goes back to {lead.back_to}.
+pt-BR any  Então volta isso pra {lead.back_to}.
+pt-BR any  Tá, de volta pra {lead.back_to}.
+pt-BR any  Entendi, não era isso. Volta pra {lead.back_to}.
+pt-BR any  Beleza, esse volta pra {lead.back_to}.
+pt-PT any  Então volta a pôr em {lead.back_to}.
+pt-PT any  Está bem, de volta a {lead.back_to}.
+pt-PT any  Percebi, não era isso. Volta a {lead.back_to}.
+pt-PT any  Certo, esse volta a {lead.back_to}.
+es    any  Entonces vuelve a ponerlo en {lead.back_to}.
+es    any  Bueno, de vuelta a {lead.back_to}.
+es    any  Entendido, no era eso. Vuelve a {lead.back_to}.
+es    any  Bien, ese vuelve a {lead.back_to}.
+? lead.on=dial
+en    any  Then turn that one back.
+en    any  Copy, that wasn't it. Turn it back.
+pt-BR any  Então volta esse como era.
+pt-BR any  Entendi, não era isso. Volta como era.
+pt-PT any  Então volta a pôr esse como estava.
+pt-PT any  Percebi, não era isso. Volta a pôr como estava.
+es    any  Entonces vuelve a ponerlo como estaba.
+es    any  Entendido, no era eso. Déjalo como estaba.
 ? lead.on=track lead.next=yes
 en    any  Copy. Then it comes off again. Come in, I have something else.
 en    any  Alright, then we take it off. Next time you're in, something else.
@@ -503,6 +566,26 @@ pt-PT any  Está bem, o carro fica como estava.
 es-ES any  Entonces dejamos el coche como está.
 es-419 any  Entonces dejamos el auto como está.
 
+# With a fixed setup, when no dial has helped.
+[lead.dials-done] 1
+? lead.back_to
+en    any  Turn that back to {lead.back_to}. That's all the cockpit can do. | Turn that back to {lead.back_to}. That's all the cockpit can do, so we look at how you drive it.
+en    any  Back to {lead.back_to} with that. The dials can't do more. | Back to {lead.back_to} with that. The dials can't do more against it, so we look at the driving.
+pt-BR any  Volta isso pra {lead.back_to}. Mais que isso o cockpit não faz. | Volta isso pra {lead.back_to}. Mais que isso o cockpit não faz, então a gente olha a sua pilotagem.
+pt-BR any  De volta pra {lead.back_to}. É tudo que dá pra fazer no cockpit. | De volta pra {lead.back_to}. É tudo que dá pra fazer no cockpit, então a gente olha a pilotagem.
+pt-PT any  Volta a pôr em {lead.back_to}. Mais do que isso o cockpit não faz. | Volta a pôr em {lead.back_to}. Mais do que isso o cockpit não faz, por isso olhamos para a tua condução.
+pt-PT any  De volta a {lead.back_to}. É tudo o que dá para fazer no cockpit. | De volta a {lead.back_to}. É tudo o que dá para fazer no cockpit, por isso olhamos para a condução.
+es-ES any  Vuelve a ponerlo en {lead.back_to}. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo en {lead.back_to}. Más no se puede hacer desde el cockpit, así que miramos cómo conduces.
+es-ES any  De vuelta a {lead.back_to}. Es todo lo que dan los mandos. | De vuelta a {lead.back_to}. Es todo lo que dan los mandos, así que miramos la conducción.
+es-419 any  Vuelve a ponerlo en {lead.back_to}. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo en {lead.back_to}. Más no se puede hacer desde el cockpit, así que miramos cómo manejas.
+es-419 any  De vuelta a {lead.back_to}. Es todo lo que dan los mandos. | De vuelta a {lead.back_to}. Es todo lo que dan los mandos, así que miramos el manejo.
+?
+en    any  Turn that one back. That's all the cockpit can do. | Turn that one back. That's all the cockpit can do, so we look at how you drive it.
+pt-BR any  Volta esse como era. Mais que isso o cockpit não faz. | Volta esse como era. Mais que isso o cockpit não faz, então a gente olha a sua pilotagem.
+pt-PT any  Volta a pôr esse como estava. Mais do que isso o cockpit não faz. | Volta a pôr esse como estava. Mais do que isso o cockpit não faz, por isso olhamos para a tua condução.
+es-ES any  Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit, así que miramos cómo conduces.
+es-419 any  Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit. | Vuelve a ponerlo como estaba. Más no se puede hacer desde el cockpit, así que miramos cómo manejas.
+
 # Once for an event with a fixed setup: what this car has in the cockpit.
 [fixed.today] 2
 ? cockpit.dial_1 cockpit.dial_2 cockpit.dial_3 cockpit.dial_4
@@ -510,8 +593,8 @@ en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | Fixed s
 en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | The setup is fixed. What we can turn is {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} and {cockpit.dial_4}.
 pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje o acerto é fixo. Temos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
 pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje a afinação é fixa. Temos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
-pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. Dá pra mexer em {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
-pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. Dá para mexer em {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. O que dá pra ajustar é {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. O que dá para ajustar é {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
 es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy el reglaje es fijo. Tenemos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
 es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
 es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | El reglaje es fijo. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
@@ -521,8 +604,8 @@ en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | Fixed s
 en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | The setup is fixed. What we can turn is {cockpit.dial_1}, {cockpit.dial_2} and {cockpit.dial_3}.
 pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje o acerto é fixo. Temos {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
 pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje a afinação é fixa. Temos {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
-pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. Dá pra mexer em {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
-pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. Dá para mexer em {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. O que dá pra ajustar é {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. O que dá para ajustar é {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
 es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy el reglaje es fijo. Tenemos {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
 es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
 es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | El reglaje es fijo. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
@@ -532,8 +615,8 @@ en    any  Fixed setup today. We have {cockpit.dial_1} and {cockpit.dial_2}.
 en    any  The setup is fixed. What we can turn is {cockpit.dial_1} and {cockpit.dial_2}.
 pt-BR any  Hoje o acerto é fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}.
 pt-PT any  Hoje a afinação é fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}.
-pt-BR any  O acerto é fixo. Dá pra mexer em {cockpit.dial_1} e {cockpit.dial_2}.
-pt-PT any  A afinação é fixa. Dá para mexer em {cockpit.dial_1} e {cockpit.dial_2}.
+pt-BR any  O acerto é fixo. O que dá pra ajustar é {cockpit.dial_1} e {cockpit.dial_2}.
+pt-PT any  A afinação é fixa. O que dá para ajustar é {cockpit.dial_1} e {cockpit.dial_2}.
 es-ES any  Hoy el reglaje es fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}.
 es-419 any  Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}.
 es-ES any  El reglaje es fijo. Podemos tocar {cockpit.dial_1} y {cockpit.dial_2}.
@@ -543,8 +626,8 @@ en    any  Fixed setup today. All we have is {cockpit.dial_1}.
 en    any  The setup is fixed. What we can turn is {cockpit.dial_1}, and that's it.
 pt-BR any  Hoje o acerto é fixo. Só temos {cockpit.dial_1}.
 pt-PT any  Hoje a afinação é fixa. Só temos {cockpit.dial_1}.
-pt-BR any  O acerto é fixo. Só dá pra mexer em {cockpit.dial_1}.
-pt-PT any  A afinação é fixa. Só dá para mexer em {cockpit.dial_1}.
+pt-BR any  O acerto é fixo. Só dá pra ajustar {cockpit.dial_1}.
+pt-PT any  A afinação é fixa. Só dá para ajustar {cockpit.dial_1}.
 es-ES any  Hoy el reglaje es fijo. Solo tenemos {cockpit.dial_1}.
 es-419 any  Hoy la puesta a punto es fija. Solo tenemos {cockpit.dial_1}.
 es-ES any  El reglaje es fijo. Solo podemos tocar {cockpit.dial_1}.
@@ -758,11 +841,11 @@ es    any  Ahora toca {test.change}. La lista está en tu pantalla. | Ahora toca
 en    any  Now {test.change}, from {test.from} to {test.to}.
 pt    any  Agora é {test.change}, de {test.from} para {test.to}.
 es    any  Ahora toca {test.change}, de {test.from} a {test.to}.
-? test.change test.shows
-en    any  Now {test.change}. The number is on your screen. | Now {test.change}, until it shows {test.shows}. The list is on your screen.
-pt-BR any  Agora é {test.change}. O número está na sua tela. | Agora é {test.change}, até mostrar {test.shows}. A lista está na sua tela.
-pt-PT any  Agora é {test.change}. O número está no teu ecrã. | Agora é {test.change}, até mostrar {test.shows}. A lista está no teu ecrã.
-es    any  Ahora toca {test.change}. El número está en tu pantalla. | Ahora toca {test.change}, hasta que marque {test.shows}. La lista está en tu pantalla.
+? test.change test.with test.shows
+en    any  Now {test.change}. The number is on your screen. | Now {test.change} with {test.with}, until it shows {test.shows}.
+pt-BR any  Agora é {test.change}. O número está na sua tela. | Agora é {test.change} com {test.with}, até mostrar {test.shows}.
+pt-PT any  Agora é {test.change}. O número está no teu ecrã. | Agora é {test.change} com {test.with}, até mostrar {test.shows}.
+es    any  Ahora toca {test.change}. El número está en tu pantalla. | Ahora toca {test.change} con {test.with}, hasta que marque {test.shows}.
 ? test.change test.rest=yes
 en    any  Now {test.change}. The list is on your screen.
 pt-BR any  Agora é {test.change}. A lista está na sua tela.
