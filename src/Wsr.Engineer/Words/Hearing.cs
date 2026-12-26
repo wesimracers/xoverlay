@@ -128,9 +128,9 @@ public static class Hearing
     }
 
     /// <summary>
-    /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it. Null when there is none or more
-    /// than one, when it was about another car, or when only vague words speak for it: "the car slides at the back" is not about the one
-    /// behind.
+    /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it, or what comes next to a question in other words, see
+    /// <see cref="InOtherWords"/>. Null when there is none or more than one, when it was about another car, or when only vague words speak for it: "the car
+    /// slides at the back" is not about the one behind.
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
@@ -139,7 +139,9 @@ public static class Hearing
         List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
         var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
         // A number asks for something particular: "what if I stop three laps later".
-        if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
+        if (items.Exists(item => item.Number is not null)) return null;
+        var whom = (words & Word.Ahead) != 0 ? "ahead" : (words & Word.Behind) != 0 ? "behind" : (words & Word.Leader) != 0 ? "leader" : (words & Word.He) != 0 ? Him : "";
+        if (whom == Him) return InOtherWords(said, items, whom, lexicon);
         words &= ~(aside | Word.He);
         if ((words & Word.Now) != 0) words = (words & ~Word.Now) | Word.Pit;
         // "Can I stay out one more lap?" is about the stop, "one more lap on this fuel?" about the fuel.
@@ -148,9 +150,35 @@ public static class Hearing
         var topic = TopicOf((words & ~driving) == Word.None ? words : words & ~driving);
         // "The front is sliding" is about his car, and "has the leader stopped?" about no gap. "Can I still catch him?" is.
         var isGap = (words & (Word.Gap | Word.Both)) != 0 || items.Exists(item => lexicon["hear.catch"].Contains(item.Word));
-        // "Are the others still on wet tyres?" His own would be the answer to another question.
-        if (topic == "tyres" && items.Exists(item => lexicon["hear.others"].Contains(item.Word))) topic = "their-tyres";
-        return topic is "fuel" or "energy" or "to-the-end" or "tyres" or "their-tyres" or "forecast" or "damage" or "incidents" or "pit" or "refill" or "losing-time" or "target" || (isGap && topic?.StartsWith("gap", StringComparison.Ordinal) == true) ? topic : null;
+        // "Are the others still on wet tyres?", "is there anybody in the pits?": his own would be the answer to another question.
+        if (topic is "tyres" or "pit" && items.Exists(item => lexicon["hear.others"].Contains(item.Word))) topic = topic == "tyres" ? "their-tyres" : null;
+        return topic is "fuel" or "energy" or "to-the-end" or "tyres" or "their-tyres" or "forecast" or "damage" or "incidents" or "pit" or "refill" or "losing-time" or "target" || (isGap && topic?.StartsWith("gap", StringComparison.Ordinal) == true)
+            ? topic : InOtherWords(said, items, whom, lexicon);
+    }
+
+    /// <summary>The car that was spoken of last, behind "gap-" and "stops-".</summary>
+    public const string Him = "him";
+
+    /// <summary>
+    /// "How am I doing?", "should I push?", "has the leader stopped?": what drivers ask in ordinary words, and an AI would answer from everything it knows. The
+    /// lists "near." and these names, of which the first one counts.
+    /// </summary>
+    /// <param name="whom">The other car that he names, empty when he names none.</param>
+    /// <returns>A topic, or null when he asks nothing or something else.</returns>
+    private static string? InOtherWords(string said, List<Item> items, string whom, Lexicon lexicon)
+    {
+        if (said.AsSpan().TrimEnd() is not [.., '?'] && !(items.Count > 0 && lexicon["near.asks"].Contains(items[0].Word))) return null;
+        // "¿Es más rápido que yo?" In Spanish and Portuguese nobody says "he".
+        if (whom.Length == 0 && Finds("him")) whom = Him;
+        foreach (var name in (ReadOnlySpan<string>)["stopped", "rejoin", "goal", "update", "pace", "traffic", "pit", "faster", "laps"])
+        {
+            var isOfHim = name is "stopped" or "faster";
+            if ((isOfHim ? whom.Length == 0 : whom == Him && name != "goal") || !Finds(name)) continue;
+            return !isOfHim ? name : (name == "stopped" ? "stops-" : "gap-") + whom;
+        }
+        return null;
+
+        bool Finds(string list) => lexicon.Patterns("near." + list).Any(pattern => Enumerable.Range(0, items.Count).Any(at => pattern.Match(items, at, []) >= 0));
     }
 
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>

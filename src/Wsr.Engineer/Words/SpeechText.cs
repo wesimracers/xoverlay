@@ -152,11 +152,12 @@ public static class SpeechText
 
     private static bool IsNumber(in Token token) => token.Kind is TokenKind.Whole or TokenKind.Decimal or TokenKind.Clock;
 
-    /// <summary>"4th", "4º", "4ª", "23rd". Where nobody counts on like that, it is the number: "vinte e três".</summary>
+    /// <summary>"4th", "4º", "4ª", "23rd". Where nobody counts on like that, it is the number: "trinta e três".</summary>
     private static string Ordinal(int value, string ending, Lexicon lexicon, Speaker speaker)
     {
         if (lexicon["ordinals-spoken"].Select(item => item.Split('=')).FirstOrDefault(pair => int.Parse(pair[1]) == value)?[0] is { } known)
             return ending == "\u00AA" ? string.Join(' ', known.Split(' ').Select(word => word.EndsWith('o') ? word[..^1] + "a" : word)) : known;
+        if (value is > 20 and < 30 && speaker.Language != Language.English) return $"{Ordinal(20, ending, lexicon, speaker)} {Ordinal(value - 20, ending, lexicon, speaker)}";
         if (speaker.Language != Language.English || value is < 20 or > 99) return speaker.Number(value);
         return value % 10 == 0 ? speaker.Number(value)[..^1] + "ieth" : $"{speaker.Number(value - (value % 10))}-{Ordinal(value % 10, ending, lexicon, speaker)}";
     }

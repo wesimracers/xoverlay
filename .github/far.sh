@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at " | tail -25; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "\[FAIL\]|Total|Passed:|Failed:|ThinkingTests"
+dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:| error " -A7 | grep -v "^--$\|^  Passed" | tail -100; test ${PIPESTATUS[0]} -eq 0

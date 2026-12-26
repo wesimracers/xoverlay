@@ -761,7 +761,7 @@ pt-BR any  Dano grande na carroceria.
 pt-PT any  Danos graves na carroçaria.
 es    any  Daño grande en la carrocería.
 ? damage.body=yes
-en    any  There is some damage to the body.
+en    any  There's some damage to the body.
 pt-BR any  Tem algum dano na carroceria.
 pt-PT any  Há alguns danos na carroçaria.
 es    any  Hay algo de daño en la carrocería.
@@ -1138,3 +1138,85 @@ pt-BR any   Você ainda não tem volta de referência pra este carro aqui.
 pt-PT any   Ainda não tens volta de referência para este carro aqui.
 es-ES any   Aún no tienes vuelta de referencia para este coche aquí.
 es-419 any   Aún no tienes vuelta de referencia para este auto aquí.
+
+# ---- Questions in ordinary words, when no AI can be asked. See NearAnswers.
+
+[answer.stops-ahead] 1
+? leader.is_me=yes
+en     any  Nobody ahead. You lead the class.
+pt-BR  any  Ninguém na frente. Você lidera a classe.
+pt-PT  any  Ninguém à frente. Lideras a classe.
+es-ES  any  Nadie delante. Lideras la clase.
+es-419 any  Nadie adelante. Lideras la clase.
+? ahead.pits=lane
+en     any  The car ahead is in the pits.
+pt-BR  any  O da frente está nos boxes.
+pt-PT  any  O da frente está nas boxes.
+es-ES  any  El de delante está en boxes.
+es-419 any  El de adelante está en boxes.
+? ahead.stops=0 ahead.pits=no
+en     any  The car ahead hasn't stopped yet.
+pt     any  O da frente ainda não parou.
+es-ES  any  El de delante aún no ha parado.
+es-419 any  El de adelante todavía no paró.
+? ahead.stops !ahead.stops=0
+en     any  The car ahead has made {ahead.stops}.
+pt     any  O da frente já fez {ahead.stops}.
+es-ES  any  El de delante ya lleva {ahead.stops}.
+es-419 any  El de adelante ya lleva {ahead.stops}.
+?
+en     any  I can't tell who has stopped yet.
+pt     any  Ainda não sei quem já parou.
+es     any  Aún no sé quién ha parado.
+
+[answer.stops-behind] 1
+? behind.pits=lane
+en     any  The car behind is in the pits.
+pt-BR  any  O de trás está nos boxes.
+pt-PT  any  O de trás está nas boxes.
+es-ES  any  El de detrás está en boxes.
+es-419 any  El de atrás está en boxes.
+? behind.stops=0 behind.pits=no
+en     any  The car behind hasn't stopped yet.
+pt     any  O de trás ainda não parou.
+es-ES  any  El de detrás aún no ha parado.
+es-419 any  El de atrás todavía no paró.
+? behind.stops !behind.stops=0
+en     any  The car behind has made {behind.stops}.
+pt     any  O de trás já fez {behind.stops}.
+es-ES  any  El de detrás ya lleva {behind.stops}.
+es-419 any  El de atrás ya lleva {behind.stops}.
+?
+en     any  I can't tell who has stopped yet.
+pt     any  Ainda não sei quem já parou.
+es     any  Aún no sé quién ha parado.
+
+[answer.stops-leader] 1
+? leader.is_me=yes
+en     any  That's you. You lead the class.
+pt-BR  any  É você. Você lidera a classe.
+pt-PT  any  És tu. Lideras a classe.
+es     any  Eres tú. Lideras la clase.
+? leader.pits=lane
+en     any  The leader is in the pits.
+pt-BR  any  O líder está nos boxes.
+pt-PT  any  O líder está nas boxes.
+es     any  El líder está en boxes.
+? leader.stops=0 leader.pits=no
+en     any  The leader hasn't stopped yet.
+pt     any  O líder ainda não parou.
+es-ES  any  El líder aún no ha parado.
+es-419 any  El líder todavía no paró.
+? leader.stops !leader.stops=0
+en     any  The leader has made {leader.stops}.
+pt     any  O líder já fez {leader.stops}.
+es     any  El líder ya lleva {leader.stops}.
+?
+en     any  I can't tell who has stopped yet.
+pt     any  Ainda não sei quem já parou.
+es     any  Aún no sé quién ha parado.
+
+[answer.no-traffic] 1
+en     any  No faster class near you.
+pt     any  Nenhuma classe mais rápida por perto.
+es     any  Ninguna clase más rápida cerca.

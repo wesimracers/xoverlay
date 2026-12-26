@@ -29,9 +29,9 @@ en | After I touch the throttle | after
 en | on entry | Entry
 en | Yes. | yes
 en | Yeah, let's do it. | yes
-en | No, not now. | no
+en | No, not now. | notnow, no
 en | Better. | better
-en | Much better! | better
+en | Much better! | better, a lot
 en | Feels the same | same
 en | A bit worse, I'd say. | worse, a little
 en | I can't tell. | unsure
@@ -40,7 +40,7 @@ en | Once more. | repeat
 en | Go back to the first setup | back
 en | It's on the car | done
 en | Done. | done
-en | That's enough, I'm coming in. | enough
+en | That's enough, I'm coming in. | enough, coming
 en | Skip this one | skip
 en | Quick. | quick
 en | The proper one | thorough
@@ -80,7 +80,7 @@ pt-BR | Igual. | same
 pt-BR | Um pouco pior | worse, a little
 pt-BR | Não sei dizer | unsure
 pt-BR | Bora! | yes
-pt-BR | Agora não. | no
+pt-BR | Agora não. | notnow, no
 pt-BR | Deixa assim | stay
 pt-BR | Mais uma vez | repeat
 pt-BR | Volta pro primeiro acerto | back
@@ -109,8 +109,8 @@ es-ES | Delante. | front
 es-ES | Nada, va bien. | nothing
 es-ES | Antes. | before
 es-ES | Sí, vamos. | yes
-es-ES | Ahora no | no
-es-ES | Mucho mejor | better
+es-ES | Ahora no | notnow, no
+es-ES | Mucho mejor | better, a lot
 es-ES | Lo mismo | same
 es-ES | Peor. | worse
 es-ES | No lo sé | unsure
@@ -137,7 +137,7 @@ es-419 | Me la quedo. | keep
 pt-PT | Volta à anterior. | back
 pt-BR | Volta pro anterior. | back
 es-ES | Vuelve al anterior. | back
-es-ES | Una sola, bien. | thorough
+es-ES | Una sola, bien. | nothing, yes, thorough
 es-ES | No sabría decirte. | unsure
 es-419 | La cola se va. | Oversteer Everywhere
 es-ES | El morro se va en la salida | Understeer Exit
@@ -191,7 +191,7 @@ en | There's more understeer now. | Understeer Everywhere
 pt-BR | Não sai mais de frente. | not Understeer Everywhere, no
 es-ES | Ya no se va de morro. | not Understeer Everywhere
 # Another car
-en | The car in front is sliding all over the place. | others
+en | The car in front is sliding all over the place. | others, both
 en | He keeps running wide. | others
 en | The Porsche ahead is sliding everywhere. | others
 pt-BR | O cara da frente está saindo de traseira. | others
@@ -238,3 +238,48 @@ en | It feels like before. | same
 en | so why does it push on exit | Understeer Exit, question
 pt-PT | Porque é que foge de frente à saída? | Understeer Exit, question
 es-ES | Por qué subvira a la salida | Understeer Exit, question
+# "How does the car feel?", "better, the same or worse?", "shall we try one more?"
+en | Good. | nothing, yes
+en | It's good. | nothing
+en | It's good now. | nothing
+en | Feels okay. | nothing
+en | Not bad. | nothing
+en | OK. | nothing, yes
+en | None. | nothing
+en | Both. | unsure, both
+en | Still pushing. | Understeer Everywhere
+en | It doesn't push any more. | better
+en | The push is gone. | better
+en | I don't feel anything. | same
+en | One more. | next
+en | Good, one more. | nothing, yes, next
+en | One more lap. | 1 laps
+en | Give me another lap. | wait
+en | I don't want to try another one. | no
+en | Not now. | notnow, no
+en | OK, I'm coming in. | nothing, yes, coming
+pt-BR | Boa. | nothing, yes
+pt-BR | Tá legal. | nothing
+pt-BR | Nenhuma. | nothing
+pt-BR | As duas. | both
+pt-BR | Ainda sai um pouco de frente. | Understeer Everywhere
+pt-BR | Não senti nada. | same
+pt-BR | Boa, mais uma. | nothing, yes, repeat, next
+pt-BR | Mais uma volta. | 1 laps
+pt-BR | Não quero testar mais nada. | no
+pt-BR | Tô entrando. | coming
+pt-PT | Está porreiro. | nothing
+pt-PT | Na mesma. | same
+pt-PT | Vou entrar. | coming
+es-ES | Bien. | nothing, yes
+es-ES | Bastante bien. | nothing
+es-ES | Ninguna. | nothing
+es-ES | Las dos. | unsure, both
+es-ES | Sigue subvirando. | Understeer Everywhere, next
+es-ES | No noto nada. | same
+es-ES | Bien, una más. | nothing, yes, repeat, next
+es-ES | Una vuelta más. | 1 laps
+es-ES | Dame otra vuelta. | wait
+es-ES | No quiero probar más. | no
+es-ES | Voy entrando. | coming
+es-419 | Listo. | yes, done

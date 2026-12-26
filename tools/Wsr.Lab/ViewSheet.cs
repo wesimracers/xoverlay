@@ -29,7 +29,12 @@ internal static class ViewSheet
         }
     }
 
-    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, float scale, OverlaySettings? settings = null) => CockpitStage.Dress(overlay, race.Info, 15 * scale, settings, look);
+    /// <summary>At the size that it starts with.</summary>
+    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, float scale, OverlaySettings? settings = null)
+    {
+        settings?.TextSize = overlay.Spec.HundredPercent;
+        return CockpitStage.Dress(overlay, race.Info, 15 * scale, settings, look);
+    }
 
     private static IEnumerable<(string, DisplayList)> Cards(OverlayContext context, LookSettings look, float scale)
     {
@@ -48,6 +53,9 @@ internal static class ViewSheet
         yield return Draw("Thinking", said with { Thinking = true, Clock = now - 34 });
         yield return Draw("Proposes something", said with { Proposal = "62 L and four new tyres" });
         yield return Draw("Proposes something, one button", said with { Proposal = "62 L, four new tyres and the windscreen, no repair" }, tap: "set it");
+        yield return Draw("He has ordered it with his voice", said with { Text = "Thirty litres, no tyres. Yes?", Proposal = "30 L, no tyres", ByVoice = true }, tap: "say again");
+        yield return Draw("A dial to turn", said with { Text = "That's for a calmer rear. Two laps, then tell me.", InCar = true, Steps = [new("Brake bias", "52.5", "53.5", null)] });
+        yield return Draw("A dial to turn, and one back", said with { Text = "Then this one comes off again. I'd increase the traction control. From four to five.", InCar = true, Steps = [new("Traction control", "4", "5", null), new("Brake bias", "53.5", "52.5", null)] });
         yield return Draw("Prove it", said with { Proof = ["gap ahead 6.4 s", "~pace trend \u22120.3 s a lap", "tyres tread 82% (3 min old)"] });
         yield return Draw("Garage, long answer", said with { Text = answer, Clock = now - 90 }, garage: true);
         yield return Draw("Garage, a list", said with { Text = "Two clicks more wing. Then four clean laps.", Steps = steps, Clock = now - 400 }, garage: true);
@@ -56,7 +64,8 @@ internal static class ViewSheet
             + "steady at high speed and costs grip over bumps. After every change check the ride height again.";
         (string, string) better = ("Feels better", "Before"), worse = ("Feels worse", "After"), unsure = ("Next test step", "I cannot tell");
         yield return Draw("Garage, a question", said with { Text = "Does it push before or after you touch the throttle?", Keys = [better, worse, unsure] }, garage: true);
-        yield return Draw("Garage, how long", said with { Text = "Testing today? How long do you have?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
+        yield return Draw("Garage, how it feels", said with { Text = "How does the car feel? Does it push, or does the rear step out?", Keys = [("Feels better", "The front"), ("Feels worse", "The rear"), ("Feels the same", "It is fine")] }, garage: true);
+        yield return Draw("Garage, how long", said with { Text = "How long do you have for testing?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
         yield return Draw("Garage, what he would try", said with
         {
             Text = "Four changes quickly, for a direction, or one properly, to prove seven tenths or more?", Proposal = "Quick tests, 90 minutes", Title = "WORTH TRYING, by the manual: front ride height, rear ride height, rear wing",

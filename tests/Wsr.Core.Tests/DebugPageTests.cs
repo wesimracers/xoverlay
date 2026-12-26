@@ -28,6 +28,9 @@ public sealed class DebugPageTests
         var stage = Open("General", 860, 560);
         Assert.True(stage.Shows("Debug") && stage.Shows(Switch), stage.Read());
         Assert.False(_app.Settings.Limits.Debug);
+        // What is in the files, and how much an hour takes, he reads before he throws the switch.
+        var said = stage.Read().ReplaceLineEndings(" ");
+        Assert.All((string[])["the names of all drivers", "Never keys, never the chat.", "An hour in a game takes about 100 MB"], words => Assert.Contains(words, said, StringComparison.Ordinal));
         // While it is off and nothing is there, nobody has to read about files.
         Assert.False(stage.Shows("Saved so far") || stage.Shows("Delete"));
         stage.Click(Switch);
@@ -37,6 +40,9 @@ public sealed class DebugPageTests
 
     [Theory]
     [InlineData("debug")]
+    [InlineData("debug=enabled")]
+    [InlineData("transcription")]
+    [InlineData("storage")]
     [InlineData("log")]
     [InlineData("record")]
     [InlineData("save")]
@@ -56,7 +62,7 @@ public sealed class DebugPageTests
     {
         _app.Settings.Limits.Debug = true;
         var stage = Open("General");
-        Assert.True(stage.Shows("Saved so far: 1.2 GB") && stage.Shows("About 118 MB for an hour in a game.") && !stage.Shows(Question));
+        Assert.True(stage.Shows("Saved so far: 1.2 GB") && !stage.Shows(Question));
         stage.Click(Switch);
         Assert.False(_app.Settings.Limits.Debug);
         Assert.True(stage.Shows(Question));
@@ -108,10 +114,25 @@ public sealed class DebugPageTests
         Assert.Equal([_files.Folder], stage.Links);
         stage.Click("5 GB").Click("20 GB");
         Assert.Equal(20_000, _app.Settings.Limits.DebugMaxMb);
+        // Of his own hours he learns how much they take.
+        Assert.Contains("An hour in a game takes about 118 MB", stage.Read().ReplaceLineEndings(" "), StringComparison.Ordinal);
         _files.State = _files.State with { Problem = "Less than 1 GB is free on this drive, so nothing more is saved." };
+        _app.Status = _app.Status with { Debug = "Debug cannot save" };
         Assert.True(Open("General").Shows("Less than 1 GB is free"));
+        // Nor does Home say that everything is kept.
+        Assert.True(Open("Home") is var home && home.Shows("Less than 1 GB is free") && !home.Shows("Everything is kept"));
         _app.Settings.Limits.Debug = false;
         Assert.False(Open("General").Shows("Less than 1 GB is free"));
+    }
+
+    /// <summary>Where somebody looks who has a fault.</summary>
+    [Fact]
+    public void The_page_for_help_leads_there_as_long_as_it_is_off()
+    {
+        var stage = Open(UpdatesPage.Name).ScrollTo("It happens only while you drive?", 600, 400).Click("Show");
+        Assert.True(stage.Shows(Switch));
+        stage.Click(Switch);
+        Assert.False(stage.Open(UpdatesPage.Name).Shows("It happens only while you drive?"));
     }
 
     [Theory]

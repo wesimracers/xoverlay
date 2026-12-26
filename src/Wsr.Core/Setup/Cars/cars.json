@@ -100,7 +100,7 @@
     "gtp": {
       "class": "GTP", "abs": false,
       "settings": {
-        "rear-wing": { "step": 1, "min": 12, "max": 17 }, "{}-heave-spring": { "step": 10 }, "{}-heave-perch {}-pushrod": { "step": 0.5 },
+        "rear-wing": { "step": 1, "min": 12, "max": 17 }, "{}-heave-spring": { "step": 10 }, "{}-heave-perch {}-pushrod": { "step": 0.5 }, "{}-ride-height": { "min": 30 },
         "{}-bar-size": { "choices": ["Disconnected", "Soft", "Medium", "Stiff"] }, "{}-bar": { "step": 1, "min": 1, "max": 5 },
         "diff-preload": { "step": 5, "min": 0, "max": 150, "balance": "---" },
         "diff-ramps": { "choices": ["40/65", "45/70", "50/75"], "balance": "-?-", "effect": "How hard the differential locks when you brake (first number) and accelerate (second number). Smaller angles lock harder and add understeer in both." },
@@ -159,8 +159,8 @@
     "gt3": {
       "class": "GT3", "abs": true, "rebuilt": "2025.06",
       "settings": {
-        "rear-wing {}-ride-height {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
-        "{}-bump-gap": { "min": 5, "checked": true },
+        "rear-wing {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
+        "{}-ride-height": { "min": 50 }, "{}-bump-gap": { "min": 5, "checked": true },
         "diff-preload": { "step": 5, "balance": "-?+", "effect": "Always locks a little. More makes the rear calm when you lift and brake, but it steps out more suddenly on the throttle. It helps when one rear wheel spins out of slow corners." },
         "diff-plates": { "step": 2, "balance": "-?+", "effect": "Multiplies the locking force. More plates: more understeer off the throttle, more oversteer on it, less spinning of the inner wheel on kerbs." },
         "{}-camber {}-toe": { "step": 0.1 }, "abs traction-control": { "step": 1 }

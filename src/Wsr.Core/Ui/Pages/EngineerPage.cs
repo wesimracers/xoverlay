@@ -250,7 +250,7 @@ public sealed class EngineerPage : Page
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
         changed |= ui.Segments("How much", ref engineer.TalkLevel, [(TalkLevel.Quiet, "Quiet"), (TalkLevel.Normal, "Normal"), (TalkLevel.Talkative, "Talkative")],
-            engineer.TalkLevel switch { TalkLevel.Quiet => "Only what is important, and a word after your best laps.", TalkLevel.Talkative => "All he has: every lap in practice, about twice a lap in a race.", _ => "Practice: every lap one place to find time. Race: about two calls a lap, less when nothing happens." });
+            engineer.TalkLevel switch { TalkLevel.Quiet => "Only what is important, and a word after your best laps.", TalkLevel.Talkative => "All he has: in a race also the time of every lap, and more often how far the others are.", _ => "Practice: every lap one place to find time. Race: about two calls a lap, less when nothing happens." });
         changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
             engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
         if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0, 3, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
@@ -317,7 +317,7 @@ public sealed class EngineerPage : Page
         var desk = app.Service<IEngineerDesk>();
         var crew = desk.Crew;
         var ears = Offers(app, automatic: true, crew.Ears);
-        ears.Insert(1, ("pc", app.Service<IEarsDesk>().State.Step == EarsStep.Ready ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
+        ears.Insert(1, ("pc", EarsCard.AreHere(app) ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
         var changed = Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model of the voice", ref engineer.Voice.Model, "Recommended");

@@ -37,7 +37,7 @@ internal static class Slots
                 problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", Missing(facts, path)));
                 continue;
             }
-            if (speaker.Say(entry.Fact, brief || Meaning.IsWithoutMinute(entry.Fact.Path)) is not { } words)
+            if (speaker.Say(entry.Fact, Meaning.LeavesMinuteOut(entry.Fact.Path, brief)) is not { } words)
             {
                 problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", entry.Fact.Kind == FactKind.NotReported
                     ? "The game does not report this. Say so, or leave it out."

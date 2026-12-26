@@ -318,8 +318,8 @@ public sealed class ChatPage : Page
         var chat = app.Settings.Chat;
         if (app.Overlays.FirstOrDefault(overlay => overlay is ChatOverlay) is { } overlay)
         {
-            var shown = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim).On;
-            if (ui.Toggle("Show the chat on the screen", ref shown, "The last messages in an overlay. It keeps still while you brake or turn."))
+            var shown = app.Settings.Overlay(overlay.Spec, app.Settings.Layouts.Find(layout => layout.Name == app.Status.Layout), app.Status.Sim).On;
+            if (ui.Toggle("Show the chat on the screen", ref shown, "The last messages in an overlay. It comes and goes with the game, and keeps still while you brake or turn."))
             {
                 app.Settings.Switch(overlay.Spec, shown);
                 app.Save();

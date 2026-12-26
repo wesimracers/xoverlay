@@ -42,7 +42,7 @@ public sealed class CockpitPictureTests
     [Fact]
     public void The_narrow_panel_still_says_everything_in_its_top_line()
     {
-        var (narrow, missing) = (new OverlaySettings { Options = { ["width"] = "70" } }, new List<string>());
+        var (narrow, missing) = (new OverlaySettings { Wide = 0.7f }, new List<string>());
         foreach (var (title, stage) in CockpitStage.Moments())
         {
             var list = stage.Draw(new NowOverlay(), 15, narrow);
@@ -53,6 +53,90 @@ public sealed class CockpitPictureTests
         Assert.Equal([], missing);
     }
 
+    /// <summary>"BO... NRG 88%": he had pulled the panel narrow and high, the sign had grown with the line, and nothing was left for the one thing he has to do.</summary>
+    [Fact]
+    public void However_narrow_and_high_he_pulls_the_panel_the_order_is_read_to_its_end_and_as_large_as_its_number()
+    {
+        var missing = new List<string>();
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var size in (float[])[11, 14.11f, 22.5f])
+                foreach (var (wide, high) in ((float, float)[])[(0.7f, 1.4f), (0.7f, 2.6f), (1, 2), (1.5f, 4)])
+                {
+                    var list = stage.Draw(new NowOverlay(), size, new OverlaySettings { Wide = wide, High = high });
+                    // A long sentence below it may end with dots, as in every panel that is too small for it.
+                    var top = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && command.Box.Bottom < list.Height / 2).ToArray();
+                    missing.AddRange(top.Where(command => CockpitStage.CutOff(list).Contains(list.TextOf(command).ToString())).Select(command => $"{title} at {size}, {wide} x {high}: {list.TextOf(command)}"));
+                    missing.AddRange(CockpitStage.Covered(list).Select(text => $"{title} at {size}, {wide} x {high}: something lies on {text}"));
+                    if (top.FirstOrDefault(command => list.TextOf(command).SequenceEqual("BOX THIS LAP")) is { Length: > 0 } order)
+                        Assert.All(top, other => Assert.Equal(order.Resource, other.Resource));
+                }
+        Assert.Equal([], missing);
+    }
+
+    /// <summary>In a higher panel the letters are larger, and what the engineer had said lost its end there. And the two halves of his sentence stood as far apart as two different things.</summary>
+    [Fact]
+    public void However_high_he_pulls_the_panel_a_sentence_stays_whole_and_together()
+    {
+        var (overlay, look, sentences) = (new NowOverlay(), new LookSettings(), 0);
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var (wide, high) in ((float, float)[])[(1, 1.5f), (1, 2), (1, 3), (1.2f, 1.5f), (1.6f, 4)])
+            {
+                var start = new Sizing(overlay, stage.Context, new OverlaySettings { TextSize = overlay.Spec.HundredPercent }, look, CockpitStage.Fonts, 14.11f);
+                var wider = new Sizing(overlay, stage.Context, start.To((int)(start.Now.Width * wide), start.Now.Height, Edges.Right, out _), look, CockpitStage.Fonts, 14.11f);
+                var settings = wider.To(wider.Now.Width, (int)(start.Now.Height * high), Edges.Bottom, out _);
+                var (list, style) = (stage.Draw(overlay, 14.11f, settings), CockpitStage.Dress(overlay, stage.Info, 14.11f, settings));
+                Assert.True(CockpitStage.CutOff(list) is [], $"{title}, {wide} x {high}: {string.Join(", ", CockpitStage.CutOff(list))}");
+                sentences += Together(list, style);
+            }
+        Assert.True(sentences > 5, $"{sentences}");
+    }
+
+    /// <summary>Since he thinks for himself he says two sentences where he used to say one. Their end was cut off at the start size, and whoever pulled the panel higher to read more read less of it.</summary>
+    [Fact]
+    public void A_long_answer_can_be_read_to_its_end()
+    {
+        const string answer = "The rear is loose in fast corners because the wing is low for this track. Two clicks more wing cost about 3 km/h on the straight and give you the confidence back in turns three and ten.";
+        var (overlay, look, start) = (new NowOverlay(), new LookSettings(), new OverlaySettings { TextSize = new NowOverlay().Spec.HundredPercent });
+        foreach (var (title, stage) in CockpitStage.Moments().Take(4))
+        {
+            var letters = new List<int>();
+            foreach (var (wide, high) in ((float, float)[])[(1, 1), (1, 1.5f), (1, 2), (1.2f, 2), (1.5f, 3)])
+            {
+                (stage.Context.Card, stage.Context.Tap) = (EngineerCard.Empty with { Text = answer, Speaker = "Engineer", Clock = stage.Context.Race.Now }, "say again");
+                var first = new Sizing(overlay, stage.Context, start, look, CockpitStage.Fonts, 14.11f);
+                var wider = new Sizing(overlay, stage.Context, first.To((int)(first.Now.Width * wide), first.Now.Height, Edges.Right, out _), look, CockpitStage.Fonts, 14.11f);
+                var settings = wider.To(wider.Now.Width, (int)(first.Now.Height * high), Edges.Bottom, out _);
+                var (list, style) = (stage.Draw(overlay, 14.11f, settings), CockpitStage.Dress(overlay, stage.Info, 14.11f, settings));
+                Assert.True(CockpitStage.CutOff(list) is [] && CockpitStage.Covered(list) is [], $"{title}, {wide} x {high}: {string.Join(", ", CockpitStage.CutOff(list).Concat(CockpitStage.Covered(list)))}");
+                Assert.Equal(1, Together(list, style));
+                var rows = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && answer.Contains(list.TextOf(command).ToString())).ToArray();
+                Assert.Equal(answer, string.Join(' ', rows.Select(row => list.TextOf(row).ToString())));
+                letters.Add(CockpitStage.Fonts.ById(rows[0].Resource).Size);
+            }
+            Assert.True(letters[2] > letters[0] && letters[4] > letters[2], $"{title}: {string.Join(", ", letters)}");
+            // Where even the smallest letters are too many there are dots at the end, and nothing worse.
+            foreach (var size in (float[])[0.4f, 0.5f, 0.65f, 0.8f])
+                for (var length = 50; length <= answer.Length; length += 10)
+                {
+                    stage.Context.Card = stage.Context.Card with { Text = answer[..length] };
+                    var list = stage.Draw(overlay, 14.11f, new OverlaySettings { TextSize = overlay.Spec.HundredPercent * size });
+                    Assert.True(CockpitStage.Covered(list) is [] && CockpitStage.CutOff(list).Count <= (length > 130 ? 1 : 0), $"{title}, {length} letters at {size}");
+                }
+        }
+    }
+
+    /// <summary>The rows of what he says stand below each other, all the same way apart and no farther than the rows of other overlays. Gives back how many sentences have more than one.</summary>
+    private static int Together(DisplayList list, OverlayStyle style)
+    {
+        var rows = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && command.Box.X == 2 * style.Unit && list.TextOf(command).Length > 25).Select(command => CockpitStage.InkOf(list, command)).ToArray();
+        for (var i = 1; i < rows.Length; i++)
+        {
+            Assert.Equal((rows[0].X, rows[1].Y - rows[0].Y), (rows[i].X, rows[i].Y - rows[i - 1].Y));
+            Assert.InRange(rows[i].Y - rows[i - 1].Y, rows[i].Height, style.ValueHeight);
+        }
+        return rows.Length > 1 ? 1 : 0;
+    }
+
     [Fact]
     public void Nothing_is_written_over_anything_else()
     {
@@ -60,8 +144,8 @@ public sealed class CockpitPictureTests
             foreach (var size in (float[])[11, 15, 22.5f, 30])
                 NothingIn(stage.Draw(overlay, size, settings), $"{title} at {size}");
         foreach (var (title, stage) in CockpitStage.Moments())
-            foreach (var width in (string[])["70", "150"])
-                NothingIn(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } }), $"{title}, {width}% wide");
+            foreach (var wide in (float[])[0.7f, 1.5f])
+                NothingIn(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Wide = wide }), $"{title}, {wide} times as wide");
 
         static void NothingIn(DisplayList list, string title) => Assert.True(CockpitStage.Covered(list) is [], $"{title}: {string.Join(", ", CockpitStage.Covered(list))}");
     }
@@ -197,6 +281,9 @@ public sealed class CockpitPictureTests
         var stage = new CockpitStage().Calm().Topic(fight);
         Assert.Equal("P4 | ahead | 0.8 s | you are quicker in T5", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | 62 L and new dry tyres? | TAP | set it", CockpitStage.TextsOf(stage.Says(proposal: "62 L and new dry tyres?", tap: "set it").Draw(panel)));
+        // What he has ordered himself waits for his word, not for a button.
+        (stage.Context.Card, stage.Context.Tap) = (stage.Context.Card with { Proposal = "30 L, no tyres", ByVoice = true }, "say again");
+        Assert.Equal("P4 | ahead | 0.8 s | 30 L, no tyres | SAY | yes", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | listening", CockpitStage.TextsOf(stage.Says("He stops first.", listens: true).Draw(panel)));
         // What proves a sentence stands there instead of the sentence, which he has just heard.
         var proof = stage.Run(0.1).Topic(fight).Says("He stops first.", proof: ["gap 6.4 s", "tread 62% (3 laps)"]).Draw(panel);

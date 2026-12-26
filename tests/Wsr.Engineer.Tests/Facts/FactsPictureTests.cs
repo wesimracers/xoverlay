@@ -529,6 +529,31 @@ public sealed class FactsPictureTests
         Assert.True(told > 200 && wrong.Count == 0, $"{told} told, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
     }
 
+    /// <summary>It closes on one lap and opens on the next: that is no trend, but "you're catching him" is wrong all the same when he is two seconds further away than five laps ago.</summary>
+    [Fact]
+    public void What_has_become_of_a_gap_that_goes_up_and_down_is_known()
+    {
+        var play = new FactsRace(DemoScript.Busy with { Player = 4, RaceSeconds = 3600 });
+        var (told, wrong) = (0, new List<string>());
+        Span<LapGap> line = stackalloc LapGap[GapHistory.TrendLaps];
+        for (var at = 600; at < 3400; at += 7)
+        {
+            play.To(at);
+            var (sheet, race) = (play.Whole(), play.Race);
+            foreach (var (block, step) in ((string, int)[])[("ahead", -1), ("behind", 1)])
+            {
+                if (sheet.Text(block + ".gap_lately") is not { } way || sheet.Find(block + ".gap_s") is not { } gap) continue;
+                var other = new RaceOrder(race).Next(race.Me, step);
+                var then = line[GapHistory.Read(race, step < 0 ? other : race.Me, step < 0 ? race.Me : other, line, untilBroken: true) - 1];
+                var laps = race.Laps[race.Me].All[^1].Number - then.Lap;
+                told++;
+                if (sheet.Has(block + ".gap_trend") || Math.Abs(gap.Value - then.Seconds) < 0.4 || way != (gap.Value < then.Seconds ? "closing" : "growing")
+                    || (then.Seconds > 0 ? Math.Abs(sheet.Value($"{block}.gap_{laps}_laps_ago_s") - then.Seconds) > 0.06 : sheet.Text($"{block}.gap_{laps}_laps_ago") is null)) wrong.Add($"{at} s: {block} {gap.Value:F1} s, {then.Seconds:F1} s {laps} laps ago, {way}");
+            }
+        }
+        Assert.True(told > 50 && wrong.Count == 0, $"{told} told, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
+    }
+
     /// <summary>With the leader more than half a lap away the voice said up to six seconds more than the table.</summary>
     [Fact]
     public void The_gap_to_a_car_far_away_is_the_one_in_the_standings()

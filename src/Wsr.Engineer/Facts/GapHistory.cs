@@ -11,7 +11,8 @@ internal static class GapHistory
 {
     /// <summary>Laps that move a gap by many seconds without saying anything about pace.</summary>
     private const LapMarks Broken = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incomplete | LapMarks.First;
-    private const int TrendLaps = 5, FewestLaps = 3;
+    public const int TrendLaps = 5;
+    private const int FewestLaps = 3;
 
     /// <summary>The newest laps both have finished, newest first.</summary>
     /// <param name="untilBroken">Stop at the newest lap with a stop or a yellow in it.</param>
@@ -51,5 +52,40 @@ internal static class GapHistory
         steps.Sort();
         if (steps.Length == 2 && steps[1] - steps[0] > disagree) return float.NaN;
         return (steps[(steps.Length - 1) / 2] + steps[steps.Length / 2]) / 2;
+    }
+
+    /// <summary>
+    /// What is to be said about it, in tenths per lap: below 0 = they come together, 0 = it stays as it is. NaN when nobody can tell: one of the two has just lost much more than
+    /// that in one go, or the gap goes the other way on this lap, or went so on the last one or in all. Nor is it said when it has not moved that way since the driver has heard of
+    /// it: "one point one", and then "you're catching him, one point six".
+    /// </summary>
+    /// <param name="seconds">The gap now, as it is told.</param>
+    /// <param name="told">The gap that he has heard last. Null = none.</param>
+    public static float Trend(RaceState race, int front, int back, float seconds, float? told = null)
+    {
+        const float jump = 1, opposite = 0.2f, heard = 0.25f, farAway = 50;
+        Span<LapGap> gaps = stackalloc LapGap[TrendLaps];
+        var (change, count) = (PerLap(race, front, back), Read(race, front, back, gaps, untilBroken: true));
+        if (float.IsNaN(change) || MathF.Abs(seconds - gaps[0].Seconds) > jump + MathF.Abs(change)) return float.NaN;
+        if (IsOpposite(seconds - gaps[0].Seconds) || IsOpposite(gaps[0].Seconds - gaps[1].Seconds) || IsOpposite(seconds - gaps[count - 1].Seconds)) return float.NaN;
+        var way = MathF.Sign(change);
+        // Fifty laps away at this rate: nobody waits for that.
+        change = MathF.Abs(change) * farAway < seconds ? 0 : MathF.Round(change, 1);
+        return change != 0 && told is { } before && (seconds - before) * way < heard ? float.NaN : change;
+
+        bool IsOpposite(float moved) => moved * change < 0 && MathF.Abs(moved) > opposite;
+    }
+
+    /// <summary>
+    /// The gap some laps ago when it was clearly another one: it goes up and down, or turns just now, and still something has become of it in all. Laps 0 = nothing worth a word, or nobody knows.
+    /// </summary>
+    public static (float Seconds, int Laps) Before(RaceState race, int front, int back, float seconds)
+    {
+        const float another = 0.5f, share = 0.2f;
+        Span<LapGap> gaps = stackalloc LapGap[TrendLaps];
+        var count = Read(race, front, back, gaps, untilBroken: true);
+        if (count < FewestLaps) return default;
+        var then = gaps[count - 1];
+        return MathF.Abs(then.Seconds - seconds) < Math.Max(another, share * MathF.Abs(then.Seconds)) ? default : (then.Seconds, gaps[0].Lap - then.Lap);
     }
 }
