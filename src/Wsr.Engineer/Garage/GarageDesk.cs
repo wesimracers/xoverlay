@@ -100,6 +100,9 @@ public sealed class GarageDesk
 
     internal void BeginsToSpeak(RaceState race) => _setup.BeginsToSpeak(race);
 
+    /// <summary>The driver has asked for quiet.</summary>
+    internal void LeaveAlone() => _setup.LeaveAlone();
+
     internal bool Handle(CommandKind command, RaceState race) => _setup.Handle(command, race);
 
     internal bool Take(GarageWords words, RaceState race, bool canThink)

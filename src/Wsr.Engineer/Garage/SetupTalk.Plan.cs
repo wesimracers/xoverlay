@@ -73,7 +73,7 @@ internal sealed partial class SetupTalk
             // It never shows a setup. LMU writes it down when the car leaves the garage.
             Sim.RFactor2 => Sheet().Word("seen", "never"), Sim.LeMansUltimate => Sheet().Word("seen", "outside"), _ => Sheet(),
         }));
-        else if (_lab.IsFixed) Say("setup.fixed");
+        else if (_lab.IsFixed && _plan is not { IsLed: true, Complaint: not null }) Say("setup.fixed");
         else if (_plan is { IsLed: true, Complaint: { } bothers })
         {
             if (!_plan.KnowsWhere && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));

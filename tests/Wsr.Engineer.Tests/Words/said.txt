@@ -31,7 +31,7 @@ en | Yes. | yes
 en | Yeah, let's do it. | yes
 en | No, not now. | notnow, no
 en | Better. | better
-en | Much better! | better
+en | Much better! | better, a lot
 en | Feels the same | same
 en | A bit worse, I'd say. | worse, a little
 en | I can't tell. | unsure
@@ -110,7 +110,7 @@ es-ES | Nada, va bien. | nothing
 es-ES | Antes. | before
 es-ES | Sí, vamos. | yes
 es-ES | Ahora no | notnow, no
-es-ES | Mucho mejor | better
+es-ES | Mucho mejor | better, a lot
 es-ES | Lo mismo | same
 es-ES | Peor. | worse
 es-ES | No lo sé | unsure
