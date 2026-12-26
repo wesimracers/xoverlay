@@ -167,7 +167,8 @@ internal sealed class StopNotice() : Notice("stops")
 /// Then he hears whether the game has taken it. Where the game takes no such orders he hears the numbers. And when he comes in with too little
 /// for the flag, he hears that on his way to the pits, and once more in the lane.
 /// </summary>
-internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts) : Notice("stops")
+/// <param name="isAsked">He hears the question about it just now, or thinks about it.</param>
+internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts, Func<bool> isAsked) : Notice("stops")
 {
     /// <summary>He comes in with too little for the flag, and the same for who has no button to say yes with.</summary>
     internal const string TooLittle = "pit.short";
@@ -210,7 +211,43 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// <summary>What becomes of his press he must hear, and that the tank will be empty before the flag.</summary>
     public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1 && remark.Call is not (TooLittle or TooLittleTold);
 
-    public override void Reset() => (_order, _state, _toldFor, _warnedFor, _remindedFor, _refusedFor, _setFor, _toldKind, _toldFuel, _setFuel, _fuelIsRight, _enoughAt, _asSetAt) = (null, PitDeskState.Nothing, -1, -1, -1, -1, -1, TyreKind.Unknown, 0, 0, 0, 0, 0);
+    /// <summary>
+    /// What he has ordered himself for this stop, by voice: about that the plan has nothing to say any more, unless the road wants another kind of tyre than it did then.
+    /// And whether he knows that his fuel is not enough.
+    /// </summary>
+    private (int Stop, float? Fuel, PitOrder? Tyres, TyreKind Kind, bool KnowsShort) _own;
+
+    public override void Reset()
+    {
+        (_own, IsAgreedAloud) = ((-1, null, null, TyreKind.Unknown, false), false);
+        (_order, _state, _toldFor, _warnedFor, _remindedFor, _refusedFor, _setFor, _toldKind, _toldFuel, _setFuel, _fuelIsRight, _enoughAt, _asSetAt) = (null, PitDeskState.Nothing, -1, -1, -1, -1, -1, TyreKind.Unknown, 0, 0, 0, 0, 0);
+    }
+
+    /// <summary>The game has taken what he has ordered by voice.</summary>
+    public void Keep(RaceState race, StopOrder order)
+    {
+        if (race.Me < 0) return;
+        if (_own.Stop != race.Pits[race.Me].RealStops) _own = (race.Pits[race.Me].RealStops, null, null, TyreKind.Unknown, false);
+        if (order.Fuel is not null) (_own.Fuel, _own.KnowsShort) = (order.Fuel, order.Limit == FuelLimit.TooLittle);
+        if (order.Tyres is not null) (_own.Tyres, _own.Kind) = (order.ToOrder(race), PlannedKind(race));
+    }
+
+    /// <summary>He has said yes to the question, and waits for an answer.</summary>
+    public bool IsAgreedAloud { get; set; }
+
+    private bool HasHis(RaceState race) => race.Me >= 0 && _own.Stop == race.Pits[race.Me].RealStops;
+    private PitOrder? HisTyres(RaceState race) => HasHis(race) && _own.Kind == PlannedKind(race) ? _own.Tyres : null;
+    private static TyreKind PlannedKind(RaceState race) => race.Strategy.Plan is { Stops: [var next, ..] } ? KindAfter(race, next) : race.Tyres.Kind(race.Me);
+
+    /// <summary>The facts of the question as the order on the card has them: he hears all that his yes sets, and nothing else.</summary>
+    /// <param name="marks">The kinds of tyres that this car can have.</param>
+    public static FactSheet AsOrdered(FactSheet sheet, PitOrder order, IReadOnlyList<char> marks)
+    {
+        sheet.Drop("pit.add_l").Drop("pit.add_gal").Drop("pit.tyres").Block("pit");
+        if (order.FuelLitres is > 0 and var litres) sheet.Add("add", litres, FactKind.Litres);
+        else if (order.Services is not null) sheet.Word("fuel", "none");
+        return order.Services is { } services ? sheet.Word("tyres", StopOrder.WordOf(services & PitService.AllTyres, order.TyreIndex is { } index && (uint)index < (uint)marks.Count ? marks[index] : '\0')) : sheet;
+    }
 
     /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
     public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].RealStops;
@@ -223,11 +260,19 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             // The desk is cleared some seconds later, and he may hear of it only then.
             Taken = pits.Proposal?.Facts ?? Taken;
             // He has pressed and waits for it, however long it takes until there is a place for it.
+            // What becomes of an order by voice, or of his yes, he hears as the answer to it.
+            var isHis = IsAgreedAloud || pits.Proposal is { ByVoice: true };
+            if (_state is not (PitDeskState.Waiting or PitDeskState.Sent)) IsAgreedAloud = false;
             if (_state == PitDeskState.Set) (_setFor, _setFuel) = pits.Proposal?.Order.FuelLitres is { } litres && race.Me >= 0 ? (race.Pits[race.Me].RealStops, litres) : (-1, 0);
-            if (_state == PitDeskState.Set) Want(race, "pit.set", 90, urgency: 1);
-            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
+            if (_state == PitDeskState.Set && !isHis) Want(race, "pit.set", 90, urgency: 1);
+            if (_state == PitDeskState.Failed && !isHis) Want(race, "pit.failed", 90, urgency: 1);
         }
         if (Waits is { Call: "pit.set" or "pit.failed" }) return;
+        if (pits is { State: PitDeskState.Waiting or PitDeskState.Sent, Proposal.ByVoice: true })
+        {
+            Drop();
+            return;
+        }
         var stop = race.Me < 0 ? -1 : race.Pits[race.Me].RealStops;
         if (_refusedFor != stop && AsksOnTheWay(race, stop)) return;
         if (!IsRacing(race) || race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
@@ -257,6 +302,8 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             Drop();
             return;
         }
+        // His yes is for what he has heard: until then the card stands still, whatever the plan makes of the last lap.
+        if (pits.State == PitDeskState.Waiting && isAsked()) return;
         // The card changes only while he has eyes for it.
         if (!race.Track.Busy && (pits.State == PitDeskState.Nothing || (pits.State == PitDeskState.Waiting && (_order is null || _order.Services != order.Services || (_order.TyreIndex ?? -1) != order.Tyre || MathF.Abs((_order.FuelLitres ?? 0) - order.Fuel) >= WorthChanging))))
             Propose(race, order);
@@ -270,12 +317,15 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// </summary>
     private bool AsksOnTheWay(RaceState race, int stop)
     {
+        if (HasHis(race) && _own.KnowsShort) return false;
         var (isIn, isEnough) = (race.Pits.Mine.Step == StopStep.In, !OrdersTooLittle(race));
         if (isEnough) _enoughAt = race.Now;
         if (race.Strategy.Plan is not { Stops: [var now, ..] } || now.Lap - LapOf(race) > (isIn ? 1 : 0) || DrivesThrough(race)) return false;
         if (isIn ? _remindedFor == stop || (isEnough && !race.Pits.NothingOrdered) : _warnedFor == stop || race.Now - _enoughAt < Settled || SecondsToPits(race) is not (> TooNear and < OnHisWay)) return false;
-        // What was on the card was right until now, or it has gone meanwhile.
-        if (pits.State == PitDeskState.Nothing) Propose(race, OrderFor(race, now));
+        if (!isEnough && !(now.Fuel > 0)) return false;
+        // What was on the card was right until now, or it has gone meanwhile. "Too little fuel" speaks of fuel, so nothing else goes with his yes to it.
+        if (!isEnough && (pits.State == PitDeskState.Nothing || pits is { State: PitDeskState.Waiting, Proposal.Order.Services: not null })) Propose(race, new PitOrder(now.Fuel, null, null) { About = 0 });
+        else if (pits.State == PitDeskState.Nothing) Propose(race, OrderFor(race, now));
         if (pits.Supported ? pits.State != PitDeskState.Waiting : isEnough) return false;
         var call = isEnough ? "pit.ask" : pits.Supported ? TooLittle : TooLittleTold;
         if (isIn) Want(race, call, 10, latest: 0, urgency: 0);
@@ -291,8 +341,11 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         return race.Now - _asSetAt > Settled && (player.PitRequest & PitService.AutoFuel) != 0;
     }
 
+    /// <summary>The windscreen and a fast repair are his: what he has ticked there stays, also when he does so while he is asked.</summary>
     private void Propose(RaceState race, (float Fuel, PitService Services, int Tyre) order) =>
-        pits.Propose(new PitProposal(_order = new PitOrder(order.Fuel > 0 ? order.Fuel : null, order.Services, order.Tyre < 0 ? null : order.Tyre), facts("pit.ask", race)));
+        Propose(race, new PitOrder(order.Fuel > 0 ? order.Fuel : null, order.Services, order.Tyre < 0 ? null : order.Tyre) { About = PitService.AllTyres | PitService.Fuel });
+
+    private void Propose(RaceState race, PitOrder order) => pits.Propose(new PitProposal(_order = order, AsOrdered(facts("pit.ask", race), order, race.Info.PlayerCar.TyreMarks)));
 
     private static TyreKind KindAfter(RaceState race, in PlannedStop stop) => TyreMark.KindOf(stop.Tyres) is not TyreKind.Unknown and var kind ? kind : race.Tyres.Kind(race.Me);
 
@@ -309,12 +362,14 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             && Math.Min(fuel.Level + player.PitFuelRequest, fuel.Capacity) / fuel.PerLap < Math.Min(race.Finish.LapsToGo, fuel.Capacity / fuel.PerLap) - clearly;
     }
 
-    /// <summary>What the plan wants, and beside it only what the driver has ticked himself: the windscreen and a fast repair.</summary>
-    private static (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
+    /// <summary>What the plan wants, or the driver has ordered for this stop.</summary>
+    private (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
     {
-        var fuel = float.MaxNumber(stop.Fuel, 0);
-        var tyres = race.Strategy.TakesTyres(stop);
-        var services = (race.Frame.Player.PitRequest & (PitService.Windscreen | PitService.FastRepair)) | (fuel > 0 ? PitService.Fuel : 0) | (tyres ? PitService.AllTyres : 0);
+        var fuel = HasHis(race) && _own.Fuel is { } litres ? litres : float.MaxNumber(stop.Fuel, 0);
+        var his = HisTyres(race);
+        var tyres = his is { Services: { } wheels } ? wheels & PitService.AllTyres : race.Strategy.TakesTyres(stop) ? PitService.AllTyres : 0;
+        var services = (fuel > 0 ? PitService.Fuel : 0) | tyres;
+        if (his is not null) return (fuel, services, his.TyreIndex ?? -1);
         var marks = race.Info.PlayerCar.TyreMarks;
         var index = -1;
         for (var i = 0; i < marks.Count && index < 0 && stop.Tyres != TyreMark.Unknown; i++)
@@ -345,26 +400,43 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
 internal sealed class PitWorkNotice() : Notice("pit-work")
 {
     private const double Again = 4, Settled = 0.4;
+    /// <summary>Litres that have run in since he was sent away: then the crew has really worked once more.</summary>
+    private const float MoreFuel = 1;
     private StopStep _step;
     private double _since, _toldAt;
     private int _counted;
     private bool _worked;
+    /// <summary>He was sent away at this visit: the litres in the tank then, and how many tyres were on. NaN = not yet.</summary>
+    private (float Litres, int Tyres) _sentAway;
 
     public override double Every => 0;
     public override bool Counts => false;
 
-    public override void Reset() => (_step, _since, _toldAt, _counted, _worked) = (StopStep.None, 0, double.NegativeInfinity, 3, false);
+    public override void Reset() => (_step, _since, _toldAt, _counted, _worked, _sentAway) = (StopStep.None, 0, double.NegativeInfinity, 3, false, (float.NaN, 0));
+
+    /// <summary>
+    /// Once at every visit, and again only when more fuel or other tyres have gone in since. Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands in
+    /// its box: a driver who had parked there heard "go, go, go" eleven times in a minute.
+    /// </summary>
+    private bool IsSentAway(RaceState race)
+    {
+        var now = (Litres: race.Frame.Player.FuelLitres, Tyres: System.Numerics.BitOperations.PopCount((uint)race.Pits.TyresChanged));
+        if (!float.IsNaN(_sentAway.Litres) && !(now.Litres > _sentAway.Litres + MoreFuel) && now.Tyres <= _sentAway.Tyres) return false;
+        _sentAway = (float.IsNaN(now.Litres) ? 0 : now.Litres, now.Tyres);
+        return true;
+    }
 
     public override void Look(RaceState race)
     {
         var stop = race.Pits.Mine;
+        if (race.Me < 0 || !race.Pits[race.Me].InLane) _sentAway.Litres = float.NaN;
         if (stop.Step != _step)
         {
             Drop();
             if (stop.Step == StopStep.In) (_counted, _worked) = (3, false);
             _worked |= stop.Step is StopStep.Work or StopStep.Optional;
             // A penalty is served without a crew: nobody waves him off. In practice he may stand as long as he likes.
-            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
+            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace && IsSentAway(race)) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
             if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
             (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
         }

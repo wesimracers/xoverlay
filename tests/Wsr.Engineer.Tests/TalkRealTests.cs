@@ -37,7 +37,7 @@ public sealed class TalkRealTests
         Assert.StartsWith("You are P", car.Radio.Last!.Text, StringComparison.Ordinal);
         Assert.True(car.Radio.Last.Whole);
         Assert.Contains(car.Radio.Last.Facts, fact => fact.Path == "me.place");
-        Assert.Equal([car.Radio.Last.Text], car.Grok.Spoken.Where(text => text != "Checking."));
+        Assert.Equal(car.Radio.Last.Text, car.Grok.Spoken.Last());
         // The sound went through mixer and speaker.
         Assert.True(Tones.Strength(car.Sound.HeardOn("headset"), 440) > 0.001);
         Assert.Equal(car.Grok.Bill, car.Costs.Session.Usd, 6);

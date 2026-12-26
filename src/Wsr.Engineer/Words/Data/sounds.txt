@@ -15,6 +15,12 @@ en = lot/lop/lat/lab/lack/lad/lamp/latch/lup/flap/laptop/blap/map #/mat #=lap | 
   | remind beyond=remind me on | hell me/hel me/helm me/tel me=tell me | help me when=tell me when | remind to be on/remind be on=remind me on | remind means=remind me in | remind mean/remind meet/reminded me=remind me
   | let me note=let me know | what deer=what gear | hey make=hey mate | hoppy thanks=copy thanks | feel place=fuel please | gap i had=gap ahead | is to/is too=is two | canceled=cancel | outdate=update
   | roger bett/roger vett=roger that | radio checked=radio check | base line/bass line=baseline
+# What he orders for his stop, see StopWords.
+  | meters/leaders/leers/liters=litres | wind scene/wind scenes/winds came/winds keen/wind scan/wind scream/windscan/windscane=windscreen | fueled/fuelled/pure=fuel | putting/putin/button=put in | kill it up/filled up/fill it off=fill it up | taint=tank | full tanked=full tank
+  | lift/lefty=left | left sight=left side | france/fonts/frauds=fronts | careers=the rears | splits/slit/slits/sleeks/flicks=slicks | drive thru=drive through | claim the/claimed the/cream the=clean the | tinsel a stop/tinsel the stop/tinsilla stop/council the stop/cancer the stop=cancel the stop | hive=five
+# How the car feels, see SetupTalk.Lead.cs. Never an answer: "better", "the same", "worse", yes and no have to be heard as they are.
+  | wheels went/wheels and/wheels spin/wheelsman=wheelspin | lose one/who saw an/who s saw an=loose on | over a steer/overser=oversteer | french lights=front slides | understand it corner=understeer mid corner
+  | understoom/and your steer/under your steer=understeer | the weight in/the wait in=the way in
 pt = vota/bota/voto/votar/rota #/rova #/roba #=volta | na roda #/na boca #/na roca #/na nota #/na moto #=na volta | ultima rota=última volta | quando votar em=quando faltarem | votos/botas/votas/voltos/rotas/rocas/locas/modas/motos/blocas/blocos/lotes/volt=voltas
   | para dar frente/toda frente/toda da frente/pela frente=pro da frente | exvotos/ex votos/exbotas/es botas/es voltas/desvotos/desbotas/des voltas=dez voltas | sim voltas/assim que voltas=cinco voltas
   | curva sim/curva assim=curva cinco | a cada sim=a cada cinco | capa/cap/tap/tapo/gato/gabo/capo/papo=gap | fox=box | boxe=boxes | o detras/o que tras/o que traz/o trazo=o de trás | livro/nivel=líder
@@ -28,6 +34,11 @@ pt = vota/bota/voto/votar/rota #/rova #/roba #=volta | na roda #/na boca #/na ro
   | quem vai aprender=quem vai à frente | tem que vai/que vai a frente=quem vai à frente | quando fiz=quanto fiz | fale=fala | deixe=deixa | vem a taxa=vem atrás | de traje=de trás | bote nessa/pode nessa/volte nessa=box nessa | foque nesta/foque se nesta/volte nesta/pode nesta=box nesta | toque na=box na | nessa rota/nessa bota=nessa volta | bote nessa rota=box nessa volta | para nessa roupa=paro nessa volta | possa agora/passa agora/nossa agora/posso agora/boa se agora=box agora | traseiro=traseira
   | vai te falar=para de falar | cheira de=chega de | que volta para=que volta eu paro | dando no carro=dano no carro | tem damos/vem dando/andando no/and dano=tem dano | en chuva/em chuva=tem chuva | o piado=copiado
   | ca boca/ca a boca=cala a boca
+# What he orders for his stop, see StopWords.
+  | creios/pinhos/nhas/primeiros/negros=pneus | casolina/gazolina=gasolina | ansela a parada=cancela a parada | meu tanque=meio tanque | tante cheio=tanque cheio | limpo/limpam/limpou/lipa=limpa | para brisas/para briso/para a brisa=para-brisa | impol/improv=limpa o | foto #/fota #=bota
+  | tra os/troco os=troca os | usamos o/usando o=usa o | carpneu=trocar pneu | centro=sem | post pneus/pois pneus/ois pneus=dois pneus | mudou os/mudo os/muda o=muda os | lipos/litos/livros=litros | disel=diesel
+# How the car feels, see SetupTalk.Lead.cs. Never an answer: "better", "the same", "worse", yes and no have to be heard as they are.
+  | craseira/crasir/trazer=traseira | suto/soto=solto | na encada=na entrada | pode enfrentar=foge de frente | e pois=depois | tire isso/sire isso/shira isso=tira isso
 es = que dan/que haran/quedar=quedan | puerta=vuelta | puertas/cuentas/huevos/huertas=vueltas | vine la/dine la=dime la | en la cuenta=en la vuelta | para ahora/par ahora/pero ahora/faro ahora/para ora/parola/panora/parona=paro ahora | paroya=paro ya
   | para en esta/vale en esta/pero en esta/par en esta/paran esta/paren esta/paron esta/parren esta=paro en esta | vuelta para/vuelta par/vuelta parte/vuelta aparte=vuelta paro | entra ahora/dentro ahora/dentro de ahora=entro ahora | dentro de esta/entra en esta=entro en esta | dentro a=entro a | cuando le entro=cuándo entro
   | al hospit=a los pits | chantas=llantas | las bombas/las comas=las gomas | cuotas/jugadas/bodas/cuadas/guadas/bugas=ruedas | pitts/pisos/pis/spitz/piz/pizz/pix/pizza=pits | cuando hice/cuanto dice=cuánto hice
@@ -35,3 +46,9 @@ es = que dan/que haran/quedar=quedan | puerta=vuelta | puertas/cuentas/huevos/hu
   | o te entendi/va te entendi=no te entendí | me odies/me otes/me otis/meotes=me oyes | subira/subida/su vida/su mira/subir=subvira | capo/rap=gap | dimelgap/dimelgab/adime el gap=dime el gap | cuando coro/cuando par/cuando para/cuando faro/cuando pano=cuándo paro | que vuelta palo=qué vuelta paro
   | repite so=repite eso | entra boxes=entro a boxes | entra los pits/en todos los pits=entro a los pits | llobler=llover | relaje/relajes=reglaje | lluve=llover | hazen llover/hacen llover/haz a lluvia=va a llover | vas a parar=va a parar | viene julia=viene lluvia | vox/fox/ox/cox/tox=box | boxen=box en
   | hemos perdido=me he perdido | avisa me=avísame | recuerda me=recuérdame | moro/modo=morro | trumpa/tumba=trompa | reta/ruta=recta
+# What he orders for his stop, see StopWords.
+  | palabrisas=parabrisas | lempia/limpio=limpia | hecha=echa | preparaciones=reparaciones | parrada=parada | mantenlos=mantén los | las letras=las de atrás | puedas/cuedas/cuelas/cuerdas/huedas/bolas=ruedas | las romas/las tomas/las pomas/las bomas=las gomas | cuatro romas/cuatro tomas=cuatro gomas | lantas/jantas/yantas=llantas
+  | rafta/lafta=nafta | tan que lleno/tan lleno=tanque lleno | litos/discos/dictos/libros=litros | y cierra/y sierra=izquierda | cneumaticos=sin neumáticos | tiene el deposito=llena el depósito | carla #/carra #=carga
+# How the car feels, see SetupTalk.Lead.cs. Never an answer: "better", "the same", "worse", yes and no have to be heard as they are.
+  | moco/morfo/muerto=morro | subia/subita/subiera/so vita/su vita/tubira=subvira | sobre virar/sobre vira=sobrevira | and i brother/and i m brother=en la entrada | kitalo/titalo=quítalo
+

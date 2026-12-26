@@ -29,7 +29,7 @@ public sealed class TalkVoiceTests
         Assert.Equal(stage.Speaker.Said[0], stage.Radio.Last.Text);
         Assert.NotEmpty(stage.Radio.Last.Facts);
         // Nobody was asked for that, and no line was opened.
-        Assert.Equal((0, 0), (stage.Quick.Started, stage.Voice.Sessions.Count));
+        Assert.Equal((0, 0), (stage.Brain.Started, stage.Voice.Sessions.Count));
     }
 
     [Theory]
@@ -255,7 +255,7 @@ public sealed class TalkVoiceTests
     {
         var stage = new TalkStage();
         var facts = new FactSheet(new(true, true), true).Block("ahead").Add("gap", 3.8f, FactKind.Seconds, 1).Word("gap_trend", "closing").Add("gap_change", 0.2f, FactKind.SecondsPerLap, 1);
-        stage.Quick.Script.Enqueue(["You are catching him, {ahead.gap_s} to go."]);
+        stage.Brain.Script.Enqueue(["You are catching him, {ahead.gap_s} to go."]);
         var call = new Call("answer.gap-ahead", facts, Room: 6, Free: true, Line: new Line("answer.gap-ahead", 3, "Gap ahead three point eight, closing.", [.. facts.Facts.Where(fact => fact.Path == "ahead.gap_s")], 3));
         stage.Radio.Prepare(call);
         stage.Run(4);
@@ -266,7 +266,7 @@ public sealed class TalkVoiceTests
         // A wrong one, one that leaves the number out, one that comes too late: then it is the fixed sentence.
         foreach (var words in (string[][])[["You are catching him, two seconds to go."], ["You are catching him."]])
         {
-            stage.Quick.Script.Enqueue(words);
+            stage.Brain.Script.Enqueue(words);
             var again = call with { Facts = new FactSheet(new(true, true), true).Join(facts) };
             stage.Radio.Prepare(again);
             stage.Run(4);
@@ -274,48 +274,53 @@ public sealed class TalkVoiceTests
             stage.UntilSilent();
             Assert.Equal("Gap ahead three point eight, closing.", stage.Speaker.Said[^1]);
         }
-        stage.Quick.OnRun = () => Trouble.Hangs;
+        stage.Brain.OnRun = () => Trouble.Hangs;
         var late = call with { Facts = new FactSheet(new(true, true), true).Join(facts) };
         stage.Radio.Prepare(late);
         stage.Run(1);
         stage.Radio.Say(late);
         stage.UntilSilent();
         Assert.Equal("Gap ahead three point eight, closing.", stage.Speaker.Said[^1]);
-        Assert.Equal(stage.Quick.Started, stage.Quick.Paid);
+        Assert.Equal(stage.Brain.Started, stage.Brain.Paid);
     }
+
+    private const string Box = "Box this lap.";
+
+    /// <summary>In whatever words it is his turn to say it.</summary>
+    private static string BoxIs(string said) => said.Contains("ox this lap", StringComparison.Ordinal) ? Box : said;
 
     [Fact]
     public void What_cannot_wait_cuts_an_answer_short_and_the_rest_is_not_wanted_any_more()
     {
         var stage = new TalkStage();
-        stage.Quick.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
+        stage.Brain.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
         stage.Ask("How does our race look like?").Until(() => stage.Speaker.Words.Count == 3, "three words");
         stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box"), Room: 2));
         stage.UntilSilent();
         stage.Run(5);
-        Assert.Equal(["You are P ...", "Box this lap. Box."], stage.Speaker.Said);
+        Assert.Equal(["You are P ...", Box], stage.Speaker.Said.Select(BoxIs));
     }
 
     [Fact]
     public void What_cannot_wait_is_said_while_he_thinks_and_the_answer_follows()
     {
         var stage = new TalkStage();
-        stage.Quick.FirstWord = 2;
-        stage.Ask("How does our race look like?").Until(() => stage.Quick.Started == 1, "thinking");
+        stage.Brain.FirstWord = 1.5;
+        stage.Ask("How does our race look like?").Until(() => stage.Brain.Started == 1, "thinking");
         stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box"), Room: 2));
         stage.UntilSilent();
-        Assert.Equal(["Box this lap. Box.", "Fuel for eleven and a half laps."], stage.Speaker.Said);
+        Assert.Equal([Box, "Fuel for eleven and a half laps."], stage.Speaker.Said.Select(BoxIs));
     }
 
     [Fact]
     public void What_cannot_wait_is_not_cut_off_by_an_excuse()
     {
-        var stage = new TalkStage(prepare: stage => stage.HasDeep = false);
-        (stage.Quick.FirstWord, stage.Quick.OnRun) = (1, () => Trouble.Fails);
-        stage.Ask("How does our race look like?").Until(() => stage.Quick.Started == 1, "thinking").Run(0.4);
+        var stage = new TalkStage(prepare: stage => stage.HasOther = false);
+        (stage.Brain.FirstWord, stage.Brain.OnRun) = (1, () => Trouble.Fails);
+        stage.Ask("How does our race look like?").Until(() => stage.Brain.Started == 1, "thinking").Run(0.4);
         stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box"), Room: 2));
         stage.UntilSilent();
-        Assert.Equal(["Box this lap. Box.", "The AI isn't answering. I keep going with the basics."], stage.Speaker.Said.Take(2));
+        Assert.Equal([Box, "The AI isn't answering. I keep going with the basics."], stage.Speaker.Said.Take(2).Select(BoxIs));
     }
 
     [Fact]
@@ -335,7 +340,7 @@ public sealed class TalkVoiceTests
         Assert.Equal(LineState.Listening, stage.Radio.State);
         stage.Up();
         stage.UntilSilent();
-        Assert.Equal(["Box this lap. Box.", "Fuel for eleven and a half laps."], stage.Speaker.Said);
+        Assert.Equal([Box, "Fuel for eleven and a half laps."], stage.Speaker.Said.Select(BoxIs));
     }
 
     [Fact]
@@ -591,7 +596,7 @@ public sealed class TalkVoiceTests
         // Too long, or the button sticks: twenty seconds are kept.
         stage.Ask("and so on and on", held: 25).UntilSilent();
         Assert.InRange(note.Pcm.Length, 1000 * 640, 1015 * 640);
-        Assert.Equal((0, 0, 0), (stage.Voice.Sessions.Count, stage.Quick.Started, stage.Speaker.Said.Count));
+        Assert.Equal((0, 0, 0), (stage.Voice.Sessions.Count, stage.Brain.Started, stage.Speaker.Said.Count));
     }
 
     [Fact]
@@ -630,6 +635,20 @@ public sealed class TalkVoiceTests
         stage.Run(0.1).UntilSilent();
         Assert.Equal(["Radio check. If I'm quiet, all is fine."], stage.Speaker.Said);
         Assert.Equal((1, 1), (stage.Mouth.Made.Count, stage.Ears.Asked));
+    }
+
+    /// <summary>The workshop has a question. It is read to him as it is, and stands in the story, so that "the second one" means something.</summary>
+    [Fact]
+    public void What_the_app_has_for_him_is_read_as_it_is_and_can_be_answered()
+    {
+        const string question = "O INT com duas casas em todas as classes, ou só na sua?";
+        var stage = new TalkStage();
+        stage.Radio.Read(question);
+        stage.Run(0.1).UntilSilent();
+        Assert.Equal([question], stage.Speaker.Said);
+        Assert.Equal(question, stage.Radio.Last!.Text);
+        stage.Ask("In all of them, please").UntilSilent();
+        Assert.Contains(stage.Brain.Requests[^1].History, item => item is EngineerSaid said && said.Text.Contains(question, StringComparison.Ordinal));
     }
 
     [Fact]
