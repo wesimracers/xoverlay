@@ -87,7 +87,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | where | plus
 together = out of | so far | stop and go | lift and coast | all four | car length | car lengths | car width | car widths
-if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once you | once he | once they | once we | once it | once the | once your | once his | once that | once all | once everyone | once everybody | once @ | whenever | as soon as | in case | as long as | provided | ^ stopping | ^ pitting | ^ boxing | ^ staying | ^ then
+if = without a tow | without the tow | without a draft | without the draft | without his tow | without his draft | otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once you | once he | once they | once we | once it | once the | once your | once his | once that | once all | once everyone | once everybody | once @ | whenever | as soon as | in case | as long as | provided | ^ stopping | ^ pitting | ^ boxing | ^ staying | ^ then
 nobody = none | neither | nobody
 not = not | no | never | nobody | neither | without | nothing | none | nor | hardly | can not
 hedge = about | around | roughly | i think | think | probably | maybe | likely | my guess | i guess | estimate~ | looks like | should | might | could | reckon | expect~ | approximately | by my numbers | perhaps | seem~ | not sure | close to
@@ -158,7 +158,7 @@ target = at #use it lasts | at #use * it lasts | at #use we make it | at #use yo
 stint = been on these | been on this set | on these $ | since his stop | since his last stop | since your last stop | on these tyres | on this set | on this tyre | set has # | set has done #laps | after #laps | #laps old | laps old | stint | done #laps | #laps into | on them | since the stop | since your stop | tyre age | age | on the tyres | have done | on that set | on his tyres | in this stint | out for #laps
 good-for = good for | more can i get from these | more from these | more out-of these | will last | should last | they last | these last | to last | lasts | last another | last for | life | more laps in | # in them | will hold | should hold | hold for | go another | will do | can do | before they drop | before they are gone | left in them | left in the tyres
   | live | more laps out-of | tyres for #laps | set for #laps
-to-go = to go | to do it | race has # | race still has # | race has another # | race has * # left | to the end | to the flag | to the finish | until the end | until the flag | left in the race | #laps * left in the race | #laps of racing | #laps of the race | still to go | still to do | # to do | still to come | to come | until the finish | to run | before the end | from the end | to the chequered | how much longer | much longer is
+to-go = ^ time check | to go | to do it | race has # | race still has # | race has another # | race has * # left | to the end | to the flag | to the finish | until the end | until the flag | left in the race | #laps * left in the race | #laps of racing | #laps of the race | still to go | still to do | # to do | still to come | to come | until the finish | to run | before the end | from the end | to the chequered | how much longer | much longer is
 total = total | in all | race is | race of | of #laps | race distance | altogether | full distance | laps long
 limit = limit | of #points | penalty at | penalty comes at | allowed
 
@@ -209,7 +209,7 @@ steady = steady | stable | static | holding at | holding steady | holding statio
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = #stops behind
-no-claim = close up to | close up on | stay out-of | game has stopped | game stopped | stopped sending | data has stopped | since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
+no-claim = lose the front | loses the front | losing the front | lose the rear | loses the rear | losing the rear | same thing as | the same as | close up to | close up on | stay out-of | game has stopped | game stopped | stopped sending | data has stopped | since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
   | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the | losing the same | loses the same | lose the same | losing as much | loses as much | losing just as much | boxed in | boxed you in | boxes you in | box you in | boxing you in
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping
@@ -401,7 +401,7 @@ says.comes-out = come out .. #place | comes out .. #place | coming out .. #place
 says.short = #laps short | short by .. #laps | missing .. #laps
 says.spare = #laps spare | #laps to spare | #laps in hand | #laps more than you need | #laps extra | #laps too many | #laps left over | #laps of margin | #laps in reserve
 says.it = ^ .. #sec .. $ | it is .. #sec
-says.alone = ^ .. # .. $
+says.alone = ^ .. # .. $ | ^ with .. # $
 says.rate = #rate | #sec faster | #sec quicker | #sec slower
 says.use = you use .. #use | using .. #use | consumption is .. #use | burning .. #use | you burn .. #use | use is .. #use
 says.use-energy = you are using .. #pct | using .. #pct a lap | using .. #pct per lap | you use .. #pct a lap | you use .. #pct per lap
@@ -410,7 +410,7 @@ says.fuel = fuel for .. #laps | #laps of fuel | #laps worth of fuel | #laps in t
   | energy for .. #laps | #laps of energy | #laps worth of energy | energy lasts .. #laps | out-of energy in .. #laps | energy runs out in .. #laps
 says.laps = ^ .. #laps .. $
 says.number = ^ .. # $
-says.lasts = fuel is .. good for .. #laps | it is .. good for .. #laps | tank is .. good for .. #laps | ^ .. good for .. #laps | ^ .. enough for .. #laps | it lasts .. #laps
+says.lasts = ^ in .. #laps $ | fuel is .. good for .. #laps | it is .. good for .. #laps | tank is .. good for .. #laps | ^ .. good for .. #laps | ^ .. enough for .. #laps | it lasts .. #laps
 says.stop-in = #laps until we box | #laps until you box | #laps until the stop | #laps until your stop | #laps to the stop | #laps to your stop | ^ stop in .. #laps | we stop in .. #laps | you stop in .. #laps | stop is in .. #laps | box in .. #laps | come in in .. #laps
 says.litres = #litres left | #litres in the tank | #litres still in the tank | #litres left in the tank | #litres in there | #litres on board | carrying .. #litres | #litres of fuel left | fuel is .. #litres
 says.tank = tank holds .. #litres | tank takes .. #litres | full tank is .. #litres | tank is .. #litres
@@ -436,15 +436,15 @@ says.rain-in = rain in .. #min | rain * in .. #min | #min until the rain | #min 
 says.rain-ends = rain stops in .. #min | rain ends in .. #min | rain * stop in .. #min | rain * end in .. #min | rain lasts .. #min | rain is over in .. #min | raining for .. #min | rain for .. #min | rain * gone in .. #min
 says.it-ends = ^ .. #min $ | ^ .. #min more | it stops in .. #min | it ends in .. #min | it is over in .. #min | it lasts .. #min | ^ stops in .. #min | gone in .. #min
 says.rain-chance = #pct chance | chance of rain is .. #pct | chance is .. #pct | rain is .. #pct
-says.points = you are .. #points | you have .. #points | sitting on .. #points | # of #points | # out-of #points
+says.points = you are .. #points | you have .. #points | you have got .. #points | sitting on .. #points | # of #points | # out-of #points
 says.points-of = you are on .. # of # | you are at .. # of # | you have .. # of # | sitting on .. # of # | ^ .. # of # $
-says.points-left = #points left | #points to go | #points before the penalty | #points before a penalty | #points until a penalty | #points until the penalty | #points in hand | #points to spare
+says.points-left = #points left | #points before the drive through | #points before a drive through | #points before the limit | #points to the limit | #points until the limit | #points to go | #points before the penalty | #points before a penalty | #points until a penalty | #points until the penalty | #points in hand | #points to spare
 says.lap-now = we are on .. #lap | you are on .. #lap | ^ this is .. #lap | it is .. #lap now | currently .. #lap
 says.plan = plan is .. #lap | plan says .. #lap | stop is .. #lap | stop is planned for .. #lap | stop * planned .. #lap | planned for .. #lap | stop is set for .. #lap | stop is due .. #lap | stop is scheduled for .. #lap
 says.opens = window opens .. #lap | window opens * .. #lap | window from .. #lap | it opens .. #lap
 says.closes = window closes .. #lap | window closes * .. #lap | it closes .. #lap | window shuts .. #lap
 says.box-on = you stop on .. #lap | we stop on .. #lap | you box on .. #lap | we box on .. #lap | ^ box on .. #lap | ^ stop on .. #lap | window is .. #lap | window runs .. #lap | window goes .. #lap | #stops on .. #lap | #stops .. #lap | stopping on .. #lap
-says.tread = they are .. #pct | tyres are .. #pct | fronts are .. #pct | rears are .. #pct | front left .. #pct | front right .. #pct | rear left .. #pct | rear right .. #pct | left front .. #pct | right front .. #pct | left rear .. #pct | right rear .. #pct | front left is .. #pct | front right is .. #pct | rear left is .. #pct | rear right is .. #pct | left front is .. #pct | right front is .. #pct | left rear is .. #pct | right rear is .. #pct | worst is .. #pct | worst one is .. #pct | #pct left | #pct of tread | #pct rubber | #pct tread | yours are .. #pct | yours is .. #pct
+says.tread = ^ at .. #pct | they are .. #pct | mediums are .. #pct | softs are .. #pct | hards are .. #pct | slicks are .. #pct | wets are .. #pct | tyres are .. #pct | fronts are .. #pct | rears are .. #pct | front left .. #pct | front right .. #pct | rear left .. #pct | rear right .. #pct | left front .. #pct | right front .. #pct | left rear .. #pct | right rear .. #pct | front left is .. #pct | front right is .. #pct | rear left is .. #pct | rear right is .. #pct | left front is .. #pct | right front is .. #pct | left rear is .. #pct | right rear is .. #pct | worst is .. #pct | worst one is .. #pct | #pct left | #pct of tread | #pct rubber | #pct tread | yours are .. #pct | yours is .. #pct
 says.tyre-age = #laps old | #laps on these | #laps on them | #laps on this set | #laps on your tyres | #laps on the tyres | #laps on those | tyres have .. #laps | have .. #laps on them | has .. #laps on them | #laps on his tyres | #laps into his stint | #laps into your stint | #laps into the stint
 says.stop-costs = stop costs .. #sec | stop costs you .. #sec | stop costs us .. #sec
 says.pit-speed = #speed in the pit~ | #speed in the lane | limit is .. #speed | speed is .. #speed | keep to .. #speed

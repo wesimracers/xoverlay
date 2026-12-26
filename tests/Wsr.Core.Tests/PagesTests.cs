@@ -690,6 +690,19 @@ public sealed class PagesTests
         Assert.False(stage.Shows("Whose key is this?"));
     }
 
+    /// <summary>He asked for "the model, effort, speed, thinking": each of them stands there with every model, also when there is nothing to choose.</summary>
+    [Theory]
+    [InlineData("claude-sonnet-5-6", "Always on", "Only Opus 5.5 can run faster, for more money.")]
+    [InlineData("claude-opus-5-5", "Always on", "Fast: the same answers sooner, for 2 times the price.")]
+    [InlineData("claude-haiku-5-5", "Automatic", "Only Opus 5.5 can run faster, for more money.")]
+    public void Model_effort_thinking_and_speed_are_always_there(string model, string thinking, string speed)
+    {
+        var app = App(app => (app.Secrets["anthropic"], app.Crew) = ("x", app.Crew with { Brain = new BrainNow("anthropic", model) }));
+        app.Settings.Engineer.DeepBrain = new BrainChoice { Provider = "anthropic", Model = model };
+        var stage = Open("Engineer", app).ScrollTo("Another AI while I drive", 700, 500);
+        Assert.All(["Model", "Effort", "Thinking", thinking, "Speed", speed], text => Assert.True(stage.Shows(text), $"{text}: {stage.Read()}"));
+    }
+
     /// <summary>Whoever wants another AI in the car wants his answer at once. And what an old file says is shown as it is meant.</summary>
     [Fact]
     public void Another_AI_for_the_car_begins_as_a_quick_one_and_goes_again()

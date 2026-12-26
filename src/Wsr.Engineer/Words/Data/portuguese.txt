@@ -89,7 +89,7 @@ no-number = um pouco | uma vez | de uma vez | um momento | um segundo ai | so um
 # sentence. The European "a chegar" is read as "chegando": only the Brazilian form stands here.
 split = e | mas | enquanto | porque | pois | entao | porem
 together = stop and go | lift and coast | com certeza | com toda certeza | roda da frente | nos quatro | os quatro | dos quatro
-if = senao | assim | com isso | desse jeito | dessa forma | dessa maneira | desta forma | desta maneira | ^ parando agora | ^ entrando agora | ^ se | se ele | se eles | se ela | se voce | se tu | se eu | se nos | se a | se o | se as | se os | se nao | se der | se for | se fores | se chover | se parar | se parares | se pararmos | se entrar | se entrares | se ficar | se continuar | se continuares | se quiser | se quiseres | se precisar
+if = sem vacuo | sem o vacuo | senao | assim | com isso | desse jeito | dessa forma | dessa maneira | desta forma | desta maneira | ^ parando agora | ^ entrando agora | ^ se | se ele | se eles | se ela | se voce | se tu | se eu | se nos | se a | se o | se as | se os | se nao | se der | se for | se fores | se chover | se parar | se parares | se pararmos | se entrar | se entrares | se ficar | se continuar | se continuares | se quiser | se quiseres | se precisar
   | se precisares | se houver | se tiver | se tiveres | se estiver | se estiveres | se chegar | se conseguir | se conseguires | se mantiver | se seguir | se virar | se passar | se fizer | se vier | se puder | se puderes | se isso | se essa | se esse | se tudo | se ainda | quando | caso | ate que | assim que | sempre que | logo que | enquanto
   | desde que | contanto que | ^ parando | ^ entrando | ^ ficando
 nobody = nenhum | nenhuma | ninguem
@@ -172,7 +172,7 @@ stint = #laps neles | leva #laps | levam #laps | levas #laps | eles tem #laps | 
   | rodaram #laps | ja rodaram | fizeram #laps | pneu~ tem #laps | pneu~ ja tem #laps | pneu~ dele tem #laps | idade | de uso | de vida | desde a parada | desde a paragem | fizeram | rodados | ja levam | pneus de #laps | pneus com #laps | pneu de #laps | pneu com #laps | usados ha #laps | na pista ha #laps | em pista ha #laps | voce ha #laps | tu ha #laps
   | levas #laps nos | leva #laps nos
 good-for = ainda ha # nestes | ainda ha # nesses | ainda tem # nestes | ainda tem # nesses | pneu~ ainda tem # | aguenta~ | dura~ | ainda aguentam | duram | mais # nesses | mais # nestes | da para mais | dao para mais | vida | rendem | rende | ainda dao | seguram mais | pneus para #laps | pneu para #laps
-to-go = quantas voltas ainda | quanto tempo ainda | quanto ainda | para o fim | para fazer isso | para o fazer | corrida ainda tem # | corrida tem mais # | corrida ainda tem mais # | ate o fim | ate ao fim | para o final | ate o final | ate ao final | restantes | pela frente | #laps de corrida | para a bandeirada | ate a bandeirada | para terminar | para acabar | por fazer | ate a bandeira | por disputar | para o termino
+to-go = ^ quanto tempo $ | quantas voltas ainda | quanto tempo ainda | quanto ainda | para o fim | para fazer isso | para o fazer | corrida ainda tem # | corrida tem mais # | corrida ainda tem mais # | ate o fim | ate ao fim | para o final | ate o final | ate ao final | restantes | pela frente | #laps de corrida | para a bandeirada | ate a bandeirada | para terminar | para acabar | por fazer | ate a bandeira | por disputar | para o termino
 total = no total | corrida de | total | a corrida tem | ao todo | distancia da corrida | prova tem
 limit = limite | punicao vem com | punicao vem aos | penalizacao vem com | penalizacao vem aos | punicao com | penalizacao com | punicao aos | penalizacao aos | maximo
 
@@ -223,7 +223,7 @@ steady = estavel | estabiliz~ | se mantem | se mantem em | mantem a #sec | mante
   | esta igual | pista * igual | a mesma coisa | continua a #sec | segue a #sec | continua em #sec | segue em #sec | continua nos #sec | sem novidade~ | nao ha novidade~ | nao ha mudanca~ | nao ha alteraco~ | nada de novo | nao tem mudanca~ | nao tem novidade~
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = sem combustivel | melhor que @ | melhor do que @ | melhor que voce | melhor do que voce | melhor que tu | melhor do que tu | esta melhor | ir ate o fim | ir ate ao fim | tens o carro mais rapido | voce tem o carro mais rapido | daqui para frente | daqui para a frente | por volta de | perto da volta # | cerca da volta # | por volta da volta #
-no-claim = depois da largada | desde a largada | boa largada | encosta no carro | encosta no | cola no | jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
+no-claim = =perder a frente | =perder a dianteira | a mesma coisa de | a mesma coisa que | depois da largada | desde a largada | boa largada | encosta no carro | encosta no | cola no | jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
   | foge da zebra | foge das zebras | foge da sujeira | foge da linha | =tirar o pe | =perder a traseira | =perder aderencia | =chegar ao fim | =chegar a janela | =chegar no fim | perde igual | perdendo igual | perde o mesmo | perdendo o mesmo | perde a mesma coisa | ao seco | no seco | com o seco | que o seco
 gaining = =tirar | tem te ganho | =ganhar | =recuperar
 losing = =perder | =deixar # | =ceder
@@ -412,7 +412,7 @@ says.comes-out = volta .. #place | voltaria .. #place | voltas .. #place | volta
 says.short = faltam .. #laps de combustivel | faltam .. #laps de gasolina | faltam .. #laps de energia
 says.spare = sobram .. #laps | sobra .. #laps | #laps de sobra | #laps de folga | #laps a mais | #laps de margem | folga de .. #laps
 says.it = ^ .. #sec .. $ | sao .. #sec | é de .. #sec | esta em .. #sec
-says.alone = ^ .. # .. $
+says.alone = ^ .. # .. $ | ^ com .. # $
 says.rate = #rate | #sec mais rapido | #sec mais lento | #sec mais rapida
 says.use = gasta .. #use | gastando .. #use | gastas .. #use | consumo é .. #use | consome .. #use | consumindo .. #use
 says.use-energy = gasta .. #pct por volta | gastas .. #pct por volta | gastando .. #pct por volta | gastando .. #pct $ | usa .. #pct por volta
@@ -421,7 +421,7 @@ says.fuel = combustivel para .. #laps | gasolina para .. #laps | #laps de combus
   | energia para .. #laps | #laps de energia | energia dura .. #laps | energia acaba em .. #laps | energia da para .. #laps | sem energia em .. #laps
 says.laps = ^ .. #laps .. $
 says.number = ^ .. # $
-says.lasts = ^ .. da para .. #laps | ^ nao da para .. #laps
+says.lasts = ^ em .. #laps $ | ^ daqui a .. #laps $ | ^ .. da para .. #laps | ^ nao da para .. #laps
 says.stop-in = #laps ate a parada | #laps para a parada | #laps ate a paragem | #laps para a paragem | parada em .. #laps | paragem em .. #laps | para daqui a .. #laps | paramos daqui a .. #laps | paramos em .. #laps | entra em .. #laps | entras em .. #laps
 says.litres = #litres no tanque | restam .. #litres | sobram .. #litres | tem .. #litres | tens .. #litres | esta com .. #litres | estas com .. #litres | #litres a bordo | combustivel é .. #litres | combustivel esta .. #litres
 says.tank = tanque leva .. #litres | cabem .. #litres | tanque tem .. #litres de capacidade | tanque cheio sao .. #litres
@@ -449,13 +449,13 @@ says.it-ends = ^ .. #min $ | ^ .. mais #min | ^ .. #min a mais | ^ .. para em ..
 says.rain-chance = #pct de chance | #pct de hipotese~ | #pct de probabilidade | chance de chuva é .. #pct | chance é .. #pct | probabilidade é .. #pct
 says.points = voce esta .. #points | voce tem .. #points | voce ja tem .. #points | ja tens .. #points | # de #points | # dos #points | estas .. #points | tens .. #points | ja sao .. #points
 says.points-of = voce esta .. # de # | voce tem .. # de # | ja tem .. # de # | estas .. # de # | tens .. # de # | ^ .. # de # $ | sao .. # de #
-says.points-left = faltam .. #points | restam .. #points | sobram .. #points | #points de sobra | #points ate a punicao | #points antes da punicao | #points ate a penalizacao | #points antes da penalizacao | #points para a punicao | #points ate a sancao | #points antes de ser punido
+says.points-left = faltam .. #points | #points antes do drive through | #points ate o drive through | #points ate o limite | #points antes do limite | restam .. #points | sobram .. #points | #points de sobra | #points ate a punicao | #points antes da punicao | #points ate a penalizacao | #points antes da penalizacao | #points para a punicao | #points ate a sancao | #points antes de ser punido
 says.lap-now = estamos na .. #lap | voce esta na .. #lap | estas na .. #lap | essa é a .. #lap | esta é a .. #lap | agora é a .. #lap
 says.plan = plano é .. #lap | plano é parar .. #lap | parada é .. #lap | paragem é .. #lap | parada * prevista para .. #lap | paragem * prevista para .. #lap | prevista para .. #lap | parada esta marcada para .. #lap | parada * marcada para .. #lap | marcada para .. #lap | paragem esta marcada para .. #lap | parada esta programada para .. #lap | parada esta planejada para .. #lap | parada vai ser .. #lap
 says.opens = janela abre .. #lap | janela * abre .. #lap | abre na .. #lap | ela abre .. #lap
 says.closes = janela fecha .. #lap | janela * fecha .. #lap | fecha na .. #lap | ela fecha .. #lap
 says.box-on = voce para .. #lap | paras .. #lap | a gente para .. #lap | paramos .. #lap | ^ box na .. #lap | ^ para na .. #lap | janela é .. #lap | janela vai .. #lap | #stops na .. #lap | #stops .. #lap
-says.tread = pneus estao .. #pct | dianteiros estao .. #pct | traseiros estao .. #pct | eles estao .. #pct | ^ estao .. #pct | esquerdo esta .. #pct | direito esta .. #pct | #pct de borracha | esquerdo .. #pct | direito .. #pct | estao .. #pct | seu .. esta .. #pct | teu .. esta .. #pct | pneu .. esta .. #pct
+says.tread = ^ em .. #pct | ^ a .. #pct | pneus estao .. #pct | medios estao .. #pct | macios estao .. #pct | duros estao .. #pct | dianteiros estao .. #pct | traseiros estao .. #pct | eles estao .. #pct | ^ estao .. #pct | esquerdo esta .. #pct | direito esta .. #pct | #pct de borracha | esquerdo .. #pct | direito .. #pct | estao .. #pct | seu .. esta .. #pct | teu .. esta .. #pct | pneu .. esta .. #pct
 says.tyre-age = ^ eles tem .. #laps | ^ eles tem so #laps | pneu tem .. #laps | pneus tem .. #laps | pneus * tem .. #laps | #laps nos pneus | #laps nesses pneus | #laps nestes pneus | #laps nesse jogo | #laps de uso | tem .. #laps de uso | #laps nos pneus dele | #laps de stint | #laps nesse stint
 says.stop-costs = parada custa .. #sec | paragem custa .. #sec | parada te custa .. #sec
 says.pit-speed = #speed no pit~ | #speed no box~ | #speed nos boxes | #speed nas boxes | limite é .. #speed | limite é de .. #speed

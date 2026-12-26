@@ -132,7 +132,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         // "In second through turn one" is a gear.
         var isGear = value <= 8 && _words.Labels.Any(label => label.Value == FactKind.Corner && tokens.Exists(token => token.Text == label.Key));
         var isPlace = isAll || (_words.InPlace.Contains(before) && !isGear) || _words.PlaceAfter.Any(phrase => Match(to, phrase))
-            || (!_words.MayBeOrdinary.Contains(T(at).Text) && !_words.Units.ContainsKey(T(at).Text) && _words.BeforePlace.Contains(before) && !isGear);
+            // "You're tenth." and "a tenth"
+            || (!_words.MayBeOrdinary.Contains(T(at).Text) && (!_words.Units.ContainsKey(T(at).Text) || T(to).Kind is TokenKind.None or TokenKind.Mark) && _words.BeforePlace.Contains(before) && !isGear);
         return isPlace ? One(at, to, value, FactKind.Place, "") : null;
     }
 

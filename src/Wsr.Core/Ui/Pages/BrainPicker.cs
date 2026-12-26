@@ -60,6 +60,8 @@ internal static class BrainPicker
         if (chosen.StillUpTo >= at.Effort) changed |= ui.Segments("Thinking", ref at.Still, [(false, "Automatic"), (true, "Off")], "Off: it answers at once, and overlooks more.");
         else ui.Value("Thinking", "Always on");
         if (chosen.FastTimes > 0) changed |= ui.Segments("Speed", ref at.Fast, [(false, "Normal"), (true, "Fast")], $"Fast: the same answers sooner, for {chosen.FastTimes:0.#} times the price.");
+        // Whoever looks for it shall find out where it is.
+        else if (string.Join(" and ", models.Where(model => model.FastTimes > 0).Select(model => model.Name)) is { Length: > 0 } fast) ui.Value("Speed", "Normal", help: $"Only {fast} can run faster, for more money.");
         return changed;
     }
 
