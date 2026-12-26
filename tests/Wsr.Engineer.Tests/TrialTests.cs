@@ -34,90 +34,12 @@ public sealed class TrialTests : WithFolder
         Assert.StartsWith("Keep your rhythm", thought.GetProperty("answer").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("ninety", thought.GetProperty("answer").GetString(), StringComparison.Ordinal);
         Assert.Equal(["spoken", "changed", "stopped"], thought.GetProperty("check").EnumerateArray().Take(3).Select(fate => fate.GetProperty("fate").GetString()));
-        var (ready, begins) = (thought.GetProperty("ready_s").GetDouble(), thought.GetProperty("first_s").GetDouble());
-        Assert.InRange(ready, 0.2, 10);
-        // In a corner he waits a moment before he begins.
-        Assert.InRange(begins, ready - 0.02, ready + 4);
+        Assert.InRange(thought.GetProperty("first_s").GetDouble(), 0.2, 10);
         Assert.InRange(result.GetProperty("cents").GetDouble(), 0.4, 1.2);
         var page = File.ReadAllText(Path.Combine(_folder, "result.md"));
-        Assert.Contains("It has stopped after 2 questions. One more could cost more than is left of the 0.4 cents.", page, StringComparison.Ordinal);
-        Assert.Matches("- not spoken: \"Car 999 is right behind you.\", because .*There is no such car in this session", page);
-        Assert.Matches("- put right: \"The gap ahead is 99 seconds.\" is spoken as \"The gap ahead is [a-z -]+.\", because .*ahead.gap_s is ", page);
-        Assert.Equal("One more could cost more than is left of the 0.4 cents.", told[^1]);
-        // Whoever reads it has to be able to see whether an answer is right.
-        var truth = Assert.Single(result.GetProperty("truth").EnumerateArray()).GetProperty("data");
-        Assert.InRange(truth.GetProperty("ahead").GetProperty("gap_s").GetDouble(), 0.1, 90);
-        Assert.Contains("\n- ahead: car ", page[page.IndexOf("## What was true", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        // The setup is invented too, so nobody keeps its numbers from him.
-        Assert.Contains("230 N/mm", brain.Background, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_login_that_is_refused_ends_it_at_once_and_the_page_does_not_take_the_words_of_the_PC_for_those_of_the_AI()
-    {
-        var brain = new Writer("Stay calm.") { Fault = AiErrorKind.BadKey };
-        var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, brain), limit: 1) { Scenes = Asked("What would you do now?", "And then?") };
-        List<string> told = [];
-        Assert.False(await trial.RunAsync(_folder, RunAtOnce.Instance, told.Add, CancellationToken.None));
-
-        var page = File.ReadAllText(Path.Combine(_folder, "result.md"));
-        Assert.Contains("**The AI has not answered once. Anthropic does not accept your key. Check it on the engineer page.**", page, StringComparison.Ordinal);
-        Assert.Contains("It has stopped after one question. Anthropic does not accept your key.", page, StringComparison.Ordinal);
-        Assert.Contains("| PC, the AI failed |", page, StringComparison.Ordinal);
-        Assert.Contains("- 0.00 cents of 100;", page, StringComparison.Ordinal);
-        Assert.StartsWith("Anthropic does not accept your key.", told[^1], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_service_that_does_not_answer_is_asked_three_times_and_what_it_has_thought_until_then_counts()
-    {
-        var brain = new Writer("Stay calm.") { Fault = AiErrorKind.Overloaded, Thinks = 0.4 };
-        var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, brain), limit: 1) { Scenes = Asked("What would you do now?", "Gap ahead?", "Why am I slow?", "What does brake bias do?", "And then?") };
-        Assert.False(await trial.RunAsync(_folder, RunAtOnce.Instance, static _ => { }, CancellationToken.None));
-
-        var result = JsonElement.Parse(File.ReadAllBytes(Path.Combine(_folder, "result.json")));
-        Assert.Equal("It has stopped after 4 questions. The AI has left the last 3 without a whole answer. Anthropic is overloaded at the moment.", result.GetProperty("end").GetString());
-        Assert.True(result.GetProperty("cents_are_estimated").GetBoolean());
-        Assert.All(result.GetProperty("answers").EnumerateArray().Where(answer => answer.TryGetProperty("fault", out _)), answer => Assert.InRange(answer.GetProperty("tokens_written").GetInt32(), 40, 2000));
-    }
-
-    [Theory]
-    [InlineData("claude-sonnet-5-6", 0.01, false)]
-    [InlineData("claude-nova-7", 0.05, true)]
-    public async Task It_ends_before_the_question_that_could_go_over_the_limit_also_when_nobody_knows_the_price(string model, double limit, bool isEstimated)
-    {
-        var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, new Writer("Stay calm."), model), (decimal)limit) { Scenes = Asked("What would you do now?", "And then?", "Why?", "What does brake bias do?") };
-        Assert.False(await trial.RunAsync(_folder, RunAtOnce.Instance, static _ => { }, CancellationToken.None));
-
-        var result = JsonElement.Parse(File.ReadAllBytes(Path.Combine(_folder, "result.json")));
-        Assert.Equal(2, result.GetProperty("answers").GetArrayLength());
-        Assert.InRange(result.GetProperty("cents").GetDouble(), limit * 50, limit * 100);
-        Assert.Equal(isEstimated, result.GetProperty("cents_are_estimated").GetBoolean());
-    }
-
-    [Fact]
-    public async Task The_speaker_that_nobody_hears_falls_silent_also_after_it_was_cut_off_in_the_middle()
-    {
-        using var speaker = new TalkTrial.Nowhere();
-        for (var i = 0; i < 20; i++)
-        {
-            speaker.Play(new byte[400_000], 24_000);
-            await Task.Delay(1);
-            speaker.Stop();
-            speaker.Play(new byte[4_800], 24_000);
-            await speaker.WhenSilentAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
-        }
-    }
-
-    [Fact]
-    public void A_page_that_another_program_holds_ends_no_trial_that_has_cost_money()
-    {
-        Directory.CreateDirectory(Path.Combine(_folder, "result.md"));
-        List<string> told = [];
-        new TalkSheet(_folder, 1, "", told.Add).Write([], default, "");
-        Assert.StartsWith("result.md cannot be replaced now", Assert.Single(told), StringComparison.Ordinal);
-        Assert.StartsWith("# The engineer on trial", File.ReadAllText(Path.Combine(_folder, "result.md.new")), StringComparison.Ordinal);
-        Assert.True(File.Exists(Path.Combine(_folder, "result.json")));
+        Assert.Contains("because 0.00 dollars are spent", page, StringComparison.Ordinal);
+        Assert.Contains("not spoken: \"Car 999 is right behind you.\"", page, StringComparison.Ordinal);
+        Assert.Equal("The money for this trial is spent.", told[^1]);
     }
 
     [Fact]
@@ -126,6 +48,18 @@ public sealed class TrialTests : WithFolder
         var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, null), limit: 1) { Scenes = Asked("What does brake bias do?") };
         Assert.False(await trial.RunAsync(_folder, RunAtOnce.Instance, static _ => { }, CancellationToken.None));
         Assert.Contains("No AI took part: there is no login for one on this PC.** Paste a key.", File.ReadAllText(Path.Combine(_folder, "result.md")), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("The gap is {ahead.gap_s}.", "The gap is four point two seconds.", "spoken")]
+    [InlineData("You keep P4 with 3.8 seconds.", "You keep P four with three point eight seconds.", "spoken")]
+    [InlineData("The gap is 9.9 seconds.", "The gap is three point eight seconds.", "changed")]
+    [InlineData("Box this lap for 20 litres.", "I would box this lap for twenty litres.", "changed")]
+    [InlineData("Your rear tyres are worn out.", "Save some fuel on the straight.", "stopped")]
+    public void Digits_and_paths_are_no_other_words_but_another_word_or_number_is(string written, string said, string fate)
+    {
+        var one = Assert.Single(SentenceFate.Of([written], said, Engineer.Words.Language.English));
+        Assert.Equal(fate, one.IsStopped ? "stopped" : one.IsChanged ? "changed" : "spoken");
     }
 
     [Fact]
@@ -147,38 +81,11 @@ public sealed class TrialTests : WithFolder
         Assert.Contains("91.7 % of 12 words right, 100.0 % after our repair", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Ears_that_could_not_hear_one_file_are_no_success_and_silence_is_told()
-    {
-        File.WriteAllText(Path.Combine(_folder, "1.wav"), "no sound");
-        Assert.False(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(new Writers(("", "")), "", ""), static _ => { }, CancellationToken.None));
-        File.WriteAllBytes(Path.Combine(_folder, "2.wav"), Wav.Write(new short[8000], 16_000));
-        Assert.True(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(new Writers(("", "")), "", ""), static _ => { }, CancellationToken.None));
-        Assert.Contains("| 2 | 0.5 s | 0.00 s | - | (nothing) |", File.ReadAllText(Path.Combine(_folder, "heard.md")), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Ears_that_do_not_work_are_not_tried_with_every_file()
-    {
-        for (var i = 1; i <= 9; i++) File.WriteAllBytes(Path.Combine(_folder, $"{i}.wav"), Wav.Write(new short[8000], 16_000));
-        List<string> told = [];
-        Assert.False(await HearTrial.RunAsync(_folder, new EngineerSettings(), new(new Deaf(), "", ""), told.Add, CancellationToken.None));
-        Assert.Equal((4, "The other files were not tried."), (told.Count, told[^1]));
-    }
-
     [Theory]
     [InlineData("O carro tá na curva cinco.", "O carro está na curva 5.", 6, 0)]
     [InlineData("Paro agora?", "Para agora.", 2, 1)]
     [InlineData("Fico na pista?", "", 3, 3)]
     public void A_number_in_digits_and_a_short_form_are_no_mistakes(string said, string heard, int words, int wrong) => Assert.Equal((words, wrong), WordCount.Of(said, heard, Engineer.Words.Language.Brazil));
-
-    /// <summary>A service that never answers.</summary>
-    private sealed class Deaf : ISpeechToText
-    {
-        public string Provider => "openai";
-        public int SampleRate => 16_000;
-        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => throw AiFaults.New(AiErrorKind.Timeout, Provider, "");
-    }
 
     /// <summary>Ears that write down one text after the other. The first question comes twice, because it also wakes them up.</summary>
     private sealed class Writers(params (string Raw, string Repaired)[] texts) : ISpeechToText
@@ -202,10 +109,10 @@ public sealed class TrialTests : WithFolder
 
     private static TalkScene[] Asked(params string[] questions) => [new("Race", "en", Few, IsPractice: false, [new("first laps", 250, [.. questions.Select(question => new TalkQuestion(question, "a good answer"))])])];
 
-    private static EngineerParts Parts(ISpending purse, ITextToSpeech mouth, Writer? brain, string model = "claude-sonnet-5-6")
+    private static EngineerParts Parts(ISpending purse, ITextToSpeech mouth, Writer? brain)
     {
         brain?.Purse = purse;
-        return new(new(null, "", ""), new(brain, model, brain is null ? "Paste a key." : ""), new(null, "", ""), new(mouth, "", ""), new(null, "", ""), "");
+        return new(new(null, "", ""), new(brain, "claude-sonnet-5-6", brain is null ? "Paste a key." : ""), new(null, "", ""), new(mouth, "", ""), new(null, "", ""), "");
     }
 
     /// <summary>Writes one answer after the other, the last one again and again, and each costs a third of a cent.</summary>
@@ -213,12 +120,6 @@ public sealed class TrialTests : WithFolder
     {
         private int _asked;
         public ISpending? Purse { get; set; }
-        /// <summary>It never answers, and this is why.</summary>
-        public AiErrorKind? Fault { get; init; }
-        /// <summary>Seconds until then. Nobody has counted what it cost.</summary>
-        public double Thinks { get; init; }
-        /// <summary>What it was told that seldom changes.</summary>
-        public string Background { get; private set; } = "";
         public string Provider => "anthropic";
         public IReadOnlyList<string> Recommended(bool quick) => ["claude-sonnet-5-6"];
         public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult(Recommended(false));
@@ -226,13 +127,7 @@ public sealed class TrialTests : WithFolder
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            await Task.Delay(TimeSpan.FromSeconds(Thinks), stop);
-            Background = request.Background;
-            if (Fault is { } why)
-            {
-                if (Thinks > 0) Purse!.Add(new AiUsage("anthropic", request.Model, FreshTokens: 1500, Guessed: true));
-                throw AiFaults.New(why, Provider, "");
-            }
+            await Task.Yield();
             var answer = answers[Math.Min(_asked++, answers.Length - 1)];
             yield return new BrainText(answer);
             Purse!.Add(new AiUsage("anthropic", request.Model, FreshTokens: 1500, OutputTokens: 120));

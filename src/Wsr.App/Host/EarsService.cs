@@ -70,8 +70,6 @@ internal sealed class EarsService : IAppService, IEarsDesk
     {
         (_with, _store, _former, _clock) = (with, store, former, clock);
         Local = new LocalEars(store, start, Obstacle, clock) { Book = with.Book, Former = former };
-        // The rest of a download that nobody goes on with. It may be hundreds of MB.
-        if (!HasFormer) former?.Remove();
     }
 
     public LocalEars Local { get; }

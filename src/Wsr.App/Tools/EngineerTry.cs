@@ -1,9 +1,7 @@
 using System.Globalization;
 using Wsr.App.Host;
 using Wsr.App.Net;
-using Wsr.Core.Net;
 using Wsr.Core.Settings;
-using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ears;
 using Wsr.Engineer.Proof;
@@ -16,31 +14,21 @@ namespace Wsr.App.Tools;
 /// </summary>
 internal static class EngineerTry
 {
-    private const string Most = "cents=";
-
     /// <summary>Started with --talk, a folder, and perhaps "cents=50": the most that it may cost. One dollar when nothing is said.</summary>
-    /// <param name="open">The way to the internet, closed when all is over.</param>
     /// <returns>0 when an AI has got all the questions.</returns>
-    public static int Talk<T>(string folder, string ownFolder, string[] more, Func<T> open) where T : IWeb, IDisposable => Write(folder, async tell =>
+    public static int Talk(string folder, string ownFolder, string[] more)
     {
-        // "--data" and its folder may stand behind it.
-        var said = string.Join(' ', more.TakeWhile(static word => !word.StartsWith("--", StringComparison.Ordinal)));
-        if (LimitIn(said) is not { } limit)
+        const string most = "cents=";
+        var limit = more.FirstOrDefault(word => word.StartsWith(most, StringComparison.Ordinal)) is { } said && decimal.TryParse(said[most.Length..], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var cents) ? cents / 100 : 1;
+        return Write(folder, tell =>
         {
-            tell($"Nothing was asked: \"{said}\" does not say how much it may cost. With {Most}50 it ends at fifty cents, and without that at one dollar.");
-            return false;
-        }
-        // Both are needed until the last answer: they may only be closed when the trial is over.
-        using var web = open();
-        using var worker = new Worker();
-        var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
-        var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit);
-        return await trial.RunAsync(folder, worker, tell, CancellationToken.None).ConfigureAwait(false);
-    });
-
-    /// <summary>In dollars. Null when somebody has said something that is no limit: it is about his money, so nobody guesses what he meant.</summary>
-    private static decimal? LimitIn(string said) => said.Length == 0 ? 1
-        : said.StartsWith(Most, StringComparison.OrdinalIgnoreCase) && decimal.TryParse(said[Most.Length..].Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var cents) && cents > 0 ? cents / 100 : null;
+            using var web = new WinHttpWeb();
+            using var worker = new Worker();
+            var settings = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current;
+            var trial = new TalkTrial(settings, (purse, mouth, book) => SetUpHere.Services(web, ownFolder, purse, mouth, book: book).Make(settings.Engineer), limit);
+            return trial.RunAsync(folder, worker, tell, CancellationToken.None);
+        });
+    }
 
     /// <summary>Started with --hear and a folder with sound files, see <see cref="HearTrial"/>.</summary>
     /// <returns>0 when somebody has listened to all of them.</returns>
@@ -63,49 +51,19 @@ internal static class EngineerTry
         return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former");
     });
 
-    /// <summary>How far it is stands in progress.txt, and in the console that this was started from.</summary>
+    /// <summary>How far it is stands in progress.txt.</summary>
     private static int Write(string folder, Func<Action<string>, Task<bool>> trial)
     {
-        TryShop.FindConsole();
-        StreamWriter progress;
+        Directory.CreateDirectory(folder);
+        using var progress = new StreamWriter(Path.Combine(folder, "progress.txt")) { AutoFlush = true };
         try
         {
-            Directory.CreateDirectory(folder);
-            progress = new StreamWriter(Path.Combine(folder, "progress.txt")) { AutoFlush = true };
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            Console.WriteLine($"Nothing was tried, because wesimracers cannot write into {folder}. Choose another folder. {error.Message}");
-            return 2;
-        }
-        var gate = new Lock();
-        // What goes wrong inside the engineer only stands in the diary of the app, and here nobody keeps one.
-        Log.Written += Repeat;
-        try
-        {
-            return trial(Tell).GetAwaiter().GetResult() ? 0 : 1;
+            return trial(line => progress.WriteLine($"{DateTime.Now:HH:mm:ss} {line}")).GetAwaiter().GetResult() ? 0 : 1;
         }
         catch (Exception error)
         {
-            Tell(error.ToString());
+            progress.WriteLine(error);
             return 2;
-        }
-        finally
-        {
-            Log.Written -= Repeat;
-            lock (gate) progress.Dispose();
-        }
-
-        void Repeat(string line)
-        {
-            if (line.Contains(" error ", StringComparison.Ordinal) || line.Contains(" warn ", StringComparison.Ordinal)) Tell(line.Split('\n')[0]);
-        }
-
-        void Tell(string what)
-        {
-            var line = $"{DateTime.Now:HH:mm:ss} {what}";
-            lock (gate) progress.WriteLine(line);
-            Console.WriteLine(line);
         }
     }
 
