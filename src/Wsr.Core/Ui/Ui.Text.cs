@@ -26,9 +26,20 @@ public sealed partial class Ui
         DescribeText(text, box);
     }
 
+    /// <summary>In place of the title stand the pages that belong together, see <see cref="Page.Family"/>. Set by the frame around the pages.</summary>
+    public (string What, IReadOnlyList<string> Names, int Chosen)? Family { get; set; }
+    public int FamilyClicked { get; set; } = -1;
+
     public void PageTitle(string text, string help = "")
     {
         if (Filter.Length > 0) return;
+        if (Family is var (what, names, chosen))
+        {
+            // Which page it is says the tab that is lit.
+            FamilyClicked = Tabs(what, names, chosen);
+            if (help.Length > 0) Paragraph(help, UiTheme.Soft);
+            return;
+        }
         var box = Take(Px(40));
         List.Text(box, text, Title, UiTheme.Strong);
         DescribeText(text, box);

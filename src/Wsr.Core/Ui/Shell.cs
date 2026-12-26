@@ -88,11 +88,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16)), widest: ui.Px(1120)))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
-            else
-            {
-                DrawFamily(ui);
-                DrawPage(ui, app, Current);
-            }
+            else DrawCurrent(ui, app);
         }
         ui.End();
         if (goesBack && !ui.KeyTaken) GoBack(ui);
@@ -103,12 +99,15 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         ui.Changed();
     }
 
-    /// <summary>The pages that belong together, above the one that is open.</summary>
-    private void DrawFamily(Ui ui)
+    /// <summary>The page that is open, with those that belong to it as tabs in place of its title.</summary>
+    private void DrawCurrent(Ui ui, IAppModel app)
     {
         var all = Current.Family.Length == 0 ? [] : _menu.Where(page => page.Family == Current.Family).ToList();
-        if (all.Count < 2 || ui.Tabs(Current.Family, [.. all.Select(static page => page.TabName)], all.IndexOf(Current)) is not (>= 0 and var clicked)) return;
-        Turn(Array.IndexOf(_menu, all[clicked]));
+        (ui.Family, ui.FamilyClicked) = (all.Count > 1 ? ($"Pages of {Current.Family}", [.. all.Select(static page => page.TabName)], all.IndexOf(Current)) : null, -1);
+        DrawPage(ui, app, Current);
+        ui.Family = null;
+        if (ui.FamilyClicked < 0) return;
+        Turn(Array.IndexOf(_menu, all[ui.FamilyClicked]));
         ui.StartOver();
         ui.Changed();
     }

@@ -241,14 +241,18 @@ public sealed class SmallPagesTests : WithFolder
         var stage = Listen(Open("Home"));
         Assert.Equal("Find a setting", Name(stage.Key(UiKey.Tab)));
         Assert.Equal("Home", Name(stage.Key(UiKey.Tab)));
-        Assert.Equal("Before the race", Name(stage.Key(UiKey.Down)));
-        Assert.Equal("After the race", Name(stage.Key(UiKey.Down)));
-        Assert.Equal("Races", Name(stage.Key(UiKey.Down)));
+        // "Before the race, after the race, it is all part of Race, just below Home": one entry, and its pages beside each other.
+        Assert.Equal("Race", Name(stage.Key(UiKey.Down)));
+        Assert.Equal("Before", Name(stage.Key(UiKey.Tab)));
+        Assert.Equal("After", Name(stage.Key(UiKey.Right)));
+        Assert.Equal("All races", Name(stage.Key(UiKey.Right)));
         Assert.True(stage.Shows("Every session you drove, and who was there."));
-        stage.Key(UiKey.Tab);
-        Assert.Equal("Races", stage.Ui.Nodes!.Find(node => node.Id == stage.Ui.Focused)!.Name);      // now the choice between races and all sessions
-        Assert.Equal("Races", Name(stage.Key(UiKey.Tab, shift: true)));
+        Assert.Equal("Settings", Name(stage.Key(UiKey.Right)));
+        Assert.Equal("Race", Name(stage.Key(UiKey.Tab, shift: true)));
         Assert.Equal("Setup", Name(stage.Key(UiKey.Down)));
+        // It comes back to the one that was open.
+        Assert.Equal("Race", Name(stage.Key(UiKey.Up)));
+        Assert.True(stage.Shows("Shift light"));
     }
 
     [Fact]

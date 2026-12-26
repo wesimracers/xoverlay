@@ -49,18 +49,20 @@ using System; using System.Runtime.InteropServices;
 [ComImport, Guid("6bff4732-81ec-4ffb-ae67-b6c1bc29631f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IQuiet { [PreserveSig] int Get([MarshalAs(UnmanagedType.LPWStr)] out string profile); [PreserveSig] int Put([MarshalAs(UnmanagedType.LPWStr)] string profile); }
 public static class Quiet {
+  [DllImport("user32")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   static IQuiet Make() { return (IQuiet)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("f53321fa-34f8-4b7f-b9a3-361877cb94cf"))); }
   public static string Now() { string p; int r = Make().Get(out p); return r.ToString("X") + " " + p; }
-  public static string Set(string p) { int r = Make().Put(p); return "set " + p + ": " + r.ToString("X") + ", now " + Now(); }
+  public static string Set(string p) { var t = System.Diagnostics.Stopwatch.StartNew(); int r = Make().Put(p); return "set " + p + ": " + r.ToString("X") + " in " + t.ElapsedMilliseconds + " ms, now " + Now(); }
 }
 '@
-Get-Item 'Registry::HKEY_CLASSES_ROOT\CLSID\{f53321fa-34f8-4b7f-b9a3-361877cb94cf}' -ErrorAction SilentlyContinue | Out-String
-function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); Show-Toast $text | Out-Null; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/$name.png"); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; [Probe]::Run(6000) }
-try { "at the start: $([Quiet]::Now())" } catch { "$_" }
-foreach ($one in 'Unrestricted', 'AlarmsOnly', 'Unrestricted', 'PriorityOnly', 'Unrestricted') {
-  try { [Quiet]::Set("Microsoft.QuietHoursProfile.$one") } catch { "$_" }
-  [Probe]::Run(700); Try-It "$one-$((Get-Date).Second)" $one
-}
-$q = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
-Set-ItemProperty $q -Name ToastEnabled -Value 0 -Type DWord; [Probe]::Run(700); Try-It '8-toast-off' 'Eight'
-Set-ItemProperty $q -Name ToastEnabled -Value 1 -Type DWord; [Probe]::Run(700); Try-It '9-toast-on' 'Nine'
+function Press([byte[]]$keys) { foreach ($k in $keys) { [Quiet]::keybd_event($k,0,0,0) }; [array]::Reverse($keys); foreach ($k in $keys) { [Quiet]::keybd_event($k,0,2,0) } }
+function Try-It([string]$name, [string]$text) { [Probe]::Said.Clear(); try { Show-Toast $text | Out-Null } catch { "no platform: $($_.Exception.Message.Split("`n")[0])" }; [Probe]::Run(2500); [Probe]::Shot("$PWD/out/$name.png"); $n = @([Probe]::Said | Where-Object { $_ -match ' 8018 .*New notification' }).Count; "$name : the notification came up $n time(s)"; [Probe]::Run(6000) }
+for ($i = 0; $i -lt 40; $i++) { try { Show-Toast 'warm' | Out-Null; break } catch { [Probe]::Run(1500) } }; "platform after $i tries"
+# After a new installation a rule of Windows keeps it quiet: away with it, as a person would.
+Press 0x5B,0x4E; [Probe]::Run(2500); Press 0x20; [Probe]::Run(1000); [Probe]::Shot("$PWD/out/0.png"); Press 0x1B; [Probe]::Run(1500)
+"at the start: $([Quiet]::Now())"
+Try-It '1-free' 'One'
+[Quiet]::Set('Microsoft.QuietHoursProfile.AlarmsOnly'); [Probe]::Run(500); Try-It '2-alarms' 'Two'
+[Quiet]::Set('Microsoft.QuietHoursProfile.Unrestricted'); [Probe]::Run(500); Try-It '3-free' 'Three'
+[Quiet]::Set('Microsoft.QuietHoursProfile.PriorityOnly'); [Probe]::Run(500); Try-It '4-priority' 'Four'
+[Quiet]::Set('Microsoft.QuietHoursProfile.Unrestricted'); [Probe]::Run(500); Try-It '5-free' 'Five'
