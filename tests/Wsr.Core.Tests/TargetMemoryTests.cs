@@ -22,8 +22,7 @@ public sealed class TargetMemoryTests
         {
             race.Target.Update();
             shelf.Follow(race);
-            // _ = race.Target.Then(5);  // 261226-134130 CLA
-            _ = race.Target.PlaceThen(5);  // 261226-140050 CLA
+            _ = race.Target.PlaceThen(5);
         }));
     }
 }

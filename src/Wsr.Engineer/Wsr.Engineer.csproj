@@ -4,7 +4,6 @@
     <ProjectReference Include="../Wsr.Core/Wsr.Core.csproj" />
     <InternalsVisibleTo Include="Wsr.Engineer.Tests" />
     <InternalsVisibleTo Include="Wsr.Lab" />
-    <!-- <EmbeddedResource Include="Words/Data/*.txt;Workshop/*.txt;Handbook/*.md" LogicalName="%(Filename)%(Extension)" />  261226-201731 CLA -->
-    <EmbeddedResource Include="Words/Data/*.txt;Workshop/*.txt" LogicalName="%(Filename)%(Extension)" />  <!-- 261226-201731 CLA -->
+    <EmbeddedResource Include="Words/Data/*.txt;Workshop/*.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

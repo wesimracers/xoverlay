@@ -17,18 +17,15 @@ public sealed class SettingsStore
     private readonly string _notRead = "";
     private readonly bool _outOfReach;
     private byte[] _saved;
-    // private bool _unwritten;  // 261226-224151 CLA
-    private bool _unwritten, _copyIsOld;  // 261226-224151 CLA
+    private bool _unwritten, _copyIsOld;
     private string _notSaved = "";
     private DateTime _written, _nextTry;
     private volatile AppSettings _current;
 
     /// <param name="whole">What else belongs into the file that he copies by hand. Null = only the settings.</param>
-    // public SettingsStore(string folder)  // 261226-224151 CLA
-    public SettingsStore(string folder, WholeSettings? whole = null)  // 261226-224151 CLA
+    public SettingsStore(string folder, WholeSettings? whole = null)
     {
-        // _path = Path.Combine(folder, "settings.json");  // 261226-224151 CLA
-        (_path, _whole) = (Path.Combine(folder, WholeSettings.FileName), whole);  // 261226-224151 CLA
+        (_path, _whole) = (Path.Combine(folder, WholeSettings.FileName), whole);
         var read = SafeFile.Read(_path, From);
         if (read is null && File.Exists(_path))
         {
@@ -92,21 +89,17 @@ public sealed class SettingsStore
     /// <param name="last">There is no later: do not wait for the next try.</param>
     public void Flush(bool last = false)
     {
-        // if (!_unwritten || _outOfReach || (!last && DateTime.UtcNow < _nextTry)) return;  // 261226-224151 CLA
-        if (_outOfReach || (!last && DateTime.UtcNow < _nextTry) || (!_unwritten && !_copyIsOld && _whole?.HasNews() != true)) return;  // 261226-224151 CLA
+        if (_outOfReach || (!last && DateTime.UtcNow < _nextTry) || (!_unwritten && !_copyIsOld && _whole?.HasNews() != true)) return;
         try
         {
             if (_whole is not { IsCopy: false })
             {
-            // SafeFile.Write(_path, _saved);  // 261226-224151 CLA
-                if (_unwritten) SafeFile.Write(_path, _saved);  // 261226-224151 CLA
+                if (_unwritten) SafeFile.Write(_path, _saved);
                 _unwritten = false;
             }
             _whole?.Write(_saved);
-            // _written = File.GetLastWriteTimeUtc(_path);  // 261226-224151 CLA
-            _written = SafeFile.WrittenAt(_path) ?? SafeFile.NoFile;  // 261226-224151 CLA
-            // (_unwritten, _notSaved) = (false, "");  // 261226-224151 CLA
-            (_unwritten, _copyIsOld, _notSaved) = (false, false, "");  // 261226-224151 CLA
+            _written = SafeFile.WrittenAt(_path) ?? SafeFile.NoFile;
+            (_unwritten, _copyIsOld, _notSaved) = (false, false, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

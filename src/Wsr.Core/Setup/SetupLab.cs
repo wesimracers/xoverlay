@@ -341,8 +341,7 @@ public sealed class SetupLab : ITestBench
         // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
         var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
         var isFixed = _view.IsFixed;
-        // return WithoutValues(complaint, where, null, (car, setting) => isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting));  // 261227-120102 CLA
-        return WithoutValues(complaint, where, null, (car, setting) => (!isFixed || setting == OpenWhenFixed) && (isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting)));  // 261227-120102 CLA
+        return WithoutValues(complaint, where, null, (car, setting) => (!isFixed || setting == OpenWhenFixed) && (isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting)));
     }
 
     /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
