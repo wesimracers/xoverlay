@@ -502,6 +502,55 @@ public sealed class DebugBookTests : WithFolder
         Assert.Contains("nobody has driven for 1 hours", File.ReadAllText(Path.Combine(Root, Folders[1], "log.txt")), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The race thread knows of the next session a moment before its folder is there. A line of the log that came in that very moment sent all
+    /// those that waited into the folder of the session before: found when a check at GitHub failed once, with a line of another test.
+    /// </summary>
+    [Fact]
+    public void A_line_that_comes_while_the_next_folder_opens_waits_for_it_with_the_others()
+    {
+        var worker = new Talkative();
+        var (book, evening) = (Book(worker), new IRacingEvening());
+        book.Set(true, 5000);
+        Drive(book, evening, 5);
+        book.Look(null, hasNews: false);
+        _clock.Advance(3600);
+        Log.Info("nobody has driven for an hour");
+        GoToTheRace(evening);
+        // From here on something is written into the log before every single piece of work, so also right before the new folder is made.
+        worker.Speaks = true;
+        Drive(book, evening, 5);
+        worker.Speaks = false;
+        book.Set(false, 5000);
+        Assert.Equal(2, Folders.Length);
+        Assert.Contains("nobody has driven for an hour", File.ReadAllText(Path.Combine(Root, Folders[1], "log.txt")), StringComparison.Ordinal);
+        Assert.Contains("in between 1\n", File.ReadAllText(Path.Combine(Root, Folders[1], "log.txt")).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.DoesNotContain("nobody has driven", File.Exists(Path.Combine(Root, Folders[0], "log.txt")) ? File.ReadAllText(Path.Combine(Root, Folders[0], "log.txt")) : "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A worker beside which the app writes a line into its log before every piece of work.</summary>
+    private sealed class Talkative : IWorker
+    {
+        private readonly Lock _gate = new();
+        private bool _inside;
+        private int _lines;
+        public bool Speaks { get; set; }
+
+        public void Run(Action job)
+        {
+            lock (_gate)
+            {
+                if (Speaks && !_inside)
+                {
+                    _inside = true;
+                    Log.Info($"in between {++_lines}");
+                    _inside = false;
+                }
+                job();
+            }
+        }
+    }
+
     /// <summary>At the end of summer time, in the middle of a long race: what lay in the file of the same name an hour before was half an hour of the game.</summary>
     [Fact]
     public void When_the_clock_of_the_PC_goes_back_what_was_written_before_stays()

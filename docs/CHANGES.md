@@ -15,6 +15,7 @@ The app shows these lines to everybody before an update. One line for each thing
 - Fixed: the workshop asks you after the amount that you have set for a whole order, not for every one of its runs, and shows what all runs have cost.
 - Fixed: new code that names the file tools of Windows by another name is told like any other.
 - Fixed: a question about a past race could keep your engineer waiting for ever.
+- Fixed: with Debug on, lines of the log that waited for the next session could land in the folder of the session before.
 
 ## 0.2.0
 - New: a backup of your games, your wheel, your tools and this app, once a day when the PC shuts down. Into a folder, also that of Google Drive, OneDrive or Dropbox, or directly into your Google Drive. On a new PC it brings everything back, and what could start a program there waits for your yes. Keys and sign-ins go along too, locked with a code that only you have. You add and take off what you want.

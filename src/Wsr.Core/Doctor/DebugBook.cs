@@ -43,6 +43,11 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private volatile Sim _sim;
     private volatile DebugState _state = DebugState.Nothing;
     private int _waiting, _voices, _begun;
+    /// <summary>
+    /// Sessions that have begun and whose folder is not there yet. A line of the log that comes in that moment waits for it with all
+    /// those before it: the race thread knows of the new session already, and without this they would all go into the folder of the old one.
+    /// </summary>
+    private int _opening;
     private double _seen;
 
     // ---- window thread ----
@@ -221,6 +226,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         // What stands there when another session begins belongs to the one before.
         if ((!isNew || _running.Turn == _turn) && shown() is var texts) worker.Run(() => Show(texts, at));
         _nextShown = race.Now + (isNew ? FirstShown : ShownEvery);
+        if (isNew) Interlocked.Increment(ref _opening);
         if (isKnown) Volatile.Write(ref _seen, Steady);
         if (!isNew) return;
         _running = (race.Epoch, _turn);
@@ -228,7 +234,18 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         Volatile.Write(ref _voices, 0);
         Interlocked.Increment(ref _begun);
         var (info, kind) = (race.Info, race.Session.Kind);
-        worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));
+        worker.Run(() =>
+        {
+            try
+            {
+        // worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));  // 261227-124901 CLA
+                Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at);  // 261227-124901 CLA
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _opening);
+            }
+        });
     }
 
     /// <summary>After every reading of the game, with news or without: when our reader does not understand what is there, it is worth most.</summary>
@@ -302,7 +319,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private void Flush()
     {
         // Lines of the log alone are not worth a folder. They wait for somebody who opens one.
-        if ((_chapter.Path.Length == 0 || IsLongOver) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;
+        // if ((_chapter.Path.Length == 0 || IsLongOver) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;  // 261227-124901 CLA
+        if ((_chapter.Path.Length == 0 || IsLongOver || Volatile.Read(ref _opening) > 0) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;  // 261227-124901 CLA
         Try(() =>
         {
             foreach (var name in _texts.Keys.ToArray())
