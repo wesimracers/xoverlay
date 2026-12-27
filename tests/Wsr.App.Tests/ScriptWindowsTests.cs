@@ -148,6 +148,8 @@ public sealed class ScriptWindowsTests : WithFolder
         Assert.True(service.Handle(new AppCommand(CommandKind.RunScript, desk.Rows[^1].Entry.Id)));
         await Reaches("windows start end day hand");
         Assert.False(service.Handle(new AppCommand(CommandKind.RunScript, "nobody")));
+        // The last one has written its line, but it may still be on its way out.
+        await desk.Done();
         Assert.Equal((Health.Good, "5 scripts"), (service.State.Health, service.State.Text));
 
         async Task Reaches(string words)
