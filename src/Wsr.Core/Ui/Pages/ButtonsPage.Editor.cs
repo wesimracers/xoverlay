@@ -247,7 +247,8 @@ public sealed partial class ButtonsPage
             case ActionKind.App: DrawJobs(action); break;
             case ActionKind.Launch: DrawLaunch(action); break;
             case ActionKind.TypeText:
-                if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) KeepHis(action);
+                // if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) Keep();  // 261226-140050 CLA
+                if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) KeepHis(action);  // 261226-140050 CLA
                 break;
             case ActionKind.MouseButton:
                 if (_ui.Chips("mouse", [.. MouseChoices.Select(button => ButtonWords.Does(new ButtonAction { Kind = ActionKind.MouseButton, Button = button }, []))], i => action.Button == MouseChoices[i]) is >= 0 and var picked)
@@ -281,6 +282,8 @@ public sealed partial class ButtonsPage
             {
                 if (answer.Length == 0 || Line is not { } line) return;
                 line.Action.Keys = answer;
+                // Keep();  // 261226-140050 CLA
+                // removed  261226-140050 CLA
                 KeepHis(line.Action);
             });
         }
@@ -355,7 +358,8 @@ public sealed partial class ButtonsPage
         }
         changed |= _ui.TextBox("Start options", ref action.Arguments, "none", "Text a program gets when it starts. Most need none.", most: 2000);
         changed |= _ui.TextBox("Start in folder", ref action.Folder, "its own folder", most: 1000);
-        if (changed) KeepHis(action);
+        // if (changed) Keep();  // 261226-121615 CLA
+        if (changed) KeepHis(action);  // 261226-140050 CLA
     }
 
     private void DrawLayerChoice(ButtonAction action, InputId input)

@@ -214,7 +214,8 @@ public sealed partial class NewcomerTests : IDisposable
     // ---- README and guide ----
 
     /// <summary>Names of Windows, of a game or of a web page, what stands on the phone at the door, and a tab that has its name from an enum.</summary>
-    private static readonly string[] NotOurs = ["Shops", "Windows protected your PC", "More info", "Run anyway", "Smart App Control", "Settings, Gameplay, Enable Plugins", "Enable Plugins", "Downloads", "Videos", "Media Feature Pack", "Properties", "Unblock", "Racing, free at about 21:48", "Short break in 9 min"];
+    // private static readonly string[] NotOurs = ["Shops", "Windows protected your PC", "More info", "Run anyway", "Smart App Control", "Settings, Gameplay, Enable Plugins", "Enable Plugins", "Downloads", "Properties", "Unblock", "Racing, free at about 21:48", "Short break in 9 min"];  // 261226-110601 CLA
+    private static readonly string[] NotOurs = ["Shops", "Windows protected your PC", "More info", "Run anyway", "Smart App Control", "Settings, Gameplay, Enable Plugins", "Enable Plugins", "Downloads", "Videos", "Media Feature Pack", "Properties", "Unblock", "Racing, free at about 21:48", "Short break in 9 min"];  // 261226-110601 CLA
 
     [GeneratedRegex(@"```.*?```|\*\*", RegexOptions.Singleline)]
     private static partial Regex NoName();

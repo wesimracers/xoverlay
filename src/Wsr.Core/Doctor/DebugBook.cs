@@ -495,6 +495,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     }
 
     private string About() =>
+        // wsr-lab is in the source of the app, https://github.com/wesimracers/xoverlay, folder tools.  // 261226-224151 CLA
         $"""
         wesimracers {Version} has written this from {_chapter.Began.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
         {(_chapter.Session.Length > 0 ? _chapter.Session : "No session of a game was running.")}
