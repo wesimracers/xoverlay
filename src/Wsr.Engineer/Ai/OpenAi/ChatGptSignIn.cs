@@ -226,6 +226,12 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             if (_login is not { } login) throw OpenAiCalls.Failed(OpenAiErrors.SignInAgain);
             // Somebody else has renewed it while we waited here.
             if (IsFresh(login)) return login;
+            // Another Windows user of this PC shares this sign-in and has renewed it: the old key would end it for both.
+            if (Read(secrets, LoginSecret, SignInJson.Default.Login) is { } newer && newer.Access != login.Access && newer.Expires >= login.Expires)
+            {
+                (_login, _refused) = (login = newer, false);
+                if (IsFresh(login)) return login;
+            }
             using var answer = await AskAsync("oauth/token", CancellationToken.None, ("grant_type", "refresh_token"), ("client_id", login.Client), ("refresh_token", login.Refresh), ("resource", Resource));
             var renewed = Taken(answer.RootElement, login);
             Keep(renewed);

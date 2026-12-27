@@ -8,7 +8,8 @@ public sealed record WindowsUser(string Id, string Name);
 
 /// <param name="With">Ids of the others who use the same settings and laps. Empty = only mine.</param>
 /// <param name="Logins">They also use the same keys.</param>
-public sealed record Sharing(IReadOnlyList<string> With, bool Logins)
+/// <param name="SignIns">And the same sign-ins. Everybody switches that on for himself.</param>
+public sealed record Sharing(IReadOnlyList<string> With, bool Logins, bool SignIns = false)
 {
     public static readonly Sharing Nobody = new([], false);
 }
@@ -48,7 +49,8 @@ public sealed class GeneralPage : Page
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
     internal const string StartTitle = "Start with Windows", StartHelp = "It sleeps beside the Windows clock until a game runs, and makes your backup when the PC shuts down.";
     internal const string ShareKeys = "Share your keys too",
-        WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";
+        WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too.",
+        ShareSignIns = "Share your sign-ins too", WhichSignIns = "ChatGPT, Twitch, YouTube, Pulsoid and the backup in Google Drive. For somebody with two Windows accounts: the other one can then write in your name.";
     private readonly DebugCard _debug = new();
     private readonly FoldersCard _folders = new();
     private string _sharingNote = "";
@@ -133,6 +135,8 @@ public sealed class GeneralPage : Page
         }
         var logins = now.Logins;
         if (now.With.Count > 0 && !home.WantsCode && ui.Toggle(ShareKeys, ref logins, WhichKeys)) _sharingNote = home.Change(now with { Logins = logins });
+        var signIns = now.SignIns;
+        if (now.Logins && !home.WantsCode && ui.Toggle(ShareSignIns, ref signIns, WhichSignIns)) _sharingNote = home.Change(now with { SignIns = signIns });
         if (home.Code.Length > 0 && ui.More("The code for the others")) ui.Value(home.Code, "", help: "They type it in once, at this place.");
         var code = "";
         if (home.WantsCode && ui.TextBox("Code for the shared keys", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same keys now." : "This code does not fit. Please look at it again.";

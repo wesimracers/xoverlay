@@ -31,9 +31,13 @@ internal sealed class Login
     /// <returns>Null when nobody is signed in.</returns>
     public static Login? Load(IWeb web, ISecretStore secrets, string service, string secret, string renewAt)
     {
-        var json = Json.Parse(Encoding.UTF8.GetBytes(secrets.Read(secret) ?? ""));
-        return json.Text("access").Length == 0 ? null
-            : new Login(web, secrets, service, secret, renewAt, new Keys(json.Text("access"), json.Text("renew"), json.Text("client"), json.Text("clientSecret"), json.Text("rights")));
+        return KeysIn(secrets.Read(secret)) is { } keys ? new Login(web, secrets, service, secret, renewAt, keys) : null;
+    }
+
+    private static Keys? KeysIn(string? stored)
+    {
+        var json = Json.Parse(Encoding.UTF8.GetBytes(stored ?? ""));
+        return json.Text("access").Length == 0 ? null : new Keys(json.Text("access"), json.Text("renew"), json.Text("client"), json.Text("clientSecret"), json.Text("rights"));
     }
 
     /// <summary>Keeps what a finished sign-in brought.</summary>
@@ -76,6 +80,12 @@ internal sealed class Login
         try
         {
             if (!ReferenceEquals(_keys, used)) return;
+            // Another Windows user of this PC shares this sign-in and has renewed it already: the old key would end it for both.
+            if (!_unsaved && !_retired && KeysIn(_secrets.Read(_secret)) is { } newer && newer.Access != used.Access)
+            {
+                _keys = newer;
+                return;
+            }
             var form = Json.Form(_renewAt, "grant_type", "refresh_token", "refresh_token", used.Renew, "client_id", used.Client);
             if (used.ClientSecret.Length > 0) form = Json.Form(_renewAt, "grant_type", "refresh_token", "refresh_token", used.Renew, "client_id", used.Client, "client_secret", used.ClientSecret);
             var (status, answer) = used.Renew.Length == 0 ? (401, default) : await _web.JsonAsync(form, CancellationToken.None).ConfigureAwait(false);

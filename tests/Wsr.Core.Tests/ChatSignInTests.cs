@@ -46,6 +46,21 @@ public sealed class ChatSignInTests
     }
 
     [Fact]
+    public async Task A_sign_in_that_the_other_Windows_user_has_renewed_is_taken_over_and_not_renewed_again()
+    {
+        var secrets = new MemorySecrets();
+        secrets.Write("twitch", """{"access":"a-1","renew":"r-1","client":"c","clientSecret":"","rights":""}""");
+        var login = Login.Load(_web, secrets, "Twitch", "twitch", "https://id.example/token")!;
+        _web.On("https://api.example/", 401, "{}");
+        _web.On("https://api.example/", 200, "{}");
+        secrets.Write("twitch", """{"access":"a-2","renew":"r-2","client":"c","clientSecret":"","rights":""}""");
+        using var answer = await login.SendAsync(WebCall.Get("https://api.example/"), default);
+        Assert.Equal((200, "Bearer a-2"), (answer.Status, _web.Calls.Last().Headers.Single(static header => header.Name == "Authorization").Value));
+        Assert.DoesNotContain(_web.Calls, static call => call.Address.Contains("token", StringComparison.Ordinal));
+        Assert.Contains("r-2", secrets.Read("twitch"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Whoever_says_no_at_Google_is_told_how_to_begin_again()
     {
         var (done, asked) = await Begin();

@@ -2,6 +2,10 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.2
+- New: two Windows accounts, one sign-in. General, "Other Windows users of this PC", "Share your sign-ins too": ChatGPT, Twitch, YouTube, Pulsoid and the backup in Google Drive. Switch it on in both accounts, and what you sign in to in one works in the other.
+- Repaired: after you have typed in the code for the shared keys, the app offers to start again. Without that, Chat went on saying that the keys are missing.
+
 ## 0.2.1
 - New: you choose the folder for everything that the app writes: settings.json, credentials.json, races, laps, scripts, logs and the rest. General, "Where your files are" shows what lies where and opens each folder. Copy that one folder and you have a backup by hand.
 - New: the clip films the part of the screen that you choose: all of it, the middle third of three monitors, or a part of your own. Stream and phone, "Part of the screen".

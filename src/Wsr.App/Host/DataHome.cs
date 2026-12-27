@@ -23,9 +23,12 @@ internal sealed class DataHome : IDataHome
     private const string TheOthers = "The others switch it on too, each in his own Windows account: at the first start of wesimracers, or here on the page General.";
     private readonly AppHost _app;
     private readonly SharedLogins _logins;
+    /// <summary>Every part of the app reads its keys when it starts.</summary>
+    private bool _hasNewKeys;
 
     /// <summary>These never change by themselves, so several can use the same ones. The password of OBS does not either, but every Windows user has an OBS of his own.</summary>
-    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"]);
+    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"],
+        ["openai-plan", "openai-plan-app", "twitch", "youtube", "google-drive", "google-client", "pulsoid-widget"]);
 
     /// <param name="logins">Keys that may go along.</param>
     public DataHome(AppHost app, SharedLogins logins)
@@ -49,6 +52,7 @@ internal sealed class DataHome : IDataHome
     public bool Enter(string code)
     {
         var fits = _logins.Join(code);
+        _hasNewKeys |= fits;
         Look();
         return fits;
     }
@@ -56,8 +60,8 @@ internal sealed class DataHome : IDataHome
     private void Look()
     {
         var shares = !Program.StaysInItsFolder && DataPlace.Load(_app.Folders.Own).Shares;
-        Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null) : Sharing.Nobody;
-        WaitsForStart = (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;
+        Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null, _logins.SharesSignIns) : Sharing.Nobody;
+        WaitsForStart = _hasNewKeys || (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;
     }
 
     public string Change(Sharing wish)
@@ -98,6 +102,7 @@ internal sealed class DataHome : IDataHome
         Folders.KeepOnly(Shared, invited);
         Wish(shares: true);
         if (wish.Logins != Now.Logins) return ShareLogins(wish.Logins);
+        if (wish.SignIns != Now.SignIns) return ShareSignIns(wish.SignIns);
         if (shares || _app.Folders.Data == Shared) return wish.With.Except(there).Any() ? $"Done. {TheOthers}" : "";
         if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your settings. {TheOthers}";
         // The questions of the first start have been answered by somebody else.
@@ -117,6 +122,13 @@ internal sealed class DataHome : IDataHome
         if (on) return $"The others type in this code once, at this place in their own wesimracers: {_logins.Start()}";
         _logins.Leave();
         return "Your keys are your own again.";
+    }
+
+    private string ShareSignIns(bool on)
+    {
+        _logins.ShareSignIns(on);
+        _hasNewKeys = true;
+        return on ? "Switch it on in the other Windows accounts too. From then on one sign-in is enough for all of them." : "Your sign-ins are your own again. Where somebody else has signed in last, please sign in anew.";
     }
 
     // ---- people ----

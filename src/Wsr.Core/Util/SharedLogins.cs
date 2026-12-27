@@ -8,16 +8,17 @@ namespace Wsr.Core.Util;
 /// <summary>
 /// Keys that several Windows users of one PC use together. They lie in a folder all of them can reach, locked with a code
 /// that each keeps among his own logins and types in once. Without it the file is of no use: not to other people on this
-/// PC, not in a backup, not on a stolen disk. Only keys that never change by themselves can be shared, because a login that
-/// renews itself works in one place only. Everything else goes to the user's own store, as if this one were not there.
+/// PC, not in a backup, not on a stolen disk. A sign-in renews itself, and mostly only its newest key works: it goes along only
+/// when the user wants that too, and whoever renews one looks here first. Everything else goes to the user's own store, as if this one were not there.
 /// </summary>
 /// <param name="own">The store of this Windows user.</param>
 /// <param name="folder">Every one of the users must be allowed to write there.</param>
 /// <param name="shareable">Names of the keys that may be shared.</param>
-public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable) : ISecretStore
+/// <param name="signIns">Names of the sign-ins that go along for whoever has switched that on, see <see cref="ShareSignIns"/>.</param>
+public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable, IReadOnlyCollection<string>? signIns = null) : ISecretStore
 {
     // Without I, L, O and U, which are easily mistaken when a code is written down.
-    public const string CodeName = "shared-code";
+    public const string CodeName = "shared-code", SignInsName = "shared-sign-ins";
     private const string Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private const int CodeLength = 25, NonceLength = 12, TagLength = 16;
     private readonly Lock _gate = new();
@@ -57,6 +58,41 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
         return true;
     }
 
+    /// <summary>This user uses the same sign-ins as the others who have switched it on. Each decides that for himself.</summary>
+    public bool SharesSignIns => own.Has(SignInsName) && Code is not null;
+
+    /// <summary>What the others have not brought along yet comes from him. Where they have one already, theirs counts.</summary>
+    public void ShareSignIns(bool on)
+    {
+        lock (_gate)
+        {
+            if (Open() is not { } keys) return;
+            if (on)
+            {
+                var his = Names.Where(name => !keys.ContainsKey(name) && own.Has(name)).ToDictionary(static name => name, name => own.Read(name)!);
+                if (his.Count > 0) Save(keys.Concat(his).ToDictionary(), own.Read(CodeName)!);
+            }
+            else
+            {
+                var theirs = keys.Where(key => !Names.Contains(key.Key) || own.Read(key.Key) != key.Value).ToDictionary();
+                if (theirs.Count < keys.Count) Save(theirs, own.Read(CodeName)!);
+                DropOld(theirs);
+            }
+            own.Write(SignInsName, on ? "yes" : null);
+        }
+    }
+
+    private IReadOnlyCollection<string> Names => signIns ?? [];
+
+    /// <summary>A sign-in that somebody else has renewed since: the key that this user still has is dead.</summary>
+    private void DropOld(Dictionary<string, string> theirs)
+    {
+        if (!own.Has(SignInsName)) return;
+        foreach (var name in Names.Where(theirs.ContainsKey)) own.Write(name, null);
+    }
+
+    private bool IsShared(string name) => shareable.Contains(name) || (Names.Contains(name) && own.Has(SignInsName));
+
     /// <summary>Stops sharing for this user. He keeps the keys as they are now, and those that he has typed in himself are taken away from the others.</summary>
     public void Leave()
     {
@@ -67,21 +103,24 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
                 var theirs = keys.Where(key => own.Read(key.Key) != key.Value).ToDictionary();
                 if (theirs.Count == 0) File.Delete(_path);
                 else Save(theirs, own.Read(CodeName)!);
-                foreach (var (name, value) in keys) own.Write(name, value);
+                foreach (var (name, value) in keys)
+                    if (!Names.Contains(name)) own.Write(name, value);
+                DropOld(theirs);
             }
             own.Write(CodeName, null);
+            own.Write(SignInsName, null);
         }
     }
 
     public bool Has(string name) => Read(name) is not null;
 
-    public string? Read(string name) => (shareable.Contains(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);
+    public string? Read(string name) => (IsShared(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);
 
     public void Write(string name, string? value)
     {
         lock (_gate)
         {
-            if (shareable.Contains(name) && Open() is { } keys)
+            if (IsShared(name) && Open() is { } keys)
             {
                 var next = new Dictionary<string, string>(keys);
                 if (string.IsNullOrEmpty(value)) next.Remove(name);

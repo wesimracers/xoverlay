@@ -9,7 +9,7 @@ public sealed class EdgesSharedLoginTests : WithFolder
 {
     private readonly MemorySecrets _anna = new(), _ben = new();
 
-    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"]);
+    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"], ["twitch", "drive"]);
 
     [Fact]
     public void Whoever_types_the_code_uses_the_same_keys_from_then_on()
@@ -107,5 +107,41 @@ public sealed class EdgesSharedLoginTests : WithFolder
         Assert.Equal((false, null, null), (anna.Found, anna.Code, ben.Code));
         Assert.True(ben.Join(anna.Start()));
         Assert.Equal("sk-anna", ben.Read("openai"));
+    }
+
+    [Fact]
+    public void One_sign_in_is_enough_for_whoever_has_switched_that_on()
+    {
+        _anna.Write("twitch", "t-1");
+        _ben.Write("drive", "d-1");
+        _ben.Write("twitch", "t-old");
+        var (anna, ben) = (For(_anna), For(_ben));
+        Assert.True(ben.Join(anna.Start()));
+        anna.ShareSignIns(true);
+        // Ben has not said yes yet.
+        Assert.Equal(("t-old", null), (ben.Read("twitch"), anna.Read("drive")));
+        ben.ShareSignIns(true);
+        Assert.Equal(("t-1", "d-1", true, true), (ben.Read("twitch"), anna.Read("drive"), anna.SharesSignIns, ben.SharesSignIns));
+        // Whoever renews it renews it for both.
+        ben.Write("twitch", "t-2");
+        Assert.Equal("t-2", anna.Read("twitch"));
+    }
+
+    [Fact]
+    public void Whoever_stops_sharing_sign_ins_never_goes_on_with_a_dead_one()
+    {
+        _anna.Write("twitch", "t-1");
+        _anna.Write("drive", "d-1");
+        var (anna, ben) = (For(_anna), For(_ben));
+        Assert.True(ben.Join(anna.Start()));
+        anna.ShareSignIns(true);
+        ben.ShareSignIns(true);
+        ben.Write("twitch", "t-2");
+        anna.ShareSignIns(false);
+        // The one that Ben has renewed stays with him, the one that is still hers goes with her.
+        Assert.Equal((null, "d-1", false), (anna.Read("twitch"), anna.Read("drive"), anna.SharesSignIns));
+        Assert.Equal(("t-2", null), (ben.Read("twitch"), ben.Read("drive")));
+        ben.Leave();
+        Assert.Equal(("t-2", false), (ben.Read("twitch"), ben.SharesSignIns));
     }
 }

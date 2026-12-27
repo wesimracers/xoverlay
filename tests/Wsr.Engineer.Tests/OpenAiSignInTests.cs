@@ -249,6 +249,27 @@ public sealed class OpenAiSignInTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sign_in_that_the_other_Windows_user_has_renewed_is_taken_over()
+    {
+        var mine = await SignedIn();
+        var theirs = App(asked => Accepts(asked));
+        _clock.Advance(3601);
+        _web.On(Tokens, _ => FakeWeb.Reply(200, Answer("access-2", "refresh-2")));
+        Assert.Equal("access-2", await theirs.TokenAsync(default));
+        var calls = _web.Calls.Count;
+        Assert.Equal("access-2", await mine.TokenAsync(default));
+        Assert.Equal(calls, _web.Calls.Count);
+        // Much later it is renewed with the newest key and not with the one of long ago.
+        _clock.Advance(3601);
+        _web.On(Tokens, _ => FakeWeb.Reply(200, Answer("access-3", "refresh-3")));
+        Assert.Equal("access-3", await theirs.TokenAsync(default));
+        _clock.Advance(3601);
+        _web.On(Tokens, _ => FakeWeb.Reply(200, Answer("access-4", "refresh-4")));
+        Assert.Equal("access-4", await mine.TokenAsync(default));
+        Assert.Equal("refresh-3", Form(_web.Calls.Last())["refresh_token"]);
+    }
+
+    [Fact]
     public async Task Nobody_waits_for_a_renewal_while_the_old_token_still_works()
     {
         var app = await SignedIn();

@@ -339,7 +339,7 @@ Everything that the app has written since its install lies in one folder: `setti
 
 ## Sharing a PC
 
-Several Windows accounts can share their settings and laps: at the first start, or later under *General*, *Other Windows users of this PC*. You choose with whom. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. Your keys (AI services, YouTube, Discord) are shared only if you say so, with a code the others type in once. Sign-ins at Twitch, YouTube or ChatGPT stay your own: they renew themselves, and one that is used in two places ends. So each of you signs in once.
+Several Windows accounts can share their settings and laps: at the first start, or later under *General*, *Other Windows users of this PC*. You choose with whom. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. Your keys (AI services, YouTube, Discord) are shared only if you say so, with a code the others type in once. Sign-ins at ChatGPT, Twitch, YouTube, Pulsoid and Google Drive stay your own, unless both accounts are yours: then switch on *Share your sign-ins too* in each of them, and one sign-in is enough. The other account can then write in your name. After typing in the code, or switching this on, press *Start again now*.
 
 ## Change the app by talking to it
 
