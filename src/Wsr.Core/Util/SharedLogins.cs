@@ -15,8 +15,8 @@ namespace Wsr.Core.Util;
 /// <param name="folder">Every one of the users must be allowed to write there.</param>
 /// <param name="shareable">Names of the keys that may be shared.</param>
 /// <param name="signIns">Names of the sign-ins that go along for whoever has switched that on, see <see cref="ShareSignIns"/>.</param>
-// public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable) : ISecretStore  // 261227-163136 CLA
-public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable, IReadOnlyCollection<string>? signIns = null) : ISecretStore  // 261227-163136 CLA
+// public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable) : ISecretStore  // 261227-163736 CLA
+public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable, IReadOnlyCollection<string>? signIns = null) : ISecretStore  // 261227-163736 CLA
 {
     // Without I, L, O and U, which are easily mistaken when a code is written down.
     public const string CodeName = "shared-code", SignInsName = "shared-sign-ins";
@@ -63,7 +63,7 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
     /// <summary>This user uses the same sign-ins as the others who have switched it on. Each decides that for himself.</summary>
     public bool SharesSignIns => own.Has(SignInsName) && Code is not null;
 
-    /// <summary>What the others have not brought along yet comes from him. Where they have one already, theirs counts.</summary>
+    /// <summary>What the others have not brought along yet comes from him, also a key that he had typed in before he joined them. Where they have one already, theirs counts.</summary>
     public void ShareSignIns(bool on)
     {
         lock (_gate)
@@ -71,7 +71,7 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
             if (Open() is not { } keys) return;
             if (on)
             {
-                var his = Names.Where(name => !keys.ContainsKey(name) && own.Has(name)).ToDictionary(static name => name, name => own.Read(name)!);
+                var his = Names.Concat(shareable).Where(name => !keys.ContainsKey(name) && own.Has(name)).ToDictionary(static name => name, name => own.Read(name)!);
                 if (his.Count > 0) Save(keys.Concat(his).ToDictionary(), own.Read(CodeName)!);
             }
             else
@@ -105,8 +105,8 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
                 var theirs = keys.Where(key => own.Read(key.Key) != key.Value).ToDictionary();
                 if (theirs.Count == 0) File.Delete(_path);
                 else Save(theirs, own.Read(CodeName)!);
-                // foreach (var (name, value) in keys) own.Write(name, value);  // 261227-163136 CLA
-                foreach (var (name, value) in keys)  // 261227-163136 CLA
+                // foreach (var (name, value) in keys) own.Write(name, value);  // 261227-163736 CLA
+                foreach (var (name, value) in keys)  // 261227-163736 CLA
                     if (!Names.Contains(name)) own.Write(name, value);
                 DropOld(theirs);
             }
@@ -117,15 +117,15 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
 
     public bool Has(string name) => Read(name) is not null;
 
-    // public string? Read(string name) => (shareable.Contains(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163136 CLA
-    public string? Read(string name) => (IsShared(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163136 CLA
+    // public string? Read(string name) => (shareable.Contains(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163736 CLA
+    public string? Read(string name) => (IsShared(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163736 CLA
 
     public void Write(string name, string? value)
     {
         lock (_gate)
         {
-            // if (shareable.Contains(name) && Open() is { } keys)  // 261227-163136 CLA
-            if (IsShared(name) && Open() is { } keys)  // 261227-163136 CLA
+            // if (shareable.Contains(name) && Open() is { } keys)  // 261227-163736 CLA
+            if (IsShared(name) && Open() is { } keys)  // 261227-163736 CLA
             {
                 var next = new Dictionary<string, string>(keys);
                 if (string.IsNullOrEmpty(value)) next.Remove(name);

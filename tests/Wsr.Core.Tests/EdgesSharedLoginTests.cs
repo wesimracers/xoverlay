@@ -9,8 +9,8 @@ public sealed class EdgesSharedLoginTests : WithFolder
 {
     private readonly MemorySecrets _anna = new(), _ben = new();
 
-    // private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"]);  // 261227-163136 CLA
-    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"], ["twitch", "drive"]);  // 261227-163136 CLA
+    // private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"]);  // 261227-163736 CLA
+    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"], ["twitch", "drive"]);  // 261227-163736 CLA
 
     [Fact]
     public void Whoever_types_the_code_uses_the_same_keys_from_then_on()
@@ -116,12 +116,14 @@ public sealed class EdgesSharedLoginTests : WithFolder
         _anna.Write("twitch", "t-1");
         _ben.Write("drive", "d-1");
         _ben.Write("twitch", "t-old");
+        _ben.Write("xai", "typed in before the code");
         var (anna, ben) = (For(_anna), For(_ben));
         Assert.True(ben.Join(anna.Start()));
         anna.ShareSignIns(true);
         // Ben has not said yes yet.
         Assert.Equal(("t-old", null), (ben.Read("twitch"), anna.Read("drive")));
         ben.ShareSignIns(true);
+        Assert.Equal("typed in before the code", anna.Read("xai"));
         Assert.Equal(("t-1", "d-1", true, true), (ben.Read("twitch"), anna.Read("drive"), anna.SharesSignIns, ben.SharesSignIns));
         // Whoever renews it renews it for both.
         ben.Write("twitch", "t-2");
