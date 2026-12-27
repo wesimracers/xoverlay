@@ -9,7 +9,7 @@ public sealed partial class BackupDesk
     private DriveShelf? _drive;
 
     /// <summary>With which he has signed in the last time.</summary>
-    private (string Id, string Secret)? Client => Login.Load(_world.Web, _world.Secrets, "Google", DriveShelf.Secret, GoogleSignIn.TokenAt) is { ClientSecret.Length: > 0 } login ? (login.Client, login.ClientSecret) : null;
+    private (string Id, string Secret)? Client => Login.Load(_world.Web, _world.Secrets, "Google", DriveShelf.Secret, GoogleSignIn.TokenAt) is { ClientSecret.Length: > 0 } login ? (login.Client, login.ClientSecret) : GoogleSignIn.Kept(_world.Secrets);
 
     public void SignIn(string clientFile = "") => Begin(BackupWork.SigningIn, async stop =>
     {
@@ -23,9 +23,16 @@ public sealed partial class BackupDesk
         // Google lets people take rights away on the way.
         if (answer.Text("scope") is { Length: > 0 } given && !given.Split(' ').Contains(DriveShelf.Rights)) throw new BackupException("Google was not allowed to let the app keep files there. Please sign in again and leave that tick on.", needsHim: true);
         Login.Store(_world.Secrets, DriveShelf.Secret, answer, id, secret, DriveShelf.Rights);
+        KeepClient();
         _drive = null;
         lock (_gate) if (_book.To != BackupTo.GoogleDrive) Choose(BackupTo.GoogleDrive);
     });
+
+    /// <summary>His own client goes along with his keys. The one that the app brings along is in every copy of it.</summary>
+    private void KeepClient()
+    {
+        if (Client is { } his && his.Id != _world.GoogleClient?.Id) GoogleSignIn.Keep(_world.Secrets, his.Id, his.Secret);
+    }
 
     private static (string Id, string Secret)? ReadClient(byte[] file) => GoogleSignIn.ReadFile(file) ?? BackupSheet.ClientIn(Encoding.UTF8.GetString(file));
 

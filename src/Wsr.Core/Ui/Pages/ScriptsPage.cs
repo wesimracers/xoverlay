@@ -65,21 +65,23 @@ public sealed class ScriptsPage : Page
     {
         var (entry, room) = (row.Entry, box.Inset(0, ui.Px(2)));
         var bin = new Box(room.Right - ui.Px(44), room.Y + ((room.Height - ui.Px(34)) / 2), ui.Px(36), ui.Px(34));
-        var button = bin with { X = bin.X - ui.Px(42) };
-        if (ui.SurfaceAt(room, entry.Name, entry.Id == _open, spare: ui.Px(94)))
+        var pause = bin with { X = bin.X - ui.Px(42) };
+        var button = pause with { X = pause.X - ui.Px(42) };
+        if (ui.SurfaceAt(room, entry.Name, entry.Id == _open, spare: ui.Px(136)))
         {
             _open = entry.Id == _open ? "" : entry.Id;
             ui.Changed();
         }
         var (words, color) = InWords(row);
         var text = Box.FromEdges(room.X + ui.Px(12), room.Y, button.X - ui.Px(8), room.Bottom);
-        ui.List.Text(text with { Y = text.Y + ui.Px(5), Height = ui.Px(20) }, entry.Name, ui.BodyBold, UiTheme.Strong);
+        ui.List.Text(text with { Y = text.Y + ui.Px(5), Height = ui.Px(20) }, entry.Name, ui.BodyBold, entry.Paused ? UiTheme.Soft : UiTheme.Strong);
         ui.List.Text(text with { Y = text.Y + ui.Px(25), Height = ui.Px(18) }, words, ui.Small, color);
         if (row.IsRunning && !entry.IsProgram)
         {
             if (ui.IconAt(button, $"Stop {entry.Name}", Shapes.Cross, UiTheme.Warn)) desk.Stop(entry.Id);
         }
         else if (ui.IconAt(button, $"Run {entry.Name}", Shapes.Play, UiTheme.Accent, enabled: row is { IsAllowed: true, IsThere: true, IsRunning: false })) desk.Run(entry.Id);
+        if (ui.IconAt(pause, entry.Paused ? $"Let {entry.Name} go on" : $"Pause {entry.Name}", Shapes.Pause, entry.Paused ? UiTheme.Warn : null)) desk.Pause(entry.Id, !entry.Paused);
         if (ui.IconAt(bin, $"Remove {entry.Name}", Shapes.Trash)) Remove(ui, desk, entry);
     }
 
@@ -95,6 +97,7 @@ public sealed class ScriptsPage : Page
         if (!row.IsThere) return ("Its file is not there any more", UiTheme.Bad);
         if (!row.IsAllowed) return ("Waits until you have looked at it", UiTheme.Warn);
         if (row.IsRunning) return ("Running", UiTheme.Accent);
+        if (entry.Paused) return ($"Paused, it does not start. It is set to: {Array.Find(Moments, moment => moment.Item1 == entry.When).Item2}", UiTheme.Warn);
         var when = Array.Find(Moments, moment => moment.Item1 == entry.When).Item2 + (entry.Wait > 0 && entry.When != ScriptWhen.ByHand ? $", {entry.Wait} s later" : "");
         var next = row.Next is { } day ? $". Next: {Named(day)}" : "";
         if (state.Last is not { } last) return (when + next, UiTheme.Soft);

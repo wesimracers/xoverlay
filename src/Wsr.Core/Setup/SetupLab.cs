@@ -331,13 +331,17 @@ public sealed class SetupLab : ITestBench
         }
     }
 
+    /// <summary>All that a series with a fixed setup lets the driver change. TC and ABS stay as they are, although the game shows them.</summary>
+    public const string OpenWhenFixed = "brake-bias";
+
     /// <summary>What helps against a complaint and can be turned from the seat, for a race: only what and which way, never a value of the setup. Any thread.</summary>
     /// <param name="shown">What the game shows of the dials now, by <see cref="InCarControl"/>. Our list may be wrong about a car, the game is not.</param>
     public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
     {
         // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
         var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
-        return WithoutValues(complaint, where, null, (car, setting) => isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting));
+        var isFixed = _view.IsFixed;
+        return WithoutValues(complaint, where, null, (car, setting) => (!isFixed || setting == OpenWhenFixed) && (isShown && car.DialOf(setting) is { } dial ? !float.IsNaN(shown[(int)dial]) : car.InCockpit.Contains(setting)));
     }
 
     /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
@@ -350,7 +354,7 @@ public sealed class SetupLab : ITestBench
     public IReadOnlyList<SettingChange> Asked => _view.Test is { Phase: TestPhase.Load } test ? [.. test.Now.Changes.Select(WithoutValues)] : [];
 
     /// <summary>
-    /// With a fixed setup the dials are all there is: what to turn in the cockpit, the most promising first, and from where to where. Such a setup is no secret. Empty where the setup is
+    /// With a fixed setup the dial of the brake bias is all there is, see <see cref="OpenWhenFixed"/>: from where to where he turns it. Such a setup is no secret. Empty where the setup is
     /// open. No dial goes past its end, and none to zero, where a driving aid is mostly switched off.
     /// </summary>
     public IReadOnlyList<DialTurn> AtTheDials(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)

@@ -32,6 +32,8 @@ public sealed class ScriptEntry
     /// <summary>Seconds before it starts, counted from the moment, or from the one before it in the list.</summary>
     public int Wait;
     public bool ShowsWindow;
+    /// <summary>It keeps its place and its moment, and does not start: not by itself and not with a button on the wheel. Only the driver's click on the page runs it.</summary>
+    public bool Paused;
     /// <summary>Minutes after which a script is stopped, 0 = never.</summary>
     public int Limit = 10;
 

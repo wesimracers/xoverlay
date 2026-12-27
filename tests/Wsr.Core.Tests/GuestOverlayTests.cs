@@ -96,7 +96,9 @@ public sealed class GuestOverlayTests
     }
 
     private static Box[] Blocks(DisplayList list) =>
-        [.. list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && command.Box.Width < list.Width / 20 && command.Box.Width > list.Width / 40 && command.Box.Height < list.Height * 0.35f && command.Box.Y < list.Height / 3).Select(static command => command.Box)];
+        [.. list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && command.Box.Width < list.Width / 20 && command.Box.Width > list.Width / 40 && command.Box.Height < list.Height * 0.35f && command.Box.Y < list.Height / 3).Select(static command => command.Box)
+            // The plate of the gear is as wide as one of them.
+            .GroupBy(static box => box.Y).MinBy(static row => row.Key) ?? Enumerable.Empty<Box>()];
 
     /// <summary>In their own windows too. The window stays large enough to be taken with the mouse, and only the bar is seen of it.</summary>
     [Fact]
@@ -194,24 +196,60 @@ public sealed class GuestOverlayTests
         foreach (var (wide, high) in ((float, float)[])[(1, 1), (1.5f, 1), (1, 1.3f), (2.2f, 1.7f)])
         {
             var alone = Draw(overlay, Dress(overlay, new OverlaySettings { TextSize = 1.1f, Wide = wide, High = high }));
-            var settings = new OverlaySettings { TextSize = 1.1f, Wide = wide, High = high, Options = { ["weather"] = weather, ["info"] = info, ["fuel"] = fuel } };
-            var style = Dress(overlay, settings);
-            var list = Draw(overlay, style);
-            var (texts, own) = (CockpitStage.TextsOf(list), CockpitStage.TextsOf(alone));
-            Assert.Contains(own, texts, StringComparison.Ordinal);
-            var at = texts.IndexOf(own, StringComparison.Ordinal);
-            foreach (var (part, place, word) in ((string, string, string)[])[("weather", weather, "TRACK"), ("info", info, "LAPS |"), ("fuel", fuel, "LAPS LEFT")])
+            foreach (var several in (string[])["beside", "stacked"])
             {
-                Assert.Equal(place != "off", overlay.Holds(settings).Contains(part));
-                Assert.Equal(place == "above", texts[..at].Contains(word, StringComparison.Ordinal));
-                Assert.Equal(place == "below", texts[(at + own.Length)..].Contains(word, StringComparison.Ordinal));
+                var settings = new OverlaySettings { TextSize = 1.1f, Wide = wide, High = high, Options = { ["weather"] = weather, ["info"] = info, ["fuel"] = fuel, ["strips"] = several } };
+                var style = Dress(overlay, settings);
+                var list = Draw(overlay, style);
+                // Where header or footer need more room the rows spread over it, and long names get more letters: as if he had pulled the table so wide.
+                var spread = style.Rows is null ? alone : Draw(overlay, Dress(overlay, new OverlaySettings { TextSize = 1.1f, Wide = style.Rows.Wide, High = high }));
+                Assert.InRange(spread.Width, list.Width - 1, list.Width);
+                var (texts, own) = (CockpitStage.TextsOf(list), CockpitStage.TextsOf(spread));
+                Assert.Contains(own, texts, StringComparison.Ordinal);
+                var at = texts.IndexOf(own, StringComparison.Ordinal);
+                foreach (var (part, place, word) in ((string, string, string)[])[("weather", weather, "TRACK"), ("info", info, "LAPS |"), ("fuel", fuel, "LAPS LEFT")])
+                {
+                    Assert.Equal(place != "off", overlay.Holds(settings).Contains(part));
+                    Assert.Equal(place == "above", texts[..at].Contains(word, StringComparison.Ordinal));
+                    Assert.Equal(place == "below", texts[(at + own.Length)..].Contains(word, StringComparison.Ordinal));
+                }
+                Assert.True(list.Height > alone.Height && list.Width >= alone.Width);
+                // Together those of one side are as wide as the table.
+                var places = new Dictionary<string, string> { ["weather"] = weather, ["info"] = info, ["fuel"] = fuel };
+                foreach (var side in style.Guests.GroupBy(guest => places[guest.Key]))
+                    if (several == "beside") Assert.Equal(list.Width, side.Sum(static guest => guest.Value.Width) + ((side.Count() - 1) * style.Hair));
+                    else Assert.All(side, guest => Assert.Equal(list.Width, guest.Value.Width));
+                // Nothing is cut off, and nothing is left over.
+                var lowest = 0;
+                foreach (ref readonly var command in list.Commands) lowest = Math.Max(lowest, command.Box.Bottom);
+                Assert.InRange(lowest, list.Height - (list.Height - (alone.Height > plain.Height ? plain.Height : alone.Height)), list.Height);
             }
-            Assert.True(list.Height > alone.Height && list.Width >= alone.Width);
-            foreach (var guest in style.Guests.Values) Assert.InRange(guest.Width, list.Width - 1, list.Width);
-            // Nothing is cut off, and nothing is left over.
-            var lowest = 0;
-            foreach (ref readonly var command in list.Commands) lowest = Math.Max(lowest, command.Box.Bottom);
-            Assert.InRange(lowest, list.Height - (list.Height - (alone.Height > plain.Height ? plain.Height : alone.Height)), list.Height);
+        }
+    }
+
+    /// <summary>"In my previous setup I kept under relative both FUEL and INFO", and "the INFO is showing too small to me": each has letters of its own.</summary>
+    [Fact]
+    public void Two_on_one_side_stand_beside_each_other_and_each_has_letters_of_its_own()
+    {
+        var overlay = new RelativeOverlay();
+        var alone = Draw(overlay, Dress(overlay, new OverlaySettings()));
+        var one = Draw(overlay, Dress(overlay, new OverlaySettings { Options = { ["fuel"] = "below" } }));
+        var both = Draw(overlay, Dress(overlay, new OverlaySettings { Options = { ["fuel"] = "below", ["info"] = "below" } }));
+        var stacked = Draw(overlay, Dress(overlay, new OverlaySettings { Options = { ["fuel"] = "below", ["info"] = "below", ["strips"] = "stacked" } }));
+        Assert.True(alone.Height < one.Height && one.Height == both.Height && both.Height < stacked.Height, $"{alone.Height} {one.Height} {both.Height} {stacked.Height}");
+        var (fuel, info) = (Heading(both, "LAPS LEFT"), Heading(both, "LAPS"));
+        Assert.True(info.Box.X > fuel.Box.Right && info.Box.Y == fuel.Box.Y, $"{fuel.Box} {info.Box}");
+
+        var large = Draw(overlay, Dress(overlay, new OverlaySettings { Options = { ["fuel"] = "below", ["info"] = "below", ["info-size"] = "160" } }));
+        Assert.True(Heading(large, "LAPS").Font.Size > info.Font.Size * 1.4f);
+        Assert.Equal(fuel.Font.Size, Heading(large, "LAPS LEFT").Font.Size);
+        Assert.Empty(CockpitStage.CutOff(large));
+
+        static (Box Box, SizedFont Font) Heading(DisplayList list, string text)
+        {
+            foreach (ref readonly var command in list.Commands)
+                if (command.Kind == DrawKind.Text && command.Box.Y > list.Height / 2 && list.TextOf(command).SequenceEqual(text)) return (command.Box, CockpitStage.Fonts.ById(command.Resource));
+            throw new InvalidOperationException(text);
         }
     }
 
@@ -244,17 +282,18 @@ public sealed class GuestOverlayTests
         List<ColumnSettings> report = [new ColumnSettings { Id = "report", On = true }];
         var (plain, style) = (Dress(overlay, new OverlaySettings { Columns = report }), Dress(overlay, new OverlaySettings { Columns = report, Options = { ["weather"] = "above", ["fuel"] = "above", ["info"] = "below" } }));
         var (height, more) = (overlay.Measure(Race.Value, plain).Height, overlay.Measure(Race.Value, style).Height);
-        var above = style.Guests["weather"].Height + style.Guests["fuel"].Height + (2 * style.Hair);
-        var x = plain.Columns.ToArray().First(static column => column.Spec.Id == "report").X + 2;
+        var above = Math.Max(style.Guests["weather"].Height, style.Guests["fuel"].Height) + style.Hair;
+        var (x, wide) = (XOf(plain), XOf(style.Rows ?? style));
+        static int XOf(OverlayStyle dressed) => dressed.Columns.ToArray().First(static column => column.Spec.Id == "report").X + 2;
         var found = 0;
         for (var y = 0; y < height; y++)
         {
-            Assert.Equal(overlay.Click(Race.Value, plain, x, y), overlay.Click(Race.Value, style, x, y + above));
+            Assert.Equal(overlay.Click(Race.Value, plain, x, y), overlay.Click(Race.Value, style, wide, y + above));
             if (overlay.Click(Race.Value, plain, x, y).Kind != CommandKind.None) found++;
         }
         Assert.True(found > height / 2);
-        for (var y = 0; y < above; y++) Assert.Equal(default, overlay.Click(Race.Value, style, x, y));
-        for (var y = above + height; y < more; y++) Assert.Equal(default, overlay.Click(Race.Value, style, x, y));
+        for (var y = 0; y < above; y++) Assert.Equal(default, overlay.Click(Race.Value, style, wide, y));
+        for (var y = above + height; y < more; y++) Assert.Equal(default, overlay.Click(Race.Value, style, wide, y));
     }
 
     [Theory]

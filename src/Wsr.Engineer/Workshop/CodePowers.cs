@@ -49,8 +49,18 @@ internal static class CodePowers
         return all;
     }
 
+    /// <summary>"using S = System.IO": from there on "S.File" looks like a name of ours.</summary>
+    private static bool IsNewName(string code, string word)
+    {
+        if (code.IndexOf("using ", StringComparison.Ordinal) is not (>= 0 and var at) || code.IndexOf('=', at) is not (> 0 and var equals)) return false;
+        var meant = code.AsSpan(equals + 1);
+        if (meant.StartsWith("global::")) meant = meant["global::".Length..];
+        return word == "Process" ? meant.SequenceEqual("System.Diagnostics") : meant.SequenceEqual("System.IO");
+    }
+
     private static bool Has(string code, string word)
     {
+        if (word is "File" or "Directory" or "Process" && IsNewName(code, word)) return true;
         for (var at = code.IndexOf(word, StringComparison.Ordinal); at >= 0; at = code.IndexOf(word, at + 1, StringComparison.Ordinal))
         {
             var end = at + word.Length;

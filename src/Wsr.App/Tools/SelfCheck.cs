@@ -78,13 +78,21 @@ internal sealed class SelfCheck
         Note("Errors", () => _errors.IsEmpty ? "none happened unseen" : throw new InvalidOperationException(string.Join(" | ", _errors)));
     }
 
-    /// <summary>Two seconds as the graphics card makes a real clip, but of invented pictures: nobody looks at the screen for it.</summary>
+    /// <summary>Two seconds as the graphics card makes a real clip, but of invented pictures: nobody looks at the screen for it. And then of the right half alone.</summary>
     private string Film()
     {
         const int width = 640, height = 360;
-        var (said, path) = (new ConcurrentQueue<string>(), Path.Combine(_folder, "film.mp4"));
+        var whole = Film(default, "film.mp4", $"{width}x{height}");
+        return $"{whole}; a part of it: {Film(new ClipArea(width / 2, 0, width / 2, height), "film-part.mp4", $"{width / 2}x{height}")}";
+    }
+
+    /// <param name="size">Of the film, as the recorder says it.</param>
+    private string Film(ClipArea area, string file, string size)
+    {
+        const int width = 640, height = 360;
+        var (said, path) = (new ConcurrentQueue<string>(), Path.Combine(_folder, file));
         File.Delete(path);
-        using var recorder = new ClipRecorder(new ClipOrder(5, 30, ClipQuality.Normal, Sound: true, Microphone: false, ""), (word, what) => said.Enqueue($"{word} {what}"), (width, height));
+        using var recorder = new ClipRecorder(new ClipOrder(5, 30, ClipQuality.Normal, Sound: true, Microphone: false, "", area), (word, what) => said.Enqueue($"{word} {what}"), (width, height));
         var picture = new uint[width * height];
         for (var i = 0; i < 150 && !said.Any(line => line.StartsWith(ClipOrder.Saved, StringComparison.Ordinal) || line.StartsWith(ClipOrder.Failed, StringComparison.Ordinal)); i++)
         {
@@ -97,6 +105,7 @@ internal sealed class SelfCheck
             if (i == 60) recorder.Save(path);
         }
         Expect(File.Exists(path), $"no film came: {string.Join(" | ", said)}");
+        Expect(said.Any(line => line.StartsWith(ClipOrder.Ready, StringComparison.Ordinal) && line.Contains($" {size} ", StringComparison.Ordinal)), $"the film is not {size}: {string.Join(" | ", said)}");
         return $"{string.Join(", ", said)}, {new FileInfo(path).Length / 1000} KB, {recorder.Missed} pictures missing";
     }
 

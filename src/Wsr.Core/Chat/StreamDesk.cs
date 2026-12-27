@@ -22,6 +22,9 @@ public interface IStreamDesk
     string Says { get; }
 
     void Start();
+
+    /// <summary>Cuts the game in OBS to the part that viewers shall see, or puts it back, right now. <see cref="Says"/> tells what came of it.</summary>
+    void SetPart();
 }
 
 /// <summary>What the stream needs from the rest of the app.</summary>
@@ -42,6 +45,8 @@ public sealed class StreamSurroundings
     public required Action Cover { get; init; }
     public required IWeb Web { get; init; }
     public required ISecretStore Secrets { get; init; }
+    /// <summary>The folder of this Windows user: how a source in OBS stood before the app cut it is kept there.</summary>
+    public required string Own { get; init; }
     /// <summary>Tells the driver, wherever he looks.</summary>
     public Action<string> Tell { get; init; } = static _ => { };
     public Action Changed { get; init; } = static () => { };
@@ -56,6 +61,9 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
     /// <summary>OBS goes live by itself, and does not lie down over the game.</summary>
     internal const string Arguments = "--startstreaming --minimize-to-tray";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    /// <summary>OBS needs a while until it answers after its start, and a game source has no picture before that.</summary>
+    private static readonly TimeSpan ComesUp = TimeSpan.FromSeconds(45), AsksAgain = TimeSpan.FromSeconds(3);
+    private const string NeedsAddress = "To show viewers only a part of your screens the app has to talk to OBS: page Chat, Marks in your stream, OBS Studio.";
     private readonly Lock _gate = new();
     private volatile bool _works;
     private volatile string _says = "";
@@ -81,7 +89,11 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
     public string Says => _says;
     internal Task Done { get; private set; } = Task.CompletedTask;
 
-    public void Start()
+    public void Start() => Do(RunAsync);
+
+    public void SetPart() => Do(async () => with.ObsRuns() ? await PartAsync(TimeSpan.Zero).ConfigureAwait(false) is { Length: > 0 } says ? says : "OBS shows the game as you have set it up there." : "OBS is not running. The part is set when you start your stream.");
+
+    private void Do(Func<Task<string>> work)
     {
         lock (_gate)
         {
@@ -93,7 +105,7 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
         {
             try
             {
-                _says = await RunAsync().ConfigureAwait(false);
+                _says = await work().ConfigureAwait(false);
             }
             catch (Exception error)
             {
@@ -119,7 +131,42 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
         var (setup, profile) = (with.ReadSetup(), Profile());
         if (profile is null && setup.Profiles.Count > 0) return "OBS has no stream set up yet. In OBS: Settings, Stream.";
         var arguments = string.Join(' ', new[] { setup.Words, profile is null ? "" : $"--profile \"{profile.Name.Replace("\"", "", StringComparison.Ordinal)}\"", Arguments }.Where(static part => part.Length > 0));
-        return with.StartObs(obs, arguments) is { Length: > 0 } trouble ? trouble : $"OBS starts and goes live{(profile is null ? "" : $" with the profile {profile.Name}")}, with the scene it had the last time.";
+        if (with.StartObs(obs, arguments) is { Length: > 0 } trouble) return trouble;
+        var says = $"OBS starts and goes live{(profile is null ? "" : $" with the profile {profile.Name}")}, with the scene it had the last time.";
+        return await PartAsync(ComesUp).ConfigureAwait(false) is { Length: > 0 } part ? $"{says} {part}" : says;
+    }
+
+    /// <summary>The part of the game that viewers get, see <see cref="ObsPart"/>.</summary>
+    /// <param name="patience">So long OBS may take to answer and to show the game.</param>
+    /// <returns>What came of it, empty when he wants no part.</returns>
+    private async Task<string> PartAsync(TimeSpan patience)
+    {
+        var settings = with.Settings();
+        if (!ObsPart.IsWanted(settings, with.Own)) return "";
+        var (address, password) = (settings.ObsAddress, with.Secrets.Read(Chat.Obs.Secret) ?? "");
+        if (address.Length == 0) return NeedsAddress;
+        var began = with.Time.GetTimestamp();
+        while (true)
+        {
+            var says = "";
+            using var end = new CancellationTokenSource(Patience, with.Time);
+            try
+            {
+                await using var obs = await Chat.Obs.OpenAsync(with.Web, address, password, with.Time, end.Token).ConfigureAwait(false);
+                (says, var waits) = await ObsPart.SetAsync(obs, settings, with.Own, end.Token).ConfigureAwait(false);
+                if (!waits) return says;
+            }
+            catch (ChatException error)
+            {
+                says = error.Message;
+            }
+            catch (OperationCanceledException)
+            {
+                says = "OBS did not answer, so viewers see the game as OBS has it.";
+            }
+            if (with.Time.GetElapsedTime(began) + AsksAgain > patience) return says;
+            await Task.Delay(AsksAgain, with.Time).ConfigureAwait(false);
+        }
     }
 
     private ObsProfile? Profile() => with.ReadSetup().For(with.Settings().ObsProfile);
@@ -137,7 +184,9 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
             // With another profile it would stream to nowhere.
             if (Profile() is { } profile && (await obs.AskAsync("GetProfileList", end.Token).ConfigureAwait(false)).Answer.Text("currentProfileName") != profile.Name)
                 await obs.AskAsync("SetCurrentProfile", end.Token, "profileName", profile.Name).ConfigureAwait(false);
-            return (await obs.AskAsync("StartStream", end.Token).ConfigureAwait(false)).Done ? "OBS goes live." : "OBS did not start the stream. Its own window says why.";
+            var part = ObsPart.IsWanted(with.Settings(), with.Own) ? (await ObsPart.SetAsync(obs, with.Settings(), with.Own, end.Token).ConfigureAwait(false)).Says : "";
+            var says = (await obs.AskAsync("StartStream", end.Token).ConfigureAwait(false)).Done ? "OBS goes live." : "OBS did not start the stream. Its own window says why.";
+            return part.Length > 0 ? $"{says} {part}" : says;
         }
         catch (ChatException error)
         {

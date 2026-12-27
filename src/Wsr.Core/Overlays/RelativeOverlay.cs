@@ -22,7 +22,7 @@ public sealed class RelativeOverlay : TableOverlay
         [
             new NumberOption("ahead", "Cars ahead", "", 2, 1, 20, 1),
             new NumberOption("behind", "Cars behind", "", 2, 1, 20, 1),
-            CarColumns.AverageLaps,
+            CarColumns.AverageLaps, CarColumns.BestCounts,
             new SwitchOption("headers", "Column headers", "", true),
             .. Strips,
         ],

@@ -168,7 +168,7 @@ One of them at a time. Which of them his car has, and which way its numbers go, 
 - What helps stays, and a second step of it may help again. What does not help goes back before the next one.
 - When three changes have not helped, it is hardly the car: put it back and look at the driving, or sleep over it.
 - For a race: the fuel he starts with, old tyres and traffic. With a full tank it must not hit the ground on the first lap. A calm rear and a car that forgives beat two tenths on one lap. For qualifying it may be sharper.
-- With a fixed setup there is only what he can turn in the car, see "in_the_car". Tell him which, and what to do with his feet.
+- With a fixed setup ("fixed_by_the_series") there is only the brake bias. TC, ABS and all the rest stay as they are, also when "in_the_car" shows them. Tell him which way the bias, and what to do with his feet.
 
 ## 12. The cars
 

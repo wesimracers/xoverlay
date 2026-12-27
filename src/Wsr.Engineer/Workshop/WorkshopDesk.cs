@@ -156,7 +156,7 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
         said.Add(LookForUpdate());
         if (_memory.Hand.Length > 0)
         {
-            if (_memory.HandIn == Me) (_kind, Wish, State) = (Kind.ByHand, _memory.Hand, new(WorkshopStep.Waits, IsOpen));
+            if (_memory.HandIn == Me) (_kind, Wish, State, _spentBefore) = (Kind.ByHand, _memory.Hand, new(WorkshopStep.Waits, IsOpen), _with.Spent());
             else said.Add($"Another version has come while the source was open. {PutAside()}");
         }
         Said = string.Join(' ', said.Where(static text => text.Length > 0));

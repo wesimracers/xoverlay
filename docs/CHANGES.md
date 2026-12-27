@@ -2,6 +2,20 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.1
+- New: you choose the folder for everything that the app writes: settings.json, credentials.json, races, laps, scripts, logs and the rest. General, "Where your files are" shows what lies where and opens each folder. Copy that one folder and you have a backup by hand.
+- New: the clip films the part of the screen that you choose: all of it, the middle third of three monitors, or a part of your own. Stream and phone, "Part of the screen".
+- New: viewers of your stream can get that part too. The app cuts the game in OBS to it when the stream starts, and "All of it" puts it back as it stood.
+- Standings and Relative: BEST takes every lap that somebody has driven, the invalid ones too. "Laps for BEST" brings back what the game counts.
+- Inputs: the gear stands above the speed, and the lines get the room.
+- Standings and Relative: Fuel, Info and Weather stand side by side above or below the rows, each with a size of letters of its own. Fuel has one size of letters.
+- Scripts: a pause beside the bin. A paused script keeps its place and does not start by itself.
+- Your engineer and a fixed setup: he speaks of the brake bias and of nothing else, no TC and no ABS.
+- Backup: what you have typed in for your own Google project goes along with your keys, locked with your code.
+- Fixed: the workshop asks you after the amount that you have set for a whole order, not for every one of its runs, and shows what all runs have cost.
+- Fixed: new code that names the file tools of Windows by another name is told like any other.
+- Fixed: a question about a past race could keep your engineer waiting for ever.
+
 ## 0.2.0
 - New: a backup of your games, your wheel, your tools and this app, once a day when the PC shuts down. Into a folder, also that of Google Drive, OneDrive or Dropbox, or directly into your Google Drive. On a new PC it brings everything back, and what could start a program there waits for your yes. Keys and sign-ins go along too, locked with a code that only you have. You add and take off what you want.
 - New: two files hold it all. settings.json has everything that you have set or chosen, credentials.json your keys and sign-ins, locked. Copy them by hand or with one click on the page Backup, and bring them back in the same way, on any PC and without Google.

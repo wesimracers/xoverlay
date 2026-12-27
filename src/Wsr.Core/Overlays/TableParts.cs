@@ -244,6 +244,10 @@ internal static class CarColumns
         SinceStop = new("since-stop", "LPIT", "Laps since the last stop or the start", 3.4f, OnByDefault: false),
         Energy = new("energy", "NRG", "Virtual energy left, of every car", 3.8f, Only: Sim.LeMansUltimate, Audience: Audience.NotRivals);
 
+    /// <summary>For the column BEST. The order of the table and the gaps stay those of the game.</summary>
+    public static readonly ChoiceOption BestCounts = new("best-counts", "Laps for BEST", "With invalid laps too you see how quick somebody really is. The game itself ranks by valid laps only: then a best lap that it does not count is crossed out.", All, [(All, "Invalid too"), (Valid, "Only valid")]);
+    internal const string Valid = "valid", All = "all";
+
     public static readonly NumberOption AverageLaps = new("average-laps", "Laps in AVG", "", 5, 1, 30, 1);
 }
 
@@ -284,9 +288,10 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "gained": Gained(cell); break;
             case "best" or "last" when _race.FeelsFirst && car == _race.Me: TableParts.Later(list, style, cell); break;
             case "best":
-                var best = _race.Laps.BestOf(car);
+                var all = style.Choice(CarColumns.BestCounts.Id) == CarColumns.All;
+                var best = all ? _race.Laps.BestOfAll(car) : _race.Laps.BestOf(car);
                 // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
-                if (best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
+                if (!all && best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
                 else TableParts.Time(list, style, cell, best, 1, _quiet);
                 break;
             case "average": Average(cell); break;

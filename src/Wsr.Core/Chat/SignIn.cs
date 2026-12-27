@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Chat;
 
@@ -63,6 +64,31 @@ internal static class GoogleSignIn
     {
         var client = Json.Parse(file).Get("installed");
         return client.Text("client_id").Length > 0 && client.Text("client_secret").Length > 0 ? (client.Text("client_id"), client.Text("client_secret")) : null;
+    }
+
+    /// <summary>
+    /// The id and the secret of his own Google client by themselves, in the words of that file. A sign-in renews itself and is worth nothing on another PC, his client works on all of them: so this goes along in the
+    /// backup, and with it he signs in again without looking for the file.
+    /// </summary>
+    public const string ClientName = "google-client";
+
+    /// <summary>What was kept of his client. Null when there is nothing.</summary>
+    public static (string Client, string Secret)? Kept(ISecretStore secrets) => ReadFile(Encoding.UTF8.GetBytes(secrets.Read(ClientName) ?? ""));
+
+    public static void Keep(ISecretStore secrets, string client, string secret)
+    {
+        if (Kept(secrets) == (client, secret)) return;
+        using var text = new MemoryStream();
+        using (var json = new Utf8JsonWriter(text))
+        {
+            json.WriteStartObject();
+            json.WriteStartObject("installed");
+            json.WriteString("client_id", client);
+            json.WriteString("client_secret", secret);
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+        secrets.Write(ClientName, Encoding.UTF8.GetString(text.ToArray()));
     }
 
     /// <param name="rights">What the app may do there, <see cref="Rights"/> for the chat.</param>

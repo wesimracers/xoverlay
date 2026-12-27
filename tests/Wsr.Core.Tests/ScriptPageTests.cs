@@ -69,6 +69,17 @@ public sealed class ScriptPageTests
         Assert.Equal("remove router", _desk.Asked[^1]);
     }
 
+    [Fact]
+    public void Every_script_can_be_paused_beside_its_bin()
+    {
+        var stage = Open();
+        stage.ClickIcon("Pause Lights of the rig");
+        Assert.Equal("pause lights", _desk.Asked[^1]);
+        Assert.Contains("Paused, it does not start.", stage.Read(), StringComparison.Ordinal);
+        stage.ClickIcon("Let Lights of the rig go on");
+        Assert.Equal("go on lights", _desk.Asked[^1]);
+    }
+
     /// <summary>His words: "allowing user to delete one by one or add".</summary>
     [Fact]
     public void Every_script_has_a_bin_and_one_click_brings_it_back()

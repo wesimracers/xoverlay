@@ -57,6 +57,13 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
     /// <summary>Whoever is signed in with a plan pays nothing for it. With a key of his own he does.</summary>
     public decimal Cost { get; private set; }
 
+    /// <summary>Dollars by its own estimate, also when his plan pays for it; and how many of them there were when he has allowed the amount for this order the last time.</summary>
+    private decimal _used, _usedBefore;
+    private bool _isReached;
+
+    /// <summary>What is left of the amount after which he wants to be asked, for all runs of an order together. Null = he does not want to be asked.</summary>
+    private decimal? Left => limit() is > 0 and var most ? (decimal)most - (_used - _usedBefore) : null;
+
     public void Order(string words, string report, string said = "")
     {
         // Nobody who has written one of the texts in there knows where it ends.
@@ -72,8 +79,12 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
 
     public async Task<WorkResult> WorkAsync(Func<bool> maySpend, CancellationToken stop)
     {
+        // He was asked, and wants it to go on: the same amount once more.
+        if (_isReached) (_isReached, _usedBefore) = (false, _used);
         for (var repairs = 0; ; repairs++)
         {
+            // With less than a cent there is nothing to begin with. What was to be said waits for his answer.
+            if (Left < 0.01m) return Reached("");
             await RunAsync(stop).ConfigureAwait(false);
             if (Stopped() is { } rests) return rests;
             var answer = _result.At("structured_output");
@@ -130,7 +141,7 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
             "--restricted", "--safe-mode", "--strict-mcp-config", "--no-chrome",
             "--tools", Tools, "--disallowedTools", "mcp__*", "--permission-mode", "acceptEdits", "--max-turns", $"{MostTurns}",
         ];
-        if (limit() is > 0 and var most) all.AddRange(["--max-budget-usd", most.ToString("F2", CultureInfo.InvariantCulture)]);
+        if (Left is { } left) all.AddRange(["--max-budget-usd", left.ToString("F2", CultureInfo.InvariantCulture)]);
         if (_session.Length > 0) all.AddRange(["--resume", _session]);
         return all;
     }
@@ -154,8 +165,19 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
         if (beside.Length > 0) _wrong = $"It has written where only this app may write: {source.Nameless(beside)}.";
         if (_wrong.Length > 0) throw new WorkshopException($"Claude Code was ended, and nothing of its work is taken. {_wrong}");
         if (_result.ValueKind == JsonValueKind.Undefined) throw new WorkerException($"Claude Code has ended in the middle of its work (code {code}). {Short(source.Nameless(_last))}".TrimEnd());
-        if (_isBilled && _result.Amount("total_cost_usd") is > 0 and var cost) Cost = (decimal)cost;
+        // Of this run alone, also when it goes on with a conversation.
+        if (_result.Amount("total_cost_usd") is > 0 and var cost)
+        {
+            _used += (decimal)cost;
+            if (_isBilled) Cost += (decimal)cost;
+        }
         _next = "";
+    }
+
+    private WorkResult Reached(string words)
+    {
+        _isReached = true;
+        return new(WorkOutcome.LimitReached, words);
     }
 
     /// <summary>It has ended without being done.</summary>
@@ -165,8 +187,8 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
     {
         switch (_result.Text("subtype"))
         {
-            case "error_max_turns": return new(WorkOutcome.LimitReached, "Claude Code has worked on it for a long time.");
-            case "error_max_budget_usd": return new(WorkOutcome.LimitReached, "");
+            case "error_max_turns": return Reached("Claude Code has worked on it for a long time.");
+            case "error_max_budget_usd": return Reached("");
             case "success" when _result.At("is_error").ValueKind != JsonValueKind.True: return null;
         }
         // A conversation in which nothing has happened is not worth going on with, and maybe it cannot: he may sign in with another account now.

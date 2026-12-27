@@ -28,8 +28,11 @@ public interface IClipDesk
     /// <summary>Where the films go.</summary>
     string Folder { get; }
 
-    /// <summary>In pixels, of the screen that is filmed.</summary>
+    /// <summary>In pixels, of the film: the part of the screen that is filmed, made smaller where an encoder cannot be so wide.</summary>
     (int Width, int Height) Size { get; }
+
+    /// <summary>In pixels, of the whole screen that the film is taken from.</summary>
+    (int Width, int Height) Screen { get; }
 
     void OpenFolder();
 

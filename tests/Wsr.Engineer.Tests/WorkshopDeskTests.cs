@@ -458,13 +458,14 @@ public sealed class WorkshopDeskTests : WorkshopEvening
         desk.Hand("My own row");
         await desk.Work;
         Write(File1, "rows = 7;\n");
-        // The next day.
+        // The next day. What his AI has cost for other orders so far is no price of what he writes himself.
+        _spent = 5.2m;
         desk = Desk();
         Assert.Equal((WorkshopStep.Waits, "My own row", "rows = 7;\n"), (desk.State.Step, desk.Wish, Source));
         _tools.Makes.Enqueue(new(false, "error CS1002"));
         desk.Take();
         await desk.Work;
-        Assert.Equal((WorkshopStep.Waits, true), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal)));
+        Assert.Equal((WorkshopStep.Waits, true, ""), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal), desk.State.Cost));
         // The tools are gone for a moment. The source stays open.
         (_tools.Fault, desk) = ("The drive needs room.", Desk());
         desk.Take();

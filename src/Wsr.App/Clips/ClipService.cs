@@ -100,7 +100,8 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
     private ClipOrder Order()
     {
         var clip = _settings.Clip;
-        return new ClipOrder(clip.Seconds, clip.PerSecond, clip.Quality, clip.Sound, clip.Microphone, with.Screen(clip.Screen).Socket);
+        var (socket, width, height) = with.Screen(clip.Screen);
+        return new ClipOrder(clip.Seconds, clip.PerSecond, clip.Quality, clip.Sound, clip.Microphone, socket, clip.AreaOn(width, height));
     }
 
     private void Start(long now)
@@ -218,7 +219,10 @@ internal sealed class ClipService(ClipSurroundings with) : IAppService, IClipDes
 
     string IClipDesk.Folder => _settings.Clip.Folder is { Length: > 0 } folder ? folder : Path.Combine(with.Videos, Folder);
 
-    public (int Width, int Height) Size => with.Screen(_settings.Clip.Screen) is var (_, width, height) ? (width, height) : default;
+    /// <summary>Of the film: the part of the screen that he has chosen, as large as an encoder can make it.</summary>
+    public (int Width, int Height) Size => with.Screen(_settings.Clip.Screen) is var (_, width, height) ? _settings.Clip.AreaOn(width, height).Film(width, height) : default;
+
+    public (int Width, int Height) Screen => with.Screen(_settings.Clip.Screen) is var (_, width, height) ? (width, height) : default;
 
     public void OpenFolder()
     {

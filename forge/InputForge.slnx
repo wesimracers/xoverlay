@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/InputForge.Core/InputForge.Core.csproj" />
-    <Project Path="src/InputForge/InputForge.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/InputForge.Tests/InputForge.Tests.csproj" />
-  </Folder>
-</Solution>

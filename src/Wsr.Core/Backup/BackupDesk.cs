@@ -17,8 +17,8 @@ public sealed record BackupSurroundings
     public ICredentialFile? Credentials { get; init; }
     /// <summary>settings.json as it is now, complete.</summary>
     public Func<byte[]> Settings { get; init; } = static () => "{}"u8.ToArray();
-    /// <summary>Names of keys that work on every PC. A login that renews itself works in one place only and is not among them. The logins of his shops come to them, see <see cref="AddOn.SecretsOf"/>.</summary>
-    public IReadOnlyList<string> Keys { get; init; } = [.. AiService.All.Select(static service => service.Id), YouTubeChat.KeySecret, DiscordChat.Secret, Obs.Secret, Pulsoid.Widget];
+    /// <summary>Names of keys that work on every PC. A login that renews itself works in one place only and is not among them, but the Google client is with which he signs in again. The logins of his shops come to them, see <see cref="AddOn.SecretsOf"/>.</summary>
+    public IReadOnlyList<string> Keys { get; init; } = [.. AiService.All.Select(static service => service.Id), YouTubeChat.KeySecret, DiscordChat.Secret, Obs.Secret, Pulsoid.Widget, GoogleSignIn.ClientName];
     public required Func<bool> GameRuns { get; init; }
     /// <summary>His scripts that stay where they are, because they need what lies beside them.</summary>
     public Func<IReadOnlyList<string>> Scripts { get; init; } = static () => [];

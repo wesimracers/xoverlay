@@ -891,19 +891,19 @@ public sealed class GarageLeadTests
     // ---- a fixed setup ----
 
     [Theory]
-    [InlineData("en", 0, "We have the brake bias, the traction control and the ABS.")]
-    [InlineData("en", 1, "All we have is the brake bias.")]
-    [InlineData("pt-BR", 0, "Temos o balanço de freio, o controle de tração e o ABS.")]
-    [InlineData("es-ES", 0, "Tenemos el reparto de frenada, el control de tracción y el ABS.")]
-    [InlineData("en", 2, "nothing to turn in the cockpit")]
-    public void With_a_fixed_setup_he_says_once_what_this_car_has_in_the_cockpit(string language, int car, string said)
+    [InlineData("en", 0, "All we have is the brake bias.")]
+    [InlineData("pt-BR", 0, "Só temos o balanço de freio.")]
+    [InlineData("es-ES", 0, "Solo tenemos el reparto de frenada.")]
+    [InlineData("en", 1, "nothing to turn in the cockpit")]
+    public void With_a_fixed_setup_he_says_once_that_there_is_only_the_brake_bias(string language, int car, string said)
     {
         var stage = Garage(language, isFixed: true);
         stage.Dials = player =>
         {
             Array.Fill(player.Controls, float.NaN);
-            if (car < 2) player.Controls[(int)InCarControl.BrakeBias] = 52.5f;
-            if (car == 0) (player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.Abs]) = (4, 5);
+            if (car == 0) player.Controls[(int)InCarControl.BrakeBias] = 52.5f;
+            // The game shows them, and the series does not let him touch them.
+            (player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.Abs]) = (4, 5);
             // He sits in the car and waits a moment before he drives off.
             if (!stage.Drives) player.Driving = true;
         };
@@ -912,7 +912,7 @@ public sealed class GarageLeadTests
         stage.GoOut();
         stage.Live(900);
         // Where nothing can be turned either, nobody asks how it feels.
-        Assert.Equal(car == 2 ? 0 : 1, stage.Said.Count(call => call == "lead.ask"));
+        Assert.Equal(car == 1 ? 0 : 1, stage.Said.Count(call => call == "lead.ask"));
         stage.NextSession(SessionKind.Qualifying);
         stage.Live(60);
         stage.NextSession(SessionKind.Race);
@@ -935,9 +935,9 @@ public sealed class GarageLeadTests
         return (stage, dials);
     }
 
-    /// <summary>"Zero help on the setup": most series are fixed, and there the dials are what he can lead with. He begins, and he says it on the track, where they are turned.</summary>
+    /// <summary>"Zero help on the setup": most series are fixed, and there the brake bias is what he can lead with, never TC or ABS. He begins, and he says it on the track, where they are turned.</summary>
     [Fact]
-    public void With_a_fixed_setup_he_leads_from_dial_to_dial()
+    public void With_a_fixed_setup_he_leads_with_the_brake_bias_alone()
     {
         var (stage, dials) = AskedWithFixedSetup();
         Say(stage, "The rear is loose.", "test.when");
@@ -958,19 +958,13 @@ public sealed class GarageLeadTests
         Assert.Matches("(?i)move the brake bias forward.*fifty-three point five.*fifty-four point five", Text(stage, "lead.try"));
         dials[InCarControl.BrakeBias] = 54.5f;
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        Say(stage, "Worse.", "lead.why");
-        Assert.Contains("fifty-three point five", Text(stage, "lead.off"), StringComparison.Ordinal);
-        Assert.Matches("(?i)increase the traction control.*four.*five", Text(stage, "lead.try"));
-        dials[InCarControl.BrakeBias] = 53.5f;
-        dials[InCarControl.TractionControl] = 5;
-        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        // There is no third dial, and he does not say that it is not the car.
+        // There is no second dial, and he does not say that it is not the car.
         Say(stage, "Worse.", "lead.dials-done");
-        Assert.StartsWith("Turn that back to four. That's all the cockpit can do", Text(stage, "lead.dials-done"), StringComparison.Ordinal);
+        Assert.Matches("(?i)back to fifty-three point five", Text(stage, "lead.dials-done"));
         // He may have his hands full now: both numbers stay on the card until it is turned.
-        Assert.Equal([new CardStep("Traction control", "5", "4", null)], stage.Desk.Card.Steps);
+        Assert.Equal([new CardStep("Brake bias", "54.5", "53.5", null)], stage.Desk.Card.Steps);
         Assert.True(stage.Desk.Card.InCar);
-        dials[InCarControl.TractionControl] = 4;
+        dials[InCarControl.BrakeBias] = 53.5f;
         stage.Live(1);
         Assert.Empty(stage.Desk.Card.Steps);
         from = stage.Line.Heard.Count;
@@ -982,11 +976,9 @@ public sealed class GarageLeadTests
     }
 
     [Theory]
-    [InlineData("en", "The rear is loose on exit.", "increase the traction control")]
+    [InlineData("en", "The rear is loose on entry.", "move the brake bias forward")]
     [InlineData("en", "It pushes on entry.", "move the brake bias rearward")]
-    [InlineData("en", "I have wheelspin on exit.", "increase the traction control")]
     [InlineData("pt-BR", "A traseira escapa na entrada.", "levar o balanço de freio mais pra frente")]
-    [InlineData("pt-PT", "A traseira foge à saída.", "aumentar o controlo de tração")]
     [InlineData("es-ES", "La trasera se va a la entrada.", "llevar el reparto de frenada más hacia delante")]
     [InlineData("es-419", "Se va de trompa en la entrada.", "llevar el balance de frenos más hacia atrás")]
     public void With_a_fixed_setup_what_he_says_himself_leads_to_the_dial_for_it(string language, string said, string change)
@@ -994,6 +986,18 @@ public sealed class GarageLeadTests
         var (stage, _) = AskedWithFixedSetup(language);
         Say(stage, said, "lead.why");
         Assert.Contains(change, Text(stage, "lead.try"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>TC would help, and the series does not allow it. Then he says that there is nothing to turn, and names no dial.</summary>
+    [Theory]
+    [InlineData("The rear is loose on exit.")]
+    [InlineData("I have wheelspin on exit.")]
+    public void With_a_fixed_setup_he_never_speaks_of_TC_or_ABS(string said)
+    {
+        var (stage, _) = AskedWithFixedSetup();
+        Say(stage, said, "feel.cockpit");
+        Assert.DoesNotContain("lead.try", stage.Said);
+        Assert.DoesNotContain(stage.Line.Heard, line => System.Text.RegularExpressions.Regex.IsMatch(line.Text, "(?i)traction control|\\bABS\\b"));
     }
 
     /// <summary>One dial helps against it and no other: then "something else" gets an answer, and not the same dial again.</summary>
@@ -1036,7 +1040,7 @@ public sealed class GarageLeadTests
         Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("lead.", StringComparison.Ordinal) || call.StartsWith("test.", StringComparison.Ordinal));
         Assert.Empty(stage.Desk.Card.Steps);
         // When he comes back to it himself, it goes on.
-        Say(stage, "The rear is loose on exit.", "lead.why");
+        Say(stage, "The rear is loose on entry.", "lead.why");
     }
 
     /// <summary>"Braking" is a place on the track too, but this is a wish and no answer to "before or after you touch the throttle?".</summary>
@@ -1072,13 +1076,13 @@ public sealed class GarageLeadTests
     public void Without_a_number_from_the_game_the_card_says_which_way_and_as_it_was()
     {
         var (stage, dials) = AskedWithFixedSetup();
-        dials[InCarControl.TractionControl] = float.NaN;
+        (dials[InCarControl.BrakeBias], dials[InCarControl.TractionControl]) = (float.NaN, float.NaN);
         stage.Live(1);
-        Say(stage, "The rear is loose on exit.", "lead.why");
-        Assert.Equal([("Traction control", "", "1 step more help")], stage.Desk.Card.Steps.Select(step => (step.Text, step.From, step.To)));
+        Say(stage, "It pushes on entry.", "lead.why");
+        Assert.Equal([("Brake bias", "", "4 steps more to the rear")], stage.Desk.Card.Steps.Select(step => (step.Text, step.From, step.To)));
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
         Say(stage, "Worse.", "lead.dials-done");
-        Assert.Equal([new CardStep("Traction control", "", "as it was", null)], stage.Desk.Card.Steps);
+        Assert.Equal([new CardStep("Brake bias", "", "as it was", null)], stage.Desk.Card.Steps);
     }
 
     [Fact]
@@ -1088,11 +1092,6 @@ public sealed class GarageLeadTests
         Press(CommandKind.WorseThanBefore, "test.when");
         Press(CommandKind.NextTestStep, "lead.why");
         dials[InCarControl.BrakeBias] = 53.5f;
-        Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
-        Press(CommandKind.WorseThanBefore, "lead.why");
-        Assert.Equal(["lead.off", "lead.try", "lead.why"], stage.Said.TakeLast(3));
-        Assert.Equal([new CardStep("Traction control", "4", "5", null), new CardStep("Brake bias", "53.5", "52.5", null)], stage.Desk.Card.Steps);
-        (dials[InCarControl.BrakeBias], dials[InCarControl.TractionControl]) = (52.5f, 5);
         Hear(stage, "lead.how", stage.Line.Heard.Count, 400);
         // One step more of the same is offered, and "it is fine now" ends it.
         Press(CommandKind.BetterThanBefore, "lead.better");

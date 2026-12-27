@@ -80,6 +80,8 @@ public sealed partial class Ui
         List = list;
         list.Begin(width, height, UiTheme.Window);
         _event = happened;
+        // The mouse, the wheel or the next key: from here on the page goes where they say.
+        if (happened.Kind != UiEventKind.None) _stays = default;
         KeyTaken = _popup != 0;
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
@@ -204,6 +206,7 @@ public sealed partial class Ui
             _reveal = (id, box);
         }
         var focused = _focus == id && !covered;
+        if (focused && _stays.Id == id && _stays.Box != box) (_reveal, _stays.Box) = ((id, box), box);
         if (focused && _event is { Kind: UiEventKind.Key, Key: UiKey.Enter or UiKey.Space }) clicked = true;
         return new Touch(hover, _active == id, clicked, focused, started);
     }
@@ -306,7 +309,7 @@ public sealed partial class Ui
     private void Arrive(in Stop stop)
     {
         Focus(stop.Id);
-        (_reveal, Again) = ((stop.Id, stop.Box), true);
+        (_reveal, _stays, Again) = ((stop.Id, stop.Box), (stop.Id, stop.Box), true);
     }
 
     /// <summary>Shows where the keyboard is. Whoever uses the mouse knows it already and does not see it.</summary>
@@ -388,6 +391,11 @@ public sealed partial class Ui
     private string _cardTitle = "";
     /// <summary>What has to come into view, 0 = something in an open list.</summary>
     private (int Id, Box Box) _reveal;
+    /// <summary>
+    /// What a key has just brought the keyboard to, and where it stood then. An arrow key chooses at once, and what it chooses can make the
+    /// page above it longer or shorter: the page stays with the control, or the frame that shows where the keyboard is would be out of sight.
+    /// </summary>
+    private (int Id, Box Box) _stays;
 
     /// <summary>How far the page is scrolled down.</summary>
     public float ScrollOffset { get; private set; }

@@ -227,7 +227,7 @@ public sealed partial class BackupPage : Page
     {
         using var card = ui.Card("Keys and sign-ins");
         var on = view.WithKeys;
-        if (ui.Toggle("Keep them too, locked", ref on, "Your keys for the AI, and the files of other programs that hold a sign-in, for example the stream key of OBS. They are locked on this PC before they go. Nobody opens them without your code, and you neither.", "password login credentials secret stream key")) desk.WithKeys(on);
+        if (ui.Toggle("Keep them too, locked", ref on, "Your keys for the AI, your Google client, and the files of other programs that hold a sign-in, for example the stream key of OBS. They are locked on this PC before they go. Nobody opens them without your code, and you neither.", "password login credentials secret stream key")) desk.WithKeys(on);
         if (view.WithKeys && view.KeysMissed > 0) ui.Paragraph($"{view.KeysMissed} {(view.KeysMissed == 1 ? "file was" : "files were")} open in another program the last time. The next backup tries again.", UiTheme.Soft, ui.Small);
         if (view.WithKeys && view.Code.Length > 0) ui.Paragraph("Your code opens them. It stands above, beside your two files.", UiTheme.Soft, ui.Small);
         if (view.To != BackupTo.Nowhere && ui.RowButton("A page for your drawer", $"Where your backup is, {(view.WithKeys ? "your code, " : "")}and what to do on a new PC. Print it, or put it on your phone.", view.KeepsCode ? "Save it again" : "Save the page")) SaveSheet(ui, desk);

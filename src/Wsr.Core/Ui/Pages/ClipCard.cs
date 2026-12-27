@@ -49,10 +49,25 @@ internal sealed class ClipCard
         changed |= ui.Toggle("After an incident too", ref clip.Incidents, "In a race a clip saves itself some seconds after your incident points went up. It shows how it came to that, and what came of it.", "accident crash contact automatic by itself");
         var screens = app.Service<IDesktop>().Screens;
         if (screens.Count > 1) changed |= ui.Choice("Screen", ref clip.Screen, [("", "The main one"), .. screens.Select(static (screen, i) => (screen.Id, $"{i + 1}: {screen.Area.Width} x {screen.Area.Height}{(screen.Primary ? ", the main one" : "")}"))]);
+        changed |= DrawPart(ui, clip, desk);
         ui.Space(6);
         ui.Paragraph("Your graphics card makes the film with a part of its own, so the game loses next to nothing. It films only while a game has a session, everything on that screen, your overlays too. A clip never leaves this PC by itself.", UiTheme.Soft, ui.Small);
         ui.Space(6);
         if (changed) app.Save();
+    }
+
+    /// <summary>His words: "the racing game plays in triple monitors, if that is stream or record it is awful, so I must be able to define the area".</summary>
+    private static bool DrawPart(Ui ui, ClipSettings clip, IClipDesk desk)
+    {
+        var ((screenWidth, screenHeight), (width, height)) = (desk.Screen, desk.Size);
+        var changed = ui.Choice("Part of the screen", ref clip.Part, FilmPart.Choices,
+            $"The film is {width} x {height}. Three monitors that Windows takes for one wide screen make a film that nobody can watch: the middle third is the one in front of you.");
+        if (clip.Part != FilmPart.Own) return changed;
+        changed |= ui.Slider("From the left", ref clip.PartX, 0, Math.Max(0, screenWidth - 64), "px");
+        changed |= ui.Slider("From the top", ref clip.PartY, 0, Math.Max(0, screenHeight - 64), "px");
+        changed |= ui.Slider("Width of the part", ref clip.PartWidth, 64, Math.Max(64, screenWidth), "px");
+        changed |= ui.Slider("Height of the part", ref clip.PartHeight, 64, Math.Max(64, screenHeight), "px", $"Of a screen with {screenWidth} x {screenHeight}. What lies outside of it is left out.");
+        return changed;
     }
 
     private static string Words(int seconds) => seconds switch { 60 => "minute", > 60 when seconds % 60 == 0 => $"{seconds / 60} minutes", _ => $"{seconds} seconds" };

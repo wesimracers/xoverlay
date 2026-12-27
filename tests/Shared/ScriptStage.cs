@@ -29,6 +29,11 @@ internal sealed class StandInScripts : IScriptDesk
     public void Change(ScriptEntry entry) => Asked.Add($"change {entry.Name}, {entry.When}, {entry.Wait} s, {entry.Arguments}, {entry.ShowsWindow}, {entry.Limit} min");
     public void Arrange(IReadOnlyList<string> ids) => Asked.Add($"arrange {string.Join(' ', ids)}");
     public void Remove(string id) => Asked.Add($"remove {id}");
+    public void Pause(string id, bool on)
+    {
+        Asked.Add($"{(on ? "pause" : "go on")} {id}");
+        if (All.FirstOrDefault(row => row.Entry.Id == id) is { } row) row.Entry.Paused = on;
+    }
     public void PutBack() => Asked.Add("put back");
     public void Watch()
     {

@@ -51,6 +51,8 @@ public interface IScriptDesk
     /// <summary>In another order.</summary>
     void Arrange(IReadOnlyList<string> ids);
     void Remove(string id);
+    /// <summary>It stays on the list and does not start until he lets it go on.</summary>
+    void Pause(string id, bool on);
     /// <summary>The one that was removed last, at its old place in the list.</summary>
     void PutBack();
     /// <summary>He has looked at it and wants it as it is now.</summary>
@@ -249,6 +251,16 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         Save();
     }
 
+    public void Pause(string id, bool on)
+    {
+        lock (_gate)
+        {
+            if (_book.Entries.Find(entry => entry.Id == id) is not { } entry) return;
+            entry.Paused = on;
+        }
+        Save();
+    }
+
     public void Arrange(IReadOnlyList<string> ids)
     {
         lock (_gate) _book.Entries = [.. _book.Entries.OrderBy(entry => ids.ToList().IndexOf(entry.Id) is >= 0 and var at ? at : int.MaxValue)];
@@ -387,13 +399,13 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
     /// <summary>All that wait for this moment, one after the other in the order of the list.</summary>
     public IReadOnlyList<string> NamesFor(ScriptWhen what)
     {
-        lock (_gate) return [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => entry.Name)];
+        lock (_gate) return [.. _book.Entries.Where(entry => entry.When == what && !entry.Paused && IsAllowed(entry)).Select(static entry => entry.Name)];
     }
 
     public void Happened(ScriptWhen what)
     {
         List<(string Id, int Wait)> now;
-        lock (_gate) now = [.. _book.Entries.Where(entry => entry.When == what && IsAllowed(entry)).Select(static entry => (entry.Id, entry.Wait))];
+        lock (_gate) now = [.. _book.Entries.Where(entry => entry.When == what && !entry.Paused && IsAllowed(entry)).Select(static entry => (entry.Id, entry.Wait))];
         RunAll(now);
     }
 
@@ -404,17 +416,23 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
             foreach (var (id, wait) in now)
             {
                 await Task.Delay(TimeSpan.FromSeconds(wait), time, _end.Token).ConfigureAwait(false);
-                await RunAsync(id).ConfigureAwait(false);
+                if (!IsPaused(id)) await RunAsync(id).ConfigureAwait(false);
             }
         }));
     }
 
     public void Run(string id) => Keep(Task.Run(() => RunAsync(id)));
 
+    /// <summary>He may have paused it while it waited for its turn.</summary>
+    private bool IsPaused(string id)
+    {
+        lock (_gate) return _book.Entries.Exists(entry => entry.Id == id && entry.Paused);
+    }
+
     /// <summary>The one that a button on the wheel names. False when there is none.</summary>
     public bool Press(string id)
     {
-        Run(id);
+        if (!IsPaused(id)) Run(id);
         lock (_gate) return _book.Entries.Exists(entry => entry.Id == id);
     }
 
@@ -517,7 +535,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
         }
         List<(string Id, int Wait)> now = [];
         lock (_gate)
-            foreach (var entry in _book.Entries.Where(entry => entry.When == ScriptWhen.OnceAWeek && IsAllowed(entry) && IsDue(entry, today)))
+            foreach (var entry in _book.Entries.Where(entry => entry.When == ScriptWhen.OnceAWeek && !entry.Paused && IsAllowed(entry) && IsDue(entry, today)))
             {
                 // Written down before it begins: whatever happens to it, it has had its turn today.
                 var state = Known(entry.Id);
@@ -548,7 +566,7 @@ public sealed class ScriptDesk(string own, IScriptRunner runner, FolderLinks lin
 
     private DateOnly? NextOf(ScriptEntry entry)
     {
-        if (entry.When != ScriptWhen.OnceAWeek) return null;
+        if (entry.When != ScriptWhen.OnceAWeek || entry.Paused) return null;
         for (var day = Today; ; day = day.AddDays(1))
             if (IsDue(entry, day)) return day;
     }

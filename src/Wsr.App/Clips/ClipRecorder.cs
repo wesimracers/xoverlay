@@ -44,7 +44,7 @@ internal sealed class ClipRecorder : IDisposable
         Com.Check(Film32.MFStartup(version, withoutNetwork));
         try
         {
-            _camera = new ScreenCamera(order.Screen, (uint)order.PerSecond, sketch);
+            _camera = new ScreenCamera(order.Screen, (uint)order.PerSecond, sketch, order.Area);
             var bits = ClipOrder.BitsFor((int)_camera.Width, (int)_camera.Height, order.PerSecond, order.Quality);
             _ring = new ClipRing(order.Seconds, ClipOrder.RoomFor(order.Seconds, bits));
             _film = new FilmEncoder(_camera, (uint)order.PerSecond, (uint)bits, _ring.AddPicture);

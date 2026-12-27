@@ -80,6 +80,8 @@ public sealed class CarLaps
     public float Last { get; internal set; } = float.NaN;
     /// <summary>Fastest completed lap, also when the game calls it invalid, and also when it was driven before we came. In iRacing without the first lap of a race.</summary>
     public float Best { get; internal set; } = float.NaN;
+    /// <summary>Fastest lap that he has really driven, those that the game does not count too. For whoever wants to see how quick somebody is, and not how the game ranks him.</summary>
+    public float BestOfAll { get; internal set; } = float.NaN;
     /// <summary>The newest lap is known and counts. Else its time says nothing about who is quick.</summary>
     public bool LastCounts => Last > 0 && !(_laps is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(Last));
     /// <summary>What a lap takes, for guesses: the best one, and until there is one the first lap of the race.</summary>
@@ -141,7 +143,7 @@ public sealed class CarLaps
     internal void Clear()
     {
         _laps.Clear();
-        Last = Best = FirstLap = float.NaN;
+        Last = Best = BestOfAll = FirstLap = float.NaN;
         RunningSince = double.NaN;
         RunningMarks = LapMarks.None;
         Finished = false;
@@ -178,6 +180,8 @@ public sealed class LapBook : RaceModule
     public CarLaps this[int car] => _cars[car];
     /// <summary>The best lap that counts, the one the game ranks by. <see cref="CarLaps.Best"/> also keeps a better one that was cut.</summary>
     public float BestOf(int car) => Frame.Cars[car].BestLap is > 0 and var best ? best : _cars[car].Best;
+    /// <summary>The best of all his laps, valid or not.</summary>
+    public float BestOfAll(int car) => float.MinNumber(BestOf(car), _cars[car].BestOfAll);
     /// <summary>Fastest lap of the whole session in a class, without laps the game calls invalid. NaN when unknown.</summary>
     public float ClassBest(int classId) => _classBest.TryGetValue(classId, out var best) ? best : float.NaN;
 
@@ -376,10 +380,18 @@ public sealed class LapBook : RaceModule
         if (!(time > 0)) return;
         laps.Last = time;
         // iRacing counts the first lap from the green flag: where that falls behind the line it is seconds shorter than any other and would be the best one of the whole race. The game never takes it for one.
-        if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1) laps.FirstLap = time;
+        if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1)
+        {
+            laps.FirstLap = time;
+            return;
+        }
+        if (HasDrivenAll(lap, Info.Driver(car)?.ClassId ?? -1)) laps.BestOfAll = float.MinNumber(laps.BestOfAll, time);
         // Nor a lap with points: as long as a car has no other it has no best lap at all.
-        else if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);
+        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);
     }
+
+    /// <summary>Whoever leaves out a part of the track, is towed to his box or is not seen for a while, has no best lap. A corner cut saves a second or two, never a tenth of the lap.</summary>
+    private bool HasDrivenAll(in LapRecord lap, int classId) => (lap.Marks & (LapMarks.Incomplete | LapMarks.In | LapMarks.Out)) == 0 && lap.Time >= ShortestLap && !(lap.Time < ClassBest(classId) * 0.9f);
 
     /// <summary>Keeps the best laps. The lap after the start is always better than the start itself: that is no news. A lap that does not count is only the driver's own best.</summary>
     private void Improve(int car, float time, bool valid = true, bool tell = false)

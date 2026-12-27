@@ -92,10 +92,20 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 
     private Task<FactSheet> PastRaceAsync(ToolCall call, RaceState race, PictureRules rules)
     {
-        var found = new TaskCompletionSource<FactSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
         var here = race.Info;
-        race.InBackground(() => PastRaceTalk.Find(archive, call, rules, here), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
-        return found.Task;
+        // Not through the race: when the session changes meanwhile, that forgets what it has not heard of yet, and he would wait for ever.
+        return Task.Run(() =>
+        {
+            try
+            {
+                return PastRaceTalk.Find(archive, call, rules, here);
+            }
+            catch (Exception error)
+            {
+                Log.Error("look-up " + call.Name, error);
+                return DidNotWork(rules);
+            }
+        });
     }
 
     /// <summary>What is known about his car, empty when that is nothing. It is written once and then only given out: with every question the same, or the services could not keep it.</summary>
@@ -124,7 +134,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             sheet.Word("known", "no");
             return;
         }
-        if (known.IsFixed) sheet.Word("fixed_by_the_series", "yes");
+        if (known.IsFixed) sheet.Word("fixed_by_the_series", "yes").Word("he_can_change", "only the brake bias. Never tell him to change TC, ABS or anything else on this setup.");
         if (known.OnCar is { } onCar)
         {
             sheet.Outside("on_the_car", onCar.Label, 40).Word("origin", onCar.Origin.ToString().ToLowerInvariant());

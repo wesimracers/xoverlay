@@ -76,7 +76,10 @@ public sealed class InputsOverlay : Overlay
     /// <param name="Edge">Air around everything.</param>
     internal readonly record struct Parts(Box Graph, Box Gear, Box Speed, Box Wheel, int Size, int Edge);
 
-    /// <summary>The graph gets what the others leave, and never less than half: where there is little room the speed goes first, then the gear, and the wheel at last.</summary>
+    /// <summary>
+    /// The graph gets what the others leave, and never less than half. The gear stands above the speed, with some air between them: so both take one column. Where there is little room the speed goes first, then the
+    /// gear, and the wheel at last.
+    /// </summary>
     internal static Parts PartsOf(OverlayStyle style, int width, int height)
     {
         var size = Math.Min(height, width * 27 / 100);
@@ -89,8 +92,14 @@ public sealed class InputsOverlay : Overlay
         const int readable = 20;
         var (gear, speed) = style.Switch("gear") && size >= readable ? ((int)MathF.Round(size * 0.44f), WidthOfSpeed(style, size)) : (0, 0);
         var wheel = Fits(style.Switch("wheel") ? side : 0);
-        (gear, speed) = Fits(gear) is var plate && plate > 0 ? (plate, Fits(speed)) : (0, 0);
+        speed = Fits(speed);
+        gear = speed > 0 ? 0 : Fits(gear);
         var (wheelBox, speedBox, gearBox) = (Next(wheel), Next(speed), Next(gear));
+        if (speed > 0)
+        {
+            var (air, below) = (Math.Max(3, edge), HeightOfSpeed(style, size, side));
+            (gearBox, speedBox) = (speedBox with { Height = side - air - below }, speedBox with { Y = speedBox.Bottom - below, Height = below });
+        }
         var graph = Box.FromEdges(edge, rim, Math.Min(right, edge + MostColumns), height - rim);
         return new Parts(graph.IsEmpty ? default : graph, gearBox, speedBox, wheelBox, size, edge);
 
@@ -113,7 +122,18 @@ public sealed class InputsOverlay : Overlay
 
     private static SizedFont NumberOf(OverlayStyle style, int size) => style.Sized(size * 0.27f, 600);
 
-    private static SizedFont UnitOf(OverlayStyle style, int size) => style.Sized(size * 0.16f);
+    private static SizedFont UnitOf(OverlayStyle style, int size) => style.Sized(size * 0.14f);
+
+    /// <summary>Between the number and its unit.</summary>
+    private static int AirOf(int size) => Math.Max(2, size / 25);
+
+    /// <summary>The number with its unit, or alone where the gear would get too low above both.</summary>
+    private static int HeightOfSpeed(OverlayStyle style, int size, int side)
+    {
+        var (number, unit) = (NumberOf(style, size).CapHeight, UnitOf(style, size).CapHeight);
+        var both = (int)MathF.Ceiling(number + AirOf(size) + unit);
+        return both <= side * 0.45f ? both : (int)MathF.Ceiling(number);
+    }
 
     private static int WidthOfSpeed(OverlayStyle style, int size) => (int)MathF.Ceiling(Math.Max(NumberOf(style, size).Measure("300"), UnitOf(style, size).Measure(style.Units.SpeedUnit))) + 2;
 
@@ -131,16 +151,15 @@ public sealed class InputsOverlay : Overlay
         if (!parts.Gear.IsEmpty)
         {
             Span<char> buffer = stackalloc char[4];
-            list.Text(parts.Gear, player.Gear switch { < 0 => "R", 0 => "N", var gear => Format.Whole(buffer, gear) }, style.Sized(parts.Size * 0.48f, 600), theme.Caution, TextAlign.Center);
+            list.Text(parts.Gear, player.Gear switch { < 0 => "R", 0 => "N", var gear => Format.Whole(buffer, gear) }, style.Sized(Math.Min(parts.Size * 0.48f, parts.Gear.Height * 1.05f), 600), theme.Caution, TextAlign.Center);
         }
         if (!parts.Speed.IsEmpty)
         {
             Span<char> buffer = stackalloc char[8];
             var (number, unit) = (NumberOf(style, parts.Size), UnitOf(style, parts.Size));
-            var gap = Math.Max(2, parts.Edge * 2 / 3);
-            var top = parts.Speed.Y + ((parts.Speed.Height - number.CapHeight - gap - unit.CapHeight) / 2);
+            var (gap, top) = (AirOf(parts.Size), parts.Speed.Y);
             list.Text(new Box(parts.Speed.X, top - 2, parts.Speed.Width, number.CapHeight + 4), float.IsNaN(player.Speed) ? Format.Missing : Format.Whole(buffer, (int)MathF.Round(style.Units.Speed(player.Speed))), number, theme.Key, TextAlign.Center);
-            list.Text(new Box(parts.Speed.X, top + number.CapHeight + gap - 2, parts.Speed.Width, unit.CapHeight + 4), style.Units.SpeedUnit, unit, theme.Label, TextAlign.Center);
+            if (parts.Speed.Height >= number.CapHeight + gap + unit.CapHeight) list.Text(new Box(parts.Speed.X, top + number.CapHeight + gap - 2, parts.Speed.Width, unit.CapHeight + 4), style.Units.SpeedUnit, unit, theme.Label, TextAlign.Center);
         }
         if (parts.Wheel.IsEmpty) return;
         // Half a degree: a hand that rests on it trembles less, and then nothing has to be painted.

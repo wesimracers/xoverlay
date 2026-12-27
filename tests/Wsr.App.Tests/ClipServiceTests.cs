@@ -57,6 +57,21 @@ public sealed class ClipServiceTests : WithFolder
         }
     }
 
+    /// <summary>The part of the screen that he has chosen goes to the recorder, and what a film costs is counted for that part.</summary>
+    [Fact]
+    public void It_films_the_part_of_the_screen_that_he_has_chosen()
+    {
+        (_settings.Clip.Part, _session) = (FilmPart.Middle, true);
+        Pass(2);
+        Assert.Equal(new ClipArea(1146, 0, 1146, 1440), Assert.Single(_started).Order.Area);
+        Assert.Equal(((1146, 1440), (3440, 1440)), (_service.Size, _service.Screen));
+        // Another part is another film: the recorder begins anew.
+        (_settings.Clip.Part, _settings.Clip.PartX, _settings.Clip.PartY) = (FilmPart.Own, 760, 360);
+        Pass(40);
+        Assert.Equal((2, true, new ClipArea(760, 360, 1920, 1080)), (_started.Count, _started[0].IsGone, _started[^1].Order.Area));
+        Assert.Equal((1920, 1080), _service.Size);
+    }
+
     /// <summary>He may send the log to somebody, and his name stands in the way to his videos.</summary>
     [Fact]
     public void Where_his_videos_lie_does_not_stand_in_the_log()

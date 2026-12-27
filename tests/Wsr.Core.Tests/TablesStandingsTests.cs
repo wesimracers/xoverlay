@@ -192,12 +192,35 @@ public sealed class TablesStandingsTests
     {
         var context = TablesStage.Play(TablesStage.Script with { Player = 11 }, 300);
         var race = context.Race;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }] });
+        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }], Options = { ["best-counts"] = "valid" } });
         var lines = picture.Count(DrawKind.Fill, picture.Style.Theme.Label);
         var time = Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text;
         race.Frame.PlayerCar.BestLap = float.NaN;
         picture.Again();
         Assert.Equal((time, lines + 1), (Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text, picture.Count(DrawKind.Fill, picture.Style.Theme.Label)));
+    }
+
+    /// <summary>His words: "I prefer also the invalid laps to consider for best-lap". Then it is simply his best lap, and nothing is crossed out.</summary>
+    [Theory]
+    [InlineData(typeof(StandingsOverlay))]
+    [InlineData(typeof(RelativeOverlay))]
+    public void With_invalid_laps_too_the_best_lap_is_the_fastest_one_he_has_driven(Type table)
+    {
+        var context = TablesStage.Play(TablesStage.Script with { Player = 11 }, 300);
+        var (race, overlay) = (context.Race, (Overlay)Activator.CreateInstance(table)!);
+        Assert.Contains(overlay.Spec.Options, static option => option.Id == "best-counts");
+        var picture = TablesStage.Draw(overlay, context, new() { Columns = [new() { Id = "best" }] });
+        var lines = picture.Count(DrawKind.Fill, picture.Style.Theme.Label);
+        var valid = Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text;
+        // One second quicker, with a wheel over the line: the game does not take it.
+        race.Laps[race.Me].BestOfAll = race.Laps.BestOf(race.Me) - 1;
+        picture.Again();
+        var all = Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text;
+        Assert.NotEqual(valid, all);
+        Assert.Equal(lines, picture.Count(DrawKind.Fill, picture.Style.Theme.Label));
+        race.Frame.PlayerCar.BestLap = float.NaN;
+        picture.Again();
+        Assert.Equal((all, lines), (Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text, picture.Count(DrawKind.Fill, picture.Style.Theme.Label)));
     }
 
     [Fact]

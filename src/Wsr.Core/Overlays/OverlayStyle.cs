@@ -101,13 +101,24 @@ public sealed class OverlayStyle
         return _scaled.Style;
     }
 
+    /// <summary>The same so many times as wide, for a table whose header or footer needs more room than its rows.</summary>
+    internal OverlayStyle Wider(float times)
+    {
+        var settings = _settings.Copy();
+        settings.Wide = Wide * times;
+        return new OverlayStyle(_spec, settings, Look, Info, _fonts, _valuePixels, _others);
+    }
+
+    /// <summary>For the rows of a table, when that is another one. Found when its size is measured.</summary>
+    internal OverlayStyle? Rows { get; set; }
+
     /// <summary>It belongs to an overlay that another one shows in itself: the panel behind it is that of the other one.</summary>
     public bool IsGuest { get; private init; }
 
     /// <summary>What it shows in itself, by the ids of those overlays. Found when its size is measured.</summary>
     internal Dictionary<string, OverlayGuest> Guests { get; } = [];
 
-    /// <summary>The style of another overlay inside of this one: with everything that he has chosen for that one, and with the letters of this one.</summary>
+    /// <summary>The style of another overlay inside of this one: with everything that he has chosen for that one, and with the letters of this one unless it gets others.</summary>
     /// <param name="shape">Gives it its room.</param>
     internal OverlayStyle ForGuest(OverlaySpec spec, Action<OverlaySettings> shape)
     {

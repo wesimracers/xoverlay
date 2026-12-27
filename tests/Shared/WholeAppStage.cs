@@ -339,7 +339,9 @@ internal sealed class StandInStream : Wsr.Core.Chat.IStreamDesk
     public IReadOnlyList<string> First { get; set; } = [];
     public bool Works { get; set; }
     public string Says { get; set; } = "";
+    public int PartsSet { get; private set; }
     public void Start() { }
+    public void SetPart() => PartsSet++;
 }
 
 internal sealed class StandInPhones : IStreamPages

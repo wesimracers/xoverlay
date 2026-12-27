@@ -50,6 +50,7 @@ public sealed class GeneralPage : Page
     internal const string ShareKeys = "Share your keys too",
         WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";
     private readonly DebugCard _debug = new();
+    private readonly FoldersCard _folders = new();
     private string _sharingNote = "";
     private string? _licences;
 
@@ -83,6 +84,7 @@ public sealed class GeneralPage : Page
                 changed |= OldTelemetry(ui, app);
             }
         }
+        _folders.Draw(ui, app);
         using (ui.Card("About"))
         {
             ui.Paragraph("Free for everybody and open source (MIT licence). With a key the engineer is an AI, and his voice may be one too.");

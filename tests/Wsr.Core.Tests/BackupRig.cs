@@ -48,7 +48,7 @@ public abstract class BackupRig : WithFolder
         Directory.CreateDirectory(Shelf);
         return new BackupDesk(new BackupSurroundings
         {
-            Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai"], GameRuns = () => _plays, Pc = name, Mark = () => mark, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
+            Own = Path.Combine(pc, "own"), Places = places ?? new Places(pc, isShared), Secrets = _secrets, Keys = ["anthropic", "openai", "google-client"], GameRuns = () => _plays, Pc = name, Mark = () => mark, Version = "0.2.0", Time = _clock, Web = new FakeWeb(),
             Running = names => [.. names.Where(_running.Contains)], GoogleClient = google, Scripts = scripts ?? (static () => []), Clouds = clouds ?? (static () => []), Replaced = replaced ?? (static _ => { }), InFolder = (folder, time) => shelf ?? new FolderShelf(folder, time),
         });
     }

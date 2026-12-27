@@ -42,6 +42,19 @@ public sealed class ClipPageTests
     }
 
     [Fact]
+    public void He_chooses_the_part_of_the_screen_that_is_filmed()
+    {
+        var stage = Page();
+        Assert.True(stage.Shows("The film is 3440 x 1440.") && !stage.Shows("From the left"), stage.Read());
+        // The first choice of this kind on the page is the one for the viewers of his stream.
+        stage.Click("All of it", 1).Click("The middle third");
+        Assert.Equal((FilmPart.Middle, FilmPart.Whole), (_app.Settings.Clip.Part, _app.Settings.Stream.Part));
+        stage.Click("The middle third").Click("A part of my own");
+        Assert.Equal((FilmPart.Own, new ClipArea(0, 0, 1920, 1080)), (_app.Settings.Clip.Part, _app.Settings.Clip.AreaOn(3440, 1440)));
+        Assert.True(stage.Shows("From the left") && stage.Shows("From the top") && stage.Shows("Width of the part") && stage.Shows("Of a screen with 3440 x 1440. What lies outside of it is left out."), stage.Read());
+    }
+
+    [Fact]
     public void A_press_on_the_wheel_is_all_it_takes()
     {
         var stage = Page().Click(ButtonRow.Choose, 1);

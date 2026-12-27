@@ -126,6 +126,39 @@ public sealed class ScriptTests : WithFolder
         Assert.Equal((6, "It was running already."), (_runner.Ran.Count, again.Rows[0].State.Said));
     }
 
+    /// <summary>"Beside delete, you can also add pause": it stays on the list, and nothing but his own click runs it.</summary>
+    [Fact]
+    public async Task A_paused_one_stays_on_the_list_and_does_not_start()
+    {
+        using var desk = Desk();
+        foreach (var name in (string[])["one.ps1", "two.cmd"])
+        {
+            Assert.Equal("", desk.Add(Put(name)));
+            var entry = desk.Rows[^1].Entry;
+            entry.When = ScriptWhen.GameStarts;
+            desk.Change(entry);
+        }
+        var id = desk.Rows[0].Entry.Id;
+        desk.Pause(id, on: true);
+        Assert.Equal(["two"], desk.NamesFor(ScriptWhen.GameStarts));
+        desk.Happened(ScriptWhen.GameStarts);
+        // The button on the wheel is still that of this script, so nobody says that there is none.
+        Assert.True(desk.Press(id));
+        await desk.Done();
+        Assert.Equal(["two.cmd"], _runner.Ran);
+        desk.Run(id);
+        await desk.Done();
+        Assert.Equal("one.ps1", _runner.Ran[^1]);
+
+        // It is still paused after the next start of the app, and goes on as before when he wants it.
+        using var again = Desk();
+        Assert.True(again.Rows[0].Entry.Paused);
+        again.Pause(id, on: false);
+        again.Happened(ScriptWhen.GameStarts);
+        await again.Done();
+        Assert.Equal(["one.ps1", "two.cmd"], _runner.Ran.TakeLast(2));
+    }
+
     /// <summary>"Once a week starting from Monday, once it is done, next week. If I do not log in on Monday it is the next day, the important part is only once."</summary>
     [Fact]
     public async Task Once_a_week_is_once_a_week_from_the_first_day_on_that_he_is_there()

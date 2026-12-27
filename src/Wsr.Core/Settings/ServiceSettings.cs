@@ -84,6 +84,10 @@ public sealed class StreamSettings
     public string ObsProfile = "";
     /// <summary>Seconds between his programs for camera and picture and OBS.</summary>
     public int ObsWait = 5;
+    /// <summary>Which part of the game viewers get, see <see cref="FilmPart"/>. The app cuts the source in OBS to it when the stream starts.</summary>
+    public string Part = "";
+    /// <summary>His own part in dots of that source, from its upper left corner.</summary>
+    public int PartX, PartY, PartWidth = 1920, PartHeight = 1080;
 
     /// <summary>The one rule for everything that goes to OBS.</summary>
     public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);
@@ -107,8 +111,29 @@ public sealed class ClipSettings
     public bool Incidents;
     /// <summary>See <see cref="Overlays.Screen.Id"/>. Empty = the main one.</summary>
     public string Screen = "";
+    /// <summary>Which part of that screen: all of it (empty), <see cref="FilmPart.Middle"/> or <see cref="FilmPart.Own"/>.</summary>
+    public string Part = "";
+    /// <summary>His own part in dots of the screen, from its upper left corner.</summary>
+    public int PartX, PartY, PartWidth = 1920, PartHeight = 1080;
     /// <summary>Empty = "wesimracers" in his folder for videos.</summary>
     public string Folder = "";
+
+    /// <summary>The part that is filmed of a screen of this size.</summary>
+    public Clips.ClipArea AreaOn(int width, int height) => FilmPart.Of(Part, PartX, PartY, PartWidth, PartHeight, width, height);
+}
+
+/// <summary>Which part of a screen goes into a film or a stream. Three monitors side by side make a picture that nobody can watch.</summary>
+public static class FilmPart
+{
+    public const string Whole = "", Middle = "middle", Own = "own";
+    public static readonly (string, string)[] Choices = [(Whole, "All of it"), (Middle, "The middle third"), (Own, "A part of my own")];
+
+    public static Clips.ClipArea Of(string part, int x, int y, int wide, int high, int width, int height) => part switch
+    {
+        Middle => Clips.ClipArea.MiddleThird(width, height),
+        Own => new Clips.ClipArea(x, y, wide, high).On(width, height),
+        _ => default,
+    };
 }
 
 public sealed class RecordingSettings

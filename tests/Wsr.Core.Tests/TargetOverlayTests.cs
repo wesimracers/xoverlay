@@ -322,9 +322,15 @@ public sealed class TargetOverlayTests
         {
             var style = CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = width, Height = height, Options = new() { ["gear"] = gear, ["wheel"] = wheel } });
             var parts = InputsOverlay.PartsOf(style, width, height);
-            Box[] boxes = [.. new[] { parts.Graph, parts.Gear, parts.Speed, parts.Wheel }.Where(box => !box.IsEmpty)];
+            // The gear and the speed below it take one column.
+            if (!parts.Speed.IsEmpty)
+            {
+                Assert.Equal((parts.Speed.X, parts.Speed.Width), (parts.Gear.X, parts.Gear.Width));
+                Assert.True(parts.Speed.Y >= parts.Gear.Bottom + Math.Max(3, parts.Edge) && parts.Gear.Height >= parts.Speed.Height, $"{parts.Gear} and {parts.Speed}");
+            }
+            Box[] boxes = [.. new[] { parts.Graph, parts.Gear, parts.Wheel }.Where(box => !box.IsEmpty)];
             var whole = new Box(0, 0, width, height);
-            Assert.All(boxes, box => Assert.Equal(box, box.Intersect(whole)));
+            Assert.All([.. boxes, parts.Speed], box => Assert.Equal(box, box.Intersect(whole)));
             for (var i = 1; i < boxes.Length; i++) Assert.True(boxes[i].X >= boxes[i - 1].Right + parts.Edge, $"{boxes[i - 1]} and {boxes[i]}");
             Assert.True(parts.Graph.Width + (2 * parts.Edge) >= width / 2);
             // What he has switched off is not there, and the wheel is round.
@@ -356,13 +362,23 @@ public sealed class TargetOverlayTests
         });
     }
 
+    /// <summary>His own size: side by side they took a tenth of its width from the graph.</summary>
+    [Fact]
+    public void With_the_gear_above_the_speed_the_graph_is_as_wide_as_with_the_speed_alone()
+    {
+        var style = CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = 850, Height = 101 });
+        var parts = InputsOverlay.PartsOf(style, 850, 101);
+        Assert.Equal(850 - (4 * parts.Edge) - parts.Speed.Width - parts.Wheel.Width, parts.Graph.Width);
+        Assert.Contains("km/h", CockpitStage.TextsOf(CockpitStage.Draw(_context, _overlay, style, new DisplayList())));
+    }
+
     [Fact]
     public void Gear_and_speed_stand_beside_the_graph()
     {
         At(300, () =>
         {
             var player = _stage.Race.Frame.Player;
-            Assert.Equal([$"{MathF.Round(player.Speed * 3.6f)}", $"{player.Gear}", "km/h"], Texts());
+            Assert.Equal([$"{player.Gear}", $"{MathF.Round(player.Speed * 3.6f)}", "km/h"], Texts());
             player.Gear = -1;
             Assert.Contains("R", Texts());
             player.Gear = 0;

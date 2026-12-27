@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
+using Wsr.Core.Clips;
 
 namespace Wsr.App.Clips;
 
@@ -10,15 +11,14 @@ internal sealed unsafe class ScreenCamera : IDisposable
 {
     /// <summary>So many developed pictures can be on their way through the encoder at once.</summary>
     private const int Ready = 8;
-    /// <summary>What an encoder for H.264 takes at most in either direction.</summary>
-    private const uint Largest = 4096;
     private readonly List<nint> _frames = [], _targets = [];
     private nint _device, _context, _output, _copier, _screen, _filmDevice, _filmContext, _list, _machine, _source;
     private int _next;
 
     /// <param name="monitor">As Windows calls it, "\\.\DISPLAY1". Empty = the main one.</param>
     /// <param name="sketch">Do not look at the screen: every picture is painted by <see cref="Paint"/>, in this size.</param>
-    public ScreenCamera(string monitor, uint perSecond, (uint Width, uint Height)? sketch = null)
+    /// <param name="area">The part of the screen that goes into the film. What of it lies outside is left out.</param>
+    public ScreenCamera(string monitor, uint perSecond, (uint Width, uint Height)? sketch = null, ClipArea area = default)
     {
         const uint ordinaryColours = 87;
         IsSketch = sketch is not null;
@@ -27,9 +27,10 @@ internal sealed unsafe class ScreenCamera : IDisposable
             Open(monitor);
             var note = sketch is { } size ? new Film32.CopyNote { Width = size.Width, Height = size.Height, Format = ordinaryColours } : Copier();
             (ScreenWidth, ScreenHeight) = (note.Width, note.Height);
-            // Three monitors that a driver joins into one are wider than an encoder can be.
-            var smaller = Math.Min(1, (double)Largest / Math.Max(note.Width, note.Height));
-            (Width, Height) = ((uint)(note.Width * smaller) & ~1u, (uint)(note.Height * smaller) & ~1u);
+            // Three monitors that a driver joins into one are wider than an encoder can be: then all of it gets smaller, or he films a part of it.
+            Area = area.On((int)note.Width, (int)note.Height);
+            var (wide, high) = Area.Film((int)note.Width, (int)note.Height);
+            (Width, Height) = ((uint)wide, (uint)high);
             Prepare(note, perSecond);
         }
         catch
@@ -48,6 +49,8 @@ internal sealed unsafe class ScreenCamera : IDisposable
     public uint Height { get; }
     public uint ScreenWidth { get; }
     public uint ScreenHeight { get; }
+    /// <summary>The part of the screen that is filmed, default = all of it.</summary>
+    public ClipArea Area { get; }
     /// <summary>There is a picture.</summary>
     public bool Sees { get; private set; }
     public bool IsSketch { get; }
@@ -153,6 +156,12 @@ internal sealed unsafe class ScreenCamera : IDisposable
         ((delegate* unmanaged<nint, nint, uint, uint*, void>)Com.Method(_filmContext, 28))(_filmContext, _machine, 0, &ofScreen);
         ((delegate* unmanaged<nint, nint, uint*, void>)Com.Method(_filmContext, 15))(_filmContext, _machine, &ofFilm);
         ((delegate* unmanaged<nint, nint, uint, uint, void>)Com.Method(_filmContext, 27))(_filmContext, _machine, 0, 0);
+        if (!Area.IsWhole)
+        {
+            // Left, top, right and bottom of what is taken out of every picture.
+            var part = stackalloc int[4] { Area.X, Area.Y, Area.X + Area.Width, Area.Y + Area.Height };
+            ((delegate* unmanaged<nint, nint, uint, int, int*, void>)Com.Method(_filmContext, 30))(_filmContext, _machine, 0, 1, part);
+        }
         // Some drivers sharpen and smooth without being asked.
         ((delegate* unmanaged<nint, nint, uint, int, void>)Com.Method(_filmContext, 37))(_filmContext, _machine, 0, 0);
     }

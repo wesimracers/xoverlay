@@ -190,11 +190,26 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("Rows = 3; void Go(IAppModel app) => app.Do(new AppCommand(CommandKind.Confirm));", "presses keys, writes in your name or gives orders to the game")]
     [InlineData("Rows = 3; void Go(IAppModel app) => app.Settings.Engineer.MonthlyLimit = 0;", "touches what only you decide: costs, names, bought setups, updates")]
     [InlineData("Rows = 3; string Old = File.ReadAllText(\"b\"); bool Has = File.Exists(\"b\"); string Name = manual.File;", "")]
+    [InlineData("Rows = 3; } } namespace Other { using S = System.IO; class More { void Go() => S.File.Delete(\"b\"); ", "writes, moves or deletes files")]
+    [InlineData("Rows = 3; } } namespace Other { using D = global::System.Diagnostics; class More { void Go() => D.Process.Start(\"cmd\"); ", "starts other programs")]
+    [InlineData("Rows = 3; } } namespace Other { using S = System; class More { void Go() => S.IO.File.Delete(\"b\"); ", "writes, moves or deletes files")]
     [InlineData("Rows = 3;\n    // The process has a socket, and the file lies in a directory.", "")]
     public void What_a_change_could_do_beyond_drawing_is_told(string now, string powers)
     {
         _source.Change(Relative, "Rows = 2;", now);
         Assert.Equal(powers, string.Join(", ", _source.NewPowers()));
+    }
+
+    /// <summary>For Windows both are one file. As two the second one kept the half changed text, and the way back ended there.</summary>
+    [Fact]
+    public void Another_spelling_of_a_path_is_the_same_file()
+    {
+        _source.Change(Relative, "Rows = 2;", "Rows = 3;");
+        _source.Change(Relative.Replace("Wsr.Core", "wsr.core", StringComparison.Ordinal), "Rows = 3;", "Rows = 4;");
+        Assert.Contains("Rows = 4;", Now(Relative), StringComparison.Ordinal);
+        Assert.Equal(Relative, Assert.Single(_source.Changed).File);
+        _source.TakeBack();
+        Assert.Equal(Before, Now(Relative));
     }
 
     /// <summary>What the file did before is nothing new, wherever it stands now. The same once more is, and so is the same with another name in it.</summary>

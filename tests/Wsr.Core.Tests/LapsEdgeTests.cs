@@ -274,6 +274,34 @@ public sealed class LapsEdgeTests
         Assert.Equal([59], stage.Events.Where(happened => happened.Kind == RaceEventKind.ClassBest).Select(happened => (int)Math.Round(happened.Value)));
     }
 
+    /// <summary>His words: "I prefer also the invalid laps to consider for best-lap", as his old overlay had it. What the game itself calls the best lap stays what it is.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void The_best_of_all_laps_takes_one_that_the_game_does_not_count(Sim sim)
+    {
+        var stage = LapsStage.Started(1, sim);
+        var (car, best) = (stage.Cars[0], float.NaN);
+        // iRacing keeps its own best lap, and a lap that it does not take stays below it.
+        if (sim == Sim.IRacing) car.Twist = sample => sample with { BestLap = best = float.MinNumber(best, sample.LastLap) };
+        stage.RunTo(3);
+        (car.LapTime, car.Flags, car.Silent) = (55, CarFlags.LapInvalid, true);
+        stage.RunTo(4);
+        (car.LapTime, car.Flags, car.Silent) = (59, CarFlags.None, false);
+        stage.RunTo(5.1);
+        Assert.Equal(55, stage.Race.Laps.BestOfAll(0), 0.05);
+        Assert.Equal(59, stage.Race.Laps.ClassBest(1), 0.01);
+        if (sim == Sim.IRacing) Assert.Equal(59, stage.Race.Laps.BestOf(0), 0.01);
+        // A lap on which he came into the pits or was towed there is nobody's best lap, however short it was.
+        car.LapTime = 40;
+        // The game has its own best lap, and for that an in-lap is a lap like any other. Here it stays what it was.
+        car.Twist = static sample => sample with { BestLap = 59 };
+        stage.Stop(0, 2);
+        stage.RunTo(7.05);
+        Assert.True(stage.Laps(0).All[^1].Time < 55);
+        Assert.Equal(55, stage.Race.Laps.BestOfAll(0), 0.05);
+    }
+
     /// <summary>On half a mile a lap takes fifteen seconds. Nobody ever had a best lap there, and nobody the fastest one.</summary>
     [Theory]
     [InlineData(Sim.IRacing)]

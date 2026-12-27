@@ -112,6 +112,25 @@ public sealed class ClaudeCodeTests : WorkshopEvening
         Assert.StartsWith("Three rows now.", desk.State.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>"Ask me after 5 dollars" is meant for the order, however often it has to repair something; and the price that he reads is that of all runs.</summary>
+    [Fact]
+    public async Task All_runs_of_an_order_share_the_amount_after_which_he_wants_to_be_asked()
+    {
+        _tools.Compiler = static source => source.Contains("rows = 3\n", StringComparison.Ordinal) ? "error CS1002" : "";
+        Runs(() => Write(File1, "rows = 3\n"), Init(key: "ANTHROPIC_API_KEY"), Uses("Edit", File1), Result(), Ends("changed", "Three rows.", cost: "4.5"));
+        Runs(() => Write(File1, "rows = 3\n"), Init(key: "ANTHROPIC_API_KEY"), Uses("Edit", File1), Result(), Ends("changed", "Three rows.", cost: "0.5"));
+        Runs(() => Write(File1, "rows = 3;\n"), Init(key: "ANTHROPIC_API_KEY"), Uses("Edit", File1), Result(), Ends("changed", "Three rows now.", cost: "0.25"));
+        using var desk = await OrderAsync();
+        Assert.Equal((WorkshopStep.Rests, "$5.00", 2), (desk.State.Step, desk.State.Cost, _claude.Started.Count));
+        Assert.Equal(["5.00", "0.50"], _claude.Started.Select(static run => run.Arguments[run.Arguments.ToList().IndexOf("--max-budget-usd") + 1]));
+        // He wants it to go on: the same amount once more.
+        desk.GoOn();
+        await desk.Work;
+        Assert.Equal((WorkshopStep.Ready, "$5.25"), (desk.State.Step, desk.State.Cost));
+        Assert.Equal("5.00", _claude.Started[2].Arguments[_claude.Started[2].Arguments.ToList().IndexOf("--max-budget-usd") + 1]);
+        Assert.Contains("error CS1002", _claude.Started[2].Input, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task When_it_never_gets_it_to_build_nothing_is_taken()
     {
@@ -149,7 +168,7 @@ public sealed class ClaudeCodeTests : WorkshopEvening
         using var desk = await OrderAsync();
         Assert.Equal((WorkshopStep.Ready, "", "rows = 3;\n", "THE CONTRACT"), (desk.State.Step, desk.State.Powers, Source, Now("docs/ARCHITECTURE.md")));
         Assert.All(["src/Wsr.App/Program.cs", "Directory.Build.targets", "src/nuget.config"], file => Assert.False(File.Exists(Path.Combine(_folder, "source", file))));
-        Assert.Contains("It had also changed Directory.Build.targets, ARCHITECTURE.md, Program.cs, nuget.config. The workshop does not allow that", desk.State.Text, StringComparison.Ordinal);
+        Assert.Contains("It had also changed Directory.Build.targets, ARCHITECTURE.md, nuget.config, Program.cs. The workshop does not allow that", desk.State.Text, StringComparison.Ordinal);
         desk.Check();
         Assert.Equal(1, Desk(1).Changes[0].Files);
     }

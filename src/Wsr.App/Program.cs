@@ -72,7 +72,7 @@ internal static class Program
             // For a script that puts another version in the place of the one that runs. Windows' own "taskkill" reaches only programs with an open window.
             ["--close"] => CloseTheOther() ? 0 : 1,
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
-            ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
+            ["--uninstall", ..] => Setup.Remove(OwnFolder, UsualFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--workshop", var folder, var wish] => WorkshopTry.Run(folder, OwnFolder, wish),
             ["--talk", var folder, .. var more] => EngineerTry.Talk(folder, OwnFolder, more, static () => new Net.WinHttpWeb()),
@@ -92,6 +92,7 @@ internal static class Program
         if (HandsOver(args)) return 0;
         using var only = Enter();
         if (only is null) return 0;
+        if (!StaysInItsFolder && !TakeFolder()) return 0;
         Log.Open(Path.Combine(OwnFolder, "logs"));
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
         if (GoesBack(withWindow: !args.Contains(Background))) return 0;
@@ -126,10 +127,35 @@ internal static class Program
         return result;
     }
 
-    /// <summary>Always this Windows user's alone: beside the program when it is portable, otherwise the usual place.</summary>
-    private static string OwnFolder { get; } = TestFolder is [_, var chosen] ? chosen
+    /// <summary>The place that Windows gives the app for this user. The note about a folder of his own choice always lies here.</summary>
+    public static string UsualFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+
+    /// <summary>Always this Windows user's alone: beside the program when it is portable, otherwise the usual place, or the folder that he has chosen for everything.</summary>
+    private static string OwnFolder { get; set; } = TestFolder is [_, var chosen] ? chosen
         : IsPortable ? Path.Combine(AppContext.BaseDirectory, "data")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+        : DataFolder.Load(UsualFolder).Now(UsualFolder);
+
+    /// <summary>
+    /// A move to another folder ends here, before any file is open. And a folder of his own that is not there is waited for: with
+    /// the usual place in its stead the app would begin as on its first day, and two sets of files would go their own ways.
+    /// </summary>
+    /// <returns>False when he has closed the app instead.</returns>
+    private static bool TakeFolder()
+    {
+        const uint retryOrCancel = 0x35;
+        const int retry = 4, sleepsFor = 10;
+        OwnFolder = DataFolder.Finish(UsualFolder, DateTime.Now);
+        for (var waited = 0; !DataFolder.Same(OwnFolder, UsualFolder) && !Directory.Exists(OwnFolder); waited++)
+        {
+            Thread.Sleep(1000);
+            // A disk that sleeps needs a moment, and during a race nobody is asked anything.
+            if (waited < sleepsFor || AnyGameRuns) continue;
+            var words = $"wesimracers keeps its files in\n{OwnFolder}\nand that folder is not there. Connect its disk and choose Retry.\n\nTo go back to the usual place, delete the file\n{Path.Combine(UsualFolder, DataFolder.FileName)}";
+            if (User32.MessageBox(0, words, "wesimracers", retryOrCancel) != retry) return false;
+            waited = 0;
+        }
+        return true;
+    }
 
     // ---- more than one copy ----
 

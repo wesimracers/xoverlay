@@ -161,6 +161,8 @@ public sealed partial class BackupDesk
     {
         MakeSureOfCode();
         if (!HasKeys || _world.Secrets.Read(CodeName) is not { } code) return true;
+        // Whoever has signed in with an older version has it only in there.
+        KeepClient();
         var files = work.SelectMany(static found => found.Files.Where(static file => file.IsLogin)).ToList();
         var keys = Keys.Where(_world.Secrets.Has).ToDictionary(static name => name, name => _world.Secrets.Read(name)!);
         if (files.Count + keys.Count == 0) return true;

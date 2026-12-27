@@ -16,6 +16,7 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Chat and heart rate](#chat-and-heart-rate)
 - [Backup](#backup)
 - [Scripts and links](#scripts-and-links)
+- [Where your files are](#where-your-files-are)
 - [Sharing a PC](#sharing-a-pc)
 - [When something is wrong](#when-something-is-wrong)
 
@@ -97,7 +98,9 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 
 **The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line, on an oval from 1 to 4 as everybody does, and at the Nordschleife only every fifth turn has one. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
 
-**One overlay in another.** *Dashboard* shows RPM above your pedals and the delta below them, or as you like it. *Standings* and *Relative* can have *Weather*, *Info* and *Fuel* above or below their rows, as wide as the table: choose it on their pages. What such a guest shows is set on its own page and counts in both places. *Thickness of RPM* and *Thickness of Delta* make the two bars of *Dashboard* as thin or as thick as you like, and *Thickness of the bar* does the same for the windows *RPM* and *Delta*. Without *The number* Delta is only a bar. Its own window goes then, because you do not need it twice.
+**One overlay in another.** *Dashboard* shows RPM above your pedals and the delta below them, or as you like it. *Standings* and *Relative* can have *Fuel*, *Info* and *Weather* above or below their rows: choose it on their pages. Two or three of them on the same side stand side by side, or one below the other if you prefer that, and each has the size of its letters there, from half to two and a half times those of the table. What such a guest shows is set on its own page and counts in both places. *Thickness of RPM* and *Thickness of Delta* make the two bars of *Dashboard* as thin or as thick as you like, and *Thickness of the bar* does the same for the windows *RPM* and *Delta*. Without *The number* Delta is only a bar. Its own window goes then, because you do not need it twice.
+
+**The column BEST** of *Standings* and *Relative* takes every lap that somebody has driven, the invalid ones too, so you see how quick he really is. *Laps for BEST*, *Only valid* shows what the game itself counts, and crosses out a best lap that it does not take. The order of the table and the gaps are always those of the game.
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags, RPM and the map never wait.
 
@@ -201,7 +204,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Or let the engineer begin.** After three clean laps in practice he asks how the car feels: "Does it push, or does the rear step out?" Tell him, and when you are in the pits he has one thing for you to try: what to turn, how many clicks, and what it is good for. Two laps later he asks whether it is better. If it is, it stays, and he offers one step more of the same, until it is one too many, and then the next thing; say "something else", and the next thing comes at once. If it is no better, it comes off again. "It's fine", "not now" or "be quiet" ends it for this session, and you can come to him at any time: "It pushes on the way out." On a bought setup it works the same way, with the voice of Windows.
 
-**With a fixed setup** he does the same with what you can turn from your seat. He says once what this car has in the cockpit, asks how it feels, and then names one dial, from which number to which, while you drive. The two numbers stay on his small card until you have turned it. Two laps later he asks. What did not help goes back when he names the next one. When no dial is left he says so, and what has to go back stands on the card until you have turned it.
+**With a fixed setup** the brake bias is all that you may change, so he speaks of nothing else: no TC, no ABS. He says so once, asks how the car feels, and then names the bias, from which number to which, while you drive. The two numbers stay on his small card until you have turned it. Two laps later he asks. What did not help goes back, and what has to go back stands on the card until you have turned it.
 
 **Or ask him for a real test:** "Let's test the setup, I have 45 minutes." He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too. So all of it works without any AI, and without a microphone when you begin it on the page *Setup*. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it. In a race he names only what you can turn from the seat, and what your crew can change at the next stop: in iRacing the wing and both anti-roll bars of a GT3 or a Porsche Cup, and the wing and the dive planes of LMP2 and LMP3.
 
@@ -268,7 +271,7 @@ Two things stay. Questions of Windows about security, passwords and administrato
 *Stream and phone*, *Film the last seconds*. While a game has a session your graphics card films the screen, and the last 30 seconds stay in memory. Something happens, you press a button, and the film of it lies in your folder *Videos*, *wesimracers*, with the date, the time and the track in its name. The engineer does it too: "Save the clip."
 
 - **Choose the button** right there. A key works as well, also one that another program presses for you, for example F13 from JoyToKey.
-- **What it films:** everything on that screen, with your overlays, and what the PC plays. Your microphone only when you want that. 15 seconds to two minutes, 30 or 60 pictures a second.
+- **What it films:** everything on that screen, with your overlays, and what the PC plays. *Screen* chooses another monitor, and *Part of the screen* takes a part of it: the middle third when Windows takes your three monitors for one wide screen, or a part of your own with its place and size in dots. Your microphone only when you want that. 15 seconds to two minutes, 30 or 60 pictures a second.
 - **After an incident too:** in a race a clip then saves itself some seconds after your incident points went up. It shows how it came to that, and what came of it.
 - **What it costs:** a part of the graphics card that games do not use, and memory: about 200 MB for 30 seconds on a screen of 3440 x 1440, half of it for the driver of the card. The page says how much it is on yours.
 - **It does not film?** The page says why. It needs a graphics card that can make films, as nearly all of NVIDIA, AMD and Intel can, with the driver of its maker. The editions N of Windows need the *Media Feature Pack* from the optional features.
@@ -280,6 +283,7 @@ You had OBS only for this? Then you do not need it any more.
 Everything comes from your own PC, nothing goes to the internet.
 
 - **Start your stream with one press:** *Start my stream*, here or on a button of your wheel. The garage cover goes on, then come the programs that you have set to *When I start my stream* on the page *Scripts* (Streamfog, your camera), and a few seconds later OBS, which goes live with the scene it had the last time and with the profile in which your stream is set up. *Profile in OBS* chooses another one. So camera, places and overlays are as you have set them up there. When OBS is open already the app asks it to go live; for that its WebSocket server has to be on (page *Chat*, marks in your stream).
+- **What viewers get of the game:** three monitors side by side are a stripe that nobody can watch. Choose *The middle third* or *A part of my own*, and the app cuts the source that shows the game in OBS to it when your stream starts, so that it fills the picture. *Set it in OBS now* does it at once, and *All of it* puts the source back as it stood before. For this the app talks to OBS: *Chat*, *Marks in your stream*, *OBS Studio*.
 - **Overlays for OBS:** own pictures with own columns, transparent. *Keep my strategy secret* removes fuel, stops and plans, because rivals may be watching.
 - **Garage cover:** hides your setup from viewers while the garage is open, and whenever the app is not sure.
 - **Pit wall:** several overlays on a phone or tablet. Scan the code. It can only look.
@@ -303,7 +307,7 @@ A new PC, a broken disk, Windows from scratch: the page *Backup* brings back wha
 **Where it goes**
 
 - **Into a folder.** The one of Google Drive, OneDrive or Dropbox on your PC is found by itself, and one click takes it: then your backup lies in the cloud too. Another disk or a stick works as well.
-- **Straight into Google Drive** (*Google Drive, without its program*). You sign in at Google, and the app sees only the files that it has made there. As long as this version is not registered at Google you need a project of your own; the page shows the five steps, they cost nothing.
+- **Straight into Google Drive** (*Google Drive, without its program*). You sign in at Google, and the app sees only the files that it has made there. As long as this version is not registered at Google you need a project of your own; the page shows the five steps, they cost nothing. What you type in there goes along with your keys in the backup, locked with your code, so a new PC needs nothing but that code.
 
 **When.** Once a day when the PC shuts down, in a few seconds: only what has changed is packed. If that was not possible, two minutes after the next start. Never beside a game. The last seven days and one for each month of a year are kept. In a folder of OneDrive or Dropbox it lies at once, and their program sends it on when it can: often only after the next start of the PC.
 
@@ -320,11 +324,18 @@ When something looks much smaller than the last time, or has lost its sign-ins, 
 The page *Scripts* starts what you start by hand today: PowerShell, Python, batch files and programs. Each one by a button or by hand, when Windows starts, when a game starts or ends, or once a day or once a week while nobody plays. *Once a week* means the first day on which you use the PC, from the day on that you choose. Once it has ended well it rests until the next week; after a failure it tries again on the next day, three times at most. They run one after the other, in the order of the list, and the page shows what each one said.
 
 - *Add all scripts of a folder* takes in what you have, at once. Nothing of it runs before you have chosen a moment. The bin takes one off the list, and its file is kept in `scripts-removed`.
+- **Pause** beside the bin: it stays on the list with its moment and does not start until you let it go on. Its *Run* button here still works.
 - Scripts are copied into the data folder, so they are in your backup. Programs stay where they are, and so does a script that uses files beside it: your backup takes its folder along.
 - A script starts only after you have allowed it, and again when its file has changed or a backup has brought something into its folder. No AI can add one or start one.
 - One that ends with an error or takes too long says so on *Home*.
 
 **Links between folders.** You keep paints or telemetry on another disk, and a link leads there? The page finds such links in the folders of your games, says when one leads to nowhere, and makes it again on a new PC. No administrator rights are needed. The bin takes a link off this list for good; the link itself and your files stay as they are.
+
+## Where your files are
+
+Everything that the app has written since its install lies in one folder: `settings.json`, `credentials.json`, your races and laps, the summaries of your races, your scripts, what the AI of your engineer reads, debug files and logs. *General*, *Where your files are* names each of them with its folder and a button that opens it. Copy that one folder, and you have a backup made by hand; only the clips have a folder of their own.
+
+**Another folder for all of it:** *Choose a folder*, on a disk that is always in this PC. The app copies everything there while no game runs, and its next start uses the new folder. Nothing is moved or deleted on the way: what lay in the old place stays there in a folder of its own, and the page shows it as *From before the move* until you press *Delete it* yourself. Until that next start you can still say *Leave it where it is*. If the disk with your folder is not there one day, the app waits and asks you instead of beginning anew somewhere else.
 
 ## Sharing a PC
 

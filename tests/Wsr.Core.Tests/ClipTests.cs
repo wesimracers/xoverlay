@@ -191,12 +191,32 @@ public sealed class ClipTests : WithFolder
         Assert.Equal(2, saved.Count);
     }
 
+    /// <summary>His words: "the racing game plays in triple monitors, if that is stream or record it is awful, so I must be able to define the area".</summary>
+    [Fact]
+    public void A_part_of_the_screen_is_a_film_of_its_own_size()
+    {
+        // Three monitors as one: all of it has to shrink to what an encoder can take, the middle one has not.
+        Assert.Equal((4096, 570), default(ClipArea).Film(10320, 1440));
+        var middle = ClipArea.MiddleThird(10320, 1440);
+        Assert.Equal((new ClipArea(3440, 0, 3440, 1440), (3440, 1440)), (middle, middle.Film(10320, 1440)));
+        Assert.Equal(new ClipArea(1920, 0, 1920, 1080), FilmPart.Of(FilmPart.Middle, 0, 0, 0, 0, 5760, 1080));
+        // His own part stays on the screen, with even numbers, and one that covers everything is simply everything.
+        Assert.Equal(new ClipArea(760, 360, 1920, 1080), FilmPart.Of(FilmPart.Own, 761, 361, 1921, 1081, 3440, 1440));
+        Assert.Equal(new ClipArea(3000, 1000, 440, 440), new ClipArea(3000, 1000, 1920, 1080).On(3440, 1440));
+        Assert.Equal(new ClipArea(3376, 1376, 64, 64), new ClipArea(9000, 9000, 10, 10).On(3440, 1440));
+        Assert.True(new ClipArea(0, 0, 5000, 5000).On(3440, 1440).IsWhole && new ClipArea(5, 5, 0, 100).On(3440, 1440).IsWhole && FilmPart.Of(FilmPart.Whole, 5, 5, 100, 100, 3440, 1440).IsWhole);
+        Assert.Equal((1920, 1080), new ClipSettings { Part = FilmPart.Own, PartX = 760, PartY = 360 }.AreaOn(3440, 1440).Film(3440, 1440));
+    }
+
     [Fact]
     public void The_helper_understands_what_it_shall_do()
     {
         var order = new ClipOrder(45, 60, ClipQuality.High, true, true, @"\\.\DISPLAY2");
         Assert.Equal(order, ClipOrder.Parse(order.ToString()));
         Assert.Equal(new ClipOrder(5, 10, ClipQuality.Normal, false, false, ""), ClipOrder.Parse("nonsense"));
+        var part = order with { Area = new ClipArea(3440, 0, 3440, 1440) };
+        Assert.Equal(part, ClipOrder.Parse(part.ToString()));
+        Assert.True(ClipOrder.Parse(order.ToString()).Area.IsWhole);
         // His screen with thirty pictures a second, as OBS has it: about 75 MB for half a minute.
         Assert.InRange(ClipOrder.SizeOf(30, 3440, 1440, 30, ClipQuality.Normal), 70e6, 80e6);
         Assert.InRange(ClipOrder.BitsFor(1920, 1080, 60, ClipQuality.Normal) / 1e6, 11, 14);

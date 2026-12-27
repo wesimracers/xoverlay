@@ -65,6 +65,26 @@ public sealed class BackupJourneyTests : BackupRig
         Assert.Equal("changes of the one from the backup", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(Pc, "own", "changed since restore"), "*", SearchOption.AllDirectories))));
     }
 
+    /// <summary>"Everything goes to Google Drive, including my client_secret file, right?" His client does, locked. The sign-in made with it does not: it renews itself, and an old one is worth nothing.</summary>
+    [Fact]
+    public async Task His_own_Google_client_goes_along_with_the_keys()
+    {
+        _secrets.Write(DriveShelf.Secret, """{"access":"key-1","renew":"renew-1","client":"his-client","clientSecret":"his-secret","rights":"drive"}""");
+        using var desk = Ready(withKeys: true);
+        await BackUp(desk);
+        foreach (var name in (string[])[DriveShelf.Secret, "google-client"]) _secrets.Write(name, null);
+        desk.FindBackups();
+        await Done(desk);
+        desk.Open(_secrets.Read("backup-code")!);
+        await Done(desk);
+        desk.Pick(BackupPack.Keys, Back(desk, BackupPack.Keys).Versions[0]);
+        desk.Compare();
+        await Done(desk);
+        desk.BringBack();
+        await Done(desk);
+        Assert.Equal((false, """{"installed":{"client_id":"his-client","client_secret":"his-secret"}}"""), (_secrets.Has(DriveShelf.Secret), _secrets.Read("google-client")));
+    }
+
     /// <summary>He tries the keys of two days, one after the other, and then wants those of today again.</summary>
     [Fact]
     public async Task Keys_go_back_step_by_step()

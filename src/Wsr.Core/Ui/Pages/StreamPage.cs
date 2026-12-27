@@ -87,6 +87,25 @@ public sealed class StreamPage : Page
         var first = desk.First;
         if (ui.RowButton("Starts before OBS", first.Count > 0 ? Format.List(first) : "Nothing yet. Add Streamfog or another program for your camera on the page Scripts, and choose \"When I start my stream\".", "Open Scripts")) ui.GoTo = ScriptsPage.Name;
         if ((first.Count > 0 || ui.Filter.Length > 0) && ui.Slider("Give them time", ref stream.ObsWait, 0, 60, "s", "Then OBS follows, and finds the camera.")) app.Save(ui.SameStep);
+        DrawPart(ui, app, stream, desk);
+    }
+
+    /// <summary>His words: "the racing game plays in triple monitors, if that is stream it is awful, so I must be able to define the area".</summary>
+    private static void DrawPart(Ui ui, IAppModel app, StreamSettings stream, IStreamDesk desk)
+    {
+        using var own = ui.Scope("viewers");
+        var changed = ui.Choice("What viewers get of the game", ref stream.Part, FilmPart.Choices,
+            "Three monitors side by side are a stripe that nobody can watch. With a part, the app cuts the source that shows the game in OBS to it when your stream starts, and it fills the picture. \"All of it\" puts the source back as it stood.");
+        if (stream.Part == FilmPart.Own)
+        {
+            changed |= ui.Slider("Viewers: from the left", ref stream.PartX, 0, 12000, "px");
+            changed |= ui.Slider("Viewers: from the top", ref stream.PartY, 0, 4000, "px");
+            changed |= ui.Slider("Viewers: width", ref stream.PartWidth, 64, 12000, "px");
+            changed |= ui.Slider("Viewers: height", ref stream.PartHeight, 64, 4000, "px", "In dots of the picture that the source has in OBS.");
+        }
+        if (changed) app.Save(ui.SameStep);
+        if (stream.Part != FilmPart.Whole && stream.ObsAddress.Length == 0) ui.Notice("For this the app has to talk to OBS: page Chat, Marks in your stream, OBS Studio.", UiTheme.Warn, Shapes.Info);
+        else if (stream.Part != FilmPart.Whole && ui.Button(desk.Works ? "Working" : "Set it in OBS now") && !desk.Works) desk.SetPart();
     }
 
     private static void DrawHelp(Ui ui)

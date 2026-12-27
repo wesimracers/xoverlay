@@ -166,7 +166,8 @@ internal static class Setup
     }
 
     /// <param name="own">The user's own folder.</param>
-    public static int Remove(string own, bool silent, bool deleteData)
+    /// <param name="usual">The place that Windows gives the app. Another one when he has chosen a folder for everything.</param>
+    public static int Remove(string own, string usual, bool silent, bool deleteData)
     {
         if (!silent)
         {
@@ -177,6 +178,7 @@ internal static class Setup
             deleteData = answer == No;
         }
         if (!Program.CloseTheOther()) return Failed(silent, DoesNotClose);
+        var isElsewhere = !Program.StaysInItsFolder && !Wsr.Core.Settings.DataFolder.Same(own, usual);
         try
         {
             Installation.Usual.Remove();
@@ -188,15 +190,16 @@ internal static class Setup
                 // The keys that he has typed in must not go on working for the others.
                 DataHome.Logins(new SecretStore(own)).Leave();
                 if (DataHome.People(DataHome.Shared) is not null) Folders.Leave(DataHome.Shared, DataHome.Me);
-                // The app that has just ended may still hold its log for a moment.
-                if (Directory.Exists(own)) SafeFile.Patiently(() => Directory.Delete(own, recursive: true));
+                // The app that has just ended may still hold its log for a moment. A folder that he has chosen himself may hold more than ours by now: that one he deletes with his own hand.
+                // The note that names it stays too, so that a new install finds his files again.
+                if (Directory.Exists(own) && !isElsewhere) SafeFile.Patiently(() => Directory.Delete(own, recursive: true));
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return Failed(silent, $"Not everything could be removed. {error.Message}");
         }
-        if (!silent) User32.MessageBox(0, deleteData ? "wesimracers and its data are removed." : "wesimracers is removed. Your data is still on this PC.", "Remove wesimracers", Message);
+        if (!silent) User32.MessageBox(0, !deleteData ? "wesimracers is removed. Your data is still on this PC." : isElsewhere ? $"wesimracers is removed. Your data lies in a folder of your own choice, so it is still there:\n{own}\nDelete that folder yourself when you do not need it any more." : "wesimracers and its data are removed.", "Remove wesimracers", Message);
         return 0;
     }
 
