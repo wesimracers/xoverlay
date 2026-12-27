@@ -27,7 +27,8 @@ internal sealed class DataHome : IDataHome
     private bool _hasNewKeys;
 
     /// <summary>These never change by themselves, so several can use the same ones. The password of OBS does not either, but every Windows user has an OBS of his own.</summary>
-    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"],
+    // public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"]);  // 261227-163136 CLA
+    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"],  // 261227-163136 CLA
         ["openai-plan", "openai-plan-app", "twitch", "youtube", "google-drive", "google-client", "pulsoid-widget"]);
 
     /// <param name="logins">Keys that may go along.</param>
@@ -60,8 +61,10 @@ internal sealed class DataHome : IDataHome
     private void Look()
     {
         var shares = !Program.StaysInItsFolder && DataPlace.Load(_app.Folders.Own).Shares;
-        Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null, _logins.SharesSignIns) : Sharing.Nobody;
-        WaitsForStart = _hasNewKeys || (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;
+        // Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null) : Sharing.Nobody;  // 261227-163136 CLA
+        Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null, _logins.SharesSignIns) : Sharing.Nobody;  // 261227-163136 CLA
+        // WaitsForStart = (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;  // 261227-163136 CLA
+        WaitsForStart = _hasNewKeys || (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;  // 261227-163136 CLA
     }
 
     public string Change(Sharing wish)

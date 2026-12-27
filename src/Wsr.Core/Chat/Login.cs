@@ -36,8 +36,12 @@ internal sealed class Login
 
     private static Keys? KeysIn(string? stored)
     {
-        var json = Json.Parse(Encoding.UTF8.GetBytes(stored ?? ""));
-        return json.Text("access").Length == 0 ? null : new Keys(json.Text("access"), json.Text("renew"), json.Text("client"), json.Text("clientSecret"), json.Text("rights"));
+        // var json = Json.Parse(Encoding.UTF8.GetBytes(secrets.Read(secret) ?? ""));  // 261227-163136 CLA
+        var json = Json.Parse(Encoding.UTF8.GetBytes(stored ?? ""));  // 261227-163136 CLA
+        // return json.Text("access").Length == 0 ? null  // 261227-163136 CLA
+        return json.Text("access").Length == 0 ? null : new Keys(json.Text("access"), json.Text("renew"), json.Text("client"), json.Text("clientSecret"), json.Text("rights"));  // 261227-163136 CLA
+            // : new Login(web, secrets, service, secret, renewAt, new Keys(json.Text("access"), json.Text("renew"), json.Text("client"), json.Text("clientSecret"), json.Text("rights")));  // 261227-163136 CLA
+            // removed  261227-163136 CLA
     }
 
     /// <summary>Keeps what a finished sign-in brought.</summary>

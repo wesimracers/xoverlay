@@ -20,7 +20,8 @@ public sealed partial class HandbookTests
     [Fact]
     public void The_handbook_goes_along_with_every_talk_and_stays_short_enough_to_be_read()
     {
-        Assert.InRange(EngineerHandbook.Text.Length, 8_000, 27_000);
+        // Assert.InRange(EngineerHandbook.Text.Length, 8_000, 17_000);  // 261226-201731 CLA
+        Assert.InRange(EngineerHandbook.Text.Length, 8_000, 27_000);  // 261226-201731 CLA
         foreach (var language in new[] { "en", "pt-BR", "es-ES" })
             foreach (var character in Enum.GetValues<Character>())
                 Assert.EndsWith(EngineerHandbook.Text, Rules.For(new EngineerSettings { Language = language, Character = character }), StringComparison.Ordinal);
