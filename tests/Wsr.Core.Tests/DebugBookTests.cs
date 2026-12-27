@@ -597,7 +597,8 @@ public sealed class DebugBookTests : WithFolder
         var (book, evening) = (Book(), new IRacingEvening());
         book.Set(true, 1);
         Drive(book, evening, 1);
-        Assert.Equal(["261220-200000_newer"], Folders);
+        // The folder of the race that has just begun may be there already.
+        Assert.Equal((false, true), (Folders.Contains("261201-200000_old"), Folders.Contains("261220-200000_newer")));
         // Two hours, with a row every other second. The other rows are of no use here, and take time.
         Drive(book, evening, 7200, 2);
         book.Say("HE", "Last lap.");

@@ -219,6 +219,7 @@ internal sealed class OverlayHost : IDisposable
             item.Place = item.Window is { Held: true, Place: var held } ? place with { X = held.X, Y = held.Y } : place;
             item.Errors = 0;
             item.Rebuild(settings.Look);
+            item.Window?.KeepToHimself(settings.Stream.OnlyMine);
         }
         // More rows, or another game: what he pulls finds room for them in what he gives it.
         if (_pull is not null) _pull.IsNews = true;
@@ -588,6 +589,7 @@ internal sealed class OverlayHost : IDisposable
                 AskedToEnd = () => host.Clicked?.Invoke(new AppCommand(CommandKind.Quit)),
             };
             Window.SetMovable(host.Editing);
+            Window.KeepToHimself(host._settings.Stream.OnlyMine);
             Fresh = true;
         }
 

@@ -85,6 +85,17 @@ internal sealed unsafe class OverlayWindow : IDisposable
 
     private void Set(int attribute, int value) => Dwm.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
 
+    /// <summary>Recordings, streams and screenshots show what lies behind it, or the overlay as he sees it.</summary>
+    public void KeepToHimself(bool isHidden)
+    {
+        const uint invisible = 0x11;
+        if (isHidden == IsHidden) return;
+        // An older Windows can only paint it black for the others. That would be worse than to show it.
+        IsHidden = User32.SetWindowDisplayAffinity(Handle, isHidden ? invisible : 0) && isHidden;
+    }
+
+    public bool IsHidden { get; private set; }
+
     public void Show(bool visible)
     {
         if (Visible == visible) return;

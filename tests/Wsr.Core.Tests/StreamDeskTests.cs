@@ -16,6 +16,7 @@ public sealed class StreamDeskTests : WithFolder
     private readonly List<string> _done = [], _told = [];
     private string[] _first = [];
     private bool _runs;
+    private IReadOnlyList<ViewerPicture> _pictures = [new("standings", "Standings", 400, 300), new("relative", "Relative", 300, 150), new("map", "Map", 260, 260)];
     private ObsSetup _setup = ObsSetup.Unknown;
 
     private StreamDesk Desk(string? obs = @"C:\obs\bin\64bit\obs64.exe") => new(new StreamSurroundings
@@ -25,7 +26,7 @@ public sealed class StreamDeskTests : WithFolder
         {
             _done.Add($"{file} {arguments}");
             return "";
-        }, Web = _web, Secrets = _secrets, Tell = _told.Add, Time = _time,
+        }, Web = _web, Secrets = _secrets, Tell = _told.Add, Time = _time, Pictures = () => Task.FromResult(_pictures),
     });
 
     private async Task<string> Press(StreamDesk desk)
@@ -203,6 +204,67 @@ public sealed class StreamDeskTests : WithFolder
         await desk.Done;
         Assert.Equal(says, desk.Says);
         Assert.False(File.Exists(Path.Combine(_folder, "obs-part.json")));
+    }
+
+    private static string Answer(int number, string data) => $$$"""{"op":7,"d":{"requestId":"{{{number}}}","requestStatus":{"result":true},"responseData":{{{data}}}}}""";
+
+    /// <summary>His words: "they must have a different window similar to my face or garage, as I can move them around, so I can have a set that shows only to me and another set that is on the stream".</summary>
+    [Fact]
+    public async Task The_overlays_for_viewers_come_into_the_scene_below_the_cover_and_those_he_has_placed_stay()
+    {
+        (_runs, _settings.ObsAddress, _time) = (true, "127.0.0.1:4455", new FakeTime());
+        var obs = OpenObs();
+        foreach (var answer in (string[])[Scene(1), Video(2), Answer(3, """{"inputs":[{"inputName":"Browser"},{"inputName":"My table"}]}"""),
+            Answer(4, """{"inputSettings":{"url":"http://127.0.0.1:8765/garage-cover"}}"""), Answer(5, """{"inputSettings":{"url":"http://127.0.0.1:8765/overlay/standings"}}"""),
+            Answer(6, """{"sceneItems":[{"sceneItemId":1,"sceneItemIndex":0,"sourceName":"The game"},{"sceneItemId":2,"sceneItemIndex":1,"sourceName":"My table"},{"sceneItemId":3,"sceneItemIndex":2,"sourceName":"Browser"}]}"""),
+            Answer(7, """{"sceneItemId":11}"""), Done(8), Done(9), Answer(10, """{"sceneItemId":12}"""), Done(11), Done(12)]) obs.Arrive(answer);
+        var desk = Desk();
+        desk.AddOverlays();
+        await desk.Done;
+        Assert.Equal("In the scene \"Racing\" now: Relative and Map. Move and pull them in OBS like your camera. Those that were there already stay as you have put them.", desk.Says);
+        var said = await Said(obs, 12);
+        Assert.Contains("\"requestType\":\"CreateInput\"", said[6], StringComparison.Ordinal);
+        Assert.Contains("""
+            "requestData":{"sceneName":"Racing","inputName":"wesimracers Relative","inputKind":"browser_source","inputSettings":{"url":"http://127.0.0.1:8765/overlay/relative","width":450,"height":225,"fps_custom":true,"fps":30,"shutdown":false,"css":""}}
+            """.Trim(), said[6], StringComparison.Ordinal);
+        // In the lower right corner, and below the cover, which goes up with every one.
+        Assert.Contains("\"sceneItemId\":11,\"sceneItemTransform\":{\"alignment\":5,\"positionX\":1450,\"positionY\":835}", said[7], StringComparison.Ordinal);
+        Assert.Contains("\"sceneItemId\":11,\"sceneItemIndex\":2}", said[8], StringComparison.Ordinal);
+        Assert.Contains("\"sceneItemId\":12,\"sceneItemIndex\":3}", said[11], StringComparison.Ordinal);
+        Assert.DoesNotContain(said, static what => what.Contains("My table\",\"sceneItem", StringComparison.Ordinal) || what.Contains("Remove", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false, "127.0.0.1:4455", "OBS is not running. Start it, choose the scene of your stream and press again.")]
+    [InlineData(true, "", "For this the app has to talk to OBS: page Chat, Marks in your stream, OBS Studio.")]
+    public async Task What_stands_in_the_way_of_the_overlays_is_said(bool runs, string address, string says)
+    {
+        (_runs, _settings.ObsAddress) = (runs, address);
+        var desk = Desk();
+        desk.AddOverlays();
+        await desk.Done;
+        Assert.Equal(says, desk.Says);
+    }
+
+    [Fact]
+    public void No_overlay_for_viewers_gets_larger_than_a_good_part_of_the_picture()
+    {
+        Assert.Equal((806, 81), ObsOverlays.SizeOf(new("info", "Info", 1000, 100), 1920, 1080));
+        Assert.Equal((324, 648), ObsOverlays.SizeOf(new("standings", "Standings", 400, 800), 1920, 1080));
+        Assert.Equal((900, 450), ObsOverlays.SizeOf(new("relative", "Relative", 300, 150), 3840, 2160));
+    }
+
+    [Fact]
+    public void The_page_keeps_his_own_overlays_to_himself_and_puts_the_others_into_OBS()
+    {
+        var app = new StandInApp { Extras = { new StandInPhones() } };
+        var stage = new Stage(app, [new StreamPage()], 1180, 4000);
+        stage.Click("Keep my own overlays off the stream");
+        Assert.True(app.Settings.Stream.OnlyMine);
+        Assert.False(stage.Shows("Put them in"));
+        stage.Click("Overlays in OBS");
+        stage.Click("Put them in");
+        Assert.Equal(1, app.Service<IStreamDesk>() is StandInStream stream ? stream.OverlaysAdded : -1);
     }
 
     [Fact]

@@ -162,6 +162,32 @@ public sealed class WebPagesTests
     }
 
     [Fact]
+    public async Task OBS_is_told_how_large_the_overlays_for_viewers_are_and_nothing_secret_is_among_them()
+    {
+        var settings = new StreamSettings { Page = { On = true } };
+        settings.Page.Overlays["fuel"] = new OverlaySettings { On = true };
+        using var stage = new WebStage(settings);
+        var asking = stage.Pages.MeasureAsync();
+        for (var i = 0; i < 600 && !asking.IsCompleted; i++)
+        {
+            stage.Tick();
+            await Task.Delay(20);
+        }
+        var pictures = await asking;
+        Assert.Equal(["relative", "standings"], pictures.Select(static picture => picture.Id).Order());
+        Assert.All(pictures, static picture => Assert.True(picture is { Width: > 100, Height: > 50, Title.Length: > 0 }, $"{picture}"));
+        settings.HideStrategy = false;
+        stage.Pages.Apply(settings, new LookSettings());
+        asking = stage.Pages.MeasureAsync();
+        for (var i = 0; i < 600 && !asking.IsCompleted; i++)
+        {
+            stage.Tick();
+            await Task.Delay(20);
+        }
+        Assert.Contains(await asking, static picture => picture.Id == "fuel");
+    }
+
+    [Fact]
     public async Task Viewers_see_overlays_while_he_drives_and_in_the_garage_only_when_he_wants()
     {
         var driver = WebStage.Race();

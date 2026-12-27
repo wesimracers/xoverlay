@@ -2,6 +2,10 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.3
+- New: your own overlays stay off the stream. Stream and phone, "Keep my own overlays off the stream": you see them, OBS does not.
+- New: "Put them into OBS" makes a box in your scene for every overlay that viewers shall see. Move and pull each one there like your camera; what you have placed stays where it is.
+
 ## 0.2.2
 - New: two Windows accounts, one sign-in. General, "Other Windows users of this PC", "Share your sign-ins too": ChatGPT, Twitch, YouTube, Pulsoid and the backup in Google Drive. Switch it on in both accounts, and what you sign in to in one works in the other.
 - Repaired: after you have typed in the code for the shared keys, the app offers to start again. Without that, Chat went on saying that the keys are missing.

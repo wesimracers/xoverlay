@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Wsr.Core.Chat;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Net;
@@ -111,6 +112,25 @@ public sealed class WebPages
             StepNow();
         });
     });
+
+    /// <summary>The overlays for viewers with the size of their pictures, as they are in a full race. Any thread.</summary>
+    public async Task<IReadOnlyList<ViewerPicture>> MeasureAsync()
+    {
+        var example = await Task.Run(static () => SampleRace.Make()).ConfigureAwait(false);
+        var sizes = new TaskCompletionSource<IReadOnlyList<ViewerPicture>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() =>
+        {
+            try
+            {
+                sizes.SetResult(_viewers.Measure(example, _fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family)));
+            }
+            catch (Exception error)
+            {
+                sizes.SetException(error);
+            }
+        });
+        return await sizes.Task.ConfigureAwait(false);
+    }
 
     // ---- answers: pool threads ----
 

@@ -163,8 +163,12 @@ public sealed class StreamPage : Page
 
     private void DrawViewers(Ui ui, IAppModel app, StreamSettings stream, IStreamPages pages)
     {
-        if (ui.Toggle("Overlays in OBS", ref stream.Page.On, "Pictures of their own. What you change here does not change what you see while driving.")) app.Save();
+        if (ui.Toggle("Keep my own overlays off the stream", ref stream.OnlyMine, "You see them, OBS does not. They are then missing in your clips and screenshots too.")) app.Save();
+        if (ui.Toggle("Overlays in OBS", ref stream.Page.On, "A set of their own for viewers. What you change here does not change what you see while driving.")) app.Save();
         if (!stream.Page.On) return;
+        var desk = app.Service<IStreamDesk>();
+        if (ui.RowButton("Put them into OBS", "Each one becomes a box in the scene that is on air. Move and pull it there like your camera. What is there already stays where it is.", desk.Works ? "Working" : "Put them in") && !desk.Works) desk.AddOverlays();
+        if (stream.ObsAddress.Length == 0) ui.Notice("For this the app has to talk to OBS: page Chat, Marks in your stream, OBS Studio. Or copy the addresses below.", UiTheme.Warn, Shapes.Info);
         if (ui.Toggle("Keep my strategy secret", ref stream.HideStrategy, "Rivals may be watching. Fuel, stops and plans stay out of every picture.")) app.Save();
         var metric = stream.Page.Look.MetricUnits;
         if (ui.Segments("Units for viewers", ref metric, [(true, "km/h, litres, °C"), (false, "mph, gallons, °F")]))

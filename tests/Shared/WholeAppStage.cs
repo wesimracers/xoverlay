@@ -342,6 +342,8 @@ internal sealed class StandInStream : Wsr.Core.Chat.IStreamDesk
     public int PartsSet { get; private set; }
     public void Start() { }
     public void SetPart() => PartsSet++;
+    public int OverlaysAdded { get; private set; }
+    public void AddOverlays() => OverlaysAdded++;
 }
 
 internal sealed class StandInPhones : IStreamPages

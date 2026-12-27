@@ -70,6 +70,8 @@ public sealed class StreamSettings
     public string GarageTextColor = "#F2F4F7";
     /// <summary>What viewers see in OBS. They want names; the driver knows his rivals by number.</summary>
     public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true, Columns = [new() { Id = "name" }] }, ["relative"] = new() { On = true, Columns = [new() { Id = "name" }] } } };
+    /// <summary>His own overlays on the screen are left out of every recording, stream and screenshot: viewers get those of <see cref="Page"/>.</summary>
+    public bool OnlyMine;
     /// <summary>The pit wall: overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands. As it is the driver's own screen, it takes his <see cref="AppSettings.Look"/>.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
     /// <summary>A page for an old phone on the door: "Racing, free at about 21:48". No names, no race data.</summary>

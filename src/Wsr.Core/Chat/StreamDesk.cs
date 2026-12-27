@@ -25,6 +25,9 @@ public interface IStreamDesk
 
     /// <summary>Cuts the game in OBS to the part that viewers shall see, or puts it back, right now. <see cref="Says"/> tells what came of it.</summary>
     void SetPart();
+
+    /// <summary>Puts the overlays for viewers into the scene of OBS, right now. <see cref="Says"/> tells what came of it.</summary>
+    void AddOverlays();
 }
 
 /// <summary>What the stream needs from the rest of the app.</summary>
@@ -47,6 +50,8 @@ public sealed class StreamSurroundings
     public required ISecretStore Secrets { get; init; }
     /// <summary>The folder of this Windows user: how a source in OBS stood before the app cut it is kept there.</summary>
     public required string Own { get; init; }
+    /// <summary>The overlays that viewers get, with the size of their pictures.</summary>
+    public Func<Task<IReadOnlyList<ViewerPicture>>> Pictures { get; init; } = static () => Task.FromResult<IReadOnlyList<ViewerPicture>>([]);
     /// <summary>Tells the driver, wherever he looks.</summary>
     public Action<string> Tell { get; init; } = static _ => { };
     public Action Changed { get; init; } = static () => { };
@@ -92,6 +97,28 @@ public sealed class StreamDesk(StreamSurroundings with) : IStreamDesk
     public void Start() => Do(RunAsync);
 
     public void SetPart() => Do(async () => with.ObsRuns() ? await PartAsync(TimeSpan.Zero).ConfigureAwait(false) is { Length: > 0 } says ? says : "OBS shows the game as you have set it up there." : "OBS is not running. The part is set when you start your stream.");
+
+    public void AddOverlays() => Do(async () =>
+    {
+        var (address, password) = (with.Settings().ObsAddress, with.Secrets.Read(Chat.Obs.Secret) ?? "");
+        if (!with.ObsRuns()) return "OBS is not running. Start it, choose the scene of your stream and press again.";
+        if (address.Length == 0) return "For this the app has to talk to OBS: page Chat, Marks in your stream, OBS Studio.";
+        using var end = new CancellationTokenSource(Patience, with.Time);
+        try
+        {
+            var pictures = await with.Pictures().WaitAsync(end.Token).ConfigureAwait(false);
+            await using var obs = await Chat.Obs.OpenAsync(with.Web, address, password, with.Time, end.Token).ConfigureAwait(false);
+            return await ObsOverlays.AddAsync(obs, pictures, with.Settings().Port, end.Token).ConfigureAwait(false);
+        }
+        catch (ChatException error)
+        {
+            return error.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            return "OBS did not answer. Please press once more.";
+        }
+    });
 
     private void Do(Func<Task<string>> work)
     {

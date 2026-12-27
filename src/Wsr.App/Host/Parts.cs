@@ -195,6 +195,7 @@ internal sealed class Parts : IDisposable
         var stream = new StreamDesk(new StreamSurroundings
         {
             Settings = () => app.Settings.Stream, Own = ownFolder, FindObs = StreamService.FindObs, ObsRuns = static () => Native.Programs.Runs(["obs64"]), StartObs = StreamService.StartObs, ReadSetup = StreamService.ReadSetup, Web = _web, Secrets = secrets,
+            Pictures = pages.MeasureAsync,
             First = () => scripts.NamesFor(ScriptWhen.StreamStarts), StartFirst = () => scripts.Happened(ScriptWhen.StreamStarts), Cover = () => app.Post(() =>
             {
                 if (app.Settings.Stream.GarageCover) return;

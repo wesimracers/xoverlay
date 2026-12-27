@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Wsr.Core.Chat;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
@@ -81,6 +82,9 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
     public void TestCover() => _pages?.TestCover();
 
     public void ShowExample() => _pages?.ShowExample();
+
+    /// <summary>The overlays that viewers get, for OBS. None while the pages are off.</summary>
+    public Task<IReadOnlyList<ViewerPicture>> MeasureAsync() => _pages is { } pages ? pages.MeasureAsync() : Task.FromResult<IReadOnlyList<ViewerPicture>>([]);
 
     public void NewPhoneCode() => Task.Run(() =>
     {

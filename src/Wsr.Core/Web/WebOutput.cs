@@ -1,3 +1,4 @@
+using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -56,6 +57,17 @@ internal sealed class WebOutput
             picture.Undress();
         }
         _edition++;
+    }
+
+    /// <summary>What is switched on and may be seen, and how large each picture is in this race.</summary>
+    public IReadOnlyList<ViewerPicture> Measure(OverlayContext race, FontSet fonts)
+    {
+        var context = new OverlayContext(race.Race) { ForViewers = _viewers, HidesPlans = _viewers && _hidesPlans };
+        return [.. _pictures.Where(static picture => picture.On).Select(picture =>
+        {
+            var (width, height) = picture.Overlay.Measure(context, new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels, Others));
+            return new ViewerPicture(picture.Id, picture.Overlay.Spec.Title, width, height);
+        })];
     }
 
     /// <param name="slower">1 = normal; higher when the app must save processor time.</param>
