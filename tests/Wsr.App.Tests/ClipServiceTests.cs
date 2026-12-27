@@ -67,7 +67,7 @@ public sealed class ClipServiceTests : WithFolder
         Assert.Equal(((1146, 1440), (3440, 1440)), (_service.Size, _service.Screen));
         // Another part is another film: the recorder begins anew.
         (_settings.Clip.Part, _settings.Clip.PartX, _settings.Clip.PartY) = (FilmPart.Own, 760, 360);
-        Pass(40);
+        Pass(3);
         Assert.Equal((2, true, new ClipArea(760, 360, 1920, 1080)), (_started.Count, _started[0].IsGone, _started[^1].Order.Area));
         Assert.Equal((1920, 1080), _service.Size);
     }
