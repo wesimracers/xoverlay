@@ -14,11 +14,13 @@
     <DebugType>embedded</DebugType>
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.2.3</Version>
+    <!-- <Version>0.1.0</Version>  261226-110601 CLA -->
+    <Version>0.2.3</Version>  <!-- 261227-205420 CLA -->
     <Product>wesimracers</Product>
     <Company>wesimracers contributors</Company>
     <Copyright>Copyright (c) 2026 wesimracers contributors. MIT licence.</Copyright>
-    <RepositoryUrl>https://github.com/wesimracers/overlay</RepositoryUrl>
+    <!-- <RepositoryUrl>https://github.com/wesimracers/xoverlay</RepositoryUrl>  261226-224151 CLA -->
+    <RepositoryUrl>https://github.com/wesimracers/overlay</RepositoryUrl>  <!-- 261226-224151 CLA -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ArtifactsPath Condition="'$(WSR_ARTIFACTS)' != ''">$(WSR_ARTIFACTS)</ArtifactsPath>
     <UseArtifactsOutput Condition="'$(WSR_ARTIFACTS)' != ''">true</UseArtifactsOutput>

@@ -26,7 +26,8 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (420, 12), Least = (0.5f, 0.7f), DrawsPanel = true, Options = [BarThickness.Own],
+        // FreeSize = (420, 12), Least = (0.5f, 0.7f),  // 261226-201731 CLA
+        FreeSize = (420, 12), Least = (0.5f, 0.7f), DrawsPanel = true, Options = [BarThickness.Own],  // 261226-201731 CLA
     };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
@@ -38,8 +39,11 @@ public sealed class RpmOverlay : Overlay
         var (race, theme) = (context.Race, style.Theme);
         var player = race.Frame.Player;
         var whole = new Box(0, 0, list.Width, list.Height);
+        // if (style.SeeThrough) list.Fill(whole, theme.Glass);  // 261226-160929 CLA
+        // removed  261226-201731 CLA
         var inLane = race.Me >= 0 && race.Pits[race.Me].InLane;
-        var isLimited = inLane || player.PitLimiter;
+        // if (inLane || player.PitLimiter)  // 261226-201731 CLA
+        var isLimited = inLane || player.PitLimiter;  // 261226-201731 CLA
         // The words for the pit lane need all of the window, however thin the bar is.
         var bar = isLimited ? whole : BarThickness.Of(style, whole);
         var ground = BarThickness.Ground(bar, whole);
@@ -50,12 +54,15 @@ public sealed class RpmOverlay : Overlay
             return;
         }
         var share = player.Rpm / ShiftPoint(context);
-        var shifts = share >= (_shift ? 1 - ShiftPlay : 1);
+        // _shift = share >= (_shift ? 1 - ShiftPlay : 1);  // 261226-174142 CLA
+        var shifts = share >= (_shift ? 1 - ShiftPlay : 1);  // 261226-174142 CLA
         if (shifts && !_shift) _shiftsSince = race.Now;
         _shift = shifts;
         if (_shift)
         {
             // Higher than the blocks, and it flashes: a change of the whole shape is seen without looking, one more red block is not.
+            // list.Fill(whole, theme.LapDown);  // 261226-174142 CLA
+            // removed  261226-174142 CLA
             list.Fill(ground, (int)((race.Now - _shiftsSince) / Flash) % 2 == 0 ? theme.Critical : theme.PanelAlt);
             return;
         }
@@ -68,13 +75,17 @@ public sealed class RpmOverlay : Overlay
         var air = bar == whole ? list.Height / 7 : 0;
         var (top, bottom) = (bar.Y + air, bar.Bottom - air);
         // Inside of another overlay it goes from edge to edge.
-        var (edge, room) = style.IsGuest ? (0, list.Width + gap) : (1, list.Width - 2);
+        // var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));  // 261226-201731 CLA
+        var (edge, room) = style.IsGuest ? (0, list.Width + gap) : (1, list.Width - 2);  // 261226-201731 CLA
         for (var i = 0; i < Blocks; i++)
         {
-            var left = edge + (i * room / Blocks);
-            var right = edge + ((i + 1) * room / Blocks) - gap;
+            // var left = 1 + (i * (list.Width - 2) / Blocks);  // 261226-160929 CLA
+            var left = edge + (i * room / Blocks);  // 261226-160929 CLA
+            // var right = 1 + ((i + 1) * (list.Width - 2) / Blocks) - gap;  // 261226-160929 CLA
+            var right = edge + ((i + 1) * room / Blocks) - gap;  // 261226-160929 CLA
             var place = i / (float)Blocks;
-            var color = i >= _lit ? theme.PanelAlt : isRed ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;
+            // var color = i >= _lit ? theme.PanelAlt : place >= RedFrom ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;  // 261226-174142 CLA
+            var color = i >= _lit ? theme.PanelAlt : isRed ? theme.Critical : place >= CautionFrom ? theme.Caution : theme.Gain;  // 261226-174142 CLA
             list.Fill(Box.FromEdges(left, top, right, bottom), color);
         }
     }
