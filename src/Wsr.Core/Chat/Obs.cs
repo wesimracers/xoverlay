@@ -61,8 +61,7 @@ internal sealed class Obs : IAsyncDisposable
     }
 
     /// <summary>Asks for something. Nothing (every field empty) and false when OBS cannot do it now.</summary>
-    // public async Task<(bool Done, JsonElement Answer)> AskAsync(string what, CancellationToken stop, string field = "", string value = "")  // 261227-120102 CLA
-    public Task<(bool Done, JsonElement Answer)> AskAsync(string what, CancellationToken stop, string field = "", string value = "") =>  // 261227-120102 CLA
+    public Task<(bool Done, JsonElement Answer)> AskAsync(string what, CancellationToken stop, string field = "", string value = "") =>
         AskAsync(what, field.Length == 0 ? null : json => json.WriteString(field, value), stop);
 
     /// <param name="data">Writes what belongs to the request.</param>
@@ -73,12 +72,8 @@ internal sealed class Obs : IAsyncDisposable
         {
             json.WriteString("requestType", what);
             json.WriteString("requestId", number);
-            // if (field.Length == 0) return;  // 261227-120102 CLA
-            // removed  261227-120102 CLA
             if (data is null) return;
             json.WriteStartObject("requestData");
-            // json.WriteString(field, value);  // 261227-120102 CLA
-            // removed  261227-120102 CLA
             data(json);
             json.WriteEndObject();
         }, stop).ConfigureAwait(false);

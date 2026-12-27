@@ -236,8 +236,7 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal("turn 1", rows[0].Words);
     }
 
-    // private Stage Open(TargetWatch watch, string page = "Target lap", int height = 2400, Action<StandInApp>? prepare = null)  // 261226-174142 CLA
-    private Stage Open(TargetWatch watch, string page = "Inputs", int height = 2400, Action<StandInApp>? prepare = null)  // 261226-174142 CLA
+    private Stage Open(TargetWatch watch, string page = "Inputs", int height = 2400, Action<StandInApp>? prepare = null)
     {
         var app = new StandInApp();
         app.Settings.General.FirstRunDone = true;
@@ -245,8 +244,7 @@ public sealed class CornerNameTests : IDisposable
         WholeApp.Furnish(app, _folder);
         app.Extras.InsertRange(0, [TargetPages.Found(watch, TargetPages.Coach), new StandInCues(), watch]);
         prepare?.Invoke(app);
-        // return new Stage(app, WholeApp.Pages(), 1180, height).Open(page).Send(default).Wait();  // 261226-174142 CLA
-        var stage = new Stage(app, WholeApp.Pages(), 1600, height).Open(page == "Inputs" ? "Overlays" : page).Send(default);  // 261226-174142 CLA
+        var stage = new Stage(app, WholeApp.Pages(), 1600, height).Open(page == "Inputs" ? "Overlays" : page).Send(default);
         return (page == "Inputs" ? stage.Click("Inputs") : stage).Wait();
     }
 
@@ -266,8 +264,7 @@ public sealed class CornerNameTests : IDisposable
         stage.Click("Karussell");
         Assert.Equal("Karussell", watch.Now.Rows.Single(row => row.From == rows[0].From).Own);
         var box = stage.Find("Your own name for it")!.Value;
-        // stage.Click(1000, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);  // 261226-174142 CLA
-        stage.Click(1300, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);  // 261226-174142 CLA
+        stage.Click(1300, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Key(UiKey.Backspace);
         Assert.Equal((rows[0].Name, ""), watch.Now.Rows.Single(row => row.From == rows[0].From) is var plain ? (plain.Name, plain.Own) : default);
     }
 

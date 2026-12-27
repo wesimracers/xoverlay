@@ -33,18 +33,13 @@ public sealed class FuelOverlay : Overlay
         Columns =
         [
             new("resource", "", "Fuel or energy (an arrow: this one ends first)", 4.4f, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
-            // new("left", "LAPS LEFT", "Laps you can still drive", 7.4f),  // 261227-120102 CLA
-            new("left", "LAPS LEFT", "Laps you can still drive", 5.9f),  // 261227-120102 CLA
+            new("left", "LAPS LEFT", "Laps you can still drive", 5.9f),
             new("to-go", "TO GO", "Laps to the finish (+1: planned for one more than is likely)", 5.9f) { More = static info => TableParts.IsLong(info) ? 0.7f : 0 },
             new("add", "ADD", "What to add at the next stop (LMU: what to set in its pit menu)", 5.6f),
-            // new("last", "LAST", "Used on the last lap", 4.6f),  // 261227-120102 CLA
-            new("last", "LAST", "Used on the last lap", 5.6f),  // 261227-120102 CLA
-            // new("average", "AVG", "Used per lap (every plan is made with it)", 4.6f),  // 261227-120102 CLA
-            new("average", "AVG", "Used per lap (every plan is made with it)", 5.6f),  // 261227-120102 CLA
-            // new("level", "TANK", "What is in the tank", 5.6f, OnByDefault: false),  // 261227-120102 CLA
-            new("level", "TANK", "What is in the tank", 6.8f, OnByDefault: false),  // 261227-120102 CLA
-            // new("used", "USED", "Used in this session", 6, OnByDefault: false),  // 261227-120102 CLA
-            new("used", "USED", "Used in this session", 7.3f, OnByDefault: false),  // 261227-120102 CLA
+            new("last", "LAST", "Used on the last lap", 5.6f),
+            new("average", "AVG", "Used per lap (every plan is made with it)", 5.6f),
+            new("level", "TANK", "What is in the tank", 6.8f, OnByDefault: false),
+            new("used", "USED", "Used in this session", 7.3f, OnByDefault: false),
         ],
         Options =
         [
@@ -55,8 +50,7 @@ public sealed class FuelOverlay : Overlay
     };
 
     /// <summary>A line of numbers without the air that the driver has given it.</summary>
-    // private static int Lowest(OverlayStyle style) => (style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2;  // 261227-120102 CLA
-    private static int Lowest(OverlayStyle style) => style.ValueHeight;  // 261227-120102 CLA
+    private static int Lowest(OverlayStyle style) => style.ValueHeight;
 
     private static int NumberHeight(OverlayStyle style) => style.Raised(Lowest(style));
 
@@ -144,8 +138,7 @@ public sealed class FuelOverlay : Overlay
                     var size = style.Label.CapHeight + 2;
                     if (isPair && isFirst) list.Shape(new Box(cell.Right - size, cell.Y + ((cell.Height - size) / 2), size, size), Shapes.ChevronRight, theme.Key);
                     break;
-                // case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, isFirst ? style.Hero : style.Key); break;  // 261227-120102 CLA
-                case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, style.Key); break;  // 261227-120102 CLA
+                case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, style.Key); break;
                 case "to-go": Laps(style, list, cell, plan.LapsLeft - plan.Margin, Trust.Measured, bright, style.Key); break;
                 case "add" when isFuel && race.FuelRatio is > 0 and var ratio: Ratio(ratio); break;
                 case "add": Add(style, list, cell, plan, Planned(race, plan) is > 0 and var wanted ? wanted : plan.ToSet, trust, bright); break;
@@ -165,12 +158,10 @@ public sealed class FuelOverlay : Overlay
             void Use(float amount, Trust known)
             {
                 Span<char> text = stackalloc char[16];
-                // TableParts.Value(list, style, cell, Format.Number(text, InUnits(style, plan, amount), isFuel && !style.Units.Metric ? 3 : 2), float.IsNaN(amount) ? Trust.Unknown : known, quiet);  // 261227-120102 CLA
-                TableParts.Value(list, style, cell, Format.Number(text, InUnits(style, plan, amount), isFuel && !style.Units.Metric ? 3 : 2), float.IsNaN(amount) ? Trust.Unknown : known, quiet, style.Key);  // 261227-120102 CLA
+                TableParts.Value(list, style, cell, Format.Number(text, InUnits(style, plan, amount), isFuel && !style.Units.Metric ? 3 : 2), float.IsNaN(amount) ? Trust.Unknown : known, quiet, style.Key);
             }
 
-            // void Amount(float amount) => WithUnit(style, list, cell, InUnits(style, plan, amount), 1, Unit(style, plan), Trust.Measured, quiet, style.Value);  // 261227-120102 CLA
-            void Amount(float amount) => WithUnit(style, list, cell, InUnits(style, plan, amount), 1, Unit(style, plan), Trust.Measured, quiet, style.Key);  // 261227-120102 CLA
+            void Amount(float amount) => WithUnit(style, list, cell, InUnits(style, plan, amount), 1, Unit(style, plan), Trust.Measured, quiet, style.Key);
         }
     }
 

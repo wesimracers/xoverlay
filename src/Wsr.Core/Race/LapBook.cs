@@ -143,8 +143,7 @@ public sealed class CarLaps
     internal void Clear()
     {
         _laps.Clear();
-        // Last = Best = FirstLap = float.NaN;  // 261227-120102 CLA
-        Last = Best = BestOfAll = FirstLap = float.NaN;  // 261227-120102 CLA
+        Last = Best = BestOfAll = FirstLap = float.NaN;
         RunningSince = double.NaN;
         RunningMarks = LapMarks.None;
         Finished = false;
@@ -381,16 +380,14 @@ public sealed class LapBook : RaceModule
         if (!(time > 0)) return;
         laps.Last = time;
         // iRacing counts the first lap from the green flag: where that falls behind the line it is seconds shorter than any other and would be the best one of the whole race. The game never takes it for one.
-        // if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1) laps.FirstLap = time;  // 261227-120102 CLA
-        if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1)  // 261227-120102 CLA
+        if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1)
         {
             laps.FirstLap = time;
             return;
         }
         if (HasDrivenAll(lap, Info.Driver(car)?.ClassId ?? -1)) laps.BestOfAll = float.MinNumber(laps.BestOfAll, time);
         // Nor a lap with points: as long as a car has no other it has no best lap at all.
-        // else if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);  // 261227-120102 CLA
-        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);  // 261227-120102 CLA
+        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);
     }
 
     /// <summary>Whoever leaves out a part of the track, is towed to his box or is not seen for a while, has no best lap. A corner cut saves a second or two, never a tenth of the lap.</summary>

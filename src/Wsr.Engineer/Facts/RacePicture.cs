@@ -32,8 +32,6 @@ public static class RacePicture
 {
     /// <summary>How to read the sheets, for the rules of the AI.</summary>
     public const string Legend =
-        // "lap" are his last laps with their sectors, "sector" the turns in each and his times beside the best ones, "last_lap_against_the_one_before" the corners that made the difference between these two. "corner" is where he loses against his own best passes, "leaders" where against the best three others of his class, in seconds on every lap.  // 261226-201731 CLA
-        // removed  261226-201731 CLA
         """
         The data come as JSON in blocks, all of them of this moment. A list is a table: "columns" once, then "rows"; "n" counts the rows, and for laps, turns and cars it is their number. null means not known.
         "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class. "field" is his class in its order, with the gap of everybody to him.
