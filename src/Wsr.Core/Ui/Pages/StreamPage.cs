@@ -53,8 +53,7 @@ public sealed class StreamPage : Page
     {
         var stream = app.Settings.Stream;
         var pages = app.Service<IStreamPages>();
-        // ui.PageTitle("Stream and phone", "Pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");  // 261226-110601 CLA
-        ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");  // 261226-110601 CLA
+        ui.PageTitle("Stream and phone", "A film of the last seconds, pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
         using (ui.Card("Start your stream")) DrawStart(ui, app, stream);
         _clip.Draw(ui, app);
         if (pages.Problem.Length > 0) ui.Notice(pages.Problem, UiTheme.Warn, Shapes.Warning);
@@ -165,8 +164,7 @@ public sealed class StreamPage : Page
     private void DrawViewers(Ui ui, IAppModel app, StreamSettings stream, IStreamPages pages)
     {
         if (ui.Toggle("Keep my own overlays off the stream", ref stream.OnlyMine, "You see them, OBS does not. They are then missing in your clips and screenshots too.")) app.Save();
-        // if (ui.Toggle("Overlays in OBS", ref stream.Page.On, "Pictures of their own. What you change here does not change what you see while driving.")) app.Save();  // 261227-205420 CLA
-        if (ui.Toggle("Overlays in OBS", ref stream.Page.On, "A set of their own for viewers. What you change here does not change what you see while driving.")) app.Save();  // 261227-205420 CLA
+        if (ui.Toggle("Overlays in OBS", ref stream.Page.On, "A set of their own for viewers. What you change here does not change what you see while driving.")) app.Save();
         if (!stream.Page.On) return;
         var desk = app.Service<IStreamDesk>();
         if (ui.RowButton("Put them into OBS", "Each one becomes a box in the scene that is on air. Move and pull it there like your camera. What is there already stays where it is.", desk.Works ? "Working" : "Put them in") && !desk.Works) desk.AddOverlays();

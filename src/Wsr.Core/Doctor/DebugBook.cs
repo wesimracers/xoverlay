@@ -238,8 +238,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         {
             try
             {
-        // worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));  // 261227-124901 CLA
-                Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at);  // 261227-124901 CLA
+                Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at);
             }
             finally
             {
@@ -319,8 +318,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private void Flush()
     {
         // Lines of the log alone are not worth a folder. They wait for somebody who opens one.
-        // if ((_chapter.Path.Length == 0 || IsLongOver) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;  // 261227-124901 CLA
-        if ((_chapter.Path.Length == 0 || IsLongOver || Volatile.Read(ref _opening) > 0) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;  // 261227-124901 CLA
+        if ((_chapter.Path.Length == 0 || IsLongOver || Volatile.Read(ref _opening) > 0) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;
         Try(() =>
         {
             foreach (var name in _texts.Keys.ToArray())
@@ -513,7 +511,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     }
 
     private string About() =>
-        // wsr-lab is in the source of the app, https://github.com/wesimracers/xoverlay, folder tools.  // 261226-224151 CLA
         $"""
         wesimracers {Version} has written this from {_chapter.Began.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
         {(_chapter.Session.Length > 0 ? _chapter.Session : "No session of a game was running.")}

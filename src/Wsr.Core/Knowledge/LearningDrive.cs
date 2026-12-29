@@ -99,7 +99,8 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
     {
         var (run, normal) = (runs[^1], runs.SelectMany(each => each.Laps.Where(IsNormal).Select(lap => (Lap: lap, Run: each))).ToList());
         if (normal.Count == 0 || !(run.Track.LengthMetres > 0)) return;
-        var best = normal.Where(lap => (lap.Lap.Lap.Marks & LapMarks.Invalid) == 0).MinBy(lap => lap.Lap.Lap.Time).Lap;
+        // On some evenings no lap counted at all. The road is the same on those.
+        var best = normal.Select(static each => each.Lap).Where(static lap => (lap.Lap.Marks & LapMarks.Invalid) == 0).MinBy(static lap => lap.Lap.Time);
         // Every file counts its metres from a point of its own.
         var origins = runs.Where(each => each.Laps.Any(IsNormal)).ToDictionary(each => each, each => each.Laps.First(IsNormal).Trace[0]);
         var (race, frame) = (new RaceState(_shelf), new Frame());

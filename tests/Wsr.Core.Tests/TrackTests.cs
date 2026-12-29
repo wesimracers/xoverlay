@@ -172,10 +172,77 @@ public sealed class TrackTests
         Assert.Equal(4, before.Race.Track.Corners.Count);
         before.Race.End();
         var now = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        // The car soon points elsewhere than the old road leads, so nobody has to wait for clean laps.
         now.RunLaps(2.1);
-        Assert.Equal(4, now.Race.Track.Corners.Count);
+        Assert.Equal((11, 1), (now.Race.Track.Corners.Count, now.Race.Track.Mistaken));
         now.RunLaps(3.1);
         AssertBends(now.Race.Track);
+    }
+
+    /// <summary>His words: "if there are several layouts load all of them, try to find the right one from the session, else adjust when I am driving and keep the correct one".</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Every_layout_under_one_name_is_kept_and_the_right_one_comes_back(Sim sim)
+    {
+        var shelf = new KeptKnowledge();
+        // Four quarters of a circle: a square to the right, one to the left, a longer one.
+        DemoTrack right = Square(3000, -60), left = Square(3000, 60), longer = Square(3400, -60);
+        foreach (var track in (DemoTrack[])[right, left, longer])
+        {
+            var evening = Evening(track);
+            evening.RunLaps(3.1);
+            AssertRoad(evening);
+            evening.Race.End();
+        }
+        Assert.Equal(2, shelf.Load(new KnowledgeKey("layouts", sim, "demo-park"), TrackJson.Default.LayoutsDocument)!.Others.Count);
+
+        // The length finds the one of last time and the longer one at once, also when another one was driven since.
+        var again = Evening(longer);
+        again.Run(15);
+        Assert.Equal((400, 0), (again.Race.Track.Outline.Count, again.Race.Track.Mistaken));
+        AssertRoad(again);
+        again.Race.End();
+
+        // These two are of one length. The newer one is shown first, and after the first corner the other one.
+        var other = Evening(right);
+        other.Run(15);
+        Assert.Equal(400, other.Race.Track.Outline.Count);
+        other.RunLaps(0.45);
+        Assert.Equal((400, 1), (other.Race.Track.Outline.Count, other.Race.Track.Mistaken));
+        AssertRoad(other);
+        other.RunLaps(2.1);
+        Assert.Equal(1, other.Race.Track.Mistaken);
+        AssertRoad(other);
+        other.Race.End();
+        // Nothing was lost on the way.
+        Assert.Equal(2, shelf.Load(new KnowledgeKey("layouts", sim, "demo-park"), TrackJson.Default.LayoutsDocument)!.Others.Count);
+
+        // One that nobody knows yet: the wrong map goes, and after a lap the right one is there.
+        // A long one: two half circles to the right, and the car goes south where the square goes east.
+        DemoTrack fresh = new("Demo Park", 3000, new Bend(0.02f, 80 * MathF.PI * 1.2f, -80), new Bend(0.52f, 80 * MathF.PI * 1.2f, -80));
+        var first = Evening(fresh);
+        first.RunLaps(0.6);
+        Assert.Equal((0, 1), (first.Race.Track.Outline.Count, first.Race.Track.Mistaken));
+        first.RunLaps(3.1);
+        AssertRoad(first);
+        first.Race.End();
+        Assert.Equal(3, shelf.Load(new KnowledgeKey("layouts", sim, "demo-park"), TrackJson.Default.LayoutsDocument)!.Others.Count);
+
+        static DemoTrack Square(float length, float radius) => new("Demo Park", length, [.. new[] { 0.1f, 0.35f, 0.6f, 0.85f }.Select(start => new Bend(start, MathF.Abs(radius) * MathF.PI / 2 * 1.2f, radius))]);
+
+        TrackEvening Evening(DemoTrack track) => new(TrackEvening.Alone(DemoScript.Gtp) with { Sim = sim, Track = track }, shelf);
+
+        // The road that is shown leads where the car really goes.
+        static void AssertRoad(TrackEvening evening)
+        {
+            var off = Enumerable.Range(0, 100).Count(i =>
+            {
+                var ((x, y), (toX, toY)) = (evening.Truth.PointAt((i - 0.5f + 100) % 100 / 100f), evening.Truth.PointAt((i + 0.5f) / 100f));
+                return MathF.Cos(evening.Race.Track.DirectionAt(i / 100f) - MathF.Atan2(toX - x, toY - y)) < 0.7f;
+            });
+            Assert.InRange(off, 0, 4);
+        }
     }
 
     [Theory]

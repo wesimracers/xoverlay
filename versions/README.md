@@ -4,7 +4,8 @@ Every version with its code and its program, the newest first.
 
 | Version | What it is | Code | Program |
 |---|---|---|---|
-| wesimracers 0.2.3 | The app of now: overlays, buttons and a race engineer for iRacing, Le Mans Ultimate and rFactor 2 | [this repository](../README.md) | [dist/wesimracers.exe](../dist/wesimracers.exe) |
+| wesimracers 0.2.4 | The app of now: overlays, buttons and a race engineer for iRacing, Le Mans Ultimate and rFactor 2 | [this repository](../README.md) | [dist/wesimracers.exe](../dist/wesimracers.exe) |
+| wesimracers 0.2.3 | Your own overlays stay off the stream, those for viewers come into OBS with one press | [commit 958e4d8](https://github.com/wesimracers/overlay/tree/958e4d87cddd407469e5913f6a9f52d82f01ad06) | [wesimracers-0.2.3/wesimracers.exe](wesimracers-0.2.3/wesimracers.exe) |
 | wesimracers 0.2.2 | One sign-in for two Windows accounts of the same person | [commit 9220e71](https://github.com/wesimracers/overlay/tree/9220e71141f0fb314941c4de7c3381eaf8341806) | [wesimracers-0.2.2/wesimracers.exe](wesimracers-0.2.2/wesimracers.exe) |
 | wesimracers 0.2.1 | One folder of your choice for everything, the part of the screen for clip and stream | [commit 454398c](https://github.com/wesimracers/overlay/tree/454398ce6edd3749208a1bb58bd87197c5973cee) | [wesimracers-0.2.1/wesimracers.exe](wesimracers-0.2.1/wesimracers.exe) |
 | wesimracers 0.2.0 | The first version in this repository | [commit 5969cf7](https://github.com/wesimracers/overlay/tree/5969cf73c4ce65574dea09b90c668a36e6bc55e1) | [wesimracers-0.2.0/wesimracers.exe](wesimracers-0.2.0/wesimracers.exe) |

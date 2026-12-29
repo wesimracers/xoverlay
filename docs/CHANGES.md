@@ -2,6 +2,10 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.4
+- Map: when a game has one name for several layouts of a circuit, all of them are kept. The right one comes by its length, and while you drive the app sees whether the road fits: a wrong map goes after the first corners, and the right one comes, or is learned on that lap.
+- Repaired: old telemetry of an evening on which no lap was valid stopped the learning. Now it teaches the map.
+
 ## 0.2.3
 - New: your own overlays stay off the stream. Stream and phone, "Keep my own overlays off the stream": you see them, OBS does not.
 - New: "Put them into OBS" makes a box in your scene for every overlay that viewers shall see. Move and pull each one there like your camera; what you have placed stays where it is.

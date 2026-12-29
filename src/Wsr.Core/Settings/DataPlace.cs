@@ -41,8 +41,7 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
     private const string Mark = "used by ", Before = "before sharing", Arriving = "arriving";
 
     /// <summary>Beginnings of names that never go along from one folder to the other.</summary>
-    // private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", Mark, Before, Arriving];  // 261226-121615 CLA
-    private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "credentials", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", "ai", "backup", "before-restore", "changed since restore", "scripts", Mark, Before, Arriving];  // 261226-224151 CLA
+    private static readonly string[] Private = ["place.json", "versions.json", "window.json", "secrets", "credentials", "shared-logins", "quiet.json", "telemetry-files", "old-telemetry", "crash", "running", "logs", "notes", "voice", "debug", "shops", "ears", "workshop", "my-engineer", "ai", "backup", "before-restore", "changed since restore", "scripts", Mark, Before, Arriving];
 
     /// <summary>
     /// The folders for this start. Going together and going apart happens here, before any file is open, and always by copying:
@@ -73,8 +72,7 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
                 return new(own, own);
             }
             // The first one brings along what he has, the others use what is there. The mark comes last: once it is there, everything is.
-            // if (UsersOf(shared).Count == 0) Copy(own, shared);  // 261226-224151 CLA
-            if (UsersOf(shared).Count == 0)  // 261226-224151 CLA
+            if (UsersOf(shared).Count == 0)
             {
                 Copy(own, shared);
                 // What is his alone stays with him.

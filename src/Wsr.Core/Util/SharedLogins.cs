@@ -15,13 +15,11 @@ namespace Wsr.Core.Util;
 /// <param name="folder">Every one of the users must be allowed to write there.</param>
 /// <param name="shareable">Names of the keys that may be shared.</param>
 /// <param name="signIns">Names of the sign-ins that go along for whoever has switched that on, see <see cref="ShareSignIns"/>.</param>
-// public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable) : ISecretStore  // 261227-163736 CLA
-public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable, IReadOnlyCollection<string>? signIns = null) : ISecretStore  // 261227-163736 CLA
+public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyCollection<string> shareable, IReadOnlyCollection<string>? signIns = null) : ISecretStore
 {
     // Without I, L, O and U, which are easily mistaken when a code is written down.
     public const string CodeName = "shared-code", SignInsName = "shared-sign-ins";
-    // private const string CodeName = "shared-code", Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // 261226-224151 CLA
-    private const string Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // 261226-224151 CLA
+    private const string Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private const int CodeLength = 25, NonceLength = 12, TagLength = 16;
     private readonly Lock _gate = new();
     private readonly string _path = Path.Combine(folder, "shared-logins.dat");
@@ -105,8 +103,7 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
                 var theirs = keys.Where(key => own.Read(key.Key) != key.Value).ToDictionary();
                 if (theirs.Count == 0) File.Delete(_path);
                 else Save(theirs, own.Read(CodeName)!);
-                // foreach (var (name, value) in keys) own.Write(name, value);  // 261227-163736 CLA
-                foreach (var (name, value) in keys)  // 261227-163736 CLA
+                foreach (var (name, value) in keys)
                     if (!Names.Contains(name)) own.Write(name, value);
                 DropOld(theirs);
             }
@@ -117,15 +114,13 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
 
     public bool Has(string name) => Read(name) is not null;
 
-    // public string? Read(string name) => (shareable.Contains(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163736 CLA
-    public string? Read(string name) => (IsShared(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);  // 261227-163736 CLA
+    public string? Read(string name) => (IsShared(name) ? Open()?.GetValueOrDefault(name) : null) ?? own.Read(name);
 
     public void Write(string name, string? value)
     {
         lock (_gate)
         {
-            // if (shareable.Contains(name) && Open() is { } keys)  // 261227-163736 CLA
-            if (IsShared(name) && Open() is { } keys)  // 261227-163736 CLA
+            if (IsShared(name) && Open() is { } keys)
             {
                 var next = new Dictionary<string, string>(keys);
                 if (string.IsNullOrEmpty(value)) next.Remove(name);

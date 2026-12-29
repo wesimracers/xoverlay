@@ -36,8 +36,7 @@ public sealed partial class SourceFolder(string folder)
 
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
     /// <summary>The files of this change as they were before it, null = there was none.</summary>
-    // private readonly SortedDictionary<string, byte[]?> _before = new(StringComparer.Ordinal);  // 261227-120102 CLA
-    private readonly SortedDictionary<string, byte[]?> _before = new(StringComparer.OrdinalIgnoreCase);  // 261227-120102 CLA
+    private readonly SortedDictionary<string, byte[]?> _before = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>What <see cref="Lay"/> has laid out: the pack of GitHub and the folders of changes over it.</summary>
     private string _pack = "";
     private readonly List<string> _changes = [];
@@ -289,8 +288,7 @@ public sealed partial class SourceFolder(string folder)
         // Windows takes "Update." and "UPDATE~1" for "Update".
         if (file.IndexOfAny([':', '~']) >= 0 || file.Split('/').Any(static part => part.Length == 0 || part[^1] is '.' or ' ') || !Readable.Contains(Path.GetExtension(file)) || IsBuilt(file) || HasLink(file))
             throw new WorkshopException($"\"{Short(file)}\" is no file of the source. Say it like src/Wsr.Core/Overlays/RelativeOverlay.cs.");
-        // return file;  // 261227-120102 CLA
-        return AsItIs(file);  // 261227-120102 CLA
+        return AsItIs(file);
     }
 
     /// <summary>For Windows "src/wsr.core" and "src/Wsr.Core" are one folder: here a file has one name too, the one that it has on the drive. What does not exist yet keeps the name that it was given.</summary>

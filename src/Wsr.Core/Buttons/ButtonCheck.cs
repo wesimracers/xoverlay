@@ -52,8 +52,7 @@ public static class ButtonCheck
             case ActionKind.App when AppCommand.Parse(action.Command).Kind == CommandKind.None: return "Choose what the app should do.";
             case ActionKind.App when input.IsNotch && AppCommand.Parse(action.Command).Holds: return "A mouse wheel cannot be held down. Take a button for this.";
         }
-        // return mapping.Layer is < 0 or > ButtonSettings.MaxLayer ? "Choose the layer again." : null;  // 261226-140050 CLA
-        return mapping.Layer is < 0 or > ButtonSettings.MaxLayer ? "Choose the layer again." : action.Asks && CanStart(action) ? Asks : null;  // 261226-140050 CLA
+        return mapping.Layer is < 0 or > ButtonSettings.MaxLayer ? "Choose the layer again." : action.Asks && CanStart(action) ? Asks : null;
     }
 
     /// <summary>A line that works everywhere rests while this profile is in use, because the profile has another job for its button.</summary>

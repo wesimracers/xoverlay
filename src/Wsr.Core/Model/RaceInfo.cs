@@ -62,8 +62,7 @@ public sealed record TrackInfo
 }
 
 /// <param name="TimeLimit">Seconds, in races from the green flag on, without the formation lap. NaN when there is none.</param>
-// public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit);  // 261226-111726 CLA
-public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit)  // 261226-111726 CLA
+public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit)
 {
     /// <summary>Everybody has the track for himself, all at the same time: iRacing's "Lone Qualify". The others are in the timing and not on the road, though the game tells where they are.</summary>
     public bool Alone { get; init; }

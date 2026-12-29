@@ -13,11 +13,15 @@ internal sealed record KeptCorner(float Start, float Tightest, float End, float 
 /// <param name="PitLines">Between which places the pit lane begins, and between which it ends.</param>
 internal sealed record TrackDocument(float Length, int Laps, IReadOnlyList<KeptCorner> Corners, IReadOnlyList<float> Shape, float[] PitLines) : KnowledgeDocument;
 
+/// <summary>Other layouts that the game calls by the same name, see <see cref="TrackModel"/>. The one of last time has a file of its own.</summary>
+internal sealed record LayoutsDocument(IReadOnlyList<TrackDocument> Others) : KnowledgeDocument;
+
 /// <summary>A normal lap of one car, see <see cref="TrackLap"/>.</summary>
 internal sealed record TrackPaceDocument(float[] Seconds, byte[] Work) : KnowledgeDocument;
 
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
 [JsonSerializable(typeof(TrackDocument))]
 [JsonSerializable(typeof(TrackPaceDocument))]
+[JsonSerializable(typeof(LayoutsDocument))]
 [JsonSerializable(typeof(CornerNamesDocument))]
 internal sealed partial class TrackJson : JsonSerializerContext;

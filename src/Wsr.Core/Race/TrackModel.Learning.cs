@@ -387,6 +387,7 @@ public sealed partial class TrackModel
         _wetRoad.Clear();
         _laps.Clear();
         Trace.Reset();
+        ForgetWay();
         (_bends, _found, _turns, _names, _fromLastTime, Corners, _kinks, _withKinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
         (_restsOn, _lineCount, _stretch, _raced, _read) = (0, 0, default, default, []);
         _counted.Clear();
@@ -403,9 +404,8 @@ public sealed partial class TrackModel
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         _turns = TrackTurns.Of(Info.Sim, Info.Track);
         LoadNames();
-        // Two metres more or less: another track under the same name.
-        if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Shape: not null, PitLines: not null } known
-            && MathF.Abs(known.Length - Length) < 2) Recall(known);
+        ForgetWay();
+        if (Layouts().Find(known => Fits(known.Length)) is { } last) Recall(last);
         var steps = TrackLap.StepsFor(Length);
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
         {
@@ -422,6 +422,7 @@ public sealed partial class TrackModel
         var steps = TrackLap.StepsFor(Length);
         if (known.Shape.Count == 2 * TrackOutline.Points)
             _outline.Take([.. Enumerable.Range(0, TrackOutline.Points).Select(i => new TrackPoint(known.Shape[i], known.Shape[TrackOutline.Points + i]))]);
+        _kept = Outline;
         _lane.Lines = known.PitLines;
         // An earlier version has taken the turns of an oval as they came. Then they are read from the shape, like those of a track that he has not driven.
         if (Outline.Count > 0 && TrackCorners.CurveOf(Outline, Length) is var curve
@@ -455,6 +456,7 @@ public sealed partial class TrackModel
             : (_found, TrackCorners.Drive(_found, (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal)!));
         float[] shape = [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))];
         var known = new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], shape, _lane.Lines) { GameBuild = Info.GameBuild };
+        KeepOthers(known);
         Race.Knowledge.Save(KeyOf("track"), known, TrackJson.Default.TrackDocument);
     }
 
