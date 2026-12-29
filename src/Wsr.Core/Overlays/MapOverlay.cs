@@ -59,7 +59,8 @@ public sealed class MapOverlay : Overlay
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
     /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
-    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);
+    // private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);  // 261229-190633 CLA
+    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);  // 261229-190633 CLA
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -111,9 +112,12 @@ public sealed class MapOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var track = TrackView.Of(context.Race);
-        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);
-        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);
-        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
+        // var name = context.Race.Info.Track.Key;  // 261229-190633 CLA
+        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);  // 261229-190633 CLA
+        // if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);  // 261229-190633 CLA
+        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);  // 261229-190633 CLA
+        // Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
+        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
     }
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)

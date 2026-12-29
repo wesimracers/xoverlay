@@ -36,7 +36,8 @@ public enum Audience : byte
 }
 
 /// <summary>A setting of an overlay. The settings screen builds the right control from it.</summary>
-public abstract record OptionSpec(string Id, string Title, string Help)
+// public abstract record OptionSpec(string Id, string Title, string Help);  // 261226-134130 CLA
+public abstract record OptionSpec(string Id, string Title, string Help)  // 261226-134130 CLA
 {
     /// <summary>It changes nothing while another option has this value, so the page leaves it out.</summary>
     public (string Option, string Value) MeansNothingWhile { get; init; }

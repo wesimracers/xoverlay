@@ -554,7 +554,8 @@ public sealed class SetupLabTests
     /// that of the garage, and where only TC would help there is nothing to turn.
     /// </summary>
     [Fact]
-    public void With_a_fixed_setup_he_gets_the_brake_bias_with_the_number_from_the_cockpit_and_nothing_else()
+    // public void With_a_fixed_setup_he_gets_the_dials_with_the_numbers_from_the_cockpit()  // 261227-120102 CLA
+    public void With_a_fixed_setup_he_gets_the_brake_bias_with_the_number_from_the_cockpit_and_nothing_else()  // 261227-120102 CLA
     {
         var sheet = Fixed with { CarPath = "bmwm4gt3", Origin = SetupOrigin.Series };
         var evening = new SetupEvening(sheet, car: "bmwm4gt3");
@@ -569,11 +570,20 @@ public sealed class SetupLabTests
         lab.Follow(evening.Stage.Race);
 
         Assert.Equal([("brake-bias", InCarControl.BrakeBias, 54.5f, 53.5f)], Turns(Feeling.Understeer, FeelingPhase.Entry));
+        // Assert.Equal([("traction-control", InCarControl.TractionControl, 9f, 8f)], Turns(Feeling.Understeer, FeelingPhase.Exit));  // 261227-120102 CLA
+        // removed  261227-120102 CLA
+        // Assert.Equal([("traction-control", InCarControl.TractionControl, 9f, 10f)], Turns(Feeling.NoTraction, FeelingPhase.Everywhere));  // 261227-120102 CLA
+        // removed  261227-120102 CLA
+        // Assert.Empty(Turns(Feeling.Bottoms, FeelingPhase.Everywhere));  // 261227-120102 CLA
+        // removed  261227-120102 CLA
+        // shown[(int)InCarControl.TractionControl] = 1;  // 261227-120102 CLA
+        // removed  261227-120102 CLA
         Assert.Empty(Turns(Feeling.Understeer, FeelingPhase.Exit));
         Assert.Empty(Turns(Feeling.NoTraction, FeelingPhase.Everywhere));
         Assert.Empty(Turns(Feeling.Bottoms, FeelingPhase.Everywhere));
         Assert.DoesNotContain(lab.InTheCar(Feeling.NoTraction, FeelingPhase.Everywhere, shown), static change => change.SettingId != SetupLab.OpenWhenFixed);
-        Assert.All(lab.AtTheDials(Feeling.Understeer, FeelingPhase.Entry, shown), turn => Assert.Equal(("", "", ""), (turn.Change.Path, turn.Change.From, turn.Change.To)));
+        // Assert.All(lab.AtTheDials(Feeling.NoTraction, FeelingPhase.Everywhere, shown), turn => Assert.Equal(("", "", ""), (turn.Change.Path, turn.Change.From, turn.Change.To)));  // 261227-120102 CLA
+        Assert.All(lab.AtTheDials(Feeling.Understeer, FeelingPhase.Entry, shown), turn => Assert.Equal(("", "", ""), (turn.Change.Path, turn.Change.From, turn.Change.To)));  // 261227-120102 CLA
 
         IEnumerable<(string, InCarControl, float, float)> Turns(Feeling complaint, FeelingPhase where) => lab.AtTheDials(complaint, where, shown).Select(turn => (turn.Change.SettingId, turn.Dial!.Value, turn.From, turn.To));
     }

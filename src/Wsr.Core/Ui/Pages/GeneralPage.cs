@@ -9,7 +9,8 @@ public sealed record WindowsUser(string Id, string Name);
 /// <param name="With">Ids of the others who use the same settings and laps. Empty = only mine.</param>
 /// <param name="Logins">They also use the same keys.</param>
 /// <param name="SignIns">And the same sign-ins. Everybody switches that on for himself.</param>
-public sealed record Sharing(IReadOnlyList<string> With, bool Logins, bool SignIns = false)
+// public sealed record Sharing(IReadOnlyList<string> With, bool Logins)  // 261227-163736 CLA
+public sealed record Sharing(IReadOnlyList<string> With, bool Logins, bool SignIns = false)  // 261227-163736 CLA
 {
     public static readonly Sharing Nobody = new([], false);
 }
@@ -49,7 +50,8 @@ public sealed class GeneralPage : Page
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
     internal const string StartTitle = "Start with Windows", StartHelp = "It sleeps beside the Windows clock until a game runs, and makes your backup when the PC shuts down.";
     internal const string ShareKeys = "Share your keys too",
-        WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too.",
+        // WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";  // 261227-163736 CLA
+        WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too.",  // 261227-163736 CLA
         ShareSignIns = "Share your sign-ins too", WhichSignIns = "ChatGPT, Twitch, YouTube, Pulsoid and the backup in Google Drive. For somebody with two Windows accounts: the other one can then write in your name.";
     private readonly DebugCard _debug = new();
     private readonly FoldersCard _folders = new();
@@ -69,7 +71,8 @@ public sealed class GeneralPage : Page
         var desk = app.Service<IHelpDesk>();
         if (desk.StartsWithWindows is { } starts)
             using (ui.Card())
-                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);
+                // if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);  // 261226-110601 CLA
+                if (ui.Toggle(StartTitle, ref starts, StartHelp)) desk.StartWithWindows(starts);  // 261226-110601 CLA
         changed |= _debug.Draw(ui, app);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))
@@ -90,7 +93,8 @@ public sealed class GeneralPage : Page
         using (ui.Card("About"))
         {
             ui.Paragraph("Free for everybody and open source (MIT licence). With a key the engineer is an AI, and his voice may be one too.");
-            if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/overlay");
+            // if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");  // 261226-224151 CLA
+            if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/overlay");  // 261226-224151 CLA
             if (ui.More())
             {
                 if (ui.RowButton("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", "Ask again"))
