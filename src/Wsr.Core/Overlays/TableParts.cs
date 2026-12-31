@@ -289,9 +289,11 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "best" or "last" when _race.FeelsFirst && car == _race.Me: TableParts.Later(list, style, cell); break;
             case "best":
                 var all = style.Choice(CarColumns.BestCounts.Id) == CarColumns.All;
-                var best = all ? _race.Laps.BestOfAll(car) : _race.Laps.BestOf(car);
+                // var best = _race.Laps.BestOf(car);  // 261227-120102 CLA
+                var best = all ? _race.Laps.BestOfAll(car) : _race.Laps.BestOf(car);  // 261227-120102 CLA
                 // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
-                if (!all && best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
+                // if (best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);  // 261227-120102 CLA
+                if (!all && best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);  // 261227-120102 CLA
                 else TableParts.Time(list, style, cell, best, 1, _quiet);
                 break;
             case "average": Average(cell); break;

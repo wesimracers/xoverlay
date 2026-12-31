@@ -54,9 +54,11 @@ public sealed class Preview
 
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
     /// <param name="others">See <see cref="OverlayStyle"/>.</param>
-    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)
+    // public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels)  // 261226-160929 CLA
+    public static OverlayPicture Compose(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
-        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels, others);
+        // var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels);  // 261226-160929 CLA
+        var style = new OverlayStyle(overlay.Spec, settings, look, race.Race.Info, ui.Fonts, valuePixels, others);  // 261226-160929 CLA
         var list = new DisplayList();
         try
         {
@@ -75,17 +77,28 @@ public sealed class Preview
     /// As above, made smaller when it is wider or higher than the room: as the overlay itself in a smaller size, as long as its letters get smaller too, and what is still too large then as a smaller copy of that. So
     /// it never needs more than the room.
     /// </summary>
-    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height, Func<OverlaySpec, OverlaySettings>? others = null)
+    // public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height)  // 261226-160929 CLA
+    public static OverlayPicture ComposeToFit(Ui ui, OverlayContext race, Overlay overlay, OverlaySettings settings, LookSettings look, float valuePixels, int width, int height, Func<OverlaySpec, OverlaySettings>? others = null)  // 261226-160929 CLA
     {
-        var real = Compose(ui, race, overlay, settings, look, valuePixels, others);
+        // var picture = Compose(ui, race, overlay, settings, look, valuePixels);  // 261226-134130 CLA
+        var real = Compose(ui, race, overlay, settings, look, valuePixels, others);  // 261226-160929 CLA
+        // var scale = 1f;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // for (var pass = 0; pass < 3 && (picture.List.Width > width || picture.List.Height > height); pass++)  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         var (picture, scale, least) = (real, 1f, (float)OverlayStyle.SmallestText / OverlayStyle.SizeOf(valuePixels, settings.TextSize));
         for (var pass = 0; pass < 3 && scale > least && Fits(picture) is < 1 and var fits; pass++)
         {
+            // scale *= Math.Min((float)width / picture.List.Width, (float)height / picture.List.Height) * 0.995f;  // 261226-134130 CLA
+            // removed  261226-134130 CLA
             scale = Math.Max(least, scale * fits * 0.995f);
             var smaller = settings.Copy();
             (smaller.Width, smaller.Height) = ((int)(settings.Width * scale), (int)(settings.Height * scale));
-            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale, others);
+            // picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale) with { Scale = scale };  // 261226-134130 CLA
+            picture = Compose(ui, race, overlay, smaller, look, valuePixels * scale, others);  // 261226-160929 CLA
         }
+        // return picture;  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         if (Fits(picture) is < 1 and var rest)
         {
             var copy = new DisplayList();
@@ -114,9 +127,14 @@ public sealed class Preview
                 case DrawKind.Stroke: to.Stroke(box, command.Color, 1, command.Size * scale); break;
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace:
-                    var closer = from.CurveOf(command).ToArray();
-                    for (var i = 0; i < closer.Length; i++) closer[i] = new CurvePoint(closer[i].X * scale, closer[i].Y);
-                    to.Trace(box, closer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);
+                    // var values = from.ValuesOf(command);  // 261226-153942 CLA
+                    var closer = from.CurveOf(command).ToArray();  // 261226-153942 CLA
+                    // var fewer = new byte[box.Width];  // 261226-134130 CLA
+                    // removed  261226-153942 CLA
+                    // for (var i = 0; i < fewer.Length; i++) fewer[i] = values[i * values.Length / fewer.Length];  // 261226-134130 CLA
+                    for (var i = 0; i < closer.Length; i++) closer[i] = new CurvePoint(closer[i].X * scale, closer[i].Y);  // 261226-153942 CLA
+                    // to.Trace(box, fewer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);  // 261226-153942 CLA
+                    to.Trace(box, closer, command.Size > 0 ? Math.Max(1, command.Size * scale) : 0, command.Color);  // 261226-153942 CLA
                     break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
                 case DrawKind.Path:
