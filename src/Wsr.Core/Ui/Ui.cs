@@ -111,8 +111,7 @@ public sealed partial class Ui
         ShowsSecret = false;
         _editPlace = default;
         _region = new Region { Box = new Box(0, 0, width, height) };
-        // _scope = 17;  // 261226-174142 CLA
-        _scope = Outside;  // 261226-174142 CLA
+        _scope = Outside;
         _popupDraw = null;
         _focusMoved = false;
     }
@@ -310,8 +309,7 @@ public sealed partial class Ui
     private void Arrive(in Stop stop)
     {
         Focus(stop.Id);
-        // (_reveal, Again) = ((stop.Id, stop.Box), true);  // 261227-120102 CLA
-        (_reveal, _stays, Again) = ((stop.Id, stop.Box), (stop.Id, stop.Box), true);  // 261227-120102 CLA
+        (_reveal, _stays, Again) = ((stop.Id, stop.Box), (stop.Id, stop.Box), true);
     }
 
     /// <summary>Shows where the keyboard is. Whoever uses the mouse knows it already and does not see it.</summary>

@@ -36,8 +36,7 @@ public enum Audience : byte
 }
 
 /// <summary>A setting of an overlay. The settings screen builds the right control from it.</summary>
-// public abstract record OptionSpec(string Id, string Title, string Help);  // 261226-134130 CLA
-public abstract record OptionSpec(string Id, string Title, string Help)  // 261226-134130 CLA
+public abstract record OptionSpec(string Id, string Title, string Help)
 {
     /// <summary>It changes nothing while another option has this value, so the page leaves it out.</summary>
     public (string Option, string Value) MeansNothingWhile { get; init; }
@@ -104,6 +103,8 @@ public sealed record OverlaySpec
     public (string Option, string Value, int Width, int Height) OtherSize { get; init; }
     /// <summary>It draws its panel itself, because that is not a whole box: it has round corners, or ends where nothing more is to be said. So its window is never a plain one, also when the panel is solid.</summary>
     public bool DrawsPanel { get; init; }
+    /// <summary>Its upper edge stays where he has put it, wherever that is on the screen: what is more comes below.</summary>
+    public bool GrowsDown { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>

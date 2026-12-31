@@ -59,6 +59,11 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 internal sealed class FightNotice() : Notice("fights")
 {
     private const double PerCar = 1800, FightsFor = 20, NewsFor = 40;
+    /// <summary>
+    /// Seconds on the road to a car that is not his race: he hears of it while he comes closer to it, before he is there. Nearer than that he has made up his mind, and behind him it is no news at all.
+    /// </summary>
+    private const float ComesFrom = 3, IsThere = 1, Closer = 0.08f;
+    private const double LooksEvery = 2, WordFor = 6;
     /// <summary>Seconds: the crowd of the first lap has sorted itself out, and he has heard of his place.</summary>
     private const double AfterTheStart = 60;
     private const int PerHour = 3, InSprint = 2;
@@ -72,6 +77,8 @@ internal sealed class FightNotice() : Notice("fights")
     /// <summary>What he has said of the last one: "the car behind", and the place. The same words about another car would sound like a mistake.</summary>
     private (bool Behind, int Place) _said;
     private double _since;
+    /// <summary>The car in front that is not his race, and how far it was at the last look.</summary>
+    private (int Car, float Gap, double At) _reaches = (-1, float.NaN, 0);
 
     /// <summary>What a rival will probably do next.</summary>
     internal Func<RaceState, int, RivalPlan> PlanOf { get; init; } = static (race, car) => race.Strategy.PlanOf(car);
@@ -83,21 +90,58 @@ internal sealed class FightNotice() : Notice("fights")
     {
         Array.Fill(_toldAt, double.NegativeInfinity);
         Array.Fill(_newest, double.NegativeInfinity);
-        (_rival, _oldest, _close, _said) = (-1, 0, 0, default);
+        (_rival, _oldest, _close, _said, _reaches) = (-1, 0, 0, default, (-1, float.NaN, 0));
+    }
+
+    /// <summary>
+    /// As <see cref="StrategyDesk.IsNotMyRace"/>, but early in a race too, when nobody can work out yet who will be in front at the flag: a lap is only won back when there are many left.
+    /// </summary>
+    private static bool IsLapsAway(RaceState race, in RelativeRow row)
+    {
+        const int aLapDecides = 30;
+        return !(race.Strategy.PlanOf(row.Car).Threat >= 0.05f) && Math.Abs(row.LapsApart) * aLapDecides > race.Finish.LapsToGo;
+    }
+
+    /// <summary>He comes up behind a car that is laps away from him: a word before he is there.</summary>
+    private void Reaches(RaceState race)
+    {
+        if (Waits is { Call: "race.not-yours" } waits && !(race.Relative.TryRow(waits.Subject.Car, out var now) && now.Interval is >= IsThere and <= ComesFrom)) Drop();
+        // The next one of his class that is laps away. A car of another class may be between them.
+        var next = new RelativeRow { Car = -1 };
+        if (IsRacing(race))
+            foreach (ref readonly var row in race.Relative.Ahead)
+            {
+                if (!(row.Interval <= ComesFrom)) break;
+                if (row.Interval < IsThere || row.LapsApart == 0 || !race.SameClass(row.Car, race.Me) || race.Pits[row.Car].InLane) continue;
+                next = row;
+                break;
+            }
+        if (next.Car < 0)
+        {
+            _reaches = (-1, float.NaN, 0);
+            return;
+        }
+        if (next.Car != _reaches.Car) _reaches = (next.Car, next.Interval, race.Now);
+        if (race.Now - _reaches.At < LooksEvery) return;
+        var isCloser = _reaches.Gap - next.Interval > Closer;
+        _reaches = (next.Car, next.Interval, race.Now);
+        if (!isCloser || race.Now - _toldAt[next.Car] < PerCar || race.Now - _newest[_oldest] < 3600 || !IsLapsAway(race, next)) return;
+        Want(race, "race.not-yours", WordFor, new(next.Car, race.Moment.Topic.Place), forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[next.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));
     }
 
     public override void Look(RaceState race)
     {
-        if (Waits is { } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();
+        if (Waits is { Call: not "race.not-yours" } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();
         // In a crowd others get in between. He may be the next one again a moment later: then it counts anew.
         if (Waits is { Call: "race.close" } crowd && !IsNextToHim(race, crowd.Subject.Car))
         {
             Drop();
             _rival = -1;
         }
+        Reaches(race);
         var topic = race.Moment.Topic;
         // The board shows a fight for some seconds after it is over.
-        if (!IsRacing(race) || topic.Car < 0 || topic.Kind is not (NowKind.Fight or NowKind.NotYourRace) || !IsNear(race, topic.Car))
+        if (!IsRacing(race) || topic.Car < 0 || topic.Kind != NowKind.Fight || !IsNear(race, topic.Car))
         {
             if (_rival >= 0 && !IsNear(race, _rival)) _rival = -1;
             return;
@@ -105,19 +149,22 @@ internal sealed class FightNotice() : Notice("fights")
         if (topic.Car != _rival) (_rival, _since) = (topic.Car, race.Now);
         if (race.Now - _toldAt[topic.Car] < PerCar || race.Now - _newest[_oldest] < 3600) return;
         var about = new Facts.CallSubject(topic.Car, topic.Place);
-        if (topic.Kind == NowKind.NotYourRace) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[topic.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));
         // In a short race the next lap brings another one.
-        else if (race.Now - _since < (IsSprint(race) ? FightsFor / 2 : FightsFor)) return;
+        if (race.Now - _since < (IsSprint(race) ? FightsFor / 2 : FightsFor)) return;
         else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].RealStops));
         // That he fights for a place he knows himself. Only in the crowd of a short race he may not know which of them it is.
         else if (topic.Place.HasName()) Want(race, "race.yours", NewsFor, about);
-        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);
+        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && ComesTogether(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
     private static (bool Behind, int Place) Words(RaceState race, int car) =>
         (race.Frame.Cars[car].RaceDistance < race.Frame.PlayerCar.RaceDistance, Math.Min(race.Standings.PlaceOf(car), race.Standings.PlaceOf(race.Me)));
+
+    /// <summary>They come closer to each other from lap to lap. That somebody is there he sees himself.</summary>
+    private static bool ComesTogether(RaceState race, int car) =>
+        race.Relative.TryRow(car, out var row) && (row.Interval > 0 ? GapHistory.Trend(race, car, race.Me, row.Interval) : GapHistory.Trend(race, race.Me, car, -row.Interval)) < 0;
 
     /// <summary>The next one in front or behind: in a crowd the nearest one of his class can be three places away.</summary>
     private static bool IsNextToHim(RaceState race, int car) => car == Neighbour(race, -1) || car == Neighbour(race, 1);
@@ -443,25 +490,26 @@ internal sealed class PaceNotice() : Notice("pace")
 }
 
 /// <summary>
-/// How far the next car is and what becomes of it: what every driver wants to know when nothing else is going on. Of the two the one that matters more, and not the same
-/// again as long as nothing has changed; only when he has heard nothing for long, whoever is there.
+/// The next car, but only when it becomes his business: the one behind comes closer and will be there in a few laps, or he will catch the one ahead in as many. A gap that stays or grows is nobody's
+/// news: it stands on the overlay, and whoever wants to hear it asks.
 /// </summary>
 internal sealed class GapNotice() : Notice("gaps")
 {
     /// <summary>
-    /// Seconds: nearer than that he sees him himself, and what waits is dropped a little later; farther away nobody has to think of him. And what is another gap to the ear: a
-    /// quarter of what he has heard last, but not less than the one and not more than the other.
+    /// Seconds: nearer than that he sees him himself, and what waits is dropped a little later; farther away nobody has to think of him.
     /// </summary>
-    private const float Beside = 1, StillBeside = 0.8f, Far = 20, OutOfReach = 60, Another = 0.25f, AtLeast = 0.5f, AtMost = 2;
+    private const float Beside = 1, StillBeside = 0.8f, Far = 20;
+    /// <summary>Laps until the two are together: beyond that nobody has to think of it yet. And the same car is worth another word when it is only half as far away as he has heard.</summary>
+    private const float Soon = 5, MuchCloser = 0.5f;
     /// <summary>Laps from the start until the field has sorted itself out.</summary>
     private const int Sorted = 2;
     /// <summary>Seconds after another word in which this one is too much on the same lap, unless he comes closer or the last one was long ago.</summary>
     private const double JustSpoken = 25, OnceMore = 60;
     /// <summary>
-    /// Laps between two of these about the same side, until the same is worth a word again, and until it comes also behind another word. Said on one line, it is due on the line so
-    /// many laps later. Whoever wants to hear all he has hears one of the two on every lap.
+    /// Laps between two of these about the same side, and until it comes also behind another word. Said on one line, it is due on the line so many laps later. Whoever wants to hear all
+    /// he has hears one of the two on every lap, when there is something to tell.
     /// </summary>
-    private (float Between, float SameAgain, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 1.7f, 0) : (1.7f, 3.7f, 2.7f);
+    private (float Between, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 0) : (1.7f, 2.7f);
     /// <summary>Laps after which nobody knows the last number any more.</summary>
     private const float Remembered = 6;
     /// <summary>What he has heard last of the car ahead and of the one behind, and which one that was. For him it is "the car behind", whoever drives it.</summary>
@@ -508,17 +556,17 @@ internal sealed class GapNotice() : Notice("gaps")
 
     private static bool MayBeTold(RaceState race) => IsRacing(race) && !race.Session.Neutralised && !IsBetweenStints(race);
 
-    /// <summary>How much this one matters now, 0 = not at all: closing from behind before closing on the car ahead, and both before what stays as it is.</summary>
+    /// <summary>How much this one matters now, 0 = not at all: closing from behind before closing on the car ahead.</summary>
     private float Weigh(RaceState race, int step, out bool isClosing)
     {
         isClosing = false;
         var car = Neighbour(race, step);
-        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < (IsTooQuiet(race) ? OutOfReach : Far)) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;
+        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < Far) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;
         var told = HeardOf(race, car, step);
-        if (told is { } before && race.Now - _told[IndexOf(step)].At < Often.SameAgain * LongAsOne(race) && MathF.Abs(gap - before) < Math.Clamp(Another * before, AtLeast, AtMost)) return 0;
-        isClosing = (step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) < 0;
+        if (told is { } before && gap > MuchCloser * before) return 0;
+        isClosing = -(step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) * Soon >= gap;
         // The other one has its turn too.
-        return (isClosing ? 3 : 1) * (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);
+        return !isClosing ? 0 : (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);
     }
 
     /// <summary>Seconds as they are told: those of the road. The standings can still have those of the last corner.</summary>

@@ -350,7 +350,7 @@ public sealed class DirectorReasonTests
         race.Run(1500);
         var (me, laps) = (race.Race.Me, Notice.LapTime(race.Race));
         var told = race.Line.Heard.Where(heard => heard.Call.Name is "gap.ahead" or "gap.behind").ToList();
-        Assert.True(told.Count >= 5, race.Story());
+        Assert.True(told.Count >= 1, race.Story());
         foreach (var (from, _, text, call) in told)
         {
             var (now, side) = (road.FindLast(look => look.At <= from), call.Name == "gap.ahead" ? "ahead" : "behind");
@@ -358,6 +358,7 @@ public sealed class DirectorReasonTests
             Assert.True(now.Distances[first] > now.Distances[second], text);
             Assert.DoesNotContain(Enumerable.Range(0, now.Distances.Length), car => race.Race.SameClass(car, me) && now.Distances[car] < now.Distances[first] && now.Distances[car] > now.Distances[second]);
             Assert.Equal(Gap(now), Fact("gap_s").Value, 0.7);
+            Assert.Equal("closing", Fact("gap_trend").Text);
             // What it does is said of the last laps, not of this one alone: the straight line through them goes the same way.
             double[] last = [.. Enumerable.Range(0, 6).Select(back => from - (back * laps)).Where(at => at > road[0].At + laps).Select(at => Gap(road.FindLast(look => look.At <= at)))];
             var perLap = last.Select((gap, back) => (last.Length - 1 - (2.0 * back)) * gap).Sum();
@@ -663,7 +664,8 @@ public sealed class DirectorReasonTests
         Planted.Set(race.Moment, nameof(NowBoard.Topic), new NowTopic(kind, car, 1, 0.8f, place, 4, kind == NowKind.NotYourRace ? 1 : 0, Trust.Measured));
 
     [Theory]
-    [InlineData(NowKind.NotYourRace, true, "race.not-yours")]
+    // That one he hears before he is there, see below.
+    [InlineData(NowKind.NotYourRace, true, "")]
     [InlineData(NowKind.Fight, true, "race.yours")]
     // "You are strongest at sixty percent of the lap" helps nobody.
     [InlineData(NowKind.Fight, false, "")]
@@ -832,12 +834,72 @@ public sealed class DirectorReasonTests
     {
         var race = new DirectorRace();
         race.To(3, 0.02f);
-        var cars = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => car != race.Race.Me).ToArray();
-        var now = 0;
-        race.Game = frame => Follow(frame, cars[now]);
-        race.Modules = state => Topic(NowKind.NotYourRace, cars[now])(state);
-        for (; now < cars.Length - 1; now++) race.Run(150);
+        var cars = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => race.Race.SameClass(car, race.Race.Me) && car != race.Race.Me).ToArray();
+        Assert.True(cars.Length > 3);
+        var (now, began) = (0, race.Race.Now);
+        race.Game = frame => ComeUp(race, frame, cars[now], frame.Clock - began, lapsAhead: -2);
+        for (; now < cars.Length; now++, began = race.Race.Now)
+        {
+            race.Run(150);
+            if (now == cars.Length - 1) break;
+        }
         Assert.Equal(3, race.Times("race.not-yours"));
+    }
+
+    /// <summary>The driver comes up behind this car: five seconds away at first, beside it after fifty seconds, and then it falls back behind him.</summary>
+    private static void ComeUp(DirectorRace race, Frame frame, int car, double seconds, int lapsAhead) => DirectorMemoryTests.Put(race, frame, car, (float)(0.045 - (0.0009 * seconds)), lapsAhead);
+
+    /// <summary>His words: "I already pass a car that is 1 lap behind and tell me to avoid fighting it, that should be between 1-3 seconds before I get near the car".</summary>
+    [Theory]
+    [InlineData(-2, 1)]
+    // On his own lap he is a rival.
+    [InlineData(0, 0)]
+    public void Of_a_lapped_car_he_hears_before_he_is_there_and_never_afterwards(int lapsAhead, int times)
+    {
+        var race = new DirectorRace();
+        race.To(3, 0.02f);
+        var (car, began, gaps) = (RivalOfHis(race), race.Race.Now, new List<(double At, float Gap)>());
+        race.Game = frame => ComeUp(race, frame, car, frame.Clock - began, lapsAhead);
+        race.Then = state => gaps.Add((state.Now, state.Relative.TryRow(car, out var row) ? row.Interval : float.NaN));
+        race.Run(140);
+        Assert.True(race.Times("race.not-yours") == times, race.Story());
+        foreach (var heard in race.Line.Heard.Where(heard => heard.Call.Name == "race.not-yours")) Assert.InRange(gaps.FindLast(look => look.At <= heard.From).Gap, 0.9f, 3.1f);
+    }
+
+    /// <summary>A lapped car that keeps its distance in front of him is nobody's news.</summary>
+    [Fact]
+    public void Of_a_lapped_car_that_drives_away_he_hears_nothing()
+    {
+        var race = new DirectorRace();
+        race.To(3, 0.02f);
+        var car = RivalOfHis(race);
+        race.Game = frame => DirectorMemoryTests.Put(race, frame, car, 0.018f, -2);
+        race.Run(200);
+        Assert.Equal(0, race.Times("race.not-yours"));
+    }
+
+    private static int RivalOfHis(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().First(row => row.Car != race.Race.Me).Car;
+
+    /// <summary>His words: "same giving information from the car behind or ahead", only "car behind is approaching too much, or the car ahead I am approaching fast and in some laps I will arrive on it".</summary>
+    [Theory]
+    [InlineData(-0.06f, 0, 0)]          // six and a half seconds, and it stays so
+    [InlineData(-0.06f, -0.004f, 0)]    // it grows
+    [InlineData(-0.06f, 0.001f, 0)]     // a tenth on each lap: that takes the whole race
+    [InlineData(-0.06f, 0.007f, 1)]
+    [InlineData(0.06f, 0, 0)]
+    [InlineData(0.06f, 0.004f, 0)]
+    [InlineData(0.06f, -0.007f, 1)]
+    public void A_gap_is_told_only_when_the_two_will_soon_be_together(float from, float perLap, int least)
+    {
+        var race = DirectorMemoryTests.RaceWith("gaps");
+        race.To(Lap, 0.02f);
+        var (rival, began) = (DirectorMemoryTests.RivalOf(race), race.Race.Frame.PlayerCar.RaceDistance);
+        // The others are far away.
+        race.Game = frame => DirectorMemoryTests.Put(race, frame, rival, from + ((float)(frame.PlayerCar.RaceDistance - began) * perLap));
+        race.Run(7 * Notice.LapTime(race.Race));
+        var told = race.Line.Heard.Where(heard => heard.Call.Name is "gap.ahead" or "gap.behind" && heard.Call.Car == rival).ToList();
+        Assert.True(least == 0 ? told.Count == 0 : told.Count is >= 1 and <= 3, race.Story());
+        Assert.All(told, heard => Assert.Equal(from < 0 ? "gap.behind" : "gap.ahead", heard.Call.Name));
     }
 
     /// <summary>This car drives just in front of him.</summary>

@@ -22,12 +22,9 @@ public sealed class DirectorEveningTests
          7 after T1   Stop any time from lap eight to lap twelve.
          8 after T3   Your best, thirty-four two.
          8 after T6   P seven. One place up.
-         9 after T1   Car ahead, four point one.
-         9 after T6   Push. The car behind is a threat.
-        10 after T1   One point two behind, you pull away.
-        11 after T1   Car ahead two point eight, you're closing.
-        11 after T4   Thirty-three litres and slicks. Press confirm.
-        11 after T6   Your best, thirty-four flat.
+         9 after T1   Push. The car behind is a threat.
+        10 after T1   Three tenths off, thirty-four five.
+        11 after T1   Thirty-three litres and slicks. Press confirm.
         12 after T3   Fuel for this lap only. Box.
         12 after T9   Fuel for this lap only. Box.
         12 after T11  Three.
@@ -41,9 +38,7 @@ public sealed class DirectorEveningTests
         15 after T1   That's P eleven, up three places.
         15 after T6   Low grip from the straight after turn six.
         16 after T1   Car behind is back out, a tenth.
-        18 after T3   Next car behind, four seconds.
         19 after T1   We have a penalty: black flag.
-        20 after T1   Next one ahead, one point four.
         20 after T6   Black flag. Box this lap.
         21 after T1   Penalty served. Back to your pace.
         22 after T3   That's P twelve now.

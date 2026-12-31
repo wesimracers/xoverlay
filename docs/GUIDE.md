@@ -80,7 +80,9 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Info | How long is it still, and how close is a penalty? |
 | Weather | What does the track do, and is it time for other tyres? |
 | Sectors | Where on the lap do you lose time? |
+| My sectors | Your own sectors: which one was good, and how far off is the rest? |
 | Tyres | Are your tyres hot, cold or worn? |
+| Damage | Where was your car hit? |
 | Strategy | When do you stop, and where do you come back? |
 | Map | Where is everybody, and where is it wet or slippery? |
 | Engineer | What did he say, and what does he propose? |
@@ -95,6 +97,10 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Chat, Heart rate | What viewers write, and your pulse |
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
+
+**Damage** shows your car from above. No game says which part is broken, so the app measures where the car was hit: yellow is a light hit, red a hard one. After a repair the car is clean again. Very light contacts are not seen.
+
+**The sound of Alerts** comes once for each car that stands on the road less than five seconds ahead. *How loud* is its own volume, and you hear it when you change it.
 
 **The map** of every layout that you have driven is kept and is there at once the next time. Should a game call two layouts by one name, both are kept, and while you drive the app takes the one that fits to your way. It has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line, on an oval from 1 to 4 as everybody does, and at the Nordschleife only every fifth turn has one. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
 

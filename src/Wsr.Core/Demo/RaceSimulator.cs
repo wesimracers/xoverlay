@@ -459,7 +459,8 @@ public sealed partial class RaceSimulator
         var fraction = (float)(car.Distance - Math.Floor(car.Distance));
         var curve = _track.At(_track.Curve, fraction);
         var speed = car.Moving;
-        var pull = seconds > 0 ? (speed - _lastSpeed) / seconds : 0;
+        // At the start it has its speed from one moment to the next, and no car feels three hundred times its own weight.
+        var pull = seconds > 0 ? Math.Clamp((speed - _lastSpeed) / seconds, -45, 45) : 0;
         _lastSpeed = speed;
         player.Driving = true;
         player.Speed = player.ForwardSpeed = speed;

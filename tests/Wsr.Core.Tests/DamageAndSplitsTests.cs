@@ -1,0 +1,152 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Tests;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>His words: "need a damage widget to show the car and what is damage", "a sector widget similar to iracing", and "a sound alarm for the alert of car stop less than 5 secs".</summary>
+public sealed class DamageAndSplitsTests
+{
+    private const float G = 9.81f;
+
+    private static TrackEvening Evening(Sim sim = Sim.IRacing) => new(TrackEvening.Alone(DemoScript.Gtp) with { Sim = sim }, perSecond: 60);
+
+    /// <summary>A push for a twentieth of a second, as a car feels it.</summary>
+    private static void Push(TrackEvening evening, float along, float across)
+    {
+        evening.Edit = frame => (frame.Player.LongAccel, frame.Player.LatAccel) = (along, across);
+        evening.Run(evening.Truth.Time + 0.05);
+        evening.Edit = null;
+        evening.Run(evening.Truth.Time + 1.5);
+    }
+
+    [Theory]
+    [InlineData(-15, 0, CarSide.Front)]
+    [InlineData(15, 0, CarSide.Rear)]
+    [InlineData(0, 15, CarSide.Right)]      // pushed to the left: he was hit at the right
+    [InlineData(0, -15, CarSide.Left)]
+    [InlineData(-12, 12, CarSide.FrontRight)]
+    [InlineData(-12, -12, CarSide.FrontLeft)]
+    [InlineData(12, 12, CarSide.RearRight)]
+    [InlineData(12, -12, CarSide.RearLeft)]
+    public void The_side_of_a_hit_is_where_the_car_is_pushed_away_from(float along, float across, CarSide side)
+    {
+        var evening = Evening();
+        evening.Run(40);
+        Push(evening, along * G, across * G);
+        var damage = evening.Race.Damage;
+        Assert.Equal(HitStrength.Hard, damage[side]);
+        Assert.Equal([side], Enum.GetValues<CarSide>().Where(one => damage[one] != HitStrength.None));
+        Assert.Equal(BodyState.Unknown, damage.Body);
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Two_quick_laps_with_hard_braking_are_no_hit(Sim sim)
+    {
+        var evening = Evening(sim);
+        evening.RunLaps(2, _ => Assert.False(evening.Race.Damage.WasHit));
+    }
+
+    [Fact]
+    public void A_light_hit_is_told_from_a_hard_one_and_a_repair_takes_all_of_them_away()
+    {
+        var evening = Evening();
+        evening.Run(40);
+        Push(evening, 0, 7 * G);
+        Assert.Equal(HitStrength.Light, evening.Race.Damage[CarSide.Right]);
+        Push(evening, 0, 20 * G);
+        Assert.Equal(HitStrength.Hard, evening.Race.Damage[CarSide.Right]);
+        // While the crew works it is still there.
+        evening.Edit = frame => (frame.Player.InPitStall, frame.Player.RepairSeconds) = (true, 12);
+        evening.Run(evening.Truth.Time + 1);
+        Assert.True(evening.Race.Damage.WasHit);
+        evening.Edit = frame => (frame.Player.InPitStall, frame.Player.RepairSeconds) = (true, 0);
+        evening.Run(evening.Truth.Time + 1);
+        Assert.False(evening.Race.Damage.WasHit);
+    }
+
+    [Fact]
+    public void Whoever_drives_on_before_the_crew_is_ready_keeps_the_rest()
+    {
+        var evening = Evening();
+        evening.Run(40);
+        Push(evening, -20 * G, 0);
+        evening.Edit = frame => (frame.Player.InPitStall, frame.Player.RepairSeconds) = (true, 12);
+        evening.Run(evening.Truth.Time + 1);
+        evening.Edit = null;
+        evening.Run(evening.Truth.Time + 1);
+        Assert.True(evening.Race.Damage.WasHit);
+    }
+
+    [Fact]
+    public void A_game_that_says_the_body_is_sound_is_believed()
+    {
+        var evening = Evening(Sim.LeMansUltimate);
+        evening.Edit = frame => frame.Known |= KnownFacts.BodyDamage;
+        evening.Run(40);
+        evening.Edit = frame =>
+        {
+            frame.Known |= KnownFacts.BodyDamage;
+            (frame.Player.LongAccel, frame.Player.Trouble) = (-20 * G, CarTrouble.BodyDamage);
+        };
+        evening.Run(evening.Truth.Time + 0.05);
+        Assert.Equal((BodyState.Damaged, true), (evening.Race.Damage.Body, evening.Race.Damage.WasHit));
+        evening.Edit = frame => frame.Known |= KnownFacts.BodyDamage;
+        evening.Run(evening.Truth.Time + 0.5);
+        Assert.Equal((BodyState.Sound, false), (evening.Race.Damage.Body, evening.Race.Damage.WasHit));
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void The_running_sector_counts_from_its_own_beginning(Sim sim)
+    {
+        var evening = Evening(sim);
+        evening.RunLaps(2.05);
+        var (sectors, seen, last) = (evening.Race.Sectors, new HashSet<int>(), (Sector: -1, Elapsed: 0f));
+        evening.RunLaps(2.95, _ =>
+        {
+            var (now, elapsed) = (sectors.Current(evening.Race.Me), sectors.Elapsed);
+            if (now < 0 || float.IsNaN(elapsed)) return;
+            if (now != last.Sector) Assert.InRange(elapsed, 0, seen.Count == 0 ? 60 : 0.5f);
+            else Assert.True(elapsed >= last.Elapsed);
+            last = (now, elapsed);
+            seen.Add(now);
+        });
+        Assert.Equal(3, seen.Count);
+    }
+
+    [Fact]
+    public void The_alarm_sounds_once_for_each_stopped_car_and_only_when_it_is_near()
+    {
+        var evening = new TrackEvening(DemoScript.Busy);
+        var (alarm, told) = (new StoppedCarAlarm(), new List<(double At, float Seconds)>());
+        var danger = false;
+        evening.Run(1800, _ =>
+        {
+            var hazards = evening.Race.Traffic.Hazards;
+            var near = float.NaN;
+            foreach (var item in hazards) if (item.Hazard == HazardKind.StoppedCar && item.Seconds < 5 && float.IsNaN(near)) near = item.Seconds;
+            danger |= near >= 0.7f;
+            if (alarm.IsDue(evening.Race)) told.Add((evening.Race.Now, near));
+        });
+        Assert.Equal(danger, told.Count > 0);
+        Assert.All(told, call => Assert.InRange(call.Seconds, 0.7f, 5));
+        Assert.All(told.Zip(told.Skip(1)), pair => Assert.True(pair.Second.At > pair.First.At + 0.2));
+    }
+
+    [Fact]
+    public void The_sound_is_on_from_the_start_and_has_its_own_volume()
+    {
+        var settings = new OverlaySettings();
+        Assert.Equal((true, 0.6f), (AlertsOverlay.HasSound(settings), AlertsOverlay.VolumeOf(settings)));
+        settings.Options["volume"] = "25";
+        settings.Options["sound"] = "off";
+        Assert.Equal((false, 0.25f), (AlertsOverlay.HasSound(settings), AlertsOverlay.VolumeOf(settings)));
+    }
+}

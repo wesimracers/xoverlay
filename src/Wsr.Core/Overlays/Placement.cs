@@ -30,6 +30,8 @@ public static class Placement
         ["info"] = (Anchor.TopLeft, 0.01f, 0.03f),
         ["weather"] = (Anchor.TopLeft, 0.01f, 0.08f),
         ["sectors"] = (Anchor.TopLeft, 0.01f, 0.14f),
+        ["splits"] = (Anchor.TopLeft, 0.235f, 0.33f),
+        ["damage"] = (Anchor.BottomRight, 0.225f, 0.12f),
         ["rpm"] = (Anchor.Top, 0, 0.02f),
         ["delta"] = (Anchor.Top, 0, 0.05f),
         ["alerts"] = (Anchor.Top, 0, 0.10f),
@@ -66,10 +68,11 @@ public static class Placement
     }
 
     /// <summary>Stores a new place and picks the anchor nearest to it.</summary>
-    public static void Store(OverlaySettings settings, Box place, Box screen, string monitor)
+    /// <param name="growsDown">See <see cref="OverlaySpec.GrowsDown"/>.</param>
+    public static void Store(OverlaySettings settings, Box place, Box screen, string monitor, bool growsDown = false)
     {
         var fromMiddle = place.X + (place.Width / 2) - screen.X - (screen.Width / 2);
-        var bottom = place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);
+        var bottom = !growsDown && place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);
         settings.Monitor = monitor;
         settings.Y = bottom ? screen.Bottom - place.Bottom : place.Y - screen.Y;
         if (Math.Abs(fromMiddle) < screen.Width / 12)

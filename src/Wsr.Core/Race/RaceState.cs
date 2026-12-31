@@ -63,6 +63,7 @@ public sealed class RaceState
             Weather = new(this),
             Delta = new(this),
             Driving = new(this),
+            Damage = new(this),
             Target = new(this),
             Prices = new(this),
             Traffic = new(this),
@@ -120,6 +121,7 @@ public sealed class RaceState
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }
+    public DamageBook Damage { get; }
     public TargetBoard Target { get; }
     public TrafficPrices Prices { get; }
     public TrafficRadar Traffic { get; }

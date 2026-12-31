@@ -404,10 +404,6 @@ public sealed partial class TrackModel
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         _turns = TrackTurns.Of(Info.Sim, Info.Track);
         LoadNames();
-        // if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Shape: not null, PitLines: not null } known  // 261229-190633 CLA
-        // removed  261229-190633 CLA
-            // && MathF.Abs(known.Length - Length) < 2) Recall(known);  // 261229-190633 CLA
-            // removed  261229-190633 CLA
         ForgetWay();
         if (Layouts().Find(known => Fits(known.Length)) is { } last) Recall(last);
         var steps = TrackLap.StepsFor(Length);

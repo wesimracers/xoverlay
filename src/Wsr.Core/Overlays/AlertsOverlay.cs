@@ -1,6 +1,7 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Overlays;
@@ -43,8 +44,22 @@ public sealed class AlertsOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false,
-        Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
+        Options =
+        [
+            new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds),
+            new SwitchOption(Sound, "Sound for a stopped car", "You hear it when a car stands on the road less than 5 seconds ahead. Once for each car.", true),
+            new NumberOption(Volume, "How loud", "Its own volume. You hear it when you change it.", StartVolume, 0, 100, 5, "%"),
+        ],
     };
+
+    private const string Sound = "sound", Volume = "volume";
+    private const float StartVolume = 60;
+
+    /// <summary>For the part of the app that plays it.</summary>
+    public static bool HasSound(OverlaySettings settings) => settings.Options.GetValueOrDefault(Sound) != "off";
+
+    /// <returns>0..1.</returns>
+    public static float VolumeOf(OverlaySettings settings) => Math.Clamp(float.TryParse(settings.Options.GetValueOrDefault(Volume), out var percent) ? percent : StartVolume, 0, 100) / 100;
 
     /// <summary>The card without the air that the driver has given it.</summary>
     private static int Lowest(OverlayStyle style) => style.Hero.CapHeight + (8 * style.Unit);

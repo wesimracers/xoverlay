@@ -48,7 +48,7 @@ public sealed class DirectorBudgetTests
     public void Who_wants_to_hear_all_he_has_hears_the_time_of_every_lap_in_a_race()
     {
         var (normal, all) = (Heard(TalkLevel.Normal), Heard(TalkLevel.Talkative));
-        Assert.True(all.Times >= 6 && normal.Times <= 4 && all.Gaps > normal.Gaps, $"{normal} {all}");
+        Assert.True(all.Times >= 6 && normal.Times <= 4 && all.Gaps >= normal.Gaps, $"{normal} {all}");
 
         static (int Times, int Gaps) Heard(TalkLevel level)
         {

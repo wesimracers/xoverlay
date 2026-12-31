@@ -16,16 +16,16 @@ public sealed class DirectorMemoryTests
     private static readonly PictureRules Rules = new(new Units(true, true), true, false);
 
     /// <summary>He has one rival, and hears of this kind of thing.</summary>
-    private static DirectorRace RaceWith(string kind) =>
+    internal static DirectorRace RaceWith(string kind) =>
         new(DirectorRace.Calm with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], Player = 2 }, settings => settings.Engineer.SilentKinds = [.. new[] { "coaching", "gaps", "short-races", "places" }.Where(one => one != kind)]);
 
-    private static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);
+    internal static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);
 
     /// <summary>The car drives so much of a lap in front of him (below 0 behind him), also on the clock of the game.</summary>
-    internal static void Put(DirectorRace race, Frame frame, int car, float by)
+    internal static void Put(DirectorRace race, Frame frame, int car, float by, int lapsAhead = 0)
     {
         var lap = race.Info.Driver(car)!.ReferenceLap;
-        DirectorReasonTests.Follow(frame, car, lapsAhead: 0, by: by);
+        DirectorReasonTests.Follow(frame, car, lapsAhead, by);
         var at = frame.PlayerCar.SimTimeAtPosition + (by * lap);
         frame.Cars[car].SimTimeAtPosition = at < 0 ? at + lap : at >= lap ? at - lap : at;
     }
@@ -36,16 +36,14 @@ public sealed class DirectorMemoryTests
     {
         var race = RaceWith("gaps");
         race.To(Lap, 0.02f);
-        var (rival, by) = (RivalOf(race), 0.03f);
-        race.Game = frame => Put(race, frame, rival, by);
+        var (rival, by, began) = (RivalOf(race), 0.05f, race.Race.Frame.PlayerCar.RaceDistance);
+        // Whoever comes closer, from the front or from behind, wins so much of a lap on every lap.
+        race.Game = frame => Put(race, frame, rival, by * Math.Max(0.1f, 1 - ((float)(frame.PlayerCar.RaceDistance - began) * 0.14f)));
         Assert.True(race.Until(() => About("gap.ahead").Count > 0, 600), race.Story());
-        by = -0.02f;
+        (by, began) = (-0.05f, race.Race.Frame.PlayerCar.RaceDistance);
         Assert.True(race.Until(() => About("gap.behind").Count > 0, 900), race.Story());
         Assert.DoesNotContain(About("gap.behind")[0].Facts.Facts, fact => fact.Path is "behind.gap_since" or "behind.gap_before_s");
-        // Now he has heard of it on this side, and may be told what has become of it.
-        by = -0.04f;
-        Assert.True(race.Until(() => About("gap.behind").Count > 1, 900), race.Story());
-        Assert.Contains(About("gap.behind")[1].Facts.Facts, fact => fact.Path is "behind.gap_since" or "behind.gap_trend");
+        Assert.Contains(About("gap.behind")[0].Facts.Facts, fact => fact.Path == "behind.gap_trend" && fact.Text == "closing");
 
         List<Call> About(string call) => [.. race.Line.Heard.Where(heard => heard.Call.Name == call && heard.Call.Car == rival).Select(heard => heard.Call)];
     }

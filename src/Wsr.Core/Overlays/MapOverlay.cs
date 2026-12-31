@@ -51,6 +51,8 @@ public sealed class MapOverlay : Overlay
         Ring = Shapes.Add("M12 0 C18.63 0 24 5.37 24 12 C24 18.63 18.63 24 12 24 C5.37 24 0 18.63 0 12 C0 5.37 5.37 0 12 0 Z M12 2.4 C6.7 2.4 2.4 6.7 2.4 12 C2.4 17.3 6.7 21.6 12 21.6 C17.3 21.6 21.6 17.3 21.6 12 C21.6 6.7 17.3 2.4 12 2.4 Z"),
         Diamond = Shapes.Add("M12 1 L23 12 L12 23 L1 12 Z");
 
+    /// <summary>Of all colours the one that is seen first, on a dark road and over any picture.</summary>
+    private static readonly Rgba Bright = Rgba.Rgb(0xFFF000);
     private readonly MapRoad _road = new();
     private readonly CarGlide _glide = new();
     /// <summary>Who carried his place in the last picture.</summary>
@@ -59,8 +61,7 @@ public sealed class MapOverlay : Overlay
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
     /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
-    // private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);  // 261229-190633 CLA
-    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);  // 261229-190633 CLA
+    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -70,7 +71,8 @@ public sealed class MapOverlay : Overlay
         Options =
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
-            new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),
+            new ChoiceOption("cars", "Colour of the cars", "In their own colours you can tell the classes apart.", "bright", [("bright", "Bright yellow"), ("class", "By class")]),
+            new SwitchOption("rivals", "Places of you and your rivals", "You and the cars one place before and behind you carry their place. All others are only a dot.", true),
             new SwitchOption("stop", "Where a stop would put you", "Shortly before a stop a small ring shows where you would be if you had just lost the time it costs.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
             new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn right"), ("180", "South"), ("270", "A quarter turn left")]),
@@ -112,12 +114,9 @@ public sealed class MapOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var track = TrackView.Of(context.Race);
-        // var name = context.Race.Info.Track.Key;  // 261229-190633 CLA
-        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);  // 261229-190633 CLA
-        // if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);  // 261229-190633 CLA
-        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);  // 261229-190633 CLA
-        // Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
-        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
+        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);
+        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);
+        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
     }
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
@@ -209,7 +208,7 @@ public sealed class MapOverlay : Overlay
     {
         var race = context.Race;
         LookUpPlates(race, style);
-        Span<int> rivals = stackalloc int[3];
+        Span<int> rivals = stackalloc int[2];
         rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, sizes.Plate, rivals)] : default;
         Span<Layer> layers = stackalloc Layer[places.Length];
         for (var car = 0; car < places.Length; car++)
@@ -232,20 +231,20 @@ public sealed class MapOverlay : Overlay
             }
         }
         if (ghost is { } back) Ghost(style, list, back, sizes);
-        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes);
+        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes, style.Switch("rivals") ? race.Standings.PlaceOf(race.Me) : 0);
 
         bool IsPointed(int car) => context.Pointed.Car == car && race.Now < context.Pointed.Until;
     }
 
     /// <summary>
-    /// The cars that carry their place: one before and one behind the driver, and the leader. Not where the driver, another one or the ring of the stop would cover the number: half a
+    /// The cars that carry their place: one before and one behind the driver. Not where the driver, another one or the ring of the stop would cover the number: half a
     /// number says less than none. Whoever carried his place a moment ago keeps it a little closer than one who has none, or it would come and go with every pixel.
     /// </summary>
     private int Rivals(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, RaceState race, int size, Span<int> rivals)
     {
         var count = 0;
         var mine = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
-        foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1, 1])
+        foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1])
         {
             for (var car = 0; car < places.Length && place > 0; car++)
             {
@@ -271,6 +270,9 @@ public sealed class MapOverlay : Overlay
         _platesOf = now;
         for (var car = 0; car < _plates.Length; car++)
             if (race.Info.Driver(car) is { } driver) _plates[car] = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, driver.ClassId));
+        // Their shape still tells the class.
+        if (style.Choice("cars") == "bright")
+            for (var car = 0; car < _plates.Length; car++) _plates[car] = _plates[car] with { Plate = Bright, Ink = Bright.ReadableInk };
     }
 
     /// <summary>The colours of his class, grey in the pit lane.</summary>
@@ -329,9 +331,20 @@ public sealed class MapOverlay : Overlay
         list.Shape(sign, Shapes.TriangleUp, style.Theme.Caution);
     }
 
-    /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself.</summary>
-    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes)
+    /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself. With his place in it he is white, and larger than the others.</summary>
+    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, int place)
     {
+        // In a very low strip there is no room for a number.
+        if (place > 0 && at.Y - (sizes.Plate / 2f) - 5 >= 0 && at.Y + (sizes.Plate / 2f) + 5 <= list.Height)
+        {
+            var (disc, edge) = (Around(list, at, sizes.Plate + 2, sizes.Plate + 2), Math.Max(2, sizes.Plate / 9));
+            list.Shape(disc.Inset(-edge - 1), Disc, style.Theme.Key);
+            list.Shape(disc.Inset(-1), Disc, style.Theme.Panel);
+            list.Shape(disc, Disc, style.Theme.Key);
+            Span<char> buffer = stackalloc char[8];
+            list.Text(disc, Format.Whole(buffer, place), sizes.Number, style.Theme.Panel, TextAlign.Center);
+            return;
+        }
         var (ring, pen) = (Around(list, at, sizes.Me, sizes.Me), Math.Max(2, sizes.Me / 7));
         list.Shape(ring.Inset(-1), Disc, style.Theme.Panel);
         list.Shape(ring, Disc, style.Theme.Key);
