@@ -92,8 +92,10 @@ public sealed class DirectorSprintTests
     public void What_he_keeps_to_himself_does_not_come_again_and_again(TalkLevel level)
     {
         var race = Play(level);
-        Assert.InRange(race.Director.Calls.All.Count(remark => remark.Call == "race.close"), 0, 4);
-        Assert.InRange(race.Director.Calls.All.Count, 4, 14);
+        // Assert.InRange(race.Director.Calls.All.Count(remark => remark.Call == "race.close"), 1, 4);  // 261231-193552 CLA
+        Assert.InRange(race.Director.Calls.All.Count(remark => remark.Call == "race.close"), 0, 4);  // 261231-193552 CLA
+        // Assert.InRange(race.Director.Calls.All.Count, 6, 14);  // 261231-193552 CLA
+        Assert.InRange(race.Director.Calls.All.Count, 4, 14);  // 261231-193552 CLA
     }
 
     /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said but his place, on the lap after the start: nobody shall wait for minutes until he hears the first word.</summary>

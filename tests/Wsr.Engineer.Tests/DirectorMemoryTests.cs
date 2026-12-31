@@ -16,16 +16,20 @@ public sealed class DirectorMemoryTests
     private static readonly PictureRules Rules = new(new Units(true, true), true, false);
 
     /// <summary>He has one rival, and hears of this kind of thing.</summary>
-    internal static DirectorRace RaceWith(string kind) =>
+    // private static DirectorRace RaceWith(string kind) =>  // 261231-193552 CLA
+    internal static DirectorRace RaceWith(string kind) =>  // 261231-193552 CLA
         new(DirectorRace.Calm with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], Player = 2 }, settings => settings.Engineer.SilentKinds = [.. new[] { "coaching", "gaps", "short-races", "places" }.Where(one => one != kind)]);
 
-    internal static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);
+    // private static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);  // 261231-193552 CLA
+    internal static int RivalOf(DirectorRace race) => race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).Single(car => car != race.Race.Me);  // 261231-193552 CLA
 
     /// <summary>The car drives so much of a lap in front of him (below 0 behind him), also on the clock of the game.</summary>
-    internal static void Put(DirectorRace race, Frame frame, int car, float by, int lapsAhead = 0)
+    // internal static void Put(DirectorRace race, Frame frame, int car, float by)  // 261231-193552 CLA
+    internal static void Put(DirectorRace race, Frame frame, int car, float by, int lapsAhead = 0)  // 261231-193552 CLA
     {
         var lap = race.Info.Driver(car)!.ReferenceLap;
-        DirectorReasonTests.Follow(frame, car, lapsAhead, by);
+        // DirectorReasonTests.Follow(frame, car, lapsAhead: 0, by: by);  // 261231-193552 CLA
+        DirectorReasonTests.Follow(frame, car, lapsAhead, by);  // 261231-193552 CLA
         var at = frame.PlayerCar.SimTimeAtPosition + (by * lap);
         frame.Cars[car].SimTimeAtPosition = at < 0 ? at + lap : at >= lap ? at - lap : at;
     }
@@ -36,14 +40,23 @@ public sealed class DirectorMemoryTests
     {
         var race = RaceWith("gaps");
         race.To(Lap, 0.02f);
-        var (rival, by, began) = (RivalOf(race), 0.05f, race.Race.Frame.PlayerCar.RaceDistance);
+        // var (rival, by) = (RivalOf(race), 0.03f);  // 261231-193552 CLA
+        var (rival, by, began) = (RivalOf(race), 0.05f, race.Race.Frame.PlayerCar.RaceDistance);  // 261231-193552 CLA
         // Whoever comes closer, from the front or from behind, wins so much of a lap on every lap.
-        race.Game = frame => Put(race, frame, rival, by * Math.Max(0.1f, 1 - ((float)(frame.PlayerCar.RaceDistance - began) * 0.14f)));
+        // race.Game = frame => Put(race, frame, rival, by);  // 261231-193552 CLA
+        race.Game = frame => Put(race, frame, rival, by * Math.Max(0.1f, 1 - ((float)(frame.PlayerCar.RaceDistance - began) * 0.14f)));  // 261231-193552 CLA
         Assert.True(race.Until(() => About("gap.ahead").Count > 0, 600), race.Story());
+        // by = -0.02f;  // 261231-193552 CLA
+        // removed  261231-193552 CLA
         (by, began) = (-0.05f, race.Race.Frame.PlayerCar.RaceDistance);
         Assert.True(race.Until(() => About("gap.behind").Count > 0, 900), race.Story());
         Assert.DoesNotContain(About("gap.behind")[0].Facts.Facts, fact => fact.Path is "behind.gap_since" or "behind.gap_before_s");
-        Assert.Contains(About("gap.behind")[0].Facts.Facts, fact => fact.Path == "behind.gap_trend" && fact.Text == "closing");
+        // by = -0.04f;  // 261231-193552 CLA
+        // removed  261231-193552 CLA
+        // Assert.True(race.Until(() => About("gap.behind").Count > 1, 900), race.Story());  // 261231-193552 CLA
+        // removed  261231-193552 CLA
+        // Assert.Contains(About("gap.behind")[1].Facts.Facts, fact => fact.Path is "behind.gap_since" or "behind.gap_trend");  // 261231-193552 CLA
+        Assert.Contains(About("gap.behind")[0].Facts.Facts, fact => fact.Path == "behind.gap_trend" && fact.Text == "closing");  // 261231-193552 CLA
 
         List<Call> About(string call) => [.. race.Line.Heard.Where(heard => heard.Call.Name == call && heard.Call.Car == rival).Select(heard => heard.Call)];
     }

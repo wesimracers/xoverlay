@@ -40,7 +40,8 @@ public sealed class SmallPagesTests : WithFolder
     public static TheoryData<string, int, int, float> Windows()
     {
         var data = new TheoryData<string, int, int, float>();
-        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
+        // foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Target lap", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })  // 261226-174142 CLA
+        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })  // 261226-174142 CLA
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (1920, 1080, 1f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -115,7 +116,8 @@ public sealed class SmallPagesTests : WithFolder
 
     // ---- the keyboard ----
 
-    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
+    // public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Target lap", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];  // 261226-174142 CLA
+    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Laps", "Car", "Shops", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];  // 261226-174142 CLA
 
     [Theory]
     [MemberData(nameof(Places))]
@@ -242,13 +244,21 @@ public sealed class SmallPagesTests : WithFolder
         Assert.Equal("Find a setting", Name(stage.Key(UiKey.Tab)));
         Assert.Equal("Home", Name(stage.Key(UiKey.Tab)));
         // "Before the race, after the race, it is all part of Race, just below Home": one entry, and its pages beside each other.
-        Assert.Equal("Race", Name(stage.Key(UiKey.Down)));
+        // Assert.Equal("Before the race", Name(stage.Key(UiKey.Down)));  // 261226-174142 CLA
+        Assert.Equal("Race", Name(stage.Key(UiKey.Down)));  // 261226-174142 CLA
         Assert.Equal("Before", Name(stage.Key(UiKey.Tab)));
-        Assert.Equal("After", Name(stage.Key(UiKey.Right)));
-        Assert.Equal("All races", Name(stage.Key(UiKey.Right)));
+        // Assert.Equal("After the race", Name(stage.Key(UiKey.Down)));  // 261226-174142 CLA
+        Assert.Equal("After", Name(stage.Key(UiKey.Right)));  // 261226-174142 CLA
+        // Assert.Equal("Races", Name(stage.Key(UiKey.Down)));  // 261226-174142 CLA
+        Assert.Equal("All races", Name(stage.Key(UiKey.Right)));  // 261226-174142 CLA
         Assert.True(stage.Shows("Every session you drove, and who was there."));
+        // stage.Key(UiKey.Tab);  // 261226-174142 CLA
+        // removed  261226-174142 CLA
+        // Assert.Equal("Races", stage.Ui.Nodes!.Find(node => node.Id == stage.Ui.Focused)!.Name);      // now the choice between races and all sessions  // 261226-174142 CLA
+        // removed  261226-174142 CLA
         Assert.Equal("Settings", Name(stage.Key(UiKey.Right)));
-        Assert.Equal("Race", Name(stage.Key(UiKey.Tab, shift: true)));
+        // Assert.Equal("Races", Name(stage.Key(UiKey.Tab, shift: true)));  // 261226-174142 CLA
+        Assert.Equal("Race", Name(stage.Key(UiKey.Tab, shift: true)));  // 261226-174142 CLA
         Assert.Equal("Setup", Name(stage.Key(UiKey.Down)));
         // It comes back to the one that was open.
         Assert.Equal("Race", Name(stage.Key(UiKey.Up)));

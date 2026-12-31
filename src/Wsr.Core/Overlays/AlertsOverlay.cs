@@ -46,7 +46,8 @@ public sealed class AlertsOverlay : Overlay
         Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false,
         Options =
         [
-            new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds),
+        // Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],  // 261231-193552 CLA
+            new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds),  // 261231-193552 CLA
             new SwitchOption(Sound, "Sound for a stopped car", "You hear it when a car stands on the road less than 5 seconds ahead. Once for each car.", true),
             new NumberOption(Volume, "How loud", "Its own volume. You hear it when you change it.", StartVolume, 0, 100, 5, "%"),
         ],

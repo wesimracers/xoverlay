@@ -247,7 +247,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         if (Length > 0)
         {
             Watch(player, me);
-            Record(player, me, rolls);
+        // if (Length > 0) Record(player, me, rolls);  // 261229-190633 CLA
+            Record(player, me, rolls);  // 261229-190633 CLA
         }
         SecondsToBraking = !LooksAhead(out var pace, out var slower, out var earlier) ? float.NaN : Zone == TrackZone.Braking ? 0 : Math.Max(0, (pace.ToBraking(Here) * slower) - earlier);
     }
