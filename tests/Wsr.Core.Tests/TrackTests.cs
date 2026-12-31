@@ -174,8 +174,7 @@ public sealed class TrackTests
         var now = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         // The car soon points elsewhere than the old road leads, so nobody has to wait for clean laps.
         now.RunLaps(2.1);
-        // Assert.Equal(4, now.Race.Track.Corners.Count);  // 261229-190633 CLA
-        Assert.Equal((11, 1), (now.Race.Track.Corners.Count, now.Race.Track.Mistaken));  // 261229-190633 CLA
+        Assert.Equal((11, 1), (now.Race.Track.Corners.Count, now.Race.Track.Mistaken));
         now.RunLaps(3.1);
         AssertBends(now.Race.Track);
     }

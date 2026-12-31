@@ -465,8 +465,7 @@ public sealed class WorkshopDeskTests : WorkshopEvening
         _tools.Makes.Enqueue(new(false, "error CS1002"));
         desk.Take();
         await desk.Work;
-        // Assert.Equal((WorkshopStep.Waits, true), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal)));  // 261227-120102 CLA
-        Assert.Equal((WorkshopStep.Waits, true, ""), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal), desk.State.Cost));  // 261227-120102 CLA
+        Assert.Equal((WorkshopStep.Waits, true, ""), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal), desk.State.Cost));
         // The tools are gone for a moment. The source stays open.
         (_tools.Fault, desk) = ("The drive needs room.", Desk());
         desk.Take();

@@ -72,8 +72,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     public bool CanThink => setup.Parts.Deep.Part is not null || setup.Parts.Quick.Part is not null;
 
-    // private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands);  // 261226-201731 CLA
-    private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands, setup.Knows.Handbook());  // 261226-201731 CLA
+    private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands, setup.Knows.Handbook());
     private string TheEnding => field ??= Rules.Ending(setup.Settings);
     private IReadOnlyList<ToolSpec> Tools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 
@@ -275,8 +274,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 answers.Add(new ToolAnswered(call.Id, call.Name, complaint.Length == 0 ? """{"noted":"yes"}""" : Story.Data(("noted", "no"), ("why", complaint)).Json, IsError: complaint.Length > 0));
                 continue;
             }
-            // var sheet = await looking;  // 261227-120102 CLA
-            var sheet = await looking.WaitAsync(inquiry.Stop);  // 261227-120102 CLA
+            var sheet = await looking.WaitAsync(inquiry.Stop);
             if (AppTools.Told(call, sheet) is { Length: > 0 } changed) inquiry.Changes(changed);
             answers.Add(new ToolAnswered(call.Id, call.Name, sheet.ForTalk(), IsError: false));
             known.Join(sheet);

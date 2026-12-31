@@ -12,8 +12,7 @@ public sealed unsafe class Surface : IDisposable
 {
     private readonly Rasterizer _rasterizer = new();
     private byte[] _mask = new byte[1024];
-    // private float[] _heights = [];  // 261226-153942 CLA
-    private Pen.Way[] _way = [];  // 261226-153942 CLA
+    private Pen.Way[] _way = [];
     private const int MostShapes = 2000;
     /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers. What glides has one for every part of a pixel by which it is moved.</summary>
     private readonly Dictionary<(Shape Shape, int Width, int Height, float ShiftX, float ShiftY), byte[]> _shapes = [];
@@ -230,97 +229,32 @@ public sealed unsafe class Surface : IDisposable
     /// Above and below each place the pen reaches as far as the nearest points and lines allow: that is exact, and all that is guessed is a straight edge from one border of a column to the next. Where the curve is steep
     /// that would be seen while it glides, so there a column is looked at in four parts.
     /// </remarks>
-    // public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)  // 261226-134130 CLA
-    public void Trace(Box box, ReadOnlySpan<CurvePoint> points, float thickness, Rgba color)  // 261226-153942 CLA
+    public void Trace(Box box, ReadOnlySpan<CurvePoint> points, float thickness, Rgba color)
     {
-        // var (count, source, isArea) = (Math.Min(values.Length, box.Width), Premultiply(color), thickness <= 0);  // 261226-153942 CLA
-        var (source, isArea) = (Premultiply(color), thickness <= 0);  // 261226-153942 CLA
-        // var (from, until) = (Math.Max(0, _clip.X - box.X), Math.Min(count, _clip.Right - box.X));  // 261226-153942 CLA
-        var (x, until) = (Math.Max(box.X, _clip.X), Math.Min(box.Right, _clip.Right));  // 261226-153942 CLA
-        // if (from >= until) return;  // 261226-153942 CLA
-        if (x >= until || points.Length < 2) return;  // 261226-153942 CLA
+        var (source, isArea) = (Premultiply(color), thickness <= 0);
+        var (x, until) = (Math.Max(box.X, _clip.X), Math.Min(box.Right, _clip.Right));
+        if (x >= until || points.Length < 2) return;
         thickness = isArea ? 0 : Math.Clamp(thickness, 1, box.Height);
-        // var half = thickness * 0.5f;  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // Span<float> reach = stackalloc float[Math.Min(32, (int)(half + 0.5f))];  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // for (var i = 0; i < reach.Length; i++) reach[i] = MathF.Sqrt(Math.Max(0, (half * half) - ((i + 0.5f) * (i + 0.5f))));  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // var beside = reach.Length + 1;  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // var needed = until - from + (2 * beside);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // if (_heights.Length < needed) _heights = new float[needed];  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // var heights = _heights.AsSpan(0, needed);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // for (var i = 0; i < needed; i++) heights[i] = box.Bottom - half - (values[Math.Clamp(from + i - beside, 0, count - 1)] * (box.Height - thickness) / 255f);  // 261226-134130 CLA
-        // removed  261226-140050 CLA
         var pen = new Pen(this, box, points, thickness);
         (x, until) = (Math.Max(x, (int)MathF.Floor(pen.Left)), Math.Min(until, (int)MathF.Ceiling(pen.Right)));
 
-        // var (top, bottom) = Between(heights, beside, half, reach);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
         Span<float> tops = stackalloc float[Slices + 1], bottoms = stackalloc float[Slices + 1];
         (tops[0], bottoms[0]) = pen.At(x);
-        // for (var i = 0; i < until - from; i++)  // 261226-153942 CLA
-        for (; x < until; x++)  // 261226-153942 CLA
+        for (; x < until; x++)
         {
-            // var x = box.X + from + i;  // 261226-153942 CLA
-            // removed  261226-140050 CLA
             // A foot on the ground does not move for seconds. Whole rows are many times quicker than one column after the other.
-            // var same = i + 1;  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // while (same < needed && heights[same] == heights[i]) same++;  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // if (same - i - (2 * beside) is > 0 and var level)  // 261226-153942 CLA
-            if (Math.Min(until - x, pen.Level(x)) is > 0 and var level)  // 261226-153942 CLA
+            if (Math.Min(until - x, pen.Level(x)) is > 0 and var level)
             {
-                // Level(x, level, heights[i] - half, isArea ? box.Bottom : heights[i] + half, source);  // 261226-153942 CLA
-                Level(x, level, tops[0], isArea ? box.Bottom : bottoms[0], source);  // 261226-153942 CLA
-                // i += level - 1;  // 261226-153942 CLA
-                x += level - 1;  // 261226-153942 CLA
-                // (top, bottom) = Between(heights, beside + i + 1, half, reach);  // 261226-153942 CLA
-                // removed  261226-140050 CLA
+                Level(x, level, tops[0], isArea ? box.Bottom : bottoms[0], source);
+                x += level - 1;
                 (tops[0], bottoms[0]) = pen.At(x + 1);
                 continue;
             }
-            // var (nextTop, nextBottom) = Between(heights, beside + i + 1, half, reach);  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // if (isArea) nextBottom = bottom = box.Bottom;  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // var (first, last) = ((int)MathF.Floor(Math.Min(top, nextTop)), (int)MathF.Ceiling(Math.Max(bottom, nextBottom)));  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // var (solid, end) = ((int)MathF.Ceiling(Math.Max(top, nextTop)), (int)MathF.Floor(Math.Min(bottom, nextBottom)));  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // if (end > solid) Column(x, solid, end, source);  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // else solid = end = last;  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // Smooth(first, solid);  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // Smooth(end, last);  // 261226-153942 CLA
-            // removed  261226-140050 CLA
             var before = pen;
-            // (top, bottom) = (nextTop, nextBottom);  // 261226-153942 CLA
-            var (top, bottom) = pen.At(x + 1);  // 261226-153942 CLA
-            // void Smooth(int from, int to)  // 261226-153942 CLA
-            // removed  261226-140050 CLA
+            var (top, bottom) = pen.At(x + 1);
             if (before.IsFlat(x + 1)) Smooth(x, tops[0], top, isArea ? box.Bottom : bottoms[0], isArea ? box.Bottom : bottom, source);
             else
             {
-                // to = Math.Min(to, _clip.Bottom);  // 261226-153942 CLA
-                // removed  261226-140050 CLA
-                // for (var y = Math.Max(from, _clip.Y); y < to; y++)  // 261226-153942 CLA
-                // removed  261226-140050 CLA
-                // {  // 261226-153942 CLA
-                // removed  261226-140050 CLA
-                    // var coverage = Coverage(Below(top, nextTop, y) - Below(bottom, nextBottom, y));  // 261226-153942 CLA
-                    // removed  261226-153942 CLA
-                    // if (coverage != 0) Plot(x, y, source, coverage);  // 261226-153942 CLA
-                    // removed  261226-153942 CLA
-                // }  // 261226-153942 CLA
-                // removed  261226-140050 CLA
                 for (var slice = 1; slice < Slices; slice++) (tops[slice], bottoms[slice]) = before.At(x + (slice / (float)Slices));
                 (tops[Slices], bottoms[Slices]) = (top, bottom);
                 if (isArea) bottoms.Fill(box.Bottom);
@@ -515,36 +449,6 @@ public sealed unsafe class Surface : IDisposable
         }
     }
 
-    // private static (float Top, float Bottom) Between(ReadOnlySpan<float> heights, int column, float half, ReadOnlySpan<float> reach)  // 261226-153942 CLA
-    // removed  261226-153942 CLA
-    // {  // 261226-153942 CLA
-    // removed  261226-153942 CLA
-        // float left = heights[column - 1], right = heights[column], middle = (left + right) / 2;  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // var (top, bottom) = (middle - half, middle + half);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // if (half == 0) return (top, bottom);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // for (var i = 0; i < reach.Length; i++)  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // {  // 261226-140050 CLA
-        // removed  261226-140050 CLA
-            // (left, right) = (heights[column - 1 - i], heights[column + i]);  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-            // (top, bottom) = (Math.Min(top, Math.Min(left, right) - reach[i]), Math.Max(bottom, Math.Max(left, right) + reach[i]));  // 261226-153942 CLA
-            // removed  261226-140050 CLA
-        // }  // 261226-140050 CLA
-        // removed  261226-140050 CLA
-        // var rest = Math.Min(1, half + 0.5f - reach.Length);  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // left += (heights[column - 1 - reach.Length] - left) * rest;  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // right += (heights[column + reach.Length] - right) * rest;  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-        // return (Math.Min(top, Math.Min(left, right)), Math.Max(bottom, Math.Max(left, right)));  // 261226-153942 CLA
-        // removed  261226-140050 CLA
-    // }  // 261226-153942 CLA
-    // removed  261226-153942 CLA
     /// <summary>How much of a pixel lies below an edge that comes in at this height at its left side and goes out at that one at its right side.</summary>
     private static float Below(float left, float right, int y)
     {
@@ -562,28 +466,6 @@ public sealed unsafe class Surface : IDisposable
         if (shiftX + shiftY > 0) box = box with { Width = width + 1, Height = height + 1 };
         if (width <= 0 || height <= 0 || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;
-        // var key = (shape, width, height, shiftX, shiftY);  // 261226-140050 CLA
-        // removed  261226-140050 CLA
-        // if (turn != 0 || !_shapes.TryGetValue(key, out var mask))  // 261226-140050 CLA
-        // removed  261226-140050 CLA
-        // {  // 261226-140050 CLA
-        // removed  261226-140050 CLA
-            // if (turn == 0) _shapes[key] = mask = new byte[needed];  // 261226-140050 CLA
-            // removed  261226-140050 CLA
-            // else  // 261226-140050 CLA
-            // removed  261226-140050 CLA
-            // {  // 261226-140050 CLA
-            // removed  261226-140050 CLA
-                // if (_mask.Length < needed) _mask = new byte[needed];  // 261226-140050 CLA
-                // removed  261226-140050 CLA
-                // mask = _mask;  // 261226-140050 CLA
-                // removed  261226-140050 CLA
-            // }  // 261226-140050 CLA
-            // removed  261226-140050 CLA
-            // shape.Render(_rasterizer, mask, box.Width, box.Height, turn, Math.Min(width, height), (width * 0.5f) + shiftX, (height * 0.5f) + shiftY);  // 261226-140050 CLA
-            // removed  261226-140050 CLA
-        // }  // 261226-140050 CLA
-        // removed  261226-140050 CLA
         var mask = turn == 0 ? Straight() : Turned();
         BlendMask(box.X, box.Y, mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
 

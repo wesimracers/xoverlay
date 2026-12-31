@@ -6,7 +6,7 @@ The app shows these lines to everybody before an update. One line for each thing
 - New overlay *Damage*: your car from above and nothing else. A side that was hit gets yellow for a light hit and red for a hard one, until it is repaired.
 - New overlay *My sectors*: the running sector on top, below it the ones before with their time and difference, then your last lap, best lap and optimum. It grows downwards on tracks with many sectors.
 - Alerts: a sound when a car stands on the road less than 5 seconds ahead, with its own volume.
-- Map: the cars are bright yellow, or in the colours of their classes if you want that. Only you and the cars one place before and behind you carry a number.
+- Map: the cars are bright yellow, or in the colours of their classes if you want that. Every class has its own shape: circle, square, triangle, diamond. Only you and the cars one place before and behind you carry a number, and in a fight the numbers step aside so that all three can be read.
 - Engineer: of a lapped car he tells you one to three seconds before you are there, and never afterwards. The gap to the car ahead or behind is told only when the two of you will be together within about five laps.
 - The page *Overlays* leads to those for your viewers in OBS, and *Stream and phone* to connecting OBS.
 

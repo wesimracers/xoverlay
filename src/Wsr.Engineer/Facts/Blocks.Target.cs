@@ -36,8 +36,7 @@ internal sealed partial class Blocks
     /// <param name="corner">The number or the name of a corner, empty = where he loses most.</param>
     public void CompareTarget(string corner)
     {
-        // const string noTarget = "He has no target lap for this car on this track yet. A clean lap of his own is one, or a lap file that he adds on the page Target lap.";  // 261226-174142 CLA
-        const string noTarget = "He has no target lap for this car on this track yet. A clean lap of his own is one, or a lap file that he adds on the page Overlays, Inputs.";  // 261226-174142 CLA
+        const string noTarget = "He has no target lap for this car on this track yet. A clean lap of his own is one, or a lap file that he adds on the page Overlays, Inputs.";
         if (IsClosed(race)) Problem("not_for_you", "This lap belongs to somebody else and stays on his PC.");
         else if (race.Target.IsTooWet) Problem("wet", "The track is wet and the target lap was driven in the dry: it says nothing now.");
         else if (race.Target.Lap is null) Problem("no_target", noTarget);
