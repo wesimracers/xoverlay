@@ -21,8 +21,7 @@ public static class LmuFolder
     }
 
     /// <summary>Every folder in which Steam keeps games.</summary>
-    // private static IEnumerable<string> Libraries(string steam)  // 261226-110601 CLA
-    internal static IEnumerable<string> Libraries(string steam)  // 261226-110601 CLA
+    internal static IEnumerable<string> Libraries(string steam)
     {
         yield return steam;
         var list = Path.Combine(steam, "steamapps", "libraryfolders.vdf");

@@ -45,8 +45,7 @@ public interface IHelpDesk
     string InstalledVersion { get; }
     /// <summary>Copies the program into its place and goes on from there.</summary>
     /// <param name="starts">With Windows.</param>
-    // void Install();  // 261226-110601 CLA
-    void Install(bool starts);  // 261226-110601 CLA
+    void Install(bool starts);
     /// <summary>What the question about it begins with.</summary>
     bool WillStart => true;
     /// <summary>It starts with Windows since this version, and he does not know it yet.</summary>
@@ -166,8 +165,7 @@ public sealed class UpdatesPage : Page
         };
         if (pressed == 0) ui.Host.OpenLink(desk.DataFolder);
         else if (pressed == 1 && desk.Home == ProgramHome.Installed) desk.Remove();
-        // else if (pressed == 1) desk.Install();  // 261226-110601 CLA
-        else if (pressed == 1) desk.Install(desk.WillStart);  // 261226-110601 CLA
+        else if (pressed == 1) desk.Install(desk.WillStart);
     }
 
     private void DrawReport(Ui ui, IAppModel app, IHelpDesk desk)
@@ -224,8 +222,7 @@ public sealed class InstallPage : Page
         Logo.Draw(ui.List, new Box(left, ui.Px(24), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
         ui.List.Text(new Box(left + ui.Px(40), ui.Px(5), ui.Px(200), ui.Px(76)), "wesimracers", ui.Heading, UiTheme.Strong);
         // In the smallest window it begins higher, so that nothing lies under the button.
-        // using (ui.Column(new Box(left, ui.Px(130), width, ui.List.Height)))  // 261226-110601 CLA
-        using (ui.Column(new Box(left, Math.Clamp(ui.List.Height - ui.Px(460), ui.Px(80), ui.Px(130)), width, ui.List.Height)))  // 261226-110601 CLA
+        using (ui.Column(new Box(left, Math.Clamp(ui.List.Height - ui.Px(460), ui.Px(80), ui.Px(130)), width, ui.List.Height)))
         {
             if (older.Length > 0) ui.PageTitle(older == desk.Version ? $"Replace the installed {older} with this build?" : $"Replace {itsName} with {desk.Version}?", "Your overlays, buttons and laps stay as they are.");
             else ui.PageTitle("Install wesimracers?", "It is one small file. No administrator rights are needed.");
@@ -249,8 +246,7 @@ public sealed class InstallPage : Page
         }
         var next = ui.ButtonWidth("Next", -1) + ui.Px(16);
         if (!ui.ButtonAt(new Box(left + width - next, ui.List.Height - ui.Px(60), next, ui.Px(40)), "Next", ButtonLook.Primary)) return;
-        // if (_install) desk.Install();  // 261226-110601 CLA
-        if (_install) desk.Install(_starts ?? true);  // 261226-110601 CLA
+        if (_install) desk.Install(_starts ?? true);
         else desk.StayHere();
         ui.Changed();
     }

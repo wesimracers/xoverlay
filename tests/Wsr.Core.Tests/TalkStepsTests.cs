@@ -23,8 +23,7 @@ public sealed class TalkStepsTests
         _app.Settings.Engineer.WarningAccepted = EngineerPage.WarningVersion;
         _app.Extras.InsertRange(0, [_ears, _wheel]);
         _ears.State = state ?? new(EarsStep.Missing);
-        // _wheel.Now = ButtonsNow.Empty with { Controllers = [new ControllerNow(new InputDevice { Id = "wheel-hub", Name = "SC-Link Hub" }, new FoundDevice("hid", 0x16D0, 0x0D5A, "1", "SC-Link Hub"), Known: false)] };  // 261226-225430 CLA
-        _wheel.Now = ButtonsNow.Empty with { Controllers = [new ControllerNow(new InputDevice { Id = "wheel-hub", Name = "Button Hub" }, new FoundDevice("hid", 0x1209, 0x0001, "1", "Button Hub"), Known: false)] };  // 261226-225430 CLA
+        _wheel.Now = ButtonsNow.Empty with { Controllers = [new ControllerNow(new InputDevice { Id = "wheel-hub", Name = "Button Hub" }, new FoundDevice("hid", 0x1209, 0x0001, "1", "Button Hub"), Known: false)] };
         if (button.Length > 0) TalkButton.Set(_app.Settings.Buttons, button);
         return new Stage(_app, [new EngineerPage(), new ButtonsPage()]).Open("Engineer");
     }
@@ -250,12 +249,10 @@ public sealed class TalkStepsTests
         Assert.False(stage.Shows("Remove"));
         stage.Click(Choose);
         _wheel.Answer(Wheel);
-        // Assert.True(stage.Send(default).Shows("You talk with Button 8 on SC-Link Hub"), stage.Read());  // 261226-225430 CLA
-        Assert.True(stage.Send(default).Shows("You talk with Button 8 on Button Hub"), stage.Read());  // 261226-225430 CLA
+        Assert.True(stage.Send(default).Shows("You talk with Button 8 on Button Hub"), stage.Read());
         Assert.Contains(_app.Settings.Buttons.Always, line => line.Input == Wheel && line.Action.Command == "talk");
         // The wheel that has got its first job is remembered.
-        // Assert.Contains(_app.Settings.Buttons.Devices, device => device is { Id: "wheel-hub", Name: "SC-Link Hub" });  // 261226-225430 CLA
-        Assert.Contains(_app.Settings.Buttons.Devices, device => device is { Id: "wheel-hub", Name: "Button Hub" });  // 261226-225430 CLA
+        Assert.Contains(_app.Settings.Buttons.Devices, device => device is { Id: "wheel-hub", Name: "Button Hub" });
         Assert.True(stage.Open("Buttons").Shows("Button 8") && stage.Shows("Talk to the engineer"), stage.Read());
         // And the other way round.
         _app.Settings.Buttons.Always.RemoveAll(line => line.Input == Wheel);
@@ -295,8 +292,7 @@ public sealed class TalkStepsTests
         _app.Save();
         stage.Click(Choose);
         _wheel.Answer(Wheel);
-        // Assert.True(stage.Send(default).Shows("This button has a job already") && stage.Shows("Button 8 on SC-Link Hub: Show or hide all overlays."), stage.Read());  // 261226-225430 CLA
-        Assert.True(stage.Send(default).Shows("This button has a job already") && stage.Shows("Button 8 on Button Hub: Show or hide all overlays."), stage.Read());  // 261226-225430 CLA
+        Assert.True(stage.Send(default).Shows("This button has a job already") && stage.Shows("Button 8 on Button Hub: Show or hide all overlays."), stage.Read());
         Assert.False(_app.Settings.Buttons.Has(CommandKind.Talk));
         stage.Click("Take another button");
         _wheel.Answer(Wheel);

@@ -110,8 +110,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         Tell(setup);
     }
 
-    // private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines };  // 261226-201731 CLA
-    private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines, Handbook = () => _with.Handbook.Text };  // 261226-201731 CLA
+    private Knowledge Knows => (_with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows) with { Notes = () => _with.Notes.Lines, Handbook = () => _with.Handbook.Text };
 
     public LineState State => _radio.State;
 

@@ -44,8 +44,7 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     $percent = $worked / $seconds / [Environment]::ProcessorCount * 100
     $cost = '{0}: processor {1:F2} % of the whole PC, private memory {2:F1} MB, {3} threads, {4} handles' -f $name, $percent, ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount
     $cost | Tee-Object -Append "$Out/cost.txt"
-    # if ($percent -gt 1 -or $p.PrivateMemorySize64 -gt 200MB) { $failed += "$cost. That is more than the driver was promised" }  # 261226-212614 CLA
-    if ($percent -gt $most -or $p.PrivateMemorySize64 -gt 200MB) { $failed += "$cost. That is too much, even on a slow machine" }  # 261226-212614 CLA
+    if ($percent -gt $most -or $p.PrivateMemorySize64 -gt 200MB) { $failed += "$cost. That is too much, even on a slow machine" }
     Shot $name
     $running.Kill()
     Start-Sleep 5
@@ -62,8 +61,7 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
 $data = "$Out/replay"
 New-Item -ItemType Directory -Force $data | Out-Null
 $on = @{}
-# foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }  # 261226-174142 CLA
-foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true; showInGarage = $id -in 'relative', 'map' } }  # 261226-174142 CLA
+foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true; showInGarage = $id -in 'relative', 'map' } }
 @{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
 $running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'replay=yes', 'event=71234999', 'at=600', 'minutes=5', "log=$data/game.txt" -PassThru
 Start-Sleep 5
@@ -74,8 +72,7 @@ $running.Kill(); Stop-Process $p; $p.WaitForExit()
 $log = Get-Content "$data/logs/*.log"
 $log
 if ($log -match ' error ') { $failed += 'replay: there are errors in the log' }
-# if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
-if (-not ($log -match '\| (relative|map) [\d.]+ ms')) { $failed += 'replay: the overlays did not follow it' }  # 261226-174142 CLA
+if (-not ($log -match '\| (relative|map) [\d.]+ ms')) { $failed += 'replay: the overlays did not follow it' }
 if ($log -match '\| (inputs|rpm|standings) [\d.]+ ms') { $failed += 'replay: overlays show that belong to the car alone' }
 
 # An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
@@ -99,8 +96,7 @@ function Having($property, $value) { New-Object Windows.Automation.PropertyCondi
 $window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
 # The lap stands on the page of Inputs.
 foreach ($name in 'Overlays', 'Inputs') {
-# $window.FindFirst('Descendants', (Having $its::NameProperty 'Target lap')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
-    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()  # 261226-174142 CLA
+    $window.FindFirst('Descendants', (Having $its::NameProperty $name)).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep 2
 }
 Start-Sleep 3

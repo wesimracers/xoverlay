@@ -46,14 +46,10 @@ public sealed class TablesFuelTests
 
     /// <summary>"The fuel is odd, using different font sizes for each information."</summary>
     [Fact]
-    // public void The_laps_in_the_tank_are_the_largest_number()  // 261227-120102 CLA
-    // removed  261227-120102 CLA
     public void All_numbers_have_one_size()
     {
         var picture = Draw(Tank(11.4f, 24));
         Assert.Equal("11.4 24.0 24 L 2.91 2.87", picture.Lines[1]);
-        // Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);  // 261227-120102 CLA
-        // removed  261227-120102 CLA
         foreach (var number in (string[])["11.4", "24.0", "24", "2.91", "2.87"]) Assert.Equal(picture.Style.Key, picture.Find(number).Font);
         Assert.Equal("LAPS LEFT TO GO ADD LAST AVG", picture.Lines[0]);
     }
@@ -161,21 +157,18 @@ public sealed class TablesFuelTests
         var context = Tank(11.4f, 40, sim: Sim.LeMansUltimate);
         Fill(context.Race.Energy, 11.3f, 40);
         var picture = Draw(context);
-        // Assert.Equal((picture.Style.Hero, "STOP BY L28"), (picture.Find("11.3").Font, picture.Lines[^1]));  // 261227-120102 CLA
-        Assert.Equal((picture.Style.Theme.Key, "STOP BY L28"), (picture.Find("11.3").Color, picture.Lines[^1]));  // 261227-120102 CLA
+        Assert.Equal((picture.Style.Theme.Key, "STOP BY L28"), (picture.Find("11.3").Color, picture.Lines[^1]));
         foreach (var energy in new[] { 11.45f, 11.35f, 11.45f, 11.35f })
         {
             Fill(context.Race.Energy, energy, 40);
             context.Race.Frame.Clock += 1;
             picture.Again();
-            // Assert.Equal(picture.Style.Hero, picture.Texts.Last(text => text.Box.X == picture.Style.Columns[1].X).Font);  // 261227-120102 CLA
-            Assert.Equal(picture.Style.Theme.Key, picture.Texts.Last(text => text.Box.X == picture.Style.Columns[1].X).Color);  // 261227-120102 CLA
+            Assert.Equal(picture.Style.Theme.Key, picture.Texts.Last(text => text.Box.X == picture.Style.Columns[1].X).Color);
         }
         // Half a lap more is no wavering.
         Fill(context.Race.Energy, 12, 40);
         picture.Again();
-        // Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);  // 261227-120102 CLA
-        Assert.Equal(picture.Style.Theme.Key, picture.Find("11.4").Color);  // 261227-120102 CLA
+        Assert.Equal(picture.Style.Theme.Key, picture.Find("11.4").Color);
         // At 17.4 laps done 11.62 more reach lap 29 by a hair: not yet. 11.8 do. Less counts at once.
         foreach (var (left, expected) in new[] { (11.62f, "STOP BY L28"), (11.8f, "STOP BY L29"), (11.58f, "STOP BY L28") })
         {
@@ -226,8 +219,7 @@ public sealed class TablesFuelTests
         Assert.Equal("SHORT ~2.6 L TARGET ~ 2.66", Draw(Tank(11.4f, 12.3f, 2.66f, known: 0)).Lines[^1]);
         // After every stop on other tyres it is one again: the number must not become smaller for that.
         picture = Draw(Tank(38.8f, 60, known: 0));
-        // Assert.Equal(picture.Style.Hero, picture.Find("38.8").Font);  // 261227-120102 CLA
-        Assert.Equal(picture.Style.Key, picture.Find("38.8").Font);  // 261227-120102 CLA
+        Assert.Equal(picture.Style.Key, picture.Find("38.8").Font);
     }
 
     [Fact]
@@ -284,8 +276,7 @@ public sealed class TablesFuelTests
     }
 
     [Fact]
-    // public void In_LMU_what_ends_first_is_large_and_has_the_arrow()  // 261227-120102 CLA
-    public void In_LMU_what_ends_first_is_bright_and_has_the_arrow()  // 261227-120102 CLA
+    public void In_LMU_what_ends_first_is_bright_and_has_the_arrow()
     {
         var context = Tank(11.4f, 24, sim: Sim.LeMansUltimate);
         Fill(context.Race.Energy, 9.8f, 24, add: 38);
@@ -293,13 +284,11 @@ public sealed class TablesFuelTests
         Assert.Equal("FUEL 11.4 24.0 1.00 2.91 2.87", picture.Lines[1]);
         Assert.Equal("NRG 9.8 24.0 38 % 2.91 2.87", picture.Lines[2]);
         Assert.Equal("STOP BY L27", picture.Lines[^1]);
-        // Assert.Equal((picture.Style.Hero, picture.Style.Key), (picture.Find("9.8").Font, picture.Find("11.4").Font));  // 261227-120102 CLA
-        Assert.Equal((picture.Style.Theme.Key, picture.Style.Theme.Label), (picture.Find("9.8").Color, picture.Find("11.4").Color));  // 261227-120102 CLA
+        Assert.Equal((picture.Style.Theme.Key, picture.Style.Theme.Label), (picture.Find("9.8").Color, picture.Find("11.4").Color));
         Assert.Equal(1, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
         Fill(context.Race.Energy, 12.8f, 24, add: 38);
         picture.Again();
-        // Assert.Equal((picture.Style.Key, picture.Style.Hero), (picture.Find("12.8").Font, picture.Find("11.4").Font));  // 261227-120102 CLA
-        Assert.Equal((picture.Style.Theme.Label, picture.Style.Theme.Key), (picture.Find("12.8").Color, picture.Find("11.4").Color));  // 261227-120102 CLA
+        Assert.Equal((picture.Style.Theme.Label, picture.Style.Theme.Key), (picture.Find("12.8").Color, picture.Find("11.4").Color));
         // As long as one of them is unknown nobody can say which one that is.
         Fill(context.Race.Energy, float.NaN, float.NaN);
         picture.Again();
@@ -340,8 +329,7 @@ public sealed class TablesFuelTests
     {
         var picture = Draw(TablesStage.Alone(sim, className: type));
         Assert.Equal(lines == 2, picture.Shows("NRG"));
-        // Assert.Equal(lines, (picture.Height - picture.Style.HeaderHeight - picture.Style.RowHeight) / ((picture.Style.Hero.CapHeight + (3 * picture.Style.Unit)) / 2 * 2));  // 261227-120102 CLA
-        Assert.Equal(lines, (picture.Height - picture.Style.HeaderHeight - picture.Style.RowHeight) / picture.Style.ValueHeight);  // 261227-120102 CLA
+        Assert.Equal(lines, (picture.Height - picture.Style.HeaderHeight - picture.Style.RowHeight) / picture.Style.ValueHeight);
     }
 
     [Fact]

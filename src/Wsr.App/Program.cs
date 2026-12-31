@@ -60,8 +60,7 @@ internal static class Program
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
         // The helpers that hear and film stay for hours without ever asking for messages, so they must not have a window, not even one of Windows' own.
-        // if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);  // 261226-110601 CLA
-        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);  // 261226-110601 CLA
+        if (args is not ([EarsHelper.Command] or [ClipHelper.Command, _])) Shell32.OleInitialize(0);
         var result = args switch
         {
             [EarsHelper.Command] => EarsHelper.Run(),
@@ -73,8 +72,7 @@ internal static class Program
             // For a script that puts another version in the place of the one that runs. Windows' own "taskkill" reaches only programs with an open window.
             ["--close"] => CloseTheOther() ? 0 : 1,
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
-            // ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),  // 261227-120102 CLA
-            ["--uninstall", ..] => Setup.Remove(OwnFolder, UsualFolder, args.Contains("--silent"), args.Contains("--delete-data")),  // 261227-120102 CLA
+            ["--uninstall", ..] => Setup.Remove(OwnFolder, UsualFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--workshop", var folder, var wish] => WorkshopTry.Run(folder, OwnFolder, wish),
             ["--talk", var folder, .. var more] => EngineerTry.Talk(folder, OwnFolder, more, static () => new Net.WinHttpWeb()),
@@ -133,11 +131,8 @@ internal static class Program
     public static string UsualFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
 
     /// <summary>Always this Windows user's alone: beside the program when it is portable, otherwise the usual place, or the folder that he has chosen for everything.</summary>
-    // private static string OwnFolder { get; } = TestFolder is [_, var chosen] ? chosen  // 261227-120102 CLA
-    private static string OwnFolder { get; set; } = TestFolder is [_, var chosen] ? chosen  // 261227-120102 CLA
+    private static string OwnFolder { get; set; } = TestFolder is [_, var chosen] ? chosen
         : IsPortable ? Path.Combine(AppContext.BaseDirectory, "data")
-        // : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");  // 261227-120102 CLA
-        // removed  261227-120102 CLA
         : DataFolder.Load(UsualFolder).Now(UsualFolder);
 
     /// <summary>
