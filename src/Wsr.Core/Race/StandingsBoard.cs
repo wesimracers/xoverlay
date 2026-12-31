@@ -166,7 +166,8 @@ public sealed class StandingsBoard : RaceModule
             Follow(car);
             ref readonly var sample = ref Frame.Cars[car];
             // He himself is there from the start, also while he still sits in the garage. And in a lone qualifying nobody else is ever on his road.
-            if (sample.InWorld || sample.ClassPosition > 0 || sample.Position > 0 || car == Race.Me || Race.Session.Alone) Insert(TableOf(driver.ClassId)!, car);
+            // if (sample.InWorld || sample.ClassPosition > 0 || sample.Position > 0 || car == Race.Me) Insert(TableOf(driver.ClassId)!, car);  // 261226-111726 CLA
+            if (sample.InWorld || sample.ClassPosition > 0 || sample.Position > 0 || car == Race.Me || Race.Session.Alone) Insert(TableOf(driver.ClassId)!, car);  // 261226-111726 CLA
         }
         foreach (var table in _classes)
         {

@@ -61,7 +61,8 @@ public sealed class MapOverlay : Overlay
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
     /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
-    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);
+    // private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);  // 261229-190633 CLA
+    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);  // 261229-190633 CLA
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -72,7 +73,8 @@ public sealed class MapOverlay : Overlay
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
             new ChoiceOption("cars", "Colour of the cars", "In their own colours you can tell the classes apart.", "bright", [("bright", "Bright yellow"), ("class", "By class")]),
-            new SwitchOption("rivals", "Places of you and your rivals", "You and the cars one place before and behind you carry their place. All others are only a dot.", true),
+            // new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),  // 261231-193552 CLA
+            new SwitchOption("rivals", "Places of you and your rivals", "You and the cars one place before and behind you carry their place. All others are only a dot.", true),  // 261231-193552 CLA
             new SwitchOption("stop", "Where a stop would put you", "Shortly before a stop a small ring shows where you would be if you had just lost the time it costs.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
             new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn right"), ("180", "South"), ("270", "A quarter turn left")]),
@@ -114,9 +116,12 @@ public sealed class MapOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var track = TrackView.Of(context.Race);
-        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);
-        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);
-        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
+        // var name = context.Race.Info.Track.Key;  // 261229-190633 CLA
+        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);  // 261229-190633 CLA
+        // if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);  // 261229-190633 CLA
+        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);  // 261229-190633 CLA
+        // Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
+        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
     }
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
@@ -208,7 +213,8 @@ public sealed class MapOverlay : Overlay
     {
         var race = context.Race;
         LookUpPlates(race, style);
-        Span<int> rivals = stackalloc int[2];
+        // Span<int> rivals = stackalloc int[3];  // 261231-193552 CLA
+        Span<int> rivals = stackalloc int[2];  // 261231-193552 CLA
         rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, sizes.Plate, rivals)] : default;
         Span<Layer> layers = stackalloc Layer[places.Length];
         for (var car = 0; car < places.Length; car++)
@@ -231,7 +237,8 @@ public sealed class MapOverlay : Overlay
             }
         }
         if (ghost is { } back) Ghost(style, list, back, sizes);
-        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes, style.Switch("rivals") ? race.Standings.PlaceOf(race.Me) : 0);
+        // if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes);  // 261231-193552 CLA
+        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes, style.Switch("rivals") ? race.Standings.PlaceOf(race.Me) : 0);  // 261231-193552 CLA
 
         bool IsPointed(int car) => context.Pointed.Car == car && race.Now < context.Pointed.Until;
     }
@@ -244,7 +251,8 @@ public sealed class MapOverlay : Overlay
     {
         var count = 0;
         var mine = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
-        foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1])
+        // foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1, 1])  // 261231-193552 CLA
+        foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1])  // 261231-193552 CLA
         {
             for (var car = 0; car < places.Length && place > 0; car++)
             {
@@ -332,7 +340,8 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself. With his place in it he is white, and larger than the others.</summary>
-    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, int place)
+    // private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes)  // 261231-193552 CLA
+    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, int place)  // 261231-193552 CLA
     {
         // In a very low strip there is no room for a number.
         if (place > 0 && at.Y - (sizes.Plate / 2f) - 5 >= 0 && at.Y + (sizes.Plate / 2f) + 5 <= list.Height)

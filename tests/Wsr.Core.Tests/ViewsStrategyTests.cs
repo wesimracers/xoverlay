@@ -324,10 +324,13 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         var cars = Enumerable.Range(0, _stage.Frame.CarCount).ToArray();
         var faults = new List<string>();
         var looks = Enumerable.Range(0, 8).Select(look => new OverlaySettings { Options = { ["strip"] = look < 4 ? "on" : "off", ["choices"] = $"{look % 4}" } }).ToArray();
-        foreach (var (pixels, look) in new[] { 11, 15, 19, 34 }.SelectMany(pixels => looks.Select(look => (pixels, look))))
+        // foreach (var pixels in new[] { 11, 15, 19, 34 })  // 261226-153942 CLA
+        foreach (var (pixels, look) in new[] { 11, 15, 19, 34 }.SelectMany(pixels => looks.Select(look => (pixels, look))))  // 261226-153942 CLA
         {
-            var style = _stage.Style(Overlay, pixels, settings: look);
-            for (var i = 0; i < 32; i++)
+            // var style = _stage.Style(Overlay, pixels);  // 261226-153942 CLA
+            var style = _stage.Style(Overlay, pixels, settings: look);  // 261226-153942 CLA
+            // for (var i = 0; i < 250; i++)  // 261226-153942 CLA
+            for (var i = 0; i < 32; i++)  // 261226-153942 CLA
             {
                 var lap = random.Next(10) == 0 ? random.Next(980, 1800) : random.Next(1, 180);
                 var list = Draw(Anything(lap), style);

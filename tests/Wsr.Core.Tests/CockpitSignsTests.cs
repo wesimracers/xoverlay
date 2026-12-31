@@ -419,7 +419,8 @@ public sealed class CockpitSignsTests
 
     // ---- revolutions ----
 
-    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt && command.Box.Width < list.Width);
+    // private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt);  // 261226-201731 CLA
+    private static int Lit(DisplayList list) => list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color != Colors.PanelAlt && command.Box.Width < list.Width);  // 261226-201731 CLA
 
     [Fact]
     public void Revs_that_swing_do_not_make_the_blocks_flicker()
@@ -447,7 +448,12 @@ public sealed class CockpitSignsTests
         Assert.True(At(0.985f - 0.02f) > 20);
         Assert.Equal([Colors.Critical], stage.Draw(rpm).Commands.ToArray().Where(static command => command.Color != Colors.PanelAlt && command.Color != Colors.Panel).Select(static command => command.Color).Distinct());
         Assert.True(At(0.83f) > 1);
-        Assert.Equal(Colors.Gain, FirstBlock());
+        // Assert.Equal((1, Colors.LapDown), (At(1.0f), Whole()));  // 261226-174142 CLA
+        Assert.Equal(Colors.Gain, FirstBlock());  // 261226-202609 CLA
+        // Assert.Equal((1, Colors.LapDown), (At(0.98f), Whole()));  // 261226-174142 CLA
+        // removed  261226-134130 CLA
+        // Assert.NotEqual(Colors.LapDown, At(0.95f) > 1 ? Colors.Gain : Whole());  // 261226-174142 CLA
+        // removed  261226-134130 CLA
 
         int At(float share)
         {
@@ -456,7 +462,8 @@ public sealed class CockpitSignsTests
         }
 
         // Behind the blocks lies the dark ground.
-        Rgba FirstBlock() => stage.Draw(rpm).Commands[1].Color;
+        // Rgba Whole() => stage.Draw(rpm).Commands[0].Color;  // 261226-202609 CLA
+        Rgba FirstBlock() => stage.Draw(rpm).Commands[1].Color;  // 261226-202609 CLA
     }
 
     [Fact]
@@ -479,19 +486,31 @@ public sealed class CockpitSignsTests
     [Fact]
     public void The_trace_of_the_pedals_moves_without_changing_its_shape()
     {
-        var (stage, overlay, settings) = (new CockpitStage(seconds: 160), new InputsOverlay(), new OverlaySettings { Width = 900, Height = 120 });
+        // var (stage, overlay) = (new CockpitStage(seconds: 160), new InputsOverlay());  // 261226-134130 CLA
+        var (stage, overlay, settings) = (new CockpitStage(seconds: 160), new InputsOverlay(), new OverlaySettings { Width = 900, Height = 120 });  // 261226-134130 CLA
         double[] before;
-        do before = Throttle(stage.Run(1, step: 1 / 60.0).Draw(overlay, settings: settings));
+        // var before = Throttle(stage.Draw(overlay));  // 261226-134130 CLA
+        do before = Throttle(stage.Run(1, step: 1 / 60.0).Draw(overlay, settings: settings));  // 261226-134130 CLA
         while (before.Min() > 0.2 || before.Max() < 0.8);
         var clock = stage.Race.Now;
-        var after = Throttle(stage.Run(0.5, step: 1 / 60.0).Draw(overlay, settings: settings));
+        // var after = Throttle(stage.Run(0.5).Draw(overlay));  // 261226-134130 CLA
+        var after = Throttle(stage.Run(0.5, step: 1 / 60.0).Draw(overlay, settings: settings));  // 261226-134130 CLA
+        // Assert.Contains(before, value => value > 200);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // Assert.Contains(before, value => value < 50);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // var moved = Enumerable.Range(1, 60).Where(columns => before.AsSpan(columns).SequenceEqual(after.AsSpan(0, after.Length - columns))).ToList();  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // Assert.Contains(moved, columns => Math.Abs(columns - (before.Length / 24.0)) <= 2);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         // So much of the six seconds, and that is no whole number of columns.
         var moved = (stage.Race.Now - clock) / 6 * before.Length;
         var off = Enumerable.Range(0, (int)(after.Length - moved - 1)).Select(x => Math.Abs(before[(int)(x + moved)] + ((moved - (int)moved) * (before[(int)(x + moved) + 1] - before[(int)(x + moved)])) - after[x])).ToArray();
         Assert.InRange(off.Average(), 0, 0.003);
         Assert.InRange(off.Max(), 0, 0.1);
 
-        static double[] Throttle(DisplayList list) => [.. CockpitStage.Columns(list, list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).Select(value => value / (double)ushort.MaxValue)];
+        // static byte[] Throttle(DisplayList list) => list.ValuesOf(list.Commands.ToArray().Last(command => command.Kind == DrawKind.Trace)).ToArray();  // 261226-134130 CLA
+        static double[] Throttle(DisplayList list) => [.. CockpitStage.Columns(list, list.Commands.ToArray().Single(command => command.Kind == DrawKind.Trace && command.Color == Theme.Standard.Throttle)).Select(value => value / (double)ushort.MaxValue)];  // 261226-153942 CLA
     }
 
     /// <summary>At 300 % a sample of the pedals is several pixels wide, and a pedal that he presses slowly was a staircase.</summary>
@@ -501,14 +520,24 @@ public sealed class CockpitSignsTests
         var stage = new CockpitStage(seconds: 80);
         stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake) = ((float)Math.Clamp((frame.SessionTime - 95) / 1.5, 0, 1), (float)Math.Clamp((frame.SessionTime - 93) / 1.5, 0, 1) * (frame.SessionTime < 95 ? 1 : 0));
         var list = stage.Run(20, step: 1 / 30.0).Draw(new InputsOverlay(), settings: new OverlaySettings { TextSize = 3.3f });
+        // var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).Select(command => list.ValuesOf(command).ToArray()).ToList();  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // Assert.Equal(3, curves.Count);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // foreach (var curve in curves)  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         foreach (var color in (Rgba[])[Theme.Standard.Throttle, Theme.Standard.Brake])
         {
             var curve = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace && command.Color == color).Select(command => CockpitStage.Columns(list, command)).Last();
-            var from = Array.FindIndex(curve, value => value > 1300);
-            var rising = curve[from..].TakeWhile(value => value < 64000).ToArray();
+            // var from = Array.FindIndex(curve, value => value > 5);  // 261226-134130 CLA
+            var from = Array.FindIndex(curve, value => value > 1300);  // 261226-134130 CLA
+            // var rising = curve[from..].TakeWhile(value => value < 250).ToArray();  // 261226-134130 CLA
+            var rising = curve[from..].TakeWhile(value => value < 64000).ToArray();  // 261226-134130 CLA
             // One and a half seconds, and in each column the same way up.
-            Assert.True(rising.Length > 60);
-            Assert.All(rising.Zip(rising.Skip(1)), step => Assert.Equal((double)(rising[^1] - rising[0]) / (rising.Length - 1), step.Second - step.First, ushort.MaxValue * 0.004));
+            // Assert.InRange(rising.Length, list.Width / 10, list.Width / 7);  // 261226-134130 CLA
+            Assert.True(rising.Length > 60);  // 261226-134130 CLA
+            // Assert.All(rising.Zip(rising.Skip(1)), step => Assert.InRange(step.Second - step.First, 0, 3));  // 261226-134130 CLA
+            Assert.All(rising.Zip(rising.Skip(1)), step => Assert.Equal((double)(rising[^1] - rising[0]) / (rising.Length - 1), step.Second - step.First, ushort.MaxValue * 0.004));  // 261226-134130 CLA
         }
     }
 
@@ -518,17 +547,30 @@ public sealed class CockpitSignsTests
         var stage = new CockpitStage(seconds: 90);
         stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake, frame.Player.AbsActive) = frame.SessionTime is > 95 and < 97 ? (0, 0.8f, true) : (1, 0, false);
         var (overlay, settings) = (new InputsOverlay(), new OverlaySettings { Width = 900, Height = 120 });
-        var list = stage.Run(8, step: 1 / 60.0).Draw(overlay, settings: settings);
-        var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).ToArray();
+        // var list = stage.Run(10).Draw(new InputsOverlay());  // 261226-134130 CLA
+        var list = stage.Run(8, step: 1 / 60.0).Draw(overlay, settings: settings);  // 261226-134130 CLA
+        // var field = list.Commands.ToArray();  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // var abs = Assert.Single(field, command => command.Kind == DrawKind.Fill && command.Color == Colors.Caution);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
+        // var brakes = field.Where(command => command.Kind == DrawKind.Trace && command.Box.Width < list.Width / 2).ToList();  // 261226-134130 CLA
+        var curves = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Trace).ToArray();  // 261226-134130 CLA
         var (abs, brake) = (Assert.Single(curves, command => command.Color == Colors.Caution), Assert.Single(curves, command => command.Color == Colors.Brake));
         // Two seconds of six.
+        // Assert.InRange(abs.Box.Width / (double)list.Width, 0.15, 0.18);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         var worked = list.CurveOf(abs);
         Assert.Equal(2 / 6.0, (worked[^1].X - worked[0].X) / (double)InputsOverlay.PartsOf(CockpitStage.Dress(overlay, stage.Info, 15, settings), 900, 120).Graph.Width, 0.01);
         // The brake comes up from the ground within a sample or two, and goes back there. The edge lies under its line, thicker and with the same middle.
+        // Assert.Equal(2, brakes.Count);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         var pressed = CockpitStage.Columns(list, brake).Index().Where(static column => column.Item > ushort.MaxValue * 0.002f).Select(column => brake.Box.X + column.Index).ToArray();
         // As far as its thicker pen reaches, and one sample.
         var reach = (abs.Size / 2) + 5;
-        Assert.True(Math.Abs(abs.Box.X - pressed[0]) <= reach && Math.Abs(abs.Box.Right - pressed[^1]) <= reach, $"{abs.Box} and from {pressed[0]} to {pressed[^1]}");
+        // Assert.All(brakes, brake => Assert.True(Math.Abs(abs.Box.X - brake.Box.X) <= 3 && Math.Abs(abs.Box.Right - brake.Box.Right) <= 3, $"{abs.Box} and {brake.Box}"));  // 261226-134130 CLA
+        Assert.True(Math.Abs(abs.Box.X - pressed[0]) <= reach && Math.Abs(abs.Box.Right - pressed[^1]) <= reach, $"{abs.Box} and from {pressed[0]} to {pressed[^1]}");  // 261226-205238 CLA
+        // Assert.True(abs.Box.Bottom <= brakes[0].Box.Y);  // 261226-134130 CLA
+        // removed  261226-134130 CLA
         Assert.True(Array.IndexOf(curves, abs) < Array.IndexOf(curves, brake) && abs.Size >= brake.Size + 2);
         Assert.Equal((brake.Box.Height - brake.Size, brake.Box.Y + (brake.Size / 2)), (abs.Box.Height - abs.Size, abs.Box.Y + (abs.Size / 2)));
     }

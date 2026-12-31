@@ -168,7 +168,8 @@ public sealed class ClaudeCodeTests : WorkshopEvening
         using var desk = await OrderAsync();
         Assert.Equal((WorkshopStep.Ready, "", "rows = 3;\n", "THE CONTRACT"), (desk.State.Step, desk.State.Powers, Source, Now("docs/ARCHITECTURE.md")));
         Assert.All(["src/Wsr.App/Program.cs", "Directory.Build.targets", "src/nuget.config"], file => Assert.False(File.Exists(Path.Combine(_folder, "source", file))));
-        Assert.Contains("It had also changed Directory.Build.targets, ARCHITECTURE.md, nuget.config, Program.cs. The workshop does not allow that", desk.State.Text, StringComparison.Ordinal);
+        // Assert.Contains("It had also changed Directory.Build.targets, ARCHITECTURE.md, Program.cs, nuget.config. The workshop does not allow that", desk.State.Text, StringComparison.Ordinal);  // 261227-120102 CLA
+        Assert.Contains("It had also changed Directory.Build.targets, ARCHITECTURE.md, nuget.config, Program.cs. The workshop does not allow that", desk.State.Text, StringComparison.Ordinal);  // 261227-120102 CLA
         desk.Check();
         Assert.Equal(1, Desk(1).Changes[0].Files);
     }

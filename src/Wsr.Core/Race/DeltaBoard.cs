@@ -6,7 +6,8 @@ using Wsr.Core.Model;
 namespace Wsr.Core.Race;
 
 /// <summary>Which lap the player is compared with.</summary>
-public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest, Target, Optimum }
+// public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest, Target }  // 261226-174142 CLA
+public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest, Target, Optimum }  // 261226-174142 CLA
 
 /// <summary>The driver's fastest lap here in this car: seconds since the line at equal steps of the lap.</summary>
 internal sealed record BestLapDocument(float[] Seconds) : KnowledgeDocument;
@@ -40,7 +41,8 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Points and wide moments spoil a lap for the lists, hardly ever for a comparison.</summary>
     private const LapMarks OnlySpoiled = LapMarks.Incident | LapMarks.OffTrack | LapMarks.Invalid;
 
-    private readonly Trace _best = new(), _allTime = new(), _last = new(), _spoiled = new(), _out = new();
+    // private readonly Trace _best = new(), _allTime = new(), _last = new(), _spoiled = new();  // 261226-160929 CLA
+    private readonly Trace _best = new(), _allTime = new(), _last = new(), _spoiled = new(), _out = new();  // 261226-160929 CLA
     /// <summary>The running lap, and the finished one that waits until the lap book knows whether it counts.</summary>
     private float[] _running = new float[Cells + 1], _done = new float[Cells + 1];
     private int _next;
@@ -64,9 +66,11 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 
     /// <summary>It is another lap than he has asked for: none counts yet, or he has driven his best one while we were not there.</summary>
     public bool IsStandIn(DeltaAgainst reference) => reference is DeltaAgainst.SessionBest or DeltaAgainst.LastLap && Chosen(reference) is var (trace, _) && trace != Asked(reference) && !float.IsNaN(trace.LapTime)
-        || (reference == DeltaAgainst.SessionBest && Race.Me >= 0 && Frame.PlayerCar.BestLap < _best.LapTime - 0.05f);
+    // public bool IsStandIn(DeltaAgainst reference) => IsSpoiled(reference) || (reference == DeltaAgainst.SessionBest && Race.Me >= 0 && Frame.PlayerCar.BestLap < _best.LapTime - 0.05f);  // 261226-160929 CLA
+        || (reference == DeltaAgainst.SessionBest && Race.Me >= 0 && Frame.PlayerCar.BestLap < _best.LapTime - 0.05f);  // 261226-160929 CLA
 
-    private Trace Asked(DeltaAgainst reference) => reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
+    // private bool IsSpoiled(DeltaAgainst reference) => !float.IsNaN(_spoiled.LapTime) && (reference == DeltaAgainst.SessionBest ? float.IsNaN(_best.LapTime) : reference == DeltaAgainst.LastLap && float.IsNaN(_last.LapTime));  // 261226-160929 CLA
+    private Trace Asked(DeltaAgainst reference) => reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };  // 261226-160929 CLA
 
     /// <summary>
     /// The lap he has asked for. As long as there is none that counts: the fastest one that does not, then the one on which he came out of the pits, from that place on. On the first lap of a race there is not
@@ -93,11 +97,13 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     public float Predicted(DeltaAgainst reference) => SecondsAt(reference, 1) + Against(reference);
 
     /// <summary>The lap began at the line, nothing of it is missing, it is no lap out of or into the pits, and the race is not over.</summary>
-    private bool IsRunning => _next > 0 && _first == 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && Race.Laps[Race.Me] is { Finished: false } laps && (laps.RunningMarks & LapMarks.Out) == 0;
+    // private bool IsRunning => _next > 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && Race.Laps[Race.Me] is { Finished: false } laps && (laps.RunningMarks & LapMarks.Out) == 0;  // 261226-160929 CLA
+    private bool IsRunning => _next > 0 && _first == 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && Race.Laps[Race.Me] is { Finished: false } laps && (laps.RunningMarks & LapMarks.Out) == 0;  // 261226-160929 CLA
 
     public override void Reset()
     {
-        foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last, _spoiled, _out]) trace.LapTime = float.NaN;
+        // foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last, _spoiled]) trace.LapTime = float.NaN;  // 261226-160929 CLA
+        foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last, _spoiled, _out]) trace.LapTime = float.NaN;  // 261226-160929 CLA
         (_first, _outFirst, _leaves) = (0, 0, false);
         (_next, _place, _seenAt, _began, _doneAt, _newAllTime) = (0, float.NaN, double.NaN, double.NaN, double.NaN, false);
         _seconds.Clear();
@@ -178,7 +184,8 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
                 (_first, _next, _began) = (border % Cells, (border % Cells) + 1, at);
                 _running[_first] = 0;
             }
-            else if (border % Cells == 0) CrossLine(at);
+            // if (border % Cells == 0) CrossLine(at);  // 261226-160929 CLA
+            else if (border % Cells == 0) CrossLine(at);  // 261226-160929 CLA
             else if (_next > 0 && border % Cells == _next) _running[_next++] = (float)(at - _began);
         }
     }
@@ -193,9 +200,11 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
                 _out.Take(_running, _running[Cells]);
                 _outFirst = _first;
             }
-            else (_running, _done, _doneAt) = (_done, _running, at);
+            // (_running, _done, _doneAt) = (_done, _running, at);  // 261226-160929 CLA
+            else (_running, _done, _doneAt) = (_done, _running, at);  // 261226-160929 CLA
         }
-        (_running[0], _first, _next, _began) = (0, 0, 1, at);
+        // (_running[0], _next, _began) = (0, 1, at);  // 261226-160929 CLA
+        (_running[0], _first, _next, _began) = (0, 0, 1, at);  // 261226-160929 CLA
     }
 
     /// <summary>The lap book says some seconds after the line whether the lap counts.</summary>
@@ -233,11 +242,16 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
             for (var i = 0; i < whole && i < cells.Length; i++) seconds += cells[i];
             return whole >= cells.Length ? seconds : seconds + (cells[whole] * ((place * cells.Length) - whole));
         }
+        // var trace = IsSpoiled(reference) ? _spoiled : reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };  // 261226-160929 CLA
+        // removed  261226-160929 CLA
+        // if (float.IsNaN(trace.LapTime)) return float.NaN;  // 261226-160929 CLA
+        // removed  261226-160929 CLA
         var (trace, first) = Chosen(reference);
         var cell = Math.Min((int)(place * Cells), Cells - 1);
         if (float.IsNaN(trace.LapTime) || cell < first || _next <= first) return float.NaN;
         // One that begins at the end of the pits is counted from the moment at which he has come by there on this lap.
-        return _running[first] + trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));
+        // return trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));  // 261226-160929 CLA
+        return _running[first] + trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));  // 261226-160929 CLA
     }
 
     private sealed class Trace

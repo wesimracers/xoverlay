@@ -71,7 +71,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     public void Drives(Sim sim, string carPath, string carName)
     {
         var facts = cars.Find(carPath);
-        var (name, known) = (NameOf(carPath, carName), facts?.ManualUrl ?? "");
+        // var (name, known) = (facts?.Name ?? carName, facts?.ManualUrl ?? "");  // 261226-201731 CLA
+        var (name, known) = (NameOf(carPath, carName), facts?.ManualUrl ?? "");  // 261226-201731 CLA
         // Only iRacing publishes manuals. For the cars of others the user can write an address into his own car file.
         if (name.Length == 0 || (sim != Sim.IRacing && known.Length == 0) || !IsDue(_state.NextLook.GetValueOrDefault(name)) || !mayWork()) return;
         if (Interlocked.Exchange(ref _looking, 1) == 0) InTurn(() => LookAsync(name, known, carName));
@@ -123,7 +124,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     /// <summary>The text of the newest manual for this car that can be read, empty when there is none. Reads the disk.</summary>
     public string TextFor(string carPath, string carName)
     {
-        var car = NameOf(carPath, carName);
+        // var car = cars.Find(carPath)?.Name ?? carName;  // 261226-201731 CLA
+        var car = NameOf(carPath, carName);  // 261226-201731 CLA
         return _state.Manuals.Reverse().Where(manual => manual.Car == car).Select(TextOf).FirstOrDefault(text => text.Length > 0) ?? "";
     }
 
