@@ -2,6 +2,12 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.6
+- *My sectors* is now called *Sectors*, and the old *Sectors* is now called *Compare*. Your places and settings stay.
+- Repaired: *Sectors* and *Delta* stood still while you braked or turned, and then jumped. Now they run all the time, and every time in *Sectors* has three decimals.
+- Repaired: *Damage* missed hits in Le Mans Ultimate. Now it takes the place of the hit and the dent from the game itself. A touch without a dent shows nothing.
+- Repaired: *Side bars* showed cars in the online qualifying of Le Mans Ultimate, where nobody else is on your track.
+
 ## 0.2.5
 - New overlay *Damage*: your car from above and nothing else. A side that was hit gets yellow for a light hit and red for a hard one, until it is repaired.
 - New overlay *My sectors*: the running sector on top, below it the ones before with their time and difference, then your last lap, best lap and optimum. It grows downwards on tracks with many sectors.

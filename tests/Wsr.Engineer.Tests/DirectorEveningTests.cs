@@ -13,20 +13,6 @@ namespace Wsr.Engineer.Tests;
 public sealed class DirectorEveningTests
 {
     private const string Table =
-         // 9 after T1   Car ahead, four point one.  // 261231-193552 CLA
-         // removed  261231-193552 CLA
-         // 9 after T6   Push. The car behind is a threat.  // 261231-193552 CLA
-        // 10 after T1   One point two behind, you pull away.  // 261231-193552 CLA
-        // removed  261231-193552 CLA
-        // 11 after T1   Car ahead two point eight, you're closing.  // 261231-193552 CLA
-        // removed  261231-193552 CLA
-        // 11 after T4   Thirty-three litres and slicks. Press confirm.  // 261231-193552 CLA
-        // 11 after T6   Your best, thirty-four flat.  // 261231-193552 CLA
-        // removed  261231-193552 CLA
-        // 18 after T3   Next car behind, four seconds.  // 261231-193552 CLA
-        // removed  261231-193552 CLA
-        // 20 after T1   Next one ahead, one point four.  // 261231-193552 CLA
-        // removed  261231-193552 CLA
         """
          2 after T3   P four now, three places up.
          3 after T4   P five. One place down.

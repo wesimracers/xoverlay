@@ -62,6 +62,10 @@ internal static class FrameFields
         visit.Often(ref machine.Gpu, 6);
         visit.Often(ref machine.PageFaults, 0);
         visit.Often(ref machine.ClockSkew, 8);
+        visit.Rare(ref frame.Player.ImpactAt);
+        visit.Rare(ref frame.Player.ImpactRight);
+        visit.Rare(ref frame.Player.ImpactForward);
+        visit.Rare(ref frame.Player.Dents);
     }
 
     private static void Player<T>(PlayerSample player, ref T visit) where T : struct, IFieldVisitor, allows ref struct

@@ -17,7 +17,7 @@ public sealed class SplitsOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "splits", Title = "My sectors", Purpose = "Your own sectors: the running one on top, below it the ones before, your last lap, your best lap and your optimum.", Rate = 10, GrowsDown = true, InGarageByDefault = true,
+        Id = "splits", Title = "Sectors", Purpose = "Your own sectors: the running one on top, below it the ones before, your last lap, your best lap and your optimum.", Rate = 10, HoldsWhenBusy = false, GrowsDown = true, InGarageByDefault = true,
         Options =
         [
             new ChoiceOption("against", "Compare with", "", "lap", [("lap", "Your best lap"), ("best", "Your best sectors"), ("class", "Best of class")]),
@@ -42,7 +42,7 @@ public sealed class SplitsOverlay : Overlay
         var rows = RowsOf(race, style);
         var isExample = context.Example && race.Sectors.Count == 0;
         var count = race.Sectors.Count > 0 ? race.Sectors.Count : UsualSectors;
-        var now = isExample ? 2 : race.Sectors.Waits(race.Me) ? count - 1 : race.Sectors.Current(race.Me);
+        var now = isExample ? 2 : race.Sectors.Current(race.Me);
         // Nobody knows where he is: then the lap begins.
         var newest = Math.Max(0, now);
         for (var i = 0; i < rows; i++, row = row.Offset(0, row.Height))
@@ -51,7 +51,7 @@ public sealed class SplitsOverlay : Overlay
             var sector = style.Choice("order") == "first" ? rows == count ? i : (newest - rows + 1 + i + count) % count : (newest - i + count) % count;
             if (race.FeelsFirst || (race.Me < 0 && !isExample)) Say(style, list, row, sector, theme.Off, float.NaN, float.NaN, BestOf.Nobody);
             else if (isExample) Say(style, list, row, sector, sector == 2 ? theme.Key : theme.Text, sector switch { 0 => 28.412f, 1 => 41.957f, _ => 12.4f }, sector switch { 0 => -0.062f, 1 => 0.184f, _ => 0.02f }, BestOf.Nobody, isRunning: sector == 2);
-            else Sector(style, list, row, race, sector, against, isRunning: sector == now && !race.Sectors.Waits(race.Me));
+            else Sector(style, list, row, race, sector, against, isRunning: sector == now);
         }
         if (!style.Switch("laps")) return;
         list.Fill(new Box(2 * style.Unit, row.Y, list.Width - (4 * style.Unit), Math.Max(1, style.Unit / 4)), theme.Line);
@@ -98,8 +98,7 @@ public sealed class SplitsOverlay : Overlay
         Span<char> buffer = stackalloc char[14];
         var cells = Cells(style, row);
         list.Text(cells.Name, Format.Line(buffer, $"Sector {sector + 1}"), isRunning ? style.ValueBold : style.Value, color);
-        // The running one counts in tenths: more nobody can read.
-        TableParts.Time(list, style, cells.Time, isRunning && time >= 0 ? Math.Max(0.1f, time) : time, isRunning ? 1 : 3, color, best);
+        TableParts.Time(list, style, cells.Time, isRunning && time >= 0 ? Math.Max(0.001f, time) : time, 3, color, best);
         list.Text(cells.Delta, float.IsNaN(difference) ? Format.Missing : Format.Signed(buffer, MathF.Abs(difference) < 0.005f ? 0 : difference, 2), style.Value, float.IsNaN(difference) || color == theme.Off ? theme.Off : theme.ForDelta(difference), TextAlign.Right);
     }
 

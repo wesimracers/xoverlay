@@ -104,6 +104,9 @@ internal sealed class OwnCar
         if (_battery) player.BatteryFraction = Math.Clamp(battery, 0, 1);
         if (Raw.Flag(car, CarAt.Overheating)) player.Trouble |= CarTrouble.WaterHot;
         if (Raw.Flag(car, CarAt.PartLost)) player.Trouble |= CarTrouble.PartLost;
+        player.Dents = 0;
+        for (var i = 0; i < 8; i++) player.Dents |= Math.Min(car[CarAt.Dents + i], (byte)2) << (4 * i);
+        if (Raw.Double(car, CarAt.ImpactClock) is > 0 and var impact) (player.ImpactAt, player.ImpactRight, player.ImpactForward) = ((float)impact, -Raw.Number(car, CarAt.ImpactPlace), -Raw.Number(car, CarAt.ImpactPlace + 16));
         foreach (var dent in car.Slice(CarAt.Dents, 8)) player.Trouble |= dent switch { 0 => 0, 1 => CarTrouble.BodyDamage, _ => CarTrouble.BodyDamage | CarTrouble.HeavyBodyDamage };
     }
 

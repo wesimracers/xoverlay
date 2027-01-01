@@ -106,8 +106,7 @@ internal static unsafe class WindowsDesktop
     public static void OpenFile(string path)
     {
         if (!File.Exists(path)) return;
-        // if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) Open(path);  // 261226-110601 CLA
-        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)) Open(path);  // 261226-110601 CLA
+        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)) Open(path);
         else Open("notepad.exe", $"\"{path}\"", Environment.SystemDirectory);
     }
 

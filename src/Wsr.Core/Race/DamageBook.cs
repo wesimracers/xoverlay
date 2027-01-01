@@ -11,8 +11,8 @@ public enum HitStrength : byte { None, Light, Hard }
 public enum BodyState : byte { Unknown, Sound, Damaged, Heavy }
 
 /// <summary>
-/// Where the player's car was hit. No game says which side is broken in a way that can be read safely: LMU and rFactor 2 say only how bad it is, iRacing only that it has to be repaired.
-/// But the car feels every hit: whoever is hit at the nose is pushed back. So the side is measured, and what the game knows about the damage stands beside it.
+/// Where the player's car was hit. LMU and rFactor 2 say where the last thing has hit it, and which of eight places have got a dent, but not where those places are: a new dent belongs to the hit that came with
+/// it. iRacing says only that the car has to be repaired. But the car feels every hit: whoever is hit at the nose is pushed back. So there the side is measured.
 /// </summary>
 public sealed class DamageBook(RaceState race) : RaceModule(race)
 {
@@ -30,6 +30,14 @@ public sealed class DamageBook(RaceState race) : RaceModule(race)
     private int _side, _fastRepairs;
     private HitStrength _before;
     private bool _isRepaired;
+    /// <summary>Half of a car in metres: across and along.</summary>
+    private const float HalfWide = 1, HalfLong = 2.3f;
+    /// <summary>Seconds that a dent may come after its hit and before it.</summary>
+    private const double After = 5, Before = 1;
+    /// <summary>The side of every dent and of the part that has come off, -1 = nobody knows, and when they were first seen.</summary>
+    private readonly sbyte[] _dentSides = new sbyte[Sides + 1];
+    private readonly double[] _dentsAt = new double[Sides + 1];
+    private bool _knowsDents;
 
     /// <summary>The strongest hit on this side since the car was sound.</summary>
     public HitStrength this[CarSide side] => _hits[(int)side];
@@ -42,6 +50,9 @@ public sealed class DamageBook(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Array.Clear(_hits);
+        Array.Fill(_dentSides, (sbyte)-1);
+        Array.Fill(_dentsAt, double.NaN);
+        _knowsDents = false;
         (_seen, _hitAt, _fastRepairs, _isRepaired) = (double.NaN, double.NegativeInfinity, -1, false);
     }
 
@@ -50,6 +61,12 @@ public sealed class DamageBook(RaceState race) : RaceModule(race)
         if (Race.Me < 0) return;
         var player = Frame.Player;
         Repair(player);
+        if (Body == BodyState.Sound || player.Dents != 0)
+        {
+            TakeDents(player);
+            (_along, _across, _seen) = (player.LongAccel, player.LatAccel, Race.Now);
+            return;
+        }
         var elapsed = Race.Now - _seen;
         var (along, across) = (player.LongAccel, player.LatAccel);
         // Being set down in the garage or towed is no hit.
@@ -77,6 +94,28 @@ public sealed class DamageBook(RaceState race) : RaceModule(race)
         }
     }
 
+    /// <summary>What the game says about its eight places, and about parts that have come off.</summary>
+    private void TakeDents(PlayerSample player)
+    {
+        Array.Clear(_hits);
+        for (var i = 0; i <= Sides; i++)
+        {
+            var level = i < Sides ? (byte)((player.Dents >> (4 * i)) & 15) : (player.Trouble & CarTrouble.PartLost) != 0 ? (byte)2 : (byte)0;
+            if (level == 0)
+            {
+                (_dentSides[i], _dentsAt[i]) = (-1, double.NaN);
+                continue;
+            }
+            // One that was there before we came could be from any hit.
+            if (double.IsNaN(_dentsAt[i])) _dentsAt[i] = _knowsDents ? Frame.SessionTime : double.NegativeInfinity;
+            if (_dentSides[i] < 0 && _dentsAt[i] - player.ImpactAt is >= -Before and <= After) _dentSides[i] = (sbyte)SideOf(player.ImpactRight / HalfWide, player.ImpactForward / HalfLong);
+            if (_dentSides[i] is >= 0 and var side) _hits[side] = (HitStrength)Math.Max((byte)_hits[side], (byte)(level > 1 ? HitStrength.Hard : HitStrength.Light));
+        }
+        _knowsDents = true;
+    }
+
+    private static int SideOf(float right, float forward) => float.IsNaN(right + forward) ? -1 : ((int)MathF.Round(MathF.Atan2(right, forward) / MathF.Tau * Sides) + Sides) % Sides;
+
     /// <summary>The hit comes from where the car is pushed away from. Its strongest moment tells the side: afterwards the car swings back.</summary>
     private void Hit(float pushed, float aside, float force)
     {
@@ -85,7 +124,7 @@ public sealed class DamageBook(RaceState race) : RaceModule(race)
         // The same hit has been written down for another side at first.
         else _hits[_side] = _before;
         _peak = force;
-        _side = ((int)MathF.Round(MathF.Atan2(aside, -pushed) / MathF.Tau * Sides) + Sides) % Sides;
+        _side = SideOf(aside, -pushed);
         _before = _hits[_side];
         _hits[_side] = (HitStrength)Math.Max((byte)_before, (byte)(force > Strong ? HitStrength.Hard : HitStrength.Light));
     }

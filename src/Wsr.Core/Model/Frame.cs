@@ -303,6 +303,10 @@ public sealed class PlayerSample
     public bool LapInvalid;
     public bool RepairNeeded, OptionalRepairNeeded;
     public CarTrouble Trouble;
+    /// <summary>LMU and rFactor 2: when something last hit the car, on the clock of the session, and where, in metres from the middle of the car. NaN when nothing has, or the game does not say.</summary>
+    public float ImpactAt, ImpactRight, ImpactForward;
+    /// <summary>LMU and rFactor 2: how badly the body is dented at its eight places, four bits for each: 0 not, 1 a little, 2 a lot. Which one is which place the game does not say.</summary>
+    public int Dents;
     public float WaterTemp, OilTemp;
     /// <summary>Full sets of dry tyres left, -1 = no limit or unknown.</summary>
     public int TyreSetsLeft;
@@ -327,6 +331,7 @@ public sealed class PlayerSample
         Incidents = TeamIncidents = PitTyreRequest = FastRepairsLeft = TyreSetsLeft = -1;
         WaterTemp = OilTemp = float.NaN;
         Trouble = CarTrouble.None;
+        (ImpactAt, ImpactRight, ImpactForward, Dents) = (float.NaN, float.NaN, float.NaN, 0);
         Beside = SideBySide.Unknown;
         StallStatus = PitStallStatus.None;
         PitRequest = PitService.None;

@@ -307,8 +307,16 @@ public abstract partial class EngineReader
         me.SeenAt = now;
     }
 
+    /// <summary>LMU's online qualifying is private: the others are in the timing and even have a place on the road, but nobody can see or touch them.</summary>
+    private bool IsAlone => Sim == Sim.LeMansUltimate && _network != 0 && _sessionNumber is >= 5 and < 9;
+
     private void LookBeside(PlayerSample player)
     {
+        if (IsAlone)
+        {
+            player.Beside = SideBySide.Clear;
+            return;
+        }
         _neighbours.Begin(_mine, _classes[_grid[_me].ClassId].Size);
         for (var i = 0; i < _neighbours.Count; i++)
             if (HasInstruments(_neighbours[i]) && TryCopy(Instruments(_neighbours[i].CarRow), _other)) _neighbours.Look(i, _other);

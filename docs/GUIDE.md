@@ -79,8 +79,8 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 | Fuel | Do you make it to the finish, and what do you put in? |
 | Info | How long is it still, and how close is a penalty? |
 | Weather | What does the track do, and is it time for other tyres? |
-| Sectors | Where on the lap do you lose time? |
-| My sectors | Your own sectors: which one was good, and how far off is the rest? |
+| Compare | Where on the lap do you lose time against the others? |
+| Sectors | Your own sectors: which one was good, and how far off is the rest? |
 | Tyres | Are your tyres hot, cold or worn? |
 | Damage | Where was your car hit? |
 | Strategy | When do you stop, and where do you come back? |
@@ -98,7 +98,7 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
-**Damage** shows your car from above. No game says which part is broken, so the app measures where the car was hit: yellow is a light hit, red a hard one. After a repair the car is clean again. Very light contacts are not seen.
+**Damage** shows your car from above. In Le Mans Ultimate and rFactor 2 the game says where the car was hit and how bad the dent is: a touch without a dent shows nothing. iRacing does not say it, so there the app measures where the car was hit. Yellow is light, red is hard. After a repair the car is clean again.
 
 **The sound of Alerts** comes once for each car that stands on the road less than five seconds ahead. *How loud* is its own volume, and you hear it when you change it.
 

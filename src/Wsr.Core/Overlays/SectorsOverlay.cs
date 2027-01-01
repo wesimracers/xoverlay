@@ -18,7 +18,7 @@ public sealed class SectorsOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "sectors", Title = "Sectors", Purpose = "Where on the lap do you lose time?", Rate = 2,
+        Id = "sectors", Title = "Compare", Purpose = "Where on the lap do you lose time against the others?", Rate = 2,
         Columns =
         [
             CarColumns.Position with { Title = "Place by the last lap" }, CarColumns.Number, CarColumns.Name, CarColumns.Car with { OnByDefault = false },

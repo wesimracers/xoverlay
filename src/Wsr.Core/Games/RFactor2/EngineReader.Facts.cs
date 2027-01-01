@@ -114,7 +114,7 @@ public abstract partial class EngineReader
                 Key = KeyOf(Sim, track), Name = track, LengthMetres = (float)_length, PitSpeedLimit = _pitLimit > 0 ? _pitLimit / 3.6f : float.NaN,
                 PitStallFraction = _pitBox != 0 && _pitBox / _length is var box ? (float)(box - Math.Floor(box)) : float.NaN,
             },
-            Sessions = [new SessionItem(0, kind, kind.Name(), _sessionLength, _lapLimit)],
+            Sessions = [new SessionItem(0, kind, kind.Name(), _sessionLength, _lapLimit) { Alone = IsAlone }],
             Drivers = _drivers.AsSpan(0, _grid.Count).ToArray(),
             QualifyingClassPosition = GridByClass(),
             PlayerCar = _me < 0 ? PlayerCarInfo.Unknown : new PlayerCarInfo

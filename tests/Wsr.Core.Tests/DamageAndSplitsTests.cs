@@ -1,4 +1,5 @@
 using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -100,6 +101,71 @@ public sealed class DamageAndSplitsTests
         evening.Run(evening.Truth.Time + 0.5);
         Assert.Equal((BodyState.Sound, false), (evening.Race.Damage.Body, evening.Race.Damage.WasHit));
     }
+
+    /// <summary>As in his race at Daytona on 1 January 2027: four touches, two of them with a dent, and hardly a push.</summary>
+    [Fact]
+    public void Where_LMU_says_that_something_has_hit_the_car_the_dent_is()
+    {
+        var me = new FakeCar { Slot = 3, Driver = "Me", Vehicle = "Mine 2026 #7:LM", IsPlayer = true, Control = 0, Distance = 1000, Laps = 4, Speed = 30, Fuel = 60 };
+        var game = new FakeGame(Sim.LeMansUltimate);
+        game.Cars.Add(me);
+        var race = new RaceState(NoKnowledge.Instance);
+        HitStrength[] Hits(double seconds = 0.1)
+        {
+            for (var at = 0.0; at < seconds; at += 0.02)
+            {
+                me.Distance += me.Speed * 0.02;
+                game.Step(0.02);
+                game.Frame.Clock = game.Now;
+                race.Update(game.Frame, game.Reader.Info);
+            }
+            return [.. Enum.GetValues<CarSide>().Select(side => race.Damage[side])];
+        }
+        void Touch(double left, double back) => (me.ImpactAt, me.Impact, me.ImpactLeft, me.ImpactBack) = (game.Clock, 1239, left, back);
+
+        Assert.All(Hits(1), hit => Assert.Equal(HitStrength.None, hit));
+        Touch(-1.07, -0.5);                                     // no dent: the car is as good as before
+        Assert.All(Hits(8), hit => Assert.Equal(HitStrength.None, hit));
+        Touch(-1.04, -1.96);
+        me.Dents[7] = 1;
+        Assert.Equal([0, HitStrength.Light, 0, 0, 0, 0, 0, 0], Hits());
+        Hits(8);
+        Touch(1.04, 0);
+        Hits();
+        me.Dents[2] = 2;                                        // the dent comes a moment later
+        Assert.Equal([0, HitStrength.Light, 0, 0, 0, 0, HitStrength.Hard, 0], Hits());
+        me.Dents[2] = 0;
+        Assert.Equal([0, HitStrength.Light, 0, 0, 0, 0, 0, 0], Hits());
+        me.Dents[7] = 0;
+        Assert.All(Hits(), hit => Assert.Equal(HitStrength.None, hit));
+    }
+
+    /// <summary>His words: "side bars show many times on qualification". LMU's online qualifying is private, but the others have a place on the road.</summary>
+    [Theory]
+    [InlineData(5, 2, true)]
+    [InlineData(5, 0, false)]       // at home against the computer they are really there
+    [InlineData(1, 2, false)]
+    [InlineData(10, 2, false)]
+    public void In_a_private_qualifying_nobody_is_beside_him(int session, byte network, bool isAlone)
+    {
+        var me = new FakeCar { Slot = 3, Driver = "Me", Vehicle = "Mine 2026 #7:LM", IsPlayer = true, Control = 0, Distance = 1000, Laps = 4, Speed = 50, Fuel = 60 };
+        var other = new FakeCar { Slot = 9, Driver = "Other", Vehicle = "Other 2026 #9:LM", Distance = 1000, Laps = 4, Speed = 50, X = 2.4 };
+        var game = new FakeGame(Sim.LeMansUltimate) { Network = network, Session = session };
+        game.Cars.AddRange([me, other]);
+        var race = new RaceState(NoKnowledge.Instance);
+        for (var i = 0; i < 20; i++)
+        {
+            (me.Distance, other.Distance) = (me.Distance + 1, other.Distance + 1);
+            game.Step(0.02);
+            game.Frame.Clock = game.Now;
+            race.Update(game.Frame, game.Reader.Info);
+        }
+        Assert.Equal((isAlone, isAlone), (race.Session.Alone, game.Frame.Player.Beside == SideBySide.Clear));
+    }
+
+    [Fact]
+    public void Numbers_that_run_never_stand_still_while_he_brakes() =>
+        Assert.All((Overlay[])[new SplitsOverlay(), new DeltaOverlay()], overlay => Assert.False(overlay.Spec.HoldsWhenBusy));
 
     [Theory]
     [InlineData(Sim.IRacing)]
