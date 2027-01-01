@@ -210,7 +210,8 @@ internal static class EngineerReport
             var race = new RaceState(NoKnowledge.Instance);
             var steps = new SmoothTape(files, seconds);
             var known = (Seen: RaceInfo.Empty, Shown: RaceInfo.Empty);
-            steps.Play((frame, info) =>
+            // steps.Play((frame, info) => Step(race, frame, As(kind, info)));  // 261226-201731 CLA
+            steps.Play((frame, info) =>  // 261226-201731 CLA
             {
                 if (SectorStarts.Length > 0 && !ReferenceEquals(known.Seen, info)) known = (info, info with { Track = info.Track with { SectorStarts = SectorStarts } });
                 Step(race, frame, As(kind, SectorStarts.Length > 0 ? known.Shown : info));

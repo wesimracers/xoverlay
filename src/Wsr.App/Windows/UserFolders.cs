@@ -10,7 +10,8 @@ namespace Wsr.App.Windows;
 /// <param name="test">The folder of a test run, empty otherwise.</param>
 internal sealed unsafe partial class UserFolders(string test)
 {
-    private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B"), SavedGamesId = new("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");
+    // private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");  // 261226-110601 CLA
+    private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B"), SavedGamesId = new("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");  // 261226-110601 CLA
 
     public string Documents => test.Length > 0 ? Path.Combine(test, "Documents") : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
