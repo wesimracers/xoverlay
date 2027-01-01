@@ -182,6 +182,32 @@ public sealed partial class ChatDesk
         SecretChanged(secret);
     });
 
+    /// <summary>Seconds between two looks.</summary>
+    private const double LooksForSignIns = 20;
+    private double _nextSignIns = double.NaN;
+
+    /// <summary>
+    /// Somebody with two Windows accounts signs in on one of them, or begins to share, and the other one finds it: without a new start. Not while he drives. Only what has come or gone counts: whoever renews a
+    /// sign-in looks for a newer one himself.
+    /// </summary>
+    /// <returns>When to look again.</returns>
+    private double LookForSignIns(double now)
+    {
+        // Only for a chat that is on and lacks something: otherwise there is nothing to wait for, and no timer runs.
+        if (!_links.Values.Any(static link => link.Status.Health == Health.Attention))
+        {
+            _nextSignIns = double.NaN;
+            return double.PositiveInfinity;
+        }
+        if (double.IsNaN(_nextSignIns)) _nextSignIns = now + LooksForSignIns;
+        if (now < _nextSignIns) return _nextSignIns;
+        _nextSignIns = now + LooksForSignIns;
+        if (!Driving(now))
+            foreach (var secret in Secrets)
+                if (_world.Secrets.Has(secret) != _kept.Contains(secret)) SecretChanged(secret);
+        return _nextSignIns;
+    }
+
     private void SecretChanged(string secret)
     {
         _changes[secret] = Changes(secret) + 1;
@@ -248,11 +274,9 @@ public sealed partial class ChatDesk
 
         async Task AtGoogleAsync()
         {
-            // var known = clientFile.Length > 0 ? GoogleSignIn.ReadFile(await File.ReadAllBytesAsync(clientFile, stop.Token).ConfigureAwait(false)) : _google is { } old ? (old.Client, old.ClientSecret) : null;  // 261227-120102 CLA
-            var known = clientFile.Length > 0 ? GoogleSignIn.ReadFile(await File.ReadAllBytesAsync(clientFile, stop.Token).ConfigureAwait(false)) : _google is { } old ? (old.Client, old.ClientSecret) : GoogleSignIn.Kept(_world.Secrets);  // 261227-120102 CLA
+            var known = clientFile.Length > 0 ? GoogleSignIn.ReadFile(await File.ReadAllBytesAsync(clientFile, stop.Token).ConfigureAwait(false)) : _google is { } old ? (old.Client, old.ClientSecret) : GoogleSignIn.Kept(_world.Secrets);
             if (known is not var (client, clientSecret)) throw new ChatException("This is not the file of a Google client of the type \"Desktop app\". Please choose the one you have just downloaded.");
-            // var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, Show, _world.Time, stop.Token).ConfigureAwait(false);  // 261226-110601 CLA
-            var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, GoogleSignIn.Rights, Show, _world.Time, stop.Token).ConfigureAwait(false);  // 261226-110601 CLA
+            var answer = await GoogleSignIn.RunAsync(_world.Web, client, clientSecret, GoogleSignIn.Rights, Show, _world.Time, stop.Token).ConfigureAwait(false);
             Login.Store(_world.Secrets, YouTubeChat.Secret, answer, client, clientSecret, GoogleSignIn.Rights);
             GoogleSignIn.Keep(_world.Secrets, client, clientSecret);
             Post(() => SecretChanged(YouTubeChat.Secret));

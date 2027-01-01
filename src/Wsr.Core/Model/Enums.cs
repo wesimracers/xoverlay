@@ -54,6 +54,8 @@ public enum CarTrouble : ushort
     None = 0, WaterHot = 1, OilHot = 2, OilPressure = 4, FuelPressure = 8, Stalled = 16,
     BodyDamage = 32, HeavyBodyDamage = 64, PartLost = 128,
     FlatLeftFront = 256, FlatRightFront = 512, FlatLeftRear = 1024, FlatRightRear = 2048, FlatTyre = FlatLeftFront | FlatRightFront | FlatLeftRear | FlatRightRear,
+    /// <summary>The wheel is gone.</summary>
+    GoneLeftFront = 4096, GoneRightFront = 8192, GoneLeftRear = 16384, GoneRightRear = 32768,
 }
 
 public enum PenaltyReason : byte { Unknown, PitSpeeding, TrackLimits, Contact, JumpStart, Energy, Other }

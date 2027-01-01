@@ -2,6 +2,11 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.7
+- *Damage* shows wheels: red when a tyre is flat or the wheel is gone, and yellow or red when a front wheel is bent. The app feels that because you have to hold the steering wheel to one side on a straight after a hit. It takes some straights until it is sure.
+- Repaired: *Relative* stood still while you braked or turned, and then jumped. Now it runs all the time.
+- Chat finds a sign-in that your other Windows account shares, without a new start.
+
 ## 0.2.6
 - *My sectors* is now called *Sectors*, and the old *Sectors* is now called *Compare*. Your places and settings stay.
 - Repaired: *Sectors* and *Delta* stood still while you braked or turned, and then jumped. Now they run all the time, and every time in *Sectors* has three decimals.

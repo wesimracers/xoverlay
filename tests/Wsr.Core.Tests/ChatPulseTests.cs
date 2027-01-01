@@ -126,8 +126,6 @@ public sealed class ChatPulseTests : IDisposable
         _time.Advance(2);
         Assert.Equal([new HeartRate(77, _shown[0].Clock), HeartRate.None], _shown);
         const string silent = "Waiting: No heart rate arrives. Is the strap on, and the app Pulsoid open on your phone?";
-        // Assert.Equal(silent, State);  // 261226-112429 CLA
-        // removed  261226-112429 CLA
         // The number goes first, the words follow on their own thread.
         await _time.Until(() => State == silent, step: 0);
         var told = _told.Count;
@@ -143,8 +141,7 @@ public sealed class ChatPulseTests : IDisposable
         Assert.Equal((told, silent), (_told.Count, State));
         line.Arrive("""{"data":{"heartRate":81}}""");
         await _time.Until(() => _shown.Count == 3, step: 0);
-        // Assert.Equal("Good: Connected through Pulsoid.", State);  // 261226-112429 CLA
-        await _time.Until(() => State == "Good: Connected through Pulsoid.", step: 0);  // 261226-112429 CLA
+        await _time.Until(() => State == "Good: Connected through Pulsoid.", step: 0);
         // From now on a break is news again.
         line.Close(1006);
         await _time.Until(() => State.Contains("No connection", StringComparison.Ordinal), step: 0);

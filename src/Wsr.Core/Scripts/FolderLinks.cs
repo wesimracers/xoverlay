@@ -50,6 +50,10 @@ public sealed class FolderLinks(IBackupPlaces places, Action<string, string> mak
             {
                 if (Directory.Exists(folder)) foreach (var below in new DirectoryInfo(folder).EnumerateDirectories()) Take(below.FullName);
             }
+            catch (DirectoryNotFoundException)
+            {
+                // The folder is a link that leads to nowhere: that is said where the links are shown.
+            }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Log.Error("looking for links", error);

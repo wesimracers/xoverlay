@@ -98,7 +98,7 @@ Every bar has its number in a box beside it, on all pages: move the bar for a ro
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
-**Damage** shows your car from above. In Le Mans Ultimate and rFactor 2 the game says where the car was hit and how bad the dent is: a touch without a dent shows nothing. iRacing does not say it, so there the app measures where the car was hit. Yellow is light, red is hard. After a repair the car is clean again.
+**Damage** shows your car from above. In Le Mans Ultimate and rFactor 2 the game says where the car was hit and how bad the dent is: a touch without a dent shows nothing. iRacing does not say it, so there the app measures where the car was hit. Yellow is light, red is hard. A wheel is red when its tyre is flat or the wheel is gone (Le Mans Ultimate and rFactor 2), and yellow or red when it is bent: no game says that, so the app compares how you hold the steering wheel on straights before and after the hit. After a repair the car is clean again.
 
 **The sound of Alerts** comes once for each car that stands on the road less than five seconds ahead. *How loud* is its own volume, and you hear it when you change it.
 

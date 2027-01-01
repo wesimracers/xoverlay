@@ -21,8 +21,7 @@ public sealed class WebMapTests
     public async Task Between_two_readings_of_the_game_the_cars_drive_on(string path)
     {
         var (simulator, race, frame) = (new RaceSimulator(DemoScript.Busy with { Sim = Sim.LeMansUltimate, Field = [(DemoScript.Gtp, 1), (DemoScript.Lmp2, 1), (DemoScript.Gt3, 1)], Player = 2, Formation = 0 }), new RaceState(NoKnowledge.Instance), new Frame());
-        // var output = new OutputSettings { On = true, Overlays = { ["map"] = new OverlaySettings { On = true, ShowInGarage = true, Options = { ["shape"] = "strip", ["stop"] = "off" } } } };  // 261231-193552 CLA
-        var output = new OutputSettings { On = true, Overlays = { ["map"] = new OverlaySettings { On = true, ShowInGarage = true, Options = { ["shape"] = "strip", ["stop"] = "off", ["cars"] = "class" } } } };  // 261231-193552 CLA
+        var output = new OutputSettings { On = true, Overlays = { ["map"] = new OverlaySettings { On = true, ShowInGarage = true, Options = { ["shape"] = "strip", ["stop"] = "off", ["cars"] = "class" } } } };
         using var stage = new WebStage(new StreamSettings { Page = output, Phone = output }, new OverlayContext(race), new MapOverlay()) { Still = true };
         simulator.RunUntil(100, 0.2, frame, now => Update(now, stage.Clock - 100 + now.SessionTime));
         var (page, commands, before, passes, last) = (stage.Open(path), new SortedDictionary<int, JsonElement>(), double.NaN, 0, 0);

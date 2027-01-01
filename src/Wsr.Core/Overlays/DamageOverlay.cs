@@ -41,7 +41,7 @@ public sealed class DamageOverlay : Overlay
         var (damage, player) = (race.Damage, race.Frame.Player);
         var isExample = context.Example && !damage.WasHit;
         var isBroken = damage.Body is BodyState.Damaged or BodyState.Heavy;
-        if (!isExample && !damage.WasHit && !isBroken && (player.Trouble & CarTrouble.FlatTyre) == 0 && style.Switch("only-hurt")) return;
+        if (!isExample && !damage.WasHit && !isBroken && (player.Trouble & CarTrouble.FlatTyre) == 0 && !damage.IsBent && style.Switch("only-hurt")) return;
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), theme.Glass, 3 * style.Unit);
         else if (!style.IsGuest) list.Fill(new Box(0, 0, list.Width, list.Height), style.Panel);
 
@@ -55,6 +55,10 @@ public sealed class DamageOverlay : Overlay
             var hit = isExample ? side == (int)CarSide.FrontRight ? HitStrength.Hard : side == (int)CarSide.Right ? HitStrength.Light : HitStrength.None : damage[(CarSide)side];
             list.Shape(car, Panels[side], hit switch { HitStrength.Hard => theme.Critical, HitStrength.Light => theme.Caution, _ => theme.Label });
         }
-        for (var wheel = 0; wheel < Wheels.Length; wheel++) list.Shape(car, Wheels[wheel], ((int)player.Trouble & ((int)CarTrouble.FlatLeftFront << wheel)) != 0 ? theme.Critical : theme.Off);
+        for (var wheel = 0; wheel < Wheels.Length; wheel++)
+        {
+            var isLost = ((int)player.Trouble & (((int)CarTrouble.FlatLeftFront | (int)CarTrouble.GoneLeftFront) << wheel)) != 0;
+            list.Shape(car, Wheels[wheel], (isLost ? HitStrength.Hard : damage.Bent(wheel)) switch { HitStrength.Hard => theme.Critical, HitStrength.Light => theme.Caution, _ => theme.Off });
+        }
     }
 }

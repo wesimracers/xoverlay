@@ -192,8 +192,7 @@ public sealed class TablesStandingsTests
     {
         var context = TablesStage.Play(TablesStage.Script with { Player = 11 }, 300);
         var race = context.Race;
-        // var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }] });  // 261227-120102 CLA
-        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }], Options = { ["best-counts"] = "valid" } });  // 261227-120102 CLA
+        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }], Options = { ["best-counts"] = "valid" } });
         var lines = picture.Count(DrawKind.Fill, picture.Style.Theme.Label);
         var time = Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text;
         race.Frame.PlayerCar.BestLap = float.NaN;

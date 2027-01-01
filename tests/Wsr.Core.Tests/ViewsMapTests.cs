@@ -28,15 +28,13 @@ public sealed class ViewsMapTests
     private OverlayStyle Style(params (string Option, string Value)[] options)
     {
         // The size it starts with.
-        // var settings = new OverlaySettings { TextSize = _overlay.Spec.HundredPercent };  // 261231-193552 CLA
-        var settings = new OverlaySettings { TextSize = _overlay.Spec.HundredPercent, Options = { ["cars"] = "class" } };  // 261231-193552 CLA
+        var settings = new OverlaySettings { TextSize = _overlay.Spec.HundredPercent, Options = { ["cars"] = "class" } };
         foreach (var (option, value) in options) settings.Options[option] = value;
         return _stage.Style(_overlay, settings: settings);
     }
 
     /// <summary>The ring of the driver: the largest white disc. It comes last, so nothing hides it.</summary>
-    // private static DrawCommand Me(DisplayList list) => list.Commands[^3] is { Kind: DrawKind.Shape } ring && ring.Resource == MapOverlay.Disc && ring.Color == Theme.Standard.Key ? ring : throw new InvalidOperationException("The driver is not on top.");  // 261231-193552 CLA
-    private static DrawCommand Me(DisplayList list) => list.Commands[^1] is { Kind: DrawKind.Text } && list.Commands[^3] is { Kind: DrawKind.Shape or DrawKind.Fill } around && around.Color == Theme.Standard.Key ? around : list.Commands[^3] is { Kind: DrawKind.Shape } ring && ring.Resource == MapOverlay.Disc && ring.Color == Theme.Standard.Key ? ring : throw new InvalidOperationException("The driver is not on top.");  // 261231-201156 CLA
+    private static DrawCommand Me(DisplayList list) => list.Commands[^1] is { Kind: DrawKind.Text } && list.Commands[^3] is { Kind: DrawKind.Shape or DrawKind.Fill } around && around.Color == Theme.Standard.Key ? around : list.Commands[^3] is { Kind: DrawKind.Shape } ring && ring.Resource == MapOverlay.Disc && ring.Color == Theme.Standard.Key ? ring : throw new InvalidOperationException("The driver is not on top.");
 
     /// <summary>To the part of a pixel by which it is moved.</summary>
     private static (float X, float Y) Middle(in DrawCommand command) => (command.Box.X + (command.IsShifted ? command.X0 : 0) + (command.Box.Width / 2f), command.Box.Y + (command.IsShifted ? command.Y0 : 0) + (command.Box.Height / 2f));
@@ -195,8 +193,7 @@ public sealed class ViewsMapTests
                 foreach (var (larger, smaller) in new[] { (now.Item1, small.Item1), (now.Item2, small.Item2), (now.Item3, small.Item3), (now.Item4, small.Item4) }) Assert.InRange(larger / smaller, 1.1f, 1.7f);
             before = now;
         }
-        // Assert.Equal(15, Me(Sized(track, 384, 272)).Box.Width);  // 261231-193552 CLA
-        Assert.Equal(15, Me(Sized(track, 384, 272, "rivals")).Box.Width);  // 261231-201156 CLA
+        Assert.Equal(15, Me(Sized(track, 384, 272, "rivals")).Box.Width);
         // With his place in it he is the largest of all.
         Assert.True(Me(Sized(track, 384, 272)).Box.Width >= 21);
     }
@@ -490,15 +487,12 @@ public sealed class ViewsMapTests
     }
 
     [Fact]
-    // public void The_leader_and_the_neighbours_carry_their_place_and_the_car_he_talks_about_a_ring()  // 261231-193552 CLA
-    public void He_and_his_neighbours_carry_their_place_and_the_car_he_talks_about_a_ring()  // 261231-193552 CLA
+    public void He_and_his_neighbours_carry_their_place_and_the_car_he_talks_about_a_ring()
     {
         var (me, mine) = (_stage.Race.Me, _stage.Frame.PlayerCar.ClassPosition);
-        // int[] places = [.. new[] { 1, mine - 1, mine + 1 }.Where(place => place is > 0 and < 6 && place != mine).Distinct().Order()];  // 261231-193552 CLA
-        int[] places = [.. new[] { mine - 1, mine, mine + 1 }.Where(place => place is > 0 and < 6)];  // 261231-193552 CLA
+        int[] places = [.. new[] { mine - 1, mine, mine + 1 }.Where(place => place is > 0 and < 6)];
         // Far apart from each other and from him.
-        // for (var i = 0; i < places.Length; i++) _stage.Frame.Cars[_stage.CarAt(places[i])].LapFraction = (_stage.Frame.Cars[me].LapFraction + (0.2f * (i + 1))) % 1;  // 261231-193552 CLA
-        for (var i = 0; i < places.Length; i++)  // 261231-193552 CLA
+        for (var i = 0; i < places.Length; i++)
             if (places[i] != mine) _stage.Frame.Cars[_stage.CarAt(places[i])].LapFraction = (_stage.Frame.Cars[me].LapFraction + (0.2f * (i + 1))) % 1;
         foreach (var shape in new[] { "map", "strip" })
         {

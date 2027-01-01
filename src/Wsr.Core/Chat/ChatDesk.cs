@@ -172,6 +172,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         Wait(_silentUntil > 0 ? _silentUntil : double.PositiveInfinity);
         Wait(ChooseTarget(now));
         Wait(ReadByItself(now));
+        Wait(LookForSignIns(now));
         if (_hurry || (_changed && now - _shownAt >= PictureEvery)) Show(now);
         else if (_changed) Wait(_shownAt + PictureEvery);
         _alarm.Change(double.IsPositiveInfinity(next) ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(Math.Max(0.02, next - now)), Timeout.InfiniteTimeSpan);

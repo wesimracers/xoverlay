@@ -528,8 +528,7 @@ public sealed class SizesTests : WithFolder
         app.Settings.Meet(Sim.IRacing);
         app.Settings.Meet(Sim.LeMansUltimate);
         var hands = new Hands([new OverlaysPage()], app);
-        // Assert.Equal(["Fuel", "Info", "Relative", "Sectors", "Standings", "Weather"], hands.All().Where(static one => one.Id.EndsWith("/ Space between columns", StringComparison.Ordinal)).Select(static one => one.Id.Split(" / ")[1]).Order());  // 270101-164026 CLA
-        Assert.Equal(["Compare", "Fuel", "Info", "Relative", "Standings", "Weather"], hands.All().Where(static one => one.Id.EndsWith("/ Space between columns", StringComparison.Ordinal)).Select(static one => one.Id.Split(" / ")[1]).Order());  // 270101-164026 CLA
+        Assert.Equal(["Compare", "Fuel", "Info", "Relative", "Standings", "Weather"], hands.All().Where(static one => one.Id.EndsWith("/ Space between columns", StringComparison.Ordinal)).Select(static one => one.Id.Split(" / ")[1]).Order());
         var usual = Value("Relative", "Space between columns");
         var wide = int.Parse(Value("Relative", "Width").Split(' ')[0], CultureInfo.InvariantCulture);
         hands.Set("Overlays / Relative / Space between columns", "1");

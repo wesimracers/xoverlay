@@ -163,9 +163,29 @@ public sealed class DamageAndSplitsTests
         Assert.Equal((isAlone, isAlone), (race.Session.Alone, game.Frame.Player.Beside == SideBySide.Clear));
     }
 
+    /// <summary>As in his race at Navarra: iRacing says only that something should be repaired, and on every straight he has to hold the wheel a little to the left.</summary>
+    [Theory]
+    [InlineData(3, -12, HitStrength.Light, 0)]
+    [InlineData(6, 12, HitStrength.Hard, 1)]
+    [InlineData(-6, -12, HitStrength.Hard, 0)]
+    [InlineData(0.5f, -12, HitStrength.None, 0)]
+    public void Who_has_to_hold_against_it_on_a_straight_has_a_bent_wheel(float degrees, float across, HitStrength strength, int wheel)
+    {
+        var evening = Evening();
+        evening.RunLaps(2, _ => Assert.False(evening.Race.Damage.IsBent));
+        Push(evening, 0, across * G);
+        evening.Edit = frame => (frame.Player.OptionalRepairNeeded, frame.Player.Steering) = (true, frame.Player.Steering + float.DegreesToRadians(degrees));
+        evening.RunLaps(4);
+        var damage = evening.Race.Damage;
+        Assert.Equal(Enumerable.Range(0, 4).Select(one => one == wheel ? strength : HitStrength.None), Enumerable.Range(0, 4).Select(damage.Bent));
+        evening.Edit = null;
+        evening.Run(evening.Truth.Time + 1);
+        Assert.False(damage.IsBent);
+    }
+
     [Fact]
     public void Numbers_that_run_never_stand_still_while_he_brakes() =>
-        Assert.All((Overlay[])[new SplitsOverlay(), new DeltaOverlay()], overlay => Assert.False(overlay.Spec.HoldsWhenBusy));
+        Assert.All((Overlay[])[new SplitsOverlay(), new DeltaOverlay(), new RelativeOverlay()], overlay => Assert.False(overlay.Spec.HoldsWhenBusy));
 
     [Theory]
     [InlineData(Sim.IRacing)]

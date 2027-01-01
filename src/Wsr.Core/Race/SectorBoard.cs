@@ -43,8 +43,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     /// <summary>Sector times of the running lap, NaN for sectors not finished yet. While the car <see cref="Waits"/>: those of the lap that has just ended.</summary>
     public float Running(int car, int sector) => At(Waits(car) ? _cars[car]!.Done : _cars[car]?.Running, sector);
     /// <summary>The car has just crossed the line, and the game has not said yet what time that was and whether it counts.</summary>
-    // public bool Waits(int car) => _cars[car] is { Waiting: true };  // 261231-193552 CLA
-    public bool Waits(int car) => car >= 0 && _cars[car] is { Waiting: true };  // 261231-193552 CLA
+    public bool Waits(int car) => car >= 0 && _cars[car] is { Waiting: true };
 
     /// <summary>The sector in which the car is now, -1 = nobody knows.</summary>
     public int Current(int car) => (uint)car < (uint)_cars.Length && _cars[car] is { } sectors && sectors.Sector < Count ? sectors.Sector : -1;

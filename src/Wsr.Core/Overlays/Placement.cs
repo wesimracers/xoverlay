@@ -69,12 +69,10 @@ public static class Placement
 
     /// <summary>Stores a new place and picks the anchor nearest to it.</summary>
     /// <param name="growsDown">See <see cref="OverlaySpec.GrowsDown"/>.</param>
-    // public static void Store(OverlaySettings settings, Box place, Box screen, string monitor)  // 261231-193552 CLA
-    public static void Store(OverlaySettings settings, Box place, Box screen, string monitor, bool growsDown = false)  // 261231-193552 CLA
+    public static void Store(OverlaySettings settings, Box place, Box screen, string monitor, bool growsDown = false)
     {
         var fromMiddle = place.X + (place.Width / 2) - screen.X - (screen.Width / 2);
-        // var bottom = place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);  // 261231-193552 CLA
-        var bottom = !growsDown && place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);  // 261231-193552 CLA
+        var bottom = !growsDown && place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);
         settings.Monitor = monitor;
         settings.Y = bottom ? screen.Bottom - place.Bottom : place.Y - screen.Y;
         if (Math.Abs(fromMiddle) < screen.Width / 12)

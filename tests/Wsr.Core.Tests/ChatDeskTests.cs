@@ -52,6 +52,20 @@ public sealed class ChatDeskTests : WithFolder
 
     private ChatView View => _desk.View;
 
+    /// <summary>"done but youtube still not connected": his other Windows account had begun to share, and the chat found it only after a new start.</summary>
+    [Fact]
+    public async Task A_sign_in_that_comes_from_his_other_account_is_found_without_a_new_start()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Chat.YouTube = true;
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Attention);
+        Assert.DoesNotContain("youtube-key", View.Kept);
+        _secrets.Write("youtube-key", "k");
+        await _time.Until(() => View.Kept.Contains("youtube-key"));
+        Assert.NotEqual("YouTube needs a key of your own Google project first.", View.Services[ChatPlatform.YouTube].Text);
+    }
+
     private void Press(CommandKind kind, bool released = false) => _desk.Do(new AppCommand(kind, Released: released));
 
     private async Task<FakeSocket> Connect()

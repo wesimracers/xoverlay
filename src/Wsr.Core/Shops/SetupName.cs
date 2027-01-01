@@ -66,8 +66,7 @@ public sealed record SetupName
         // With a full tank or a number of litres it is for a long race.
         var letter = Kind == SetupKind.Race && (FullTank || Litres > 0) ? 'E' : Kind.ToString()[0];
         var weather = Weather is { } known ? $"_F{known.AirF}_{known.Sky}_H{known.Humidity}_{known.Wind}{known.WindMph}" : "";
-        // return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Number > 1 ? $"_{Number}" : "")}{(Fixed ? "_FIXED" : "")}{(Bop ? "_BOP" : "")}{(OneLap ? "_1LAP" : "")}{(Fast ? "_FAST" : "")}{(Safe ? "_SAFE" : "")}";  // 261226-174142 CLA
-        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Safe ? "_SAFE" : "")}";  // 261226-201731 CLA
+        return $"{letter}{(Wet ? "W" : "")}_{Week ?? week:yyMMdd}{weather}{(Safe ? "_SAFE" : "")}";
     }
 
     /// <summary>R, RW, E, EW, Q and QW alone are what he calls his own setups when what comes from a shop gets a short name.</summary>
@@ -78,8 +77,7 @@ public sealed record SetupName
 /// <param name="AirF">Degrees Fahrenheit, as the names have it.</param>
 /// <param name="Sky">"PARTLY_CLOUD".</param>
 /// <param name="Wind">Where it comes from, "NNE".</param>
-// public sealed record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)  // 261226-174142 CLA
-public sealed partial record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)  // 261226-174142 CLA
+public sealed partial record SetupWeather(int AirF, string Sky, int Humidity, string Wind, int WindMph)
 {
     private static readonly string[] Skies = ["clear", "mostly_clear", "partly_cloud", "partly_cloudy", "mostly_cloudy", "cloudy", "overcast", "heavy_overcast", "fog"];
     private static readonly string[] Winds = ["n", "nne", "ne", "ene", "e", "ese", "se", "sse", "s", "ssw", "sw", "wsw", "w", "wnw", "nw", "nnw"];
