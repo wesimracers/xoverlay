@@ -29,7 +29,8 @@ internal sealed class FakeCar
     /// <summary>Seconds its instruments are behind the clock of the session.</summary>
     public double Late;
     public int Gear = 4;
-    public double Rpm = 6500, Water = 80, Oil = 95, Throttle, Brake, Steering, Clutch, Fuel, Tank = 120, Limiter = 8000, RearBias = 0.48, Battery, ImpactAt, Impact, ImpactLeft, ImpactBack;
+    // public double Rpm = 6500, Water = 80, Oil = 95, Throttle, Brake, Steering, Clutch, Fuel, Tank = 120, Limiter = 8000, RearBias = 0.48, Battery, ImpactAt, Impact;  // 270101-164026 CLA
+    public double Rpm = 6500, Water = 80, Oil = 95, Throttle, Brake, Steering, Clutch, Fuel, Tank = 120, Limiter = 8000, RearBias = 0.48, Battery, ImpactAt, Impact, ImpactLeft, ImpactBack;  // 270101-164026 CLA
     public float WheelRange, SeenWheelRange = 540, Energy;
     public byte ClassCode = 6, Steps;
     public bool InLane, LimiterOn, LapInvalid, Abs, TractionControl, Overheating, PartLost;
@@ -244,7 +245,8 @@ internal sealed class FakeGame
         Int(row, 352, car.Gear);
         ReadOnlySpan<(int At, double Value)> numbers =
         [
-            (356, car.Rpm), (364, car.Water), (372, car.Oil), (388, car.Throttle), (396, car.Brake), (404, car.Steering), (412, car.Clutch), (524, car.Fuel), (532, car.Limiter), (552, car.ImpactAt), (560, car.Impact), (568, car.ImpactLeft), (584, car.ImpactBack),
+            // (356, car.Rpm), (364, car.Water), (372, car.Oil), (388, car.Throttle), (396, car.Brake), (404, car.Steering), (412, car.Clutch), (524, car.Fuel), (532, car.Limiter), (552, car.ImpactAt), (560, car.Impact),  // 270101-164026 CLA
+            (356, car.Rpm), (364, car.Water), (372, car.Oil), (388, car.Throttle), (396, car.Brake), (404, car.Steering), (412, car.Clutch), (524, car.Fuel), (532, car.Limiter), (552, car.ImpactAt), (560, car.Impact), (568, car.ImpactLeft), (584, car.ImpactBack),  // 270101-164026 CLA
             (608, car.Tank), (664, car.RearBias), (704, car.Battery),
         ];
         foreach (var (at, value) in numbers) Double(row, at, value);

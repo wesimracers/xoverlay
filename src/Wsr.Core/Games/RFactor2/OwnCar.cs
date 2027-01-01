@@ -169,7 +169,8 @@ internal sealed class OwnCar
             player.WheelSpeed[i] = -Raw.Number(wheel, WheelAt.Rotation) * Radius(i, wheel, rolling ? player.ForwardSpeed : float.NaN);
             player.Ground[i] = GroundUnder(wheel);
             if (Raw.Flag(wheel, WheelAt.Flat)) player.Trouble |= (CarTrouble)((int)CarTrouble.FlatLeftFront << i);
-            if (Raw.Flag(wheel, WheelAt.Gone)) player.Trouble |= CarTrouble.PartLost | (CarTrouble)((int)CarTrouble.GoneLeftFront << i);
+            // if (Raw.Flag(wheel, WheelAt.Gone)) player.Trouble |= CarTrouble.PartLost;  // 270101-192315 CLA
+            if (Raw.Flag(wheel, WheelAt.Gone)) player.Trouble |= CarTrouble.PartLost | (CarTrouble)((int)CarTrouble.GoneLeftFront << i);  // 270101-192315 CLA
         }
         // All four at nothing: not worn out, but not measured.
         if (tread == 0) Array.Fill(player.TyreWear, float.NaN);

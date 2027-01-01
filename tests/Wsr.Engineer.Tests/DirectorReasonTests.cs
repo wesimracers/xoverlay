@@ -350,7 +350,8 @@ public sealed class DirectorReasonTests
         race.Run(1500);
         var (me, laps) = (race.Race.Me, Notice.LapTime(race.Race));
         var told = race.Line.Heard.Where(heard => heard.Call.Name is "gap.ahead" or "gap.behind").ToList();
-        Assert.True(told.Count >= 1, race.Story());
+        // Assert.True(told.Count >= 5, race.Story());  // 261231-193552 CLA
+        Assert.True(told.Count >= 1, race.Story());  // 261231-193552 CLA
         foreach (var (from, _, text, call) in told)
         {
             var (now, side) = (road.FindLast(look => look.At <= from), call.Name == "gap.ahead" ? "ahead" : "behind");
@@ -665,7 +666,8 @@ public sealed class DirectorReasonTests
 
     [Theory]
     // That one he hears before he is there, see below.
-    [InlineData(NowKind.NotYourRace, true, "")]
+    // [InlineData(NowKind.NotYourRace, true, "race.not-yours")]  // 261231-193552 CLA
+    [InlineData(NowKind.NotYourRace, true, "")]  // 261231-193552 CLA
     [InlineData(NowKind.Fight, true, "race.yours")]
     // "You are strongest at sixty percent of the lap" helps nobody.
     [InlineData(NowKind.Fight, false, "")]
@@ -834,11 +836,18 @@ public sealed class DirectorReasonTests
     {
         var race = new DirectorRace();
         race.To(3, 0.02f);
-        var cars = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => race.Race.SameClass(car, race.Race.Me) && car != race.Race.Me).ToArray();
+        // var cars = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => car != race.Race.Me).ToArray();  // 261231-193552 CLA
+        var cars = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => race.Race.SameClass(car, race.Race.Me) && car != race.Race.Me).ToArray();  // 261231-193552 CLA
+        // var now = 0;  // 261231-193552 CLA
+        // removed  261231-193552 CLA
         Assert.True(cars.Length > 3);
         var (now, began) = (0, race.Race.Now);
-        race.Game = frame => ComeUp(race, frame, cars[now], frame.Clock - began, lapsAhead: -2);
-        for (; now < cars.Length; now++, began = race.Race.Now)
+        // race.Game = frame => Follow(frame, cars[now]);  // 261231-193552 CLA
+        race.Game = frame => ComeUp(race, frame, cars[now], frame.Clock - began, lapsAhead: -2);  // 261231-193552 CLA
+        // race.Modules = state => Topic(NowKind.NotYourRace, cars[now])(state);  // 261231-193552 CLA
+        // removed  261231-193552 CLA
+        // for (; now < cars.Length - 1; now++) race.Run(150);  // 261231-193552 CLA
+        for (; now < cars.Length; now++, began = race.Race.Now)  // 261231-193552 CLA
         {
             race.Run(150);
             if (now == cars.Length - 1) break;

@@ -173,7 +173,8 @@ public sealed class TablesTests
         Assert.Equal(info.Style.ValueBold, info.Find("23:59:59").Font);
         var fuel = TablesStage.Draw(new FuelOverlay(), context, new OverlaySettings { Options = { ["outlook"] = "on" } }, pixels: pixels);
         // His words: Fuel is odd with different sizes for each number. They all have one.
-        Assert.Equal((fuel.Style.Key, fuel.Style.Key, fuel.Style.Key), (fuel.Texts.First(text => text.Text == "38.8").Font, fuel.Texts.First(text => text.Text == "303.4").Font, fuel.Texts.First(text => text.Text == "118").Font));
+        // Assert.Equal((fuel.Style.Hero, fuel.Style.Key, fuel.Style.Key), (fuel.Texts.First(text => text.Text == "38.8").Font, fuel.Texts.First(text => text.Text == "303.4").Font, fuel.Texts.First(text => text.Text == "118").Font));  // 261227-120102 CLA
+        Assert.Equal((fuel.Style.Key, fuel.Style.Key, fuel.Style.Key), (fuel.Texts.First(text => text.Text == "38.8").Font, fuel.Texts.First(text => text.Text == "303.4").Font, fuel.Texts.First(text => text.Text == "118").Font));  // 261227-120102 CLA
         Assert.Equal("STOP BY L550", fuel.Lines[^1]);
         Assert.True(fuel.Find("TO GO +12") is var heading && heading.Font.Measure(heading.Text) <= heading.Box.Width);
         NothingCovers(fuel);
