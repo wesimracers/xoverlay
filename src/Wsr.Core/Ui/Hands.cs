@@ -29,8 +29,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
     /// </summary>
     internal static readonly string[] HisAlone =
     [
-        // "Setup / Bought setups", "Target lap / The lap", "Engineer / Engineer", "Engineer / Talk with him", "Engineer / His brain", "Engineer / How he talks / Voice", "Engineer / Voice name", "Engineer / Cost",  // 261226-174142 CLA
-        "Setup / Bought setups", "Overlays / The lap", "Overlays / Inputs / Which lap", "Engineer / Engineer", "Engineer / Talk with him", "Engineer / His brain", "Engineer / How he talks / Voice", "Engineer / Voice name", "Engineer / Cost",  // 261226-174142 CLA
+        "Setup / Bought setups", "Overlays / The lap", "Overlays / Inputs / Which lap", "Engineer / Engineer", "Engineer / Talk with him", "Engineer / His brain", "Engineer / How he talks / Voice", "Engineer / Voice name", "Engineer / Cost",
         "Engineer / Listens", "Engineer / Headphones or speakers", "Engineer / Stay connected", "Buttons",
         "Chat / Twitch", "Chat / YouTube", "Chat / Discord", "Chat / Heart rate", "Chat / Marks in your stream", "General / Debug", "General / Limits / Memory", "General / Recording", "General / Other Windows users of this PC",
     ];
@@ -43,8 +42,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
     /// <summary>The pages that hold settings of his own screen and his own ears. What others see, and what updates the app, is not among them.</summary>
     public static IReadOnlyList<Page> Pages() =>
     [
-        // new BeforeRacePage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),  // 261226-174142 CLA
-        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),  // 261226-201731 CLA
+        new BeforeRacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new QuietPage(), new GeneralPage(),
     ];
 
     /// <summary>Everything that can be set, in the order of the pages.</summary>

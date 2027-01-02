@@ -12,18 +12,18 @@ public sealed class SplitsOverlay : Overlay
 {
     /// <summary>As long as nobody knows the track.</summary>
     private const int UsualSectors = 3;
-    private const int Laps = 3;
+    private const int Laps = 4;
     private const float NameDigits = 8.4f, TimeDigits = 8.8f, DeltaDigits = 6.2f, Same = 0.0005f;
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "splits", Title = "Sectors", Purpose = "Your own sectors: the running one on top, below it the two before, your last lap, your best lap and your optimum.", Rate = 10, HoldsWhenBusy = false, GrowsDown = true, InGarageByDefault = true,
+        Id = "splits", Title = "Sectors", Purpose = "Your own sectors: the running one on top, below it the two before, your last lap, what this one will be, your best lap and your optimum.", Rate = 10, HoldsWhenBusy = false, GrowsDown = true, InGarageByDefault = true,
         Options =
         [
             new ChoiceOption("against", "Compare with", "", "lap", [("lap", "Your best lap"), ("best", "Your best sectors"), ("class", "Best of class")]),
             new ChoiceOption("order", "Order", "", "newest", [("newest", "Newest on top"), ("first", "Sector 1 on top")]),
             new NumberOption("rows", "Sectors shown", "Always the newest ones: the running one and those before it. However many the track has.", UsualSectors, 1, SectorBoard.MaxSectors, 1),
-            new SwitchOption("laps", "Last, best and optimum", "", true),
+            new SwitchOption("laps", "Last, estimate, best and optimum", "The estimate is the time that this lap becomes if you drive the rest like your best one.", true),
         ],
     };
 
@@ -59,8 +59,12 @@ public sealed class SplitsOverlay : Overlay
         var (last, best) = race.FeelsFirst || race.Me < 0 ? (float.NaN, float.NaN) : (race.Frame.Cars[race.Me].LastLap, race.Laps.BestOf(race.Me));
         if (isExample) (last, best) = (110.284f, 109.918f);
         Lap(style, list, row, "Last", last, last - best, race.Me >= 0 && race.Laps[race.Me].All is [.., var newestLap] && (newestLap.Marks & LapMarks.Invalid) != 0 && !race.FeelsFirst);
-        Lap(style, list, row.Offset(0, row.Height), "Best", best, float.NaN, isInvalid: false);
-        Lap(style, list, row.Offset(0, 2 * row.Height), "Optimum", race.FeelsFirst ? float.NaN : isExample ? 109.702f : race.Sectors.Ideal(race.Me), float.NaN, isInvalid: false);
+        // As long as no lap of this session counts it is measured with the one that stands in for it, see DeltaBoard.
+        var (estimate, ahead) = race.FeelsFirst || race.Me < 0 ? (float.NaN, float.NaN) : (race.Delta.Predicted(DeltaAgainst.SessionBest), race.Delta.Against(DeltaAgainst.SessionBest));
+        if (isExample) (estimate, ahead) = (110.061f, 0.142f);
+        Lap(style, list, row.Offset(0, row.Height), "Est.", estimate, race.Delta.IsStandIn(DeltaAgainst.SessionBest) && !isExample ? float.NaN : ahead, isInvalid: false);
+        Lap(style, list, row.Offset(0, 2 * row.Height), "Best", best, float.NaN, isInvalid: false);
+        Lap(style, list, row.Offset(0, 3 * row.Height), "Optimum", race.FeelsFirst ? float.NaN : isExample ? 109.702f : race.Sectors.Ideal(race.Me), float.NaN, isInvalid: false);
     }
 
     private static void Sector(OverlayStyle style, DisplayList list, Box row, RaceState race, int sector, string against, bool isRunning)

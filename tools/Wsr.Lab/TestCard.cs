@@ -30,10 +30,8 @@ internal sealed class TestCard : Overlay
             list.Stroke(new Box(280 + (i * 44), 104, 40, 24), theme.Wet, 1 + (i / 2), i * 2.4f);
             list.Line(12 + (i * 44), 140, 44 + (i * 40), 164 - (i * 4), 1 + (i * 0.8f), theme.Loss);
         }
-        // Span<byte> wave = stackalloc byte[256];  // 261226-134130 CLA
-        Span<CurvePoint> wave = stackalloc CurvePoint[257];  // 261226-153942 CLA
-        // for (var i = 0; i < wave.Length; i++) wave[i] = (byte)(127.5f + (127.5f * MathF.Sin(i * i * 0.0009f)));  // 261226-134130 CLA
-        for (var i = 0; i < wave.Length; i++) wave[i] = new CurvePoint(i, 0.5f + (0.5f * MathF.Sin(i * i * 0.0009f)));  // 261226-153942 CLA
+        Span<CurvePoint> wave = stackalloc CurvePoint[257];
+        for (var i = 0; i < wave.Length; i++) wave[i] = new CurvePoint(i, 0.5f + (0.5f * MathF.Sin(i * i * 0.0009f)));
         list.Fill(new Box(288, 134, 256, 36), theme.PanelAlt);
         list.Trace(new Box(288, 134, 256, 36), wave, 2, theme.Gain);
         for (var i = 0; i < Names.Length; i++)

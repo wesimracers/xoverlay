@@ -2,6 +2,9 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.9
+- *Sectors* has a new line *Est.* above *Best*: the time that this lap becomes if you drive the rest like your best one.
+
 ## 0.2.8
 - *Sectors* shows the newest three: the running one live, and the two before it. They keep their time and their difference until newer ones push them out, also over the line and after a new best lap. *Sectors shown* in its settings changes how many.
 - Repaired: in OBS *Sectors* left an empty strip at its side on tracks with more than three sectors. Now it is equally large on every track.

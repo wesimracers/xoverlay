@@ -4,6 +4,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -237,6 +238,18 @@ public sealed class DamageAndSplitsTests
             driven[..2].CopyTo(before);
         });
         Assert.True(told >= 8);
+    }
+
+    /// <summary>"add on Sectors above Best the Est. that give you the estimate lap time".</summary>
+    [Fact]
+    public void Above_the_best_lap_stands_what_this_one_will_be()
+    {
+        var stage = new ViewsStage(900);
+        var overlay = new SplitsOverlay();
+        var words = ViewsStage.Texts(stage.Draw(overlay, stage.Style(overlay))).ToList();
+        string[] lines = ["Last", "Est.", "Best", "Optimum"];
+        Assert.Equal(lines, words.Where(lines.Contains));
+        Assert.Contains(Format.LapTime(new char[14], stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)).ToString(), words);
     }
 
     [Fact]
