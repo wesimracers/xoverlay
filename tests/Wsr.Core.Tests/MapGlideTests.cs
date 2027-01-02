@@ -275,7 +275,8 @@ public sealed class MapGlideTests
     {
         var stage = new ViewsStage(0, Few with { Sim = game }, frames);
         var overlay = new MapOverlay();
-        var style = stage.Style(overlay, settings: new OverlaySettings { Width = width, Height = height, Options = { ["shape"] = shape, ["stop"] = "off", ["cars"] = "class" } });
+        // var style = stage.Style(overlay, settings: new OverlaySettings { Width = width, Height = height, Options = { ["shape"] = shape, ["stop"] = "off" } });  // 261231-193552 CLA
+        var style = stage.Style(overlay, settings: new OverlaySettings { Width = width, Height = height, Options = { ["shape"] = shape, ["stop"] = "off", ["cars"] = "class" } });  // 261231-193552 CLA
         // Until everybody knows the road.
         stage.Run(200);
         Assert.True(shape == "strip" || stage.Race.Track.Outline.Count > 0);

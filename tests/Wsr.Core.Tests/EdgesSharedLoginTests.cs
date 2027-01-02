@@ -9,7 +9,8 @@ public sealed class EdgesSharedLoginTests : WithFolder
 {
     private readonly MemorySecrets _anna = new(), _ben = new();
 
-    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"], ["twitch", "drive"]);
+    // private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"]);  // 261227-163736 CLA
+    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"], ["twitch", "drive"]);  // 261227-163736 CLA
 
     [Fact]
     public void Whoever_types_the_code_uses_the_same_keys_from_then_on()

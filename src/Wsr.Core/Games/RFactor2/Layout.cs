@@ -39,7 +39,8 @@ internal static class CarAt
     public const int Axes = 232 /* 3 rows of x, y, z */, Turning = 304 /* x, y, z */;
     public const int Gear = 352 /* int */, Rpm = 356, WaterTemp = 364, OilTemp = 372, Throttle = 388, Brake = 396, Steering = 404, Clutch = 412, SteeringTorque = 452;
     public const int FrontThird = 460, RearThird = 468, Fuel = 524, Limiter = 532, Overheating = 541 /* bool */, PartLost = 542 /* bool */, Dents = 544 /* 8 bytes */;
-    public const int ImpactClock = 552, ImpactStrength = 560, ImpactPlace = 568 /* x, y, z from the middle of the car */, Sector = 600 /* int */, PitLimiter = 604 /* byte, the switch */, Gears = 605 /* byte */, FrontCompound = 606 /* byte */;
+    // public const int ImpactClock = 552, ImpactStrength = 560, Sector = 600 /* int */, PitLimiter = 604 /* byte, the switch */, Gears = 605 /* byte */, FrontCompound = 606 /* byte */;  // 270101-164026 CLA
+    public const int ImpactClock = 552, ImpactStrength = 560, ImpactPlace = 568 /* x, y, z from the middle of the car */, Sector = 600 /* int */, PitLimiter = 604 /* byte, the switch */, Gears = 605 /* byte */, FrontCompound = 606 /* byte */;  // 270101-164026 CLA
     public const int Tank = 608, FrontCompoundName = 620 /* text 18 */, RearCompoundName = 638 /* text 18 */;
     public const int SeenWheelRange = 660 /* float */, RearBrakeShare = 664, Middle = 680 /* 3 floats */, WheelRange = 692 /* float */;
     /// <summary>rFactor 2's plugin describes the battery 8 bytes too early in its own examples; this is where the game writes it.</summary>

@@ -32,7 +32,8 @@ public sealed class RadarOverlay : Overlay
     {
         var race = context.Race;
         var player = race.Frame.Player;
-        if (race.Me < 0 || race.Session.Alone || race.Pits[race.Me].InLane || !(player.Speed > Slowest))
+        // if (race.Me < 0 || race.Pits[race.Me].InLane || !(player.Speed > Slowest))  // 270101-164026 CLA
+        if (race.Me < 0 || race.Session.Alone || race.Pits[race.Me].InLane || !(player.Speed > Slowest))  // 270101-164026 CLA
         {
             if (context.Example) Bar(style, list, true, 0, 0.35f, 1);
             return;

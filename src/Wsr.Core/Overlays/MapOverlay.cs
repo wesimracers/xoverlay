@@ -55,11 +55,14 @@ public sealed class MapOverlay : Overlay
     private static readonly Rgba Bright = Rgba.Rgb(0xFFF000);
     private readonly MapRoad _road = new();
     private readonly CarGlide _glide = new();
+    // private readonly bool[] _carries = new bool[Frame.MaxCars];  // 261231-201156 CLA
+    // removed  261231-201156 CLA
     /// <summary>The colours of everybody, and for whom they were looked up.</summary>
     private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
     private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
     /// <summary>The road that was shown last, and of which track. After a restart the race state knows nothing for some seconds, but the road is still the same.</summary>
-    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);
+    // private (string Track, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", [], []);  // 261229-190633 CLA
+    private (string Track, int Mistaken, IReadOnlyList<TrackPoint> Outline, IReadOnlyList<Corner> Corners) _last = ("", 0, [], []);  // 261229-190633 CLA
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -70,7 +73,8 @@ public sealed class MapOverlay : Overlay
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
             new ChoiceOption("cars", "Colour of the cars", "In their own colours you can tell the classes apart.", "bright", [("bright", "Bright yellow"), ("class", "By class")]),
-            new SwitchOption("rivals", "Places of you and your rivals", "You and the cars one place before and behind you carry their place. All others are only a dot.", true),
+            // new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),  // 261231-193552 CLA
+            new SwitchOption("rivals", "Places of you and your rivals", "You and the cars one place before and behind you carry their place. All others are only a dot.", true),  // 261231-193552 CLA
             new SwitchOption("stop", "Where a stop would put you", "Shortly before a stop a small ring shows where you would be if you had just lost the time it costs.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
             new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn right"), ("180", "South"), ("270", "A quarter turn left")]),
@@ -112,9 +116,12 @@ public sealed class MapOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var track = TrackView.Of(context.Race);
-        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);
-        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);
-        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);
+        // var name = context.Race.Info.Track.Key;  // 261229-190633 CLA
+        var (name, mistaken) = (context.Race.Info.Track.Key, context.Race.Track.Mistaken);  // 261229-190633 CLA
+        // if (track.Outline.Count > 0) _last = (name, track.Outline, track.Corners);  // 261229-190633 CLA
+        if (track.Outline.Count > 0) _last = (name, mistaken, track.Outline, track.Corners);  // 261229-190633 CLA
+        // Draw(track.Outline.Count == 0 && name.Length > 0 && name == _last.Track ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
+        Draw(track.Outline.Count == 0 && name.Length > 0 && (name, mistaken) == (_last.Track, _last.Mistaken) ? track with { Outline = _last.Outline, Corners = _last.Corners } : track, context, style, list);  // 261229-190633 CLA
     }
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
@@ -206,9 +213,11 @@ public sealed class MapOverlay : Overlay
     {
         var race = context.Race;
         LookUpPlates(race, style);
-        Span<int> rivals = stackalloc int[2];
+        // Span<int> rivals = stackalloc int[3];  // 261231-193552 CLA
+        Span<int> rivals = stackalloc int[2];  // 261231-193552 CLA
         Span<(float X, float Y)> badges = stackalloc (float, float)[2];
-        rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, style, list, sizes, isStrip: lanes != default, rivals, badges)] : default;
+        // rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, sizes.Plate, rivals)] : default;  // 261231-201156 CLA
+        rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, style, list, sizes, isStrip: lanes != default, rivals, badges)] : default;  // 261231-201156 CLA
         Span<Layer> layers = stackalloc Layer[places.Length];
         for (var car = 0; car < places.Length; car++)
         {
@@ -223,15 +232,18 @@ public sealed class MapOverlay : Overlay
             {
                 if (layers[car] != layer) continue;
                 var (plate, mine, pointed) = (PlateOf(race, style, car), race.SameClass(car, race.Me), IsPointed(car));
-                if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, badges[rivals.IndexOf(car)], sizes, pointed);
+                // if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, places[car], sizes, pointed);  // 261231-201156 CLA
+                if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, badges[rivals.IndexOf(car)], sizes, pointed);  // 261231-201156 CLA
                 else if (race.Info.Driver(car)!.IsPaceCar) SafetyCar(style, list, places[car], sizes);
-                else if (race.Status.IsInTrouble(car)) Trouble(style, list, places[car], sizes, pointed, style.Choice("cars") == "bright" ? style.Theme.Meatball : style.Theme.Caution);
+                // else if (race.Status.IsInTrouble(car)) Trouble(style, list, places[car], sizes, pointed);  // 261231-201156 CLA
+                else if (race.Status.IsInTrouble(car)) Trouble(style, list, places[car], sizes, pointed, style.Choice("cars") == "bright" ? style.Theme.Meatball : style.Theme.Caution);  // 261231-201156 CLA
                 else if (lanes == default) Dot(plate, style, list, places[car], mine ? sizes.Mine : sizes.Other, pointed);
                 else Tick(plate, style, list, places[car], mine ? lanes.Own : lanes.Other, sizes, pointed);
             }
         }
         if (ghost is { } back) Ghost(style, list, back, sizes);
-        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes, style.Switch("rivals") ? race.Standings.PlaceOf(race.Me) : 0);
+        // if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes);  // 261231-193552 CLA
+        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes, style.Switch("rivals") ? race.Standings.PlaceOf(race.Me) : 0);  // 261231-193552 CLA
 
         bool IsPointed(int car) => context.Pointed.Car == car && race.Now < context.Pointed.Until;
     }
@@ -241,7 +253,8 @@ public sealed class MapOverlay : Overlay
     /// far as it needs, so that all three can always be read.
     /// </summary>
     /// <param name="badges">Where their numbers stand.</param>
-    private int Rivals(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, RaceState race, OverlayStyle style, DisplayList list, in Sizes sizes, bool isStrip, Span<int> rivals, Span<(float X, float Y)> badges)
+    // private int Rivals(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, RaceState race, int size, Span<int> rivals)  // 261231-201156 CLA
+    private int Rivals(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, RaceState race, OverlayStyle style, DisplayList list, in Sizes sizes, bool isStrip, Span<int> rivals, Span<(float X, float Y)> badges)  // 261231-201156 CLA
     {
         var count = 0;
         var mine = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
@@ -253,11 +266,20 @@ public sealed class MapOverlay : Overlay
         taken[0] = places[race.Me];
         var others = 1;
         if (ghost is { } back) taken[others++] = back;
-        foreach (var (place, side) in (ReadOnlySpan<(int, int)>)[(mine - 1, 1), (mine + 1, -1)])
+        // foreach (var place in race.Me < 0 ? default : (ReadOnlySpan<int>)[mine - 1, mine + 1, 1])  // 261231-193552 CLA
+        foreach (var (place, side) in (ReadOnlySpan<(int, int)>)[(mine - 1, 1), (mine + 1, -1)])  // 261231-201156 CLA
         {
             for (var car = 0; car < places.Length && place > 0; car++)
             {
                 if (car == race.Me || race.Standings.PlaceOf(car) != place || !race.SameClass(car, race.Me)) continue;
+                // var room = _carries[car] ? size : size + 3;  // 261231-201156 CLA
+                // removed  261231-201156 CLA
+                // var free = !float.IsNaN(places[car].X) && !race.Status.IsInTrouble(car) && !Touch(places[car], places[race.Me], room) && !(ghost is { } back && Touch(places[car], back, room));  // 261231-201156 CLA
+                // removed  261231-201156 CLA
+                // for (var i = 0; i < count; i++) free &= !Touch(places[car], places[rivals[i]], room);  // 261231-201156 CLA
+                // removed  261231-201156 CLA
+                // if (free) rivals[count++] = car;  // 261231-201156 CLA
+                // removed  261231-201156 CLA
                 if (float.IsNaN(places[car].X) || race.Status.IsInTrouble(car)) break;
                 // On the strip there is no room above and below: there the one before goes ahead, and the other one back.
                 var (dx, dy) = isStrip ? (1f, 0f) : _road.Right(_glide[car]);
@@ -270,8 +292,14 @@ public sealed class MapOverlay : Overlay
                 break;
             }
         }
+        // Array.Clear(_carries);  // 261231-201156 CLA
+        // removed  261231-201156 CLA
+        // foreach (var car in rivals[..count]) _carries[car] = true;  // 261231-201156 CLA
+        // removed  261231-201156 CLA
         return count;
 
+        // static bool Touch((float X, float Y) one, (float X, float Y) other, int size) => Math.Abs(one.X - other.X) < size && Math.Abs(one.Y - other.Y) < size;  // 261231-201156 CLA
+        // removed  261231-201156 CLA
         // The first place on this way that touches none of the others. Null when that is outside of the window.
         (float X, float Y)? Aside((float X, float Y) from, float dx, float dy, ReadOnlySpan<(float X, float Y)> others)
         {
@@ -319,7 +347,8 @@ public sealed class MapOverlay : Overlay
             return;
         }
         // Pointed ones look smaller than a disc of the same width.
-        var (shape, more) = plate.Notches switch { 1 => (Disc, 0), 3 => (Shapes.TriangleDown, 4), _ => (Diamond, 1) };
+        // var (shape, more) = plate.Notches switch { 1 => (Disc, 0), 3 => (Diamond, 1), _ => (Shapes.TriangleDown, 3) };  // 261231-201156 CLA
+        var (shape, more) = plate.Notches switch { 1 => (Disc, 0), 3 => (Shapes.TriangleDown, 4), _ => (Diamond, 1) };  // 261231-201156 CLA
         list.Shape(dot.Inset(-more - 1), shape, theme.Panel);
         list.Shape(dot.Inset(-more), shape, plate.Plate);
     }
@@ -336,19 +365,26 @@ public sealed class MapOverlay : Overlay
     private static int BadgeSize(int notches, int plate) => notches switch { 3 => plate * 2, 4 => plate * 3 / 2, _ => plate };
 
     /// <summary>A number in the shape of his class, with an edge around it. Where that shape has no room, as in a low strip or close to the edge of the window, the number stands on a disc.</summary>
-    private static void Badge(int notches, int place, Rgba color, Rgba ink, Rgba edge, int wide, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes)
+    // private static void WithPlace(int place, in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, bool pointed)  // 261231-201156 CLA
+    private static void Badge(int notches, int place, Rgba color, Rgba ink, Rgba edge, int wide, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes)  // 261231-201156 CLA
     {
         var room = Math.Min(Math.Min(at.X, list.Width - at.X), Math.Min(at.Y, list.Height - at.Y)) - 1;
         if ((BadgeSize(notches, sizes.Plate) / 2f) + (notches == 3 ? 3 * wide : wide) > room) notches = 1;
         var size = BadgeSize(notches, sizes.Plate);
-        var box = Around(list, at, size, size);
+        // var disc = Around(list, at, sizes.Plate, sizes.Plate);  // 261231-201156 CLA
+        var box = Around(list, at, size, size);  // 261231-201156 CLA
+        // list.Shape(disc.Inset(pointed ? -3 : -1), Disc, pointed ? style.Theme.Key : style.Theme.Panel);  // 261231-201156 CLA
+        // removed  261231-201156 CLA
+        // list.Shape(disc, Disc, plate.Plate);  // 261231-201156 CLA
+        // removed  261231-201156 CLA
         Span<char> buffer = stackalloc char[8];
         var number = Format.Whole(buffer, place);
         if (notches == 2)
         {
             list.Fill(box.Inset(-wide), edge);
             list.Fill(box, color);
-            list.Text(box, number, sizes.Number, ink, TextAlign.Center);
+        // list.Text(disc, Format.Whole(buffer, place), sizes.Number, plate.Ink, TextAlign.Center);  // 261231-201156 CLA
+            list.Text(box, number, sizes.Number, ink, TextAlign.Center);  // 261231-201156 CLA
             return;
         }
         var shape = notches switch { 3 => Shapes.TriangleDown, 4 => Diamond, _ => Disc };
@@ -380,15 +416,18 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>Standing, slow or off the track.</summary>
-    private static void Trouble(OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, bool pointed, Rgba color)
+    // private static void Trouble(OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, bool pointed)  // 261231-201156 CLA
+    private static void Trouble(OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, bool pointed, Rgba color)  // 261231-201156 CLA
     {
         var sign = Around(list, at, sizes.Me, sizes.Me);
         list.Shape(sign.Inset(pointed ? -4 : -2), Shapes.TriangleUp, pointed ? style.Theme.Key : style.Theme.Panel);
-        list.Shape(sign, Shapes.TriangleUp, color);
+        // list.Shape(sign, Shapes.TriangleUp, style.Theme.Caution);  // 261231-201156 CLA
+        list.Shape(sign, Shapes.TriangleUp, color);  // 261231-201156 CLA
     }
 
     /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself. With his place in it he is white, and larger than the others.</summary>
-    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, int place)
+    // private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes)  // 261231-193552 CLA
+    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, in Sizes sizes, int place)  // 261231-193552 CLA
     {
         // In a very low strip there is no room for a number.
         if (place > 0 && at.Y - (sizes.Plate / 2f) - 5 >= 0 && at.Y + (sizes.Plate / 2f) + 5 <= list.Height)
