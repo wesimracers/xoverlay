@@ -46,8 +46,7 @@ internal sealed partial class Job : IDisposable
     public void Add(nint process)
     {
         const uint moment = 2000;
-        // if (AssignProcessToJobObject(_job, process) == 0) throw new Win32Exception();  // 261226-110601 CLA
-        if (AssignProcessToJobObject(_job, process) != 0) return;  // 261226-110601 CLA
+        if (AssignProcessToJobObject(_job, process) != 0) return;
         var reason = Marshal.GetLastPInvokeError();
         // One that has said what it had to say and is about to go gets a "no" from Windows too, a little before it counts as gone. There is nothing left to hold.
         if (Kernel32.WaitForSingleObject(process, moment) != 0) throw new Win32Exception(reason);

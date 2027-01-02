@@ -5,13 +5,11 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>Cars around the player on the road. The question it answers: who is near me, and do I fight or let go?</summary>
-// public sealed class RelativeOverlay : Overlay  // 261226-160929 CLA
-public sealed class RelativeOverlay : TableOverlay  // 261226-160929 CLA
+public sealed class RelativeOverlay : TableOverlay
 {
     public override OverlaySpec Spec { get; } = new()
     {
-        // Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 10, OnByDefault = true,  // 270101-192315 CLA
-        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 10, OnByDefault = true, HoldsWhenBusy = false,  // 270101-192315 CLA
+        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 10, OnByDefault = true, HoldsWhenBusy = false,
         Columns =
         [
             CarColumns.Position, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating, CarColumns.Gained, CarColumns.Best, CarColumns.Average, CarColumns.Last,
@@ -24,8 +22,7 @@ public sealed class RelativeOverlay : TableOverlay  // 261226-160929 CLA
         [
             new NumberOption("ahead", "Cars ahead", "", 2, 1, 20, 1),
             new NumberOption("behind", "Cars behind", "", 2, 1, 20, 1),
-            // CarColumns.AverageLaps,  // 261227-120102 CLA
-            CarColumns.AverageLaps, CarColumns.BestCounts,  // 261227-120102 CLA
+            CarColumns.AverageLaps, CarColumns.BestCounts,
             new SwitchOption("headers", "Column headers", "", true),
             .. Strips,
         ],
@@ -33,8 +30,7 @@ public sealed class RelativeOverlay : TableOverlay  // 261226-160929 CLA
 
     public override bool WantsClicks(OverlayStyle style) => HasColumn(style, "report");
 
-    // public override AppCommand Click(OverlayContext context, OverlayStyle style, int x, int y)  // 261226-160929 CLA
-    protected override AppCommand ClickRows(OverlayContext context, OverlayStyle style, int x, int y)  // 261226-160929 CLA
+    protected override AppCommand ClickRows(OverlayContext context, OverlayStyle style, int x, int y)
     {
         foreach (var column in style.Columns)
         {
@@ -57,15 +53,13 @@ public sealed class RelativeOverlay : TableOverlay  // 261226-160929 CLA
         return false;
     }
 
-    // public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)  // 261226-160929 CLA
-    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style)  // 261226-160929 CLA
+    protected override (int Width, int Height) MeasureRows(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
         return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
-    // public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)  // 261226-160929 CLA
-    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)  // 261226-160929 CLA
+    protected override void ComposeRows(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
         var y = 0;

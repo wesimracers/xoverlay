@@ -24,8 +24,7 @@ internal static class OverlaySheet
     /// <param name="look">The driver's choices for all overlays.</param>
     /// <param name="options">For all of them that have such a one.</param>
     /// <param name="moving">He arranges them: with examples, frames and names.</param>
-    // public static int Run(string output, string scene, double seconds, float scale, int percent, string only, LookSettings look, bool moving)  // 261226-160929 CLA
-    public static int Run(string output, string scene, double seconds, float scale, int percent, string only, LookSettings look, bool moving, Dictionary<string, string> options, bool isClear, float wide, float high)  // 261226-160929 CLA
+    public static int Run(string output, string scene, double seconds, float scale, int percent, string only, LookSettings look, bool moving, Dictionary<string, string> options, bool isClear, float wide, float high)
     {
         var context = SampleRace.Make(Script(scene), seconds);
         context.Example = moving;
@@ -33,8 +32,7 @@ internal static class OverlaySheet
         foreach (var overlay in (Overlay[])[.. AllOverlays.Create(), new TestCard()])
         {
             if (only.Length > 0 ? !only.Split(',').Contains(overlay.Spec.Id) : overlay is TestCard) continue;
-            // var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, new OverlaySettings { TextSize = overlay.Spec.HundredPercent * percent / 100 }, look);  // 261226-160929 CLA
-            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, new OverlaySettings { TextSize = overlay.Spec.HundredPercent * percent / 100, Options = options, SeeThrough = isClear ? true : null, Wide = wide, High = high }, look);  // 261226-160929 CLA
+            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, new OverlaySettings { TextSize = overlay.Spec.HundredPercent * percent / 100, Options = options, SeeThrough = isClear ? true : null, Wide = wide, High = high }, look);
             var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
             pictures.Add(($"{overlay.Spec.Title}  {list.Width} x {list.Height}{(overlay.HasData(context) ? "" : "  (hidden: no data)")}", moving ? Moved(overlay, style, list) : list));
             Console.WriteLine($"{overlay.Spec.Title,-14} {list.Width,4} x {list.Height,-4} free at the edges: {Free(list)}");

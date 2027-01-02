@@ -23,10 +23,8 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        // new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),  // 261226-110601 CLA
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),  // 261226-201731 CLA
-        // new GeneralPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
-        new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),  // 261226-110601 CLA
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new RacePage(), new SetupPage(), new OverlaysPage(), new LookPage(), new EngineerPage(), new AiPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new ScriptsPage(),
+        new GeneralPage(), new BackupPage(), new WorkshopPage(), new UpdatesPage(),
     ];
 
     /// <param name="folder">An empty one, for what past races, manuals and the driver's own facts keep on the disk.</param>

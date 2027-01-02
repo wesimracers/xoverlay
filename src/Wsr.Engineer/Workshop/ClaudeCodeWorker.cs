@@ -141,8 +141,7 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
             "--restricted", "--safe-mode", "--strict-mcp-config", "--no-chrome",
             "--tools", Tools, "--disallowedTools", "mcp__*", "--permission-mode", "acceptEdits", "--max-turns", $"{MostTurns}",
         ];
-        // if (limit() is > 0 and var most) all.AddRange(["--max-budget-usd", most.ToString("F2", CultureInfo.InvariantCulture)]);  // 261227-120102 CLA
-        if (Left is { } left) all.AddRange(["--max-budget-usd", left.ToString("F2", CultureInfo.InvariantCulture)]);  // 261227-120102 CLA
+        if (Left is { } left) all.AddRange(["--max-budget-usd", left.ToString("F2", CultureInfo.InvariantCulture)]);
         if (_session.Length > 0) all.AddRange(["--resume", _session]);
         return all;
     }
@@ -167,8 +166,7 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
         if (_wrong.Length > 0) throw new WorkshopException($"Claude Code was ended, and nothing of its work is taken. {_wrong}");
         if (_result.ValueKind == JsonValueKind.Undefined) throw new WorkerException($"Claude Code has ended in the middle of its work (code {code}). {Short(source.Nameless(_last))}".TrimEnd());
         // Of this run alone, also when it goes on with a conversation.
-        // if (_isBilled && _result.Amount("total_cost_usd") is > 0 and var cost) Cost = (decimal)cost;  // 261227-120102 CLA
-        if (_result.Amount("total_cost_usd") is > 0 and var cost)  // 261227-120102 CLA
+        if (_result.Amount("total_cost_usd") is > 0 and var cost)
         {
             _used += (decimal)cost;
             if (_isBilled) Cost += (decimal)cost;
@@ -189,10 +187,8 @@ public sealed class ClaudeCodeWorker(ICodeProgram program, SourceFolder source, 
     {
         switch (_result.Text("subtype"))
         {
-            // case "error_max_turns": return new(WorkOutcome.LimitReached, "Claude Code has worked on it for a long time.");  // 261227-120102 CLA
-            case "error_max_turns": return Reached("Claude Code has worked on it for a long time.");  // 261227-120102 CLA
-            // case "error_max_budget_usd": return new(WorkOutcome.LimitReached, "");  // 261227-120102 CLA
-            case "error_max_budget_usd": return Reached("");  // 261227-120102 CLA
+            case "error_max_turns": return Reached("Claude Code has worked on it for a long time.");
+            case "error_max_budget_usd": return Reached("");
             case "success" when _result.At("is_error").ValueKind != JsonValueKind.True: return null;
         }
         // A conversation in which nothing has happened is not worth going on with, and maybe it cannot: he may sign in with another account now.

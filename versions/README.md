@@ -4,7 +4,8 @@ Every version with its code and its program, the newest first.
 
 | Version | What it is | Code | Program |
 |---|---|---|---|
-| wesimracers 0.2.7 | The app of now: overlays, buttons and a race engineer for iRacing, Le Mans Ultimate and rFactor 2 | [this repository](../README.md) | [dist/wesimracers.exe](../dist/wesimracers.exe) |
+| wesimracers 0.2.8 | The app of now: overlays, buttons and a race engineer for iRacing, Le Mans Ultimate and rFactor 2 | [this repository](../README.md) | [dist/wesimracers.exe](../dist/wesimracers.exe) |
+| wesimracers 0.2.7 | Bent and lost wheels in Damage, and a Relative that never stands still | [commit 9aa17ef](https://github.com/wesimracers/overlay/tree/9aa17ef) | [wesimracers-0.2.7/wesimracers.exe](wesimracers-0.2.7/wesimracers.exe) |
 | wesimracers 0.2.6 | Dents from Le Mans Ultimate itself, and Sectors and Delta that never stand still | [commit fd5240d](https://github.com/wesimracers/overlay/tree/fd5240d) | [wesimracers-0.2.6/wesimracers.exe](wesimracers-0.2.6/wesimracers.exe) |
 | wesimracers 0.2.5 | Damage, own sectors, a sound for a stopped car and a new look of the map | [commit c23e337](https://github.com/wesimracers/overlay/tree/c23e3373237653a19c8f45455996a522d3abcf6f) | [wesimracers-0.2.5/wesimracers.exe](wesimracers-0.2.5/wesimracers.exe) |
 | wesimracers 0.2.4 | Every layout of a circuit is kept, and the map that fits comes while you drive | [commit 0fc8bd8](https://github.com/wesimracers/overlay/tree/0fc8bd8b9ab18c602945b04fecc69bac8674b3c7) | [wesimracers-0.2.4/wesimracers.exe](wesimracers-0.2.4/wesimracers.exe) |

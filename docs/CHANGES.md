@@ -2,6 +2,10 @@
 
 The app shows these lines to everybody before an update. One line for each thing, in words a driver understands.
 
+## 0.2.8
+- *Sectors* shows the newest three: the running one live, and the two before it. They keep their time and their difference until newer ones push them out, also over the line and after a new best lap. *Sectors shown* in its settings changes how many.
+- Repaired: in OBS *Sectors* left an empty strip at its side on tracks with more than three sectors. Now it is equally large on every track.
+
 ## 0.2.7
 - *Damage* shows wheels: red when a tyre is flat or the wheel is gone, and yellow or red when a front wheel is bent. The app feels that because you have to hold the steering wheel to one side on a straight after a hit. It takes some straights until it is sure.
 - Repaired: *Relative* stood still while you braked or turned, and then jumped. Now it runs all the time.

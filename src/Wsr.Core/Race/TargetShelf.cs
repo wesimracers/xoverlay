@@ -71,10 +71,8 @@ public sealed class TargetShelf : ITargetLaps
     private bool _sat;
     private double _lookAt = double.PositiveInfinity;
     /// <summary>Files that look like laps and hold none.</summary>
-    // private readonly HashSet<(string File, DateTime Written)> _broken = [];  // 261226-134130 CLA
-    private readonly HashSet<(string File, DateTime Written)> _broken = [], _reading = [];  // 261226-134130 CLA
-    // private (Found? Found, Loaded? Loaded, string Setting, TargetLap? Own, int Epoch) _decided;  // 261226-134130 CLA
-    private (Found? Found, Loaded[] Loaded, string Setting, TargetLap? Own, bool IsAsked, int Epoch) _decided;  // 261226-134130 CLA
+    private readonly HashSet<(string File, DateTime Written)> _broken = [], _reading = [];
+    private (Found? Found, Loaded[] Loaded, string Setting, TargetLap? Own, bool IsAsked, int Epoch) _decided;
 
     // ---- worker ----
     private readonly Dictionary<string, (long Length, DateTime Written, BlapFile.Head? Head)> _heads = [];
@@ -83,8 +81,7 @@ public sealed class TargetShelf : ITargetLaps
     private volatile Seat? _seat;
     private volatile Found? _found;
     private readonly Lock _gate = new();
-    // private volatile Loaded? _loaded;  // 261226-134130 CLA
-    private volatile Loaded[] _loaded = [];  // 261226-134130 CLA
+    private volatile Loaded[] _loaded = [];
     private volatile Shown _shown = new([], null);
     private volatile string _added = "";
 
@@ -112,22 +109,18 @@ public sealed class TargetShelf : ITargetLaps
         if (sits && !_sat) _lookAt = race.Now;
         _sat = sits;
         // Whoever drives without a target is left in peace until he wants one, looks at the page, or has an overlay that shows a lap by its name.
-        // if (race.Now >= _lookAt && race.Settings.Target.Lap != TargetSettings.None)  // 261226-134130 CLA
-        if (race.Now >= _lookAt && (race.Settings.Target.Lap != TargetSettings.None || race.Target.IsAsked))  // 261226-134130 CLA
+        if (race.Now >= _lookAt && (race.Settings.Target.Lap != TargetSettings.None || race.Target.IsAsked))
         {
             _lookAt = double.PositiveInfinity;
             Search(seat);
         }
-        // var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Epoch);  // 261226-134130 CLA
-        var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Target.IsAsked, race.Epoch);  // 261226-134130 CLA
+        var now = (_found, _loaded, race.Settings.Target.Lap, race.Target.Own, race.Target.IsAsked, race.Epoch);
         if (now == _decided) return;
         if (!ReferenceEquals(now._found, _decided.Found))
         {
             // What could not be read the last time gets another chance.
             if (now._found is { IsUnfinished: true }) _lookAt = race.Now + Again;
             _broken.Clear();
-            // if (now._loaded is { Lap: null }) now._loaded = _loaded = null;  // 261226-134130 CLA
-            // removed  261226-134130 CLA
             _reading.Clear();
             now._loaded = Keep(null);
         }
@@ -154,8 +147,7 @@ public sealed class TargetShelf : ITargetLaps
         foreach (var loaded in _loaded)
         {
             _reading.Remove((loaded.File, loaded.Written));
-        // if (_loaded is { Lap: null } broken) _broken.Add((broken.File, broken.Written));  // 261226-134130 CLA
-            if (loaded.Lap is null) _broken.Add((loaded.File, loaded.Written));  // 261226-134130 CLA
+            if (loaded.Lap is null) _broken.Add((loaded.File, loaded.Written));
         }
         fits.RemoveAll(fit => fit.File is { } file && _broken.Contains((file, fit.Written)));
         // Of his own best laps there is only one: that of the game, or that of today, which the game writes down much later.
@@ -170,12 +162,7 @@ public sealed class TargetShelf : ITargetLaps
         _shown = new Shown([.. fits.Select(fit => fit.Choice)], now?.Choice);
         var target = LapOf(now, seat);
         // While a file is being read he goes on against the lap of before.
-        // if (now is null || now.Lap is not null) race.Target.Choose(now?.Lap);  // 261226-134130 CLA
-        if (now is null || target is not null) race.Target.Choose(target);  // 261226-134130 CLA
-        // else if (_loaded is { } loaded && loaded.File == now.File && loaded.Written == now.Written) race.Target.Choose(loaded.Lap);  // 261226-134130 CLA
-        // removed  261226-134130 CLA
-        // else _worker.Run(() => _loaded = new Loaded(now.File!, now.Written, Load(now.File!, seat)));  // 261226-134130 CLA
-        // removed  261226-134130 CLA
+        if (now is null || target is not null) race.Target.Choose(target);
         if (race.Target.IsAsked) race.Target.Name(LapOf(best, seat), LapOf(now is { Choice.Source: not TargetSource.OwnBest } ? now : fits.Find(fit => fit.Choice.Source != TargetSource.OwnBest), seat));
 
         // In another season the car is another one. An old lap of his own may be out of reach today: it counts when there is nothing else.

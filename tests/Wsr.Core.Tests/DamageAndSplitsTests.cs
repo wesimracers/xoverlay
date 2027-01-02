@@ -207,6 +207,45 @@ public sealed class DamageAndSplitsTests
         Assert.Equal(3, seen.Count);
     }
 
+    /// <summary>His words: "only latest 3 show", and "after sector cross point is done still showing the value for the past 2 ones, keeping the 1 on live".</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void A_driven_sector_keeps_its_time_and_its_difference_until_newer_ones_push_it_out(Sim sim)
+    {
+        var evening = Evening(sim);
+        evening.RunLaps(3.02);
+        var (sectors, told, before, settledAt, lost) = (evening.Race.Sectors, 0, new DrivenSector[2], evening.Race.Now, float.NaN);
+        evening.RunLaps(5.98, _ =>
+        {
+            var driven = sectors.Driven;
+            Assert.True(driven.Length >= 2);
+            // The running one is the next after the newest, and below it the one before.
+            Assert.Equal((sectors.Current(evening.Race.Me), driven[0].Sector), ((driven[0].Sector + 1) % sectors.Count, (driven[1].Sector + 1) % sectors.Count));
+            Assert.All(driven[..2].ToArray(), one => Assert.True(one.Time > 1 && !float.IsNaN(one.AgainstLap)));
+            // The live row runs on without a hole, and without a leap at the line.
+            if (driven[0].Sector == before[0].Sector && evening.Race.Now - settledAt > 0.1)
+            {
+                Assert.False(float.IsNaN(sectors.Elapsed) || float.IsNaN(sectors.LostNow));
+                if (!float.IsNaN(lost)) Assert.InRange(sectors.LostNow - lost, -0.15f, 0.15f);
+                lost = sectors.LostNow;
+            }
+            else lost = float.NaN;
+            if (driven[0].Sector != before[0].Sector) (settledAt, told) = (evening.Race.Now, told + 1);
+            // The game may still say the exact time; from then on nothing changes, also when the lap becomes the best one.
+            else if (evening.Race.Now - settledAt > 12) Assert.Equal(before, driven[..2].ToArray());
+            driven[..2].CopyTo(before);
+        });
+        Assert.True(told >= 8);
+    }
+
+    [Fact]
+    public void Sectors_are_as_large_on_every_track()
+    {
+        var spec = new SplitsOverlay().Spec;
+        Assert.Equal(3, Assert.IsType<NumberOption>(spec.Options.Single(option => option.Id == "rows")).Default);
+    }
+
     [Fact]
     public void The_alarm_sounds_once_for_each_stopped_car_and_only_when_it_is_near()
     {

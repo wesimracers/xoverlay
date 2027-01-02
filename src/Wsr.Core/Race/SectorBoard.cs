@@ -2,6 +2,10 @@ using Wsr.Core.Model;
 
 namespace Wsr.Core.Race;
 
+/// <summary>A sector that the player has driven, as it was when he left it: what it was compared with is what counted then, and a new best lap changes nothing any more.</summary>
+/// <param name="AgainstLap">Seconds more than on his best lap, NaN when there was none. The others: than his own best time in this sector, and than that of his class.</param>
+public readonly record struct DrivenSector(int Sector, float Time, float AgainstLap, float AgainstBest, float AgainstClass);
+
 /// <summary>Sector times of every car. Times are per sector, never added up, whatever the game does.</summary>
 public sealed class SectorBoard(RaceState race) : RaceModule(race)
 {
@@ -43,13 +47,16 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     /// <summary>Sector times of the running lap, NaN for sectors not finished yet. While the car <see cref="Waits"/>: those of the lap that has just ended.</summary>
     public float Running(int car, int sector) => At(Waits(car) ? _cars[car]!.Done : _cars[car]?.Running, sector);
     /// <summary>The car has just crossed the line, and the game has not said yet what time that was and whether it counts.</summary>
-    // public bool Waits(int car) => _cars[car] is { Waiting: true };  // 261231-193552 CLA
-    public bool Waits(int car) => car >= 0 && _cars[car] is { Waiting: true };  // 261231-193552 CLA
+    public bool Waits(int car) => car >= 0 && _cars[car] is { Waiting: true };
 
     /// <summary>The sector in which the car is now, -1 = nobody knows.</summary>
     public int Current(int car) => (uint)car < (uint)_cars.Length && _cars[car] is { } sectors && sectors.Sector < Count ? sectors.Sector : -1;
-    /// <summary>Seconds that the player is in his running sector, NaN when unknown.</summary>
-    public float Elapsed
+    /// <summary>Seconds that the player is in his running sector, NaN when unknown. LMU begins the new lap a moment before it says that the last sector is over: in between it stands still.</summary>
+    public float Elapsed => float.IsNaN(ElapsedNow) && Race.Me >= 0 && Current(Race.Me) == _mine ? _soFar : ElapsedNow;
+    /// <summary>Seconds that he has lost in the running sector so far against his best lap, below 0 when he has won some. NaN without one.</summary>
+    public float LostNow { get; private set; } = float.NaN;
+
+    private float ElapsedNow
     {
         get
         {
@@ -61,8 +68,67 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
         }
     }
 
+    private readonly DrivenSector[] _driven = new DrivenSector[MaxSectors];
+    private int _drivenCount, _mine = -1;
+    /// <summary>What the running sector will be compared with, taken when it begins, and how long he has been in it.</summary>
+    private (float Lap, float Best, float Class) _measure;
+    private float _soFar;
+    /// <summary>The game has not said the exact time of the newest one yet: until then it is the one that we have seen.</summary>
+    private bool _isRough;
+
+    /// <summary>The sectors that the player has driven last, newest first, over the line too. They stay until newer ones push them out.</summary>
+    public ReadOnlySpan<DrivenSector> Driven => _driven.AsSpan(0, _drivenCount);
+
+    /// <summary>Notes the player's sector when he leaves it.</summary>
+    private void FollowDriver()
+    {
+        var me = Race.Me;
+        var now = me < 0 ? -1 : Current(me);
+        var isNew = now != _mine;
+        if (isNew)
+        {
+            // Towed, moved or seen again after a while: that was no whole sector.
+            if (_mine >= 0 && now == (_mine + 1) % Count && _soFar > 0)
+            {
+                Array.Copy(_driven, 0, _driven, 1, _driven.Length - 1);
+                _drivenCount = Math.Min(_drivenCount + 1, _driven.Length);
+                _driven[0] = Against(_mine, _soFar);
+                _isRough = true;
+            }
+            else _isRough = false;
+            _mine = now;
+            if (_isRough) TakeExact(me);
+            _measure = now < 0 ? (float.NaN, float.NaN, float.NaN) : (OnBestLap(me, now), Best(me, now), ClassBest(Info.Driver(me)?.ClassId ?? -1, now));
+        }
+        else if (_isRough) TakeExact(me);
+        if (isNew || now < 0) (_soFar, LostNow) = (float.NaN, float.NaN);
+        if (now < 0 || float.IsNaN(ElapsedNow)) return;
+        _soFar = ElapsedNow;
+        // At the border itself the difference may still be that of the lap before.
+        if (isNew) return;
+        var lost = Race.Delta.IsStandIn(DeltaAgainst.SessionBest) ? float.NaN : Race.Delta.Against(DeltaAgainst.SessionBest);
+        for (var done = 0; done < now; done++) lost -= Running(me, done) - OnBestLap(me, done);
+        LostNow = lost;
+
+        void TakeExact(int me)
+        {
+            const float same = 0.6f;
+            var (sector, rough) = (_driven[0].Sector, _driven[0].Time);
+            // After the line the time of the last one stands with the finished lap.
+            var exact = Running(me, sector);
+            if (float.IsNaN(exact) && !Waits(me)) exact = Last(me, sector);
+            if (!(MathF.Abs(exact - rough) < same)) return;
+            var old = _driven[0];
+            _driven[0] = old with { Time = exact, AgainstLap = old.AgainstLap + (exact - rough), AgainstBest = old.AgainstBest + (exact - rough), AgainstClass = old.AgainstClass + (exact - rough) };
+            _isRough = false;
+        }
+
+        DrivenSector Against(int sector, float time) => new(sector, time, time - _measure.Lap, time - _measure.Best, time - _measure.Class);
+    }
+
     public override void Reset()
     {
+        (_drivenCount, _mine, _soFar, _isRough, LostNow) = (0, -1, float.NaN, false, float.NaN);
         foreach (var car in _cars) car?.Clear();
         _classes.Clear();
         (Count, _shownCount, _lapsChosen) = (0, 0, 0);
@@ -93,6 +159,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
                 Array.Fill(sectors.Last, float.NaN);
             }
         }
+        FollowDriver();
     }
 
     // ---- following a car ----

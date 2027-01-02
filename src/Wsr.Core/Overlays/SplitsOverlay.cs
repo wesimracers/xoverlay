@@ -6,7 +6,7 @@ namespace Wsr.Core.Overlays;
 
 /// <summary>
 /// His own sectors one below the other, as iRacing's box beside the delta has them: the one that he drives in now at the top, below it those that he has driven last, and then his last lap, his best one and his
-/// optimum. The upper edge stays: a track with more sectors makes it longer at the lower end.
+/// optimum. Only the newest ones are shown, three unless he wants more: so it is equally large on every track, and a box that OBS has made for it fits.
 /// </summary>
 public sealed class SplitsOverlay : Overlay
 {
@@ -17,12 +17,12 @@ public sealed class SplitsOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "splits", Title = "Sectors", Purpose = "Your own sectors: the running one on top, below it the ones before, your last lap, your best lap and your optimum.", Rate = 10, HoldsWhenBusy = false, GrowsDown = true, InGarageByDefault = true,
+        Id = "splits", Title = "Sectors", Purpose = "Your own sectors: the running one on top, below it the two before, your last lap, your best lap and your optimum.", Rate = 10, HoldsWhenBusy = false, GrowsDown = true, InGarageByDefault = true,
         Options =
         [
             new ChoiceOption("against", "Compare with", "", "lap", [("lap", "Your best lap"), ("best", "Your best sectors"), ("class", "Best of class")]),
             new ChoiceOption("order", "Order", "", "newest", [("newest", "Newest on top"), ("first", "Sector 1 on top")]),
-            new NumberOption("rows", "Sectors at most", "Most tracks have 3 to 5, the Nordschleife has 10. Of more the newest ones are shown.", 10, 1, SectorBoard.MaxSectors, 1),
+            new NumberOption("rows", "Sectors shown", "Always the newest ones: the running one and those before it. However many the track has.", UsualSectors, 1, SectorBoard.MaxSectors, 1),
             new SwitchOption("laps", "Last, best and optimum", "", true),
         ],
     };
@@ -66,22 +66,20 @@ public sealed class SplitsOverlay : Overlay
     private static void Sector(OverlayStyle style, DisplayList list, Box row, RaceState race, int sector, string against, bool isRunning)
     {
         var theme = style.Theme;
-        var classId = race.Info.Driver(race.Me)?.ClassId ?? -1;
         if (isRunning)
         {
-            // How much of the difference on this lap belongs to this sector.
-            var gained = against == "lap" ? race.Delta.Against(DeltaAgainst.SessionBest) : float.NaN;
-            for (var done = 0; done < sector; done++) gained -= race.Sectors.Running(race.Me, done) - race.Sectors.OnBestLap(race.Me, done);
-            Say(style, list, row, sector, theme.Key, race.Sectors.Elapsed, race.Delta.IsStandIn(DeltaAgainst.SessionBest) ? float.NaN : gained, BestOf.Nobody, isRunning: true);
+            Say(style, list, row, sector, theme.Key, race.Sectors.Elapsed, against == "lap" ? race.Sectors.LostNow : float.NaN, BestOf.Nobody, isRunning: true);
             return;
         }
-        var time = race.Sectors.Running(race.Me, sector);
-        // Those of the lap before stand there until they are driven again, and quieter.
-        var isNew = !float.IsNaN(time);
-        if (!isNew) time = race.Sectors.Last(race.Me, sector);
-        var measure = against switch { "best" => race.Sectors.Best(race.Me, sector), "class" => race.Sectors.ClassBest(classId, sector), _ => race.Sectors.OnBestLap(race.Me, sector) };
-        var best = !isNew || !(time > 0) ? BestOf.Nobody : time <= race.Sectors.ClassBest(classId, sector) + Same ? BestOf.Class : time <= race.Sectors.Best(race.Me, sector) + Same ? BestOf.Driver : BestOf.Nobody;
-        Say(style, list, row, sector, isNew ? theme.Text : theme.Off, time, time - measure, best);
+        // As it was when he left it, also when the line lies in between.
+        foreach (ref readonly var driven in race.Sectors.Driven[..Math.Min(race.Sectors.Driven.Length, race.Sectors.Count)])
+        {
+            if (driven.Sector != sector) continue;
+            var best = driven.AgainstClass <= Same ? BestOf.Class : driven.AgainstBest <= Same ? BestOf.Driver : BestOf.Nobody;
+            Say(style, list, row, sector, theme.Text, driven.Time, against switch { "best" => driven.AgainstBest, "class" => driven.AgainstClass, _ => driven.AgainstLap }, best);
+            return;
+        }
+        Say(style, list, row, sector, theme.Off, float.NaN, float.NaN, BestOf.Nobody);
     }
 
     private static (Box Name, Box Time, Box Delta) Cells(OverlayStyle style, Box row)

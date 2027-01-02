@@ -90,8 +90,7 @@ internal sealed class FightNotice() : Notice("fights")
     {
         Array.Fill(_toldAt, double.NegativeInfinity);
         Array.Fill(_newest, double.NegativeInfinity);
-        // (_rival, _oldest, _close, _said) = (-1, 0, 0, default);  // 261231-193552 CLA
-        (_rival, _oldest, _close, _said, _reaches) = (-1, 0, 0, default, (-1, float.NaN, 0));  // 261231-193552 CLA
+        (_rival, _oldest, _close, _said, _reaches) = (-1, 0, 0, default, (-1, float.NaN, 0));
     }
 
     /// <summary>
@@ -132,8 +131,7 @@ internal sealed class FightNotice() : Notice("fights")
 
     public override void Look(RaceState race)
     {
-        // if (Waits is { } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();  // 261231-193552 CLA
-        if (Waits is { Call: not "race.not-yours" } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();  // 261231-193552 CLA
+        if (Waits is { Call: not "race.not-yours" } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();
         // In a crowd others get in between. He may be the next one again a moment later: then it counts anew.
         if (Waits is { Call: "race.close" } crowd && !IsNextToHim(race, crowd.Subject.Car))
         {
@@ -143,8 +141,7 @@ internal sealed class FightNotice() : Notice("fights")
         Reaches(race);
         var topic = race.Moment.Topic;
         // The board shows a fight for some seconds after it is over.
-        // if (!IsRacing(race) || topic.Car < 0 || topic.Kind is not (NowKind.Fight or NowKind.NotYourRace) || !IsNear(race, topic.Car))  // 261231-193552 CLA
-        if (!IsRacing(race) || topic.Car < 0 || topic.Kind != NowKind.Fight || !IsNear(race, topic.Car))  // 261231-193552 CLA
+        if (!IsRacing(race) || topic.Car < 0 || topic.Kind != NowKind.Fight || !IsNear(race, topic.Car))
         {
             if (_rival >= 0 && !IsNear(race, _rival)) _rival = -1;
             return;
@@ -152,16 +149,12 @@ internal sealed class FightNotice() : Notice("fights")
         if (topic.Car != _rival) (_rival, _since) = (topic.Car, race.Now);
         if (race.Now - _toldAt[topic.Car] < PerCar || race.Now - _newest[_oldest] < 3600) return;
         var about = new Facts.CallSubject(topic.Car, topic.Place);
-        // if (topic.Kind == NowKind.NotYourRace) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[topic.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));  // 261231-193552 CLA
-        // removed  261231-193552 CLA
         // In a short race the next lap brings another one.
-        // else if (race.Now - _since < (IsSprint(race) ? FightsFor / 2 : FightsFor)) return;  // 261231-193552 CLA
-        if (race.Now - _since < (IsSprint(race) ? FightsFor / 2 : FightsFor)) return;  // 261231-193552 CLA
+        if (race.Now - _since < (IsSprint(race) ? FightsFor / 2 : FightsFor)) return;
         else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].RealStops));
         // That he fights for a place he knows himself. Only in the crowd of a short race he may not know which of them it is.
         else if (topic.Place.HasName()) Want(race, "race.yours", NewsFor, about);
-        // else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);  // 261231-193552 CLA
-        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && ComesTogether(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);  // 261231-193552 CLA
+        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && ComesTogether(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
@@ -505,8 +498,7 @@ internal sealed class GapNotice() : Notice("gaps")
     /// <summary>
     /// Seconds: nearer than that he sees him himself, and what waits is dropped a little later; farther away nobody has to think of him.
     /// </summary>
-    // private const float Beside = 1, StillBeside = 0.8f, Far = 20, OutOfReach = 60, Another = 0.25f, AtLeast = 0.5f, AtMost = 2;  // 261231-193552 CLA
-    private const float Beside = 1, StillBeside = 0.8f, Far = 20;  // 261231-193552 CLA
+    private const float Beside = 1, StillBeside = 0.8f, Far = 20;
     /// <summary>Laps until the two are together: beyond that nobody has to think of it yet. And the same car is worth another word when it is only half as far away as he has heard.</summary>
     private const float Soon = 5, MuchCloser = 0.5f;
     /// <summary>Laps from the start until the field has sorted itself out.</summary>
@@ -517,8 +509,7 @@ internal sealed class GapNotice() : Notice("gaps")
     /// Laps between two of these about the same side, and until it comes also behind another word. Said on one line, it is due on the line so many laps later. Whoever wants to hear all
     /// he has hears one of the two on every lap, when there is something to tell.
     /// </summary>
-    // private (float Between, float SameAgain, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 1.7f, 0) : (1.7f, 3.7f, 2.7f);  // 261231-193552 CLA
-    private (float Between, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 0) : (1.7f, 2.7f);  // 261231-193552 CLA
+    private (float Between, float LongAgo) Often => Level == TalkLevel.Talkative ? (0.7f, 0) : (1.7f, 2.7f);
     /// <summary>Laps after which nobody knows the last number any more.</summary>
     private const float Remembered = 6;
     /// <summary>What he has heard last of the car ahead and of the one behind, and which one that was. For him it is "the car behind", whoever drives it.</summary>
@@ -570,17 +561,12 @@ internal sealed class GapNotice() : Notice("gaps")
     {
         isClosing = false;
         var car = Neighbour(race, step);
-        // if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < (IsTooQuiet(race) ? OutOfReach : Far)) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;  // 261231-193552 CLA
-        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < Far) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;  // 261231-193552 CLA
+        if (car < 0 || race.Pits[car].InLane || !(OnTheRoad(race, car, step) is > Beside and var gap && gap < Far) || race.Now - _told[IndexOf(step)].At < Often.Between * LongAsOne(race)) return 0;
         var told = HeardOf(race, car, step);
-        // if (told is { } before && race.Now - _told[IndexOf(step)].At < Often.SameAgain * LongAsOne(race) && MathF.Abs(gap - before) < Math.Clamp(Another * before, AtLeast, AtMost)) return 0;  // 261231-193552 CLA
-        // removed  261231-193552 CLA
         if (told is { } before && gap > MuchCloser * before) return 0;
-        // isClosing = (step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) < 0;  // 261231-193552 CLA
-        isClosing = -(step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) * Soon >= gap;  // 261231-193552 CLA
+        isClosing = -(step < 0 ? GapHistory.Trend(race, car, race.Me, gap, told) : GapHistory.Trend(race, race.Me, car, gap, told)) * Soon >= gap;
         // The other one has its turn too.
-        // return (isClosing ? 3 : 1) * (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);  // 261231-193552 CLA
-        return !isClosing ? 0 : (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);  // 261231-193552 CLA
+        return !isClosing ? 0 : (step > 0 ? 1.2f : 1) * (_side == step ? 0.6f : 1) / (3 + gap);
     }
 
     /// <summary>Seconds as they are told: those of the road. The standings can still have those of the last corner.</summary>
