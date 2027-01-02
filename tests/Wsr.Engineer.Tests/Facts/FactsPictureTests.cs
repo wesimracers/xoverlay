@@ -472,7 +472,8 @@ public sealed class FactsPictureTests
         times.Sort();
         Assert.True(times[25] < 1, $"{times[25]:0.00} ms with 128 cars");
         // Every sector of every car of his class stands in it, that is worth the 150 words of a model more.
-        Assert.InRange(play.Whole().ForTalk().Length, 2000, 7200);
+        // Assert.InRange(play.Whole().ForTalk().Length, 2000, 6500);  // 261226-201731 CLA
+        Assert.InRange(play.Whole().ForTalk().Length, 2000, 7200);  // 261226-201731 CLA
     }
 
     [Fact]
